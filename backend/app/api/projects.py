@@ -53,6 +53,7 @@ from app.api.projects_models import (
 from app.core.errors import caller_errors, value_errors_as
 from app.core.config import settings
 from app.core import policy
+from app.core.roles import Role
 from app.core.security import AuthenticatedUser, require_designer, require_viewer
 from app.services import (
     derived_assets,
@@ -61,6 +62,7 @@ from app.services import (
     git_remote_access,
     path_config_service,
     project_deletion,
+    project_files,
     project_import_service,
     project_outputs,
     project_service,
@@ -836,7 +838,7 @@ async def get_project_asset(
     def _load():
         project = get_project_for_role_or_404(project_id, user.role)
         if not report_links.is_page(asset_path):
-            return asset_response(project, asset_path, commit, request)
+            return asset_response(project, asset_path, commit, request, user.role)
         # A browser opening a page is sent to an address its files load from; anything else gets the page here.
         # That address does not follow links out of a report, so it names where the page really is.
         page = asset_path if commit else report_links.real_path(project.path, asset_path)
@@ -845,7 +847,7 @@ async def get_project_asset(
             url = report_links.report_url(project_id, page, commit=commit, role=user.role)
         if url and "text/html" in request.headers.get("accept", ""):
             return RedirectResponse(url, status_code=307, headers={"Cache-Control": "no-store", "Vary": "Accept"})
-        response = asset_response(project, asset_path, commit, request)
+        response = asset_response(project, asset_path, commit, request, user.role)
         response.headers.add_vary_header("Accept")
         return response
 
@@ -853,8 +855,13 @@ async def get_project_asset(
 
 
 def asset_response(
-    project: project_service.Project, asset_path: str, commit: Optional[str], request: Request
+    project: project_service.Project, asset_path: str, commit: Optional[str], request: Request, role: Role
 ):
+    def refuse_hidden(path: str) -> None:
+        folder = project_outputs.project_location(project).relative_path
+        if project_files.hidden_from(project, role)(posixpath.join(folder, path)):
+            raise HTTPException(status_code=404, detail="Asset not found")
+
     if commit:
         commit_file = project_outputs.read_commit_file(
             project,
@@ -862,11 +869,14 @@ def asset_response(
             asset_path,
             not_found_detail="Asset not found",
         )
+        refuse_hidden(commit_file.path)
         return commit_file_response(
             commit_file, inline=True, headers=revision_cache_headers(commit), request=request
         )
 
     file_path = resolve_path_within_root(project.path, asset_path, invalid_detail="Invalid asset path")
+    # Where the file really is: a link can lead into another project's folder.
+    refuse_hidden(file_path.relative_to(Path(project.path).resolve()).as_posix())
 
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="Asset not found")
@@ -1128,13 +1138,13 @@ async def get_project_commit_file(
     """
     def _load():
         project = get_project_for_role_or_404(project_id, user.role)
-        return _commit_file_response_for_project(project, commit_hash, path)
+        return _commit_file_response_for_project(project, commit_hash, path, user.role)
 
     return await run_large_read(_load)
 
 
 def _commit_file_response_for_project(
-    project: project_service.Project, commit_hash: str, path: str
+    project: project_service.Project, commit_hash: str, path: str, role: Role
 ):
     repo_path, relative_path = project_outputs.repo_context(project)
 
@@ -1156,6 +1166,8 @@ def _commit_file_response_for_project(
         normalized,
         not_found_detail="File not found",
     )
+    if project_files.hidden_from(project, role)(commit_file.path):
+        raise HTTPException(status_code=404, detail="File not found")
     return commit_file_response(commit_file, inline=True)
 
 
