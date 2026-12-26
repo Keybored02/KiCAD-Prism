@@ -9,6 +9,7 @@ project's settings name counts as the project's, wherever it is.
 
 from __future__ import annotations
 
+import os
 import posixpath
 from dataclasses import dataclass
 from functools import cached_property
@@ -64,10 +65,13 @@ def file_history(
 
     repo_path, history = project_outputs.history_context(project)
     name = posixpath.normpath(path.replace("\\", "/")).lstrip("/")
+    top = os.path.normpath(repo_path)
+    if "\0" in name or not Path(os.path.normpath(os.path.join(top, name))).is_relative_to(top):
+        raise NotFound("File not found")
     sha, scope = git_service.project_history_at(repo_path, ref, history)
     owners = _Owners(project, Path(repo_path), sha, history.relative_path, tuple(scope.earlier), can_see)
     own = owners.has(name)
-    if "\0" in name or (owners.hides(name) if own else not RepositoryAccess(project, role).shows(sha, name)):
+    if owners.hides(name) if own else not RepositoryAccess(project, role).shows(sha, name):
         raise NotFound("File not found")
     lineage = file_lineage(Path(repo_path), str(Path(repo_path).resolve()), sha, name)
     if not lineage.commits:

@@ -87,6 +87,8 @@ type ComparisonPresentationShellProps = {
     files: DesignCompareResult["files"];
     isActive?: boolean;
     selection: ComparisonSelection;
+    /** The sheet to show while nothing is selected. Ignored when neither revision has it. */
+    startDocument?: string | null;
     previewStore?: ComparisonPreviewStore;
     reviewGroups: Array<{ id: string; changes: ChangeItem[] }>;
     initialVisibleLayers: string[];
@@ -249,6 +251,7 @@ export const ComparisonPresentationShell = memo(function ComparisonPresentationS
     files,
     isActive = true,
     selection,
+    startDocument = null,
     previewStore,
     reviewGroups,
     initialVisibleLayers,
@@ -380,8 +383,13 @@ export const ComparisonPresentationShell = memo(function ComparisonPresentationS
         compare,
         files.head,
     );
+    const startPath = startDocument && !selection && domain === "schematic"
+        && (revisionHasDocument(files.base, startDocument) || revisionHasDocument(files.head, startDocument))
+        ? documentDiff.project.documents.find((document) => sameDocument(document.path, startDocument))?.path ?? startDocument
+        : null;
     const selectedDocumentPath =
-        activeDocument?.path
+        startPath
+        ?? activeDocument?.path
         ?? baseSources.rootName
         ?? compareSources.rootName
         ?? null;

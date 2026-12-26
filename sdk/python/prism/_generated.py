@@ -993,6 +993,12 @@ class ChangePasswordRequest(TypedDict, total=True):
     new_password: str
 
 
+class ChangedFile(TypedDict, total=True):
+    change: str
+    earlier_path: str | None
+    path: str
+
+
 class ChangedPart(TypedDict, total=True):
     manufacturer: str
     mpn: str
@@ -2010,6 +2016,12 @@ class DeletedCommentView(TypedDict, total=True):
     deleted: str
 
 
+class DeletedProjectFiles(TypedDict, total=True):
+    files: list[str]
+    folder: str
+    resolved_commit: str
+
+
 class DeliveryHealth(TypedDict, total=True):
     deliveries: int
     error_rate: float
@@ -2767,6 +2779,11 @@ class FileItem(TypedDict, total=True):
     path: str
     size: int
     type: str
+
+
+class FileVersion(TypedDict, total=True):
+    commit: str
+    path: str
 
 
 class FillCandidate(TypedDict, total=True):
@@ -5820,6 +5837,14 @@ class ProjectFile(TypedDict, total=True):
     size: int | None
 
 
+class ProjectFileChanges(TypedDict, total=True):
+    files: list[ChangedFile]
+    folder: str
+    resolved_commit: str
+    since: str
+    since_project_folder: str
+
+
 class ProjectFileCommit(TypedDict, total=True):
     author: str
     date: str
@@ -5831,6 +5856,7 @@ class ProjectFileHistory(TypedDict, total=True):
     commits: list[FileHistoryCommit]
     has_more: bool
     in_other_project: bool
+    last_version: FileVersion | None
     limit: int
     links: list[FileHistoryLink]
     offset: int
@@ -11650,6 +11676,15 @@ class GeneratedClient:
             "/api/v1/admin/trackers/connectors",
         )
 
+    def list_deleted_project_files(self, project_id: str, *, commit: str | None = None, folder: str | None = None) -> DeletedProjectFiles:
+        """List the files that were deleted from a project"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/project-files/deleted",
+            path_params={"project_id": project_id},
+            query={"commit": commit, "folder": folder},
+        )
+
     def list_document_sheets(self, project_id: str, build_id: str) -> DocumentSheetList:
         """List the composed documentation sheets of a build"""
         return self._request(
@@ -11804,6 +11839,15 @@ class GeneratedClient:
         return self._request(
             "GET",
             "/api/v1/settings/bom-presets",
+        )
+
+    def list_project_file_changes(self, project_id: str, *, since: str, commit: str | None = None, folder: str | None = None) -> ProjectFileChanges:
+        """List the files that changed since a revision"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/project-files/changes",
+            path_params={"project_id": project_id},
+            query={"since": since, "commit": commit, "folder": folder},
         )
 
     def list_project_files(self, project_id: str, *, commit: str | None = None, folder: str | None = None) -> ProjectFiles:

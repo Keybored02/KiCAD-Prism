@@ -50,7 +50,7 @@ class RepositoryAccess:
     def hidden_at(self, sha: str) -> Callable[[str], bool]:
         """Whether a path of the commit ``sha``, a file or a folder, is hidden."""
 
-        files = _files_at(self._repo, sha)
+        files = files_at(self._repo, sha)
 
         def names(project: dict[str, Any], file: str) -> list[str]:
             if file in files:
@@ -58,31 +58,24 @@ class RepositoryAccess:
             earlier = location_at(project, sha)
             return [posixpath.join(earlier.relative_path, earlier.anchor)] if earlier.anchor else []
 
-        folders = self._folders(_project_files(files), names)
+        return _hidden_in(self._folders(_project_files(files), names))
 
-        def hidden(path: str) -> bool:
-            folder = max((at for at in folders if _is_within(path, at)), key=len, default=None)
-            if folder is None:
-                return False
-            projects = folders[folder]
-            stem, suffix = posixpath.splitext(posixpath.basename(path))
-            owned = posixpath.dirname(path) == folder and suffix in _OWNED
-            return not any(projects.values()) or (owned and not projects.get(stem, True))
+    def hidden_ever(self, sha: str) -> Callable[[str], bool]:
+        """Whether a path that a commit up to ``sha`` had is hidden, whatever project was around it."""
 
-        return hidden
+        return _hidden_in(self._folders_ever(sha))
 
     def shows(self, sha: str, file: str) -> bool:
-        """Whether ``file`` is in the commit ``sha`` and not hidden."""
+        """Whether ``file`` is not hidden: one that is in the commit ``sha``, or that was deleted before it."""
 
-        return file in _files_at(self._repo, sha) and not self.hidden_at(sha)(file)
+        hidden = self.hidden_at(sha) if file in files_at(self._repo, sha) else self.hidden_ever(sha)
+        return not hidden(file)
 
     def hidden_history(self, sha: str, folder: str) -> tuple[str, ...]:
         """The paths in ``folder`` whose commits, up to ``sha``, are not the caller's to see."""
 
-        ever = other_project_files(Repo(self._repo), sha, set())
-        folders = self._folders(ever, lambda _project, file: _old_names(self._repo, sha, file))
         hidden: list[str] = []
-        for at, projects in folders.items():
+        for at, projects in self._folders_ever(sha).items():
             if not _is_within(at, folder):
                 continue
             if at != folder and not any(projects.values()):
@@ -91,6 +84,10 @@ class RepositoryAccess:
                 stems = [posixpath.join(at, stem) for stem, shown in projects.items() if not shown]
                 hidden += [stem + suffix for stem in stems for suffix in _OWNED]
         return tuple(sorted(hidden))
+
+    def _folders_ever(self, sha: str) -> _Folders:
+        ever = other_project_files(Repo(self._repo), sha, set())
+        return self._folders(ever, lambda _project, file: _old_names(self._repo, sha, file))
 
     def _folders(
         self, project_files: Iterable[str], names: Callable[[dict[str, Any], str], Iterable[str]]
@@ -119,6 +116,19 @@ class RepositoryAccess:
         return folders
 
 
+def _hidden_in(folders: _Folders) -> Callable[[str], bool]:
+    def hidden(path: str) -> bool:
+        folder = max((at for at in folders if _is_within(path, at)), key=len, default=None)
+        if folder is None:
+            return False
+        projects = folders[folder]
+        stem, suffix = posixpath.splitext(posixpath.basename(path))
+        owned = posixpath.dirname(path) == folder and suffix in _OWNED
+        return not any(projects.values()) or (owned and not projects.get(stem, True))
+
+    return hidden
+
+
 def _file_of(row: dict[str, Any]) -> str:
     """The project file of a project in Prism, from the top of the repository."""
 
@@ -129,7 +139,9 @@ def _file_of(row: dict[str, Any]) -> str:
 
 
 @lru_cache(maxsize=64)
-def _files_at(repo: Path, sha: str) -> frozenset[str]:
+def files_at(repo: Path, sha: str) -> frozenset[str]:
+    """Every file of the commit, from the top of the repository."""
+
     listed = git(repo, "ls-tree", "-r", "-z", "--name-only", "--full-tree", sha)
     return frozenset(listed.decode("utf-8", "replace").split("\0")[:-1])
 
@@ -153,4 +165,4 @@ def _is_within(path: str, folder: str) -> bool:
     return not folder or path == folder or path.startswith(f"{folder}/")
 
 
-__all__ = ["RepositoryAccess"]
+__all__ = ["RepositoryAccess", "files_at"]

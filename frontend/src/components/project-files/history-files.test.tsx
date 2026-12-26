@@ -39,6 +39,21 @@ const commit = (message: string, more = {}) => ({
     hash: HEAD.slice(0, 7), full_hash: HEAD, author: "Ann", email: "", date: "2026-03-01T10:00:00Z", message, ...more,
 });
 
+const OLD = "b".repeat(40);
+const gone = { path: "hw/case/old.step", last_version: { commit: OLD, path: "hw/case/old.step" } };
+const changes = {
+    since: OLD,
+    since_project_folder: "hw",
+    resolved_commit: HEAD,
+    folder: "hw",
+    files: [
+        { path: "hw/case/old.step", change: "removed", earlier_path: null },
+        { path: "hw/main.kicad_pcb", change: "modified", earlier_path: null },
+        { path: "hw/power.kicad_sch", change: "renamed", earlier_path: "hw/supply.kicad_sch" },
+        { path: "hw/notes.txt", change: "modified", earlier_path: null },
+    ],
+};
+
 let search = "";
 function Where() {
     search = useLocation().search;
@@ -73,12 +88,16 @@ const switchTo = async (view: "Commits" | "Files") =>
 beforeEach(() => {
     vi.clearAllMocks();
     api.fetchJson.mockImplementation(async (url: string) => {
+        if (url.includes("/project-files/changes")) return changes;
+        if (url.includes("/project-files/deleted")) return { files: ["hw/case/old.step", "before/old.kicad_sch"] };
         if (url.includes("/project-files")) return url.includes("folder=") ? around : listing;
         if (url.includes("/releases")) {
-            return { releases: [{ tag: "v1.0", commit_hash: "aaaaaaa", full_hash: HEAD, date: "2026-03-01T10:00:00Z", message: "" }] };
+            const release = { commit_hash: "aaaaaaa", full_hash: HEAD, date: "2026-03-01T10:00:00Z", message: "" };
+            return { releases: [{ ...release, tag: "v1.0" }, { ...release, tag: "fab-1" }] };
         }
         if (url.includes("/file-history")) {
             const path = new URL(url, "http://x").searchParams.get("path")!;
+            if (path === gone.path) return { ...gone, links: [], commits: [commit("Remove the old case", { path, removed: true })] };
             return { path, links: [], commits: [commit(`of ${path}`, { path, project_present: true })] };
         }
         return { commits: [commit(url.includes("folder=") ? "of the folder" : "every commit")] };
@@ -220,6 +239,59 @@ describe("the files of History", () => {
         fireEvent.click(tree.getByRole("button", { name: "amp.kicad_sch" }));
         fireEvent.click(await screen.findByRole("button", { name: "Open" }));
         expect(onOpenVisualizer).not.toHaveBeenCalled();
+    });
+
+    it("lists what changed since a commit, and compares a sheet with it", async () => {
+        show(`/?section=history&show=files&since=${OLD}`);
+        const tree = await files();
+        expect(lastAsked("/changes")?.get("since")).toBe(OLD);
+        expect(screen.getByRole("combobox", { name: "Files to show" }).textContent).toBe("Changed since bbbbbbb");
+        // The folders are open: the point of the list is what is in them.
+        expect(tree.getAllByRole("button").map((button) => button.textContent)).toEqual([
+            "case", "old.stepDeleted", "main.kicad_pcbModified", "notes.txtModified",
+            "power.kicad_schwas supply.kicad_schRenamed",
+        ]);
+
+        fireEvent.click(tree.getByRole("button", { name: /notes.txt/ }));
+        await screen.findByText("of hw/notes.txt");
+        expect(screen.queryByTitle("Compare with bbbbbbb")).toBeNull();
+        fireEvent.click(tree.getByRole("button", { name: /power.kicad_sch/ }));
+        fireEvent.click(await screen.findByTitle("Compare with bbbbbbb"));
+        expect(Object.fromEntries(new URLSearchParams(search)))
+            .toMatchObject({ base: OLD, compare: HEAD, diff: "sch", document: "power.kicad_sch", since: OLD });
+    });
+
+    it("finds a deleted file and downloads what it last was", async () => {
+        show("/?section=history&show=files&deleted=1");
+        const tree = await files();
+        // One is from the folder the project was in before.
+        expect(tree.getAllByRole("button").map((button) => button.textContent))
+            .toEqual(["before", "old.kicad_schDeleted", "case", "old.stepDeleted"]);
+        fireEvent.click(tree.getByRole("button", { name: /old.kicad_sch/ }));
+        expect(new URLSearchParams(search).get("file")).toBe("before/old.kicad_sch");
+        // Nothing of that folder is left to list the commits of.
+        fireEvent.click(tree.getByRole("button", { name: "before" }));
+        expect(new URLSearchParams(search).get("folder")).toBeNull();
+        expect(tree.queryByRole("button", { name: /old.kicad_sch/ })).toBeNull();
+
+        fireEvent.click(tree.getByRole("button", { name: /old.step/ }));
+        await screen.findByText("Remove the old case");
+        fireEvent.click(await screen.findByRole("button", { name: "Download" }));
+        const [url, name] = api.startBrowserDownload.mock.calls[0];
+        expect(name).toBe("old.step");
+        expect(Object.fromEntries(new URL(url, "http://x").searchParams)).toEqual({ path: gone.path, commit: OLD });
+    });
+
+    it("lists the files that changed since the Base of a comparison", async () => {
+        show("/?section=history");
+        await screen.findByText("every commit");
+        fireEvent.click(screen.getAllByRole("button", { name: "Base" })[2]);
+        fireEvent.click(await screen.findByRole("button", { name: "Changed files" }));
+        await files();
+        expect(Object.fromEntries(new URLSearchParams(search))).toMatchObject({ show: "files", since: HEAD });
+        expect(screen.getByRole("combobox", { name: "Files to show" }).textContent).toBe("Changed since v1.0, fab-1");
+        await switchTo("Commits");
+        expect(search).toBe("?section=history");
     });
 
     it("says when the files cannot be read, and still lists the commits", async () => {

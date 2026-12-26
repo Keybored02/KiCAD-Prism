@@ -12,6 +12,7 @@ see it, and which Git LFS files this server has, are looked up on every request.
 from __future__ import annotations
 
 import posixpath
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
 
@@ -31,6 +32,22 @@ _VERSION = 1
 _KINDS = {"120000": "link", "160000": "submodule"}
 
 
+@dataclass(frozen=True)
+class Place:
+    """The folder that is listed, at a commit."""
+
+    repo: Path
+    sha: str
+    folder: str
+    project_folder: str
+
+
+@dataclass(frozen=True)
+class VisibleTree(Place):
+    #: What each file holds, by its path from the top of the repository.
+    blobs: dict[str, str]
+
+
 def list_files(
     project: project_service.Project, commit: Optional[str], role: Role, around: Optional[str] = None
 ) -> dict[str, Any]:
@@ -39,8 +56,9 @@ def list_files(
     ``around`` lists from there instead: a folder around the project's, or ``""`` for the repository.
     """
 
-    location, sha, folder, listing = _visible_listing(project, commit, role, around)
-    git_dir = _git_dir(location.repo_root) if any(file["lfs"] for file in listing["files"]) else ""
+    place, listing = _visible_listing(project, commit, role, around)
+    sha, folder = place.sha, place.folder
+    git_dir = _git_dir(place.repo) if any(file["lfs"] for file in listing["files"]) else ""
     schematics = [file["path"] for file in listing["files"] if file["path"].endswith(".kicad_sch")]
     outside = project_schematics.outside_design(project.id, sha, schematics)
     files = [
@@ -58,7 +76,7 @@ def list_files(
     return {
         "resolved_commit": sha,
         "folder": folder,
-        "project_folder": location.relative_path,
+        "project_folder": place.project_folder,
         "files": files,
         "commits": [each for each in listing["commits"] if each["hash"] in named],
     }
@@ -69,23 +87,34 @@ def read_file(
 ) -> CommitFile:
     """One file of :func:`list_files`. Anything that is not listed is not found."""
 
-    location, _sha, folder, listing = _visible_listing(project, commit, role, around)
-    wanted = posixpath.join(folder, path)
+    place, listing = _visible_listing(project, commit, role, around)
+    wanted = posixpath.join(place.folder, path)
     file = next((each for each in listing["files"] if each["path"] == wanted and each["kind"] == "file"), None)
     if file is None:
         raise errors.NotFound("File not found")
     name = posixpath.basename(path)
     if not file["lfs"]:
-        return CommitFile(name, path, str(location.repo_root), file["blob"], file["size"])
-    stored = lfs_stored_path(_git_dir(location.repo_root), file["lfs"], file["size"])
+        return CommitFile(name, path, str(place.repo), file["blob"], file["size"])
+    stored = lfs_stored_path(_git_dir(place.repo), file["lfs"], file["size"])
     if stored is None:
         raise errors.NotFound(LFS_NOT_DOWNLOADED)
-    return LfsFile(name, path, str(location.repo_root), file["lfs"], file["size"], stored)
+    return LfsFile(name, path, str(place.repo), file["lfs"], file["size"], stored)
 
 
-def _visible_listing(
+def visible_tree(
     project: project_service.Project, commit: Optional[str], role: Role, around: Optional[str]
-) -> tuple[project_revision.ProjectLocation, str, str, dict[str, Any]]:
+) -> VisibleTree:
+    """The files of :func:`list_files`, without what takes the history to know."""
+
+    place = place_at(project, commit, around)
+    hidden = _hidden_at(project, role, place)
+    blobs = {file["path"]: file["blob"] for file in _tree(place.repo, place.sha, place.folder) if not hidden(file["path"])}
+    return VisibleTree(place.repo, place.sha, place.folder, place.project_folder, blobs)
+
+
+def place_at(project: project_service.Project, commit: Optional[str], around: Optional[str]) -> Place:
+    """What to list. A commit that is not there, or a folder that is not around the project, is not found."""
+
     location = project_outputs.project_location(project)
     own = location.relative_path
     folder = own if around is None else around.strip("/")
@@ -95,15 +124,25 @@ def _visible_listing(
         sha = project_revision.resolve_commit(location, commit or "HEAD")
     except project_revision.RevisionNotFound as error:
         raise errors.NotFound(f"Commit not found: {commit or 'HEAD'}") from error
-    listing = _cached(location.repo_root, sha, folder)
-    hidden = hidden_from(project, role)
-    if folder != own:
-        inside, outside = hidden, RepositoryAccess(project, role).hidden_at(sha)
+    return Place(location.repo_root, sha, folder, own)
 
-        def hidden(path: str) -> bool:
-            return inside(path) if _is_within(path, own) else outside(path)
 
-    return location, sha, folder, {**listing, "files": [file for file in listing["files"] if not hidden(file["path"])]}
+def _visible_listing(
+    project: project_service.Project, commit: Optional[str], role: Role, around: Optional[str]
+) -> tuple[Place, dict[str, Any]]:
+    place = place_at(project, commit, around)
+    listing = _cached(place.repo, place.sha, place.folder)
+    hidden = _hidden_at(project, role, place)
+    return place, {**listing, "files": [file for file in listing["files"] if not hidden(file["path"])]}
+
+
+def _hidden_at(project: project_service.Project, role: Role, place: Place) -> Callable[[str], bool]:
+    own = place.project_folder
+    inside = hidden_from(project, role)
+    if place.folder == own:
+        return inside
+    outside = RepositoryAccess(project, role).hidden_at(place.sha)
+    return lambda path: inside(path) if _is_within(path, own) else outside(path)
 
 
 def folder_history(
@@ -114,10 +153,10 @@ def folder_history(
     It is not found unless the caller sees a file in it at ``commit``.
     """
 
-    _location, sha, _top, listing = _visible_listing(project, commit, role, "")
+    place, listing = _visible_listing(project, commit, role, "")
     if not any(file["path"].startswith(f"{folder}/") for file in listing["files"]):
         raise errors.NotFound("Folder not found")
-    return ProjectHistory(folder, nested=RepositoryAccess(project, role).hidden_history(sha, folder))
+    return ProjectHistory(folder, nested=RepositoryAccess(project, role).hidden_history(place.sha, folder))
 
 
 def hidden_from(project: project_service.Project, role: Role) -> Callable[[str], bool]:
@@ -274,4 +313,7 @@ def _text(output: bytes) -> str:
     return output.decode("utf-8", "replace")
 
 
-__all__ = ["folder_history", "hidden_from", "list_files", "read_file", "read_listing"]
+__all__ = [
+    "Place", "VisibleTree", "folder_history", "hidden_from", "list_files", "place_at", "read_file", "read_listing",
+    "visible_tree",
+]

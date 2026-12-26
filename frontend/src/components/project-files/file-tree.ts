@@ -1,3 +1,5 @@
+import type { FileStatus } from "@/components/file-status-icon";
+
 /** One file of the project at a revision, as the project files API lists it. */
 export interface ProjectFile {
     /** From the folder that is listed. */
@@ -10,6 +12,10 @@ export interface ProjectFile {
     available: boolean;
     /** A schematic the project's design does not use, so the Visualizers cannot show it. */
     outside_design?: boolean;
+    /** What happened to it, in a list of changed or deleted files. */
+    change?: FileStatus;
+    /** The name a renamed file had, from the top of the repository. */
+    earlierPath?: string | null;
 }
 
 export interface ProjectFiles {
@@ -20,6 +26,19 @@ export interface ProjectFiles {
     project_folder: string;
     files: ProjectFile[];
     commits: { hash: string; author: string; date: string; message: string }[];
+}
+
+/** What is different since an earlier revision. The paths start from the top of the repository. */
+export interface ProjectFileChanges {
+    since: string;
+    /** The project's folder at that revision. */
+    since_project_folder: string;
+    files: { path: string; change: FileStatus; earlier_path: string | null }[];
+}
+
+/** The files that are not there any more, from the top of the repository. */
+export interface DeletedProjectFiles {
+    files: string[];
 }
 
 export interface FileNode {
@@ -81,6 +100,23 @@ export const inRepository = (folder: string, path: string) => folder ? `${folder
 export function inProject(folder: string, path: string): string | null {
     if (!folder) return path;
     return path.startsWith(`${folder}/`) ? path.slice(folder.length + 1) : null;
+}
+
+/** A path of the repository as the lists have it: from the folder that is listed, or with a `/` when it is outside. */
+export const inList = (listing: ProjectFiles, path: string) => inProject(listing.folder, path) ?? `/${path}`;
+export const fromList = (listing: ProjectFiles, path: string) =>
+    path.startsWith("/") ? path.slice(1) : inRepository(listing.folder, path);
+
+/** The rows for the files that changed, or were deleted. One that is gone has no content here. */
+export function filteredFiles(listing: ProjectFiles, answer: ProjectFileChanges | DeletedProjectFiles): ProjectFile[] {
+    const here = new Map(listing.files.map((file) => [file.path, file]));
+    const row = (path: string, change: FileStatus, earlierPath: string | null): ProjectFile => {
+        const listed = inList(listing, path);
+        const file = here.get(listed) ?? { path: listed, kind: "file", size: null, commit: null, available: false };
+        return { ...file, change, earlierPath };
+    };
+    if ("since" in answer) return answer.files.map((file) => row(file.path, file.change, file.earlier_path));
+    return answer.files.map((path) => row(path, "removed", null));
 }
 
 /** The file of a repository path, when the listing has it. */

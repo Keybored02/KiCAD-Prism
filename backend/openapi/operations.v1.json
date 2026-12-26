@@ -1544,6 +1544,11 @@
     "path": "/api/v1/admin/trackers/connectors",
     "typed": true
   },
+  "list_deleted_project_files": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/project-files/deleted",
+    "typed": true
+  },
   "list_document_sheets": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/release-studio/builds/{build_id}/sheets",
@@ -1647,6 +1652,11 @@
   "list_presets": {
     "method": "GET",
     "path": "/api/v1/settings/bom-presets",
+    "typed": true
+  },
+  "list_project_file_changes": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/project-files/changes",
     "typed": true
   },
   "list_project_files": {

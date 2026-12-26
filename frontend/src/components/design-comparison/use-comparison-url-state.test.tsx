@@ -61,6 +61,19 @@ describe("useComparisonUrlState", () => {
         expect(result.current.selection).toBeNull();
     });
 
+    it("starts on the sheet of the link, until a change is selected", () => {
+        const { result } = renderUrlState("/?section=history&document=sheets/power.kicad_sch");
+        expect(result.current.startDocument).toBe("sheets/power.kicad_sch");
+
+        act(() => result.current.setShowSecondary(true));
+        expect(result.current.startDocument).toBe("sheets/power.kicad_sch");
+
+        act(() => result.current.setSelection({ kind: "item", id: "r1", documentPath: "main.kicad_sch" }));
+        expect(result.current.startDocument).toBeNull();
+        act(() => result.current.setSelection(null));
+        expect(result.current.startDocument).toBeNull();
+    });
+
     it("accepts a functional update against the value in the URL", () => {
         const { result } = renderUrlState("/?section=history&secondary=1");
 

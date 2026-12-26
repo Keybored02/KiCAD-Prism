@@ -105,7 +105,7 @@ class FileHistoryApiTests(unittest.TestCase):
         self.register("b", "hw/ab", "b.kicad_pro")
         self.hidden = {"b"}
         self.commit({MOVED: PRO, "hw/a/docs/x.md": "x\n", "hw/ab/b.kicad_pro": PRO, "hw/ab/x.md": "y\n"})
-        for path in ("hw/ab/x.md", "hw/a/../ab/x.md", "../x", "hw/a/none.md", "none.md", "hw/a/docs", "hw/a", "hw", "hw/a/\0"):
+        for path in ("hw/ab/x.md", "hw/a/../ab/x.md", "../x", "C:/x", "hw/a/none.md", "none.md", "hw/a/docs", "hw/a", "hw", "hw/a/\0"):
             with self.subTest(path):
                 self.get("file-history", path=path, status=404)
         self.get("file-history", path="hw/a/docs/x.md", ref="none", status=404)

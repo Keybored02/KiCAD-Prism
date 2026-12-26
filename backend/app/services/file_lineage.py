@@ -33,7 +33,7 @@ _VERSION = 2
 _KICAD5_SUFFIX = {".kicad_pro": ".pro", ".kicad_sch": ".sch"}
 _EMPTY_BLOB = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
 #: Git compares the content of at most this many deleted and added files in one commit.
-_RENAME_LIMIT = 3000
+RENAME_LIMIT = 3000
 #: Above this many pairs, a new name takes its best partner without comparing the others' claims.
 _MAX_PAIRS = 10_000
 
@@ -114,6 +114,20 @@ def earlier_names(repo: Path, commit: str, path: str) -> dict[str, set[str]]:
     walk = _Walk(repo, commit, guess=False)
     walk.run(path)
     return {name: commits for name, commits in walk.visited.items() if name != path}
+
+
+def renamed_files(repo: Path, old: str, new: str) -> dict[str, str]:
+    """New name to old name, as Git pairs all the files of two commits."""
+
+    fields = _git(
+        repo, "diff-tree", "-r", "-z", "-M50%", f"-l{RENAME_LIMIT}", "--no-rename-empty",
+        "--diff-filter=R", "--name-status", old, new,
+    ).split("\0")
+    return dict(zip(fields[2::3], fields[1::3]))
+
+
+def _git(repo: Path, *args: str) -> str:
+    return git(repo, "-c", "core.quotepath=off", *args).decode("utf-8", "surrogateescape")
 
 
 class _Walk:
@@ -206,7 +220,7 @@ class _Walk:
         def link(old: str, reason: Reason) -> FileLink:
             return FileLink(birth.commit, old, birth.path, reason)
 
-        renames = self._renames(birth.parent, birth.commit)
+        renames = renamed_files(self._repo, birth.parent, birth.commit)
         if birth.path in renames:
             return link(renames[birth.path], "renamed")
         stem, suffix = posixpath.splitext(birth.path)
@@ -216,7 +230,7 @@ class _Walk:
         if birth.side:
             return None
         deleted_in = self._last_deletion(birth)
-        if deleted_in and birth.path not in self._renames(self._parents[deleted_in][0], deleted_in).values():
+        if deleted_in and birth.path not in renamed_files(self._repo, self._parents[deleted_in][0], deleted_in).values():
             return link(birth.path, "restored")
         same = self._deleted_with_same_content(birth)
         if same:
@@ -225,15 +239,6 @@ class _Walk:
             return None
         partner = self._best_partner(birth, renames)
         return link(partner, "probable") if partner else None
-
-    def _renames(self, parent: str, commit: str) -> dict[str, str]:
-        """New name to old name, as Git pairs the whole commit."""
-
-        fields = self._git(
-            "diff-tree", "-r", "-z", "-M50%", f"-l{_RENAME_LIMIT}", "--no-rename-empty",
-            "--diff-filter=R", "--name-status", parent, commit,
-        ).split("\0")
-        return dict(zip(fields[2::3], fields[1::3]))
 
     def _without(self, commits: Iterable[str], path: str) -> list[str]:
         """The ``commits`` that do not hold ``path``."""
@@ -302,7 +307,14 @@ class _Walk:
         return None
 
     def _git(self, *args: str) -> str:
-        return git(self._repo, "-c", "core.quotepath=off", *args).decode("utf-8", "surrogateescape")
+        return _git(self._repo, *args)
+
+
+def name_after_kicad5(path: str) -> Optional[str]:
+    """What a KiCad 5 file is called once KiCad has converted it, or ``None`` for another file."""
+
+    stem, suffix = posixpath.splitext(path)
+    return next((stem + new for new, old in _KICAD5_SUFFIX.items() if old == suffix), None)
 
 
 def _kind(path: str) -> str:

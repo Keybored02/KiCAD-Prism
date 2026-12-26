@@ -145,6 +145,8 @@ export function applyWorkspaceComparisonParams(
         activeTab: ComparisonUrlTab;
         presentationOverride: ComparisonPresentationMode | null;
         selection: ComparisonSelection;
+        /** The sheet to show until a change is selected. */
+        startDocument?: string | null;
         showSecondary: boolean;
         visibleLayers: string[];
     },
@@ -172,8 +174,9 @@ export function applyWorkspaceComparisonParams(
         next.delete("group");
         next.delete("ref");
     }
-    if (state.selection?.documentPath) {
-        next.set("document", state.selection.documentPath);
+    const documentPath = state.selection ? state.selection.documentPath : state.startDocument;
+    if (documentPath) {
+        next.set("document", documentPath);
     } else {
         next.delete("document");
     }

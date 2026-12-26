@@ -43,6 +43,7 @@ import { useCachedFetch } from "@/hooks/use-cached-fetch";
 import { useWindowedRows } from "@/lib/use-windowed-rows";
 import { cn } from "@/lib/utils";
 import {
+    comparisonPlace,
     movedBetween,
     selectRevisionSlot,
     type RevisionRef,
@@ -50,11 +51,12 @@ import {
 import { isLocalHeadCommit, localHeadNote } from "./history-head-label";
 import { CommitFileList, EarlierNameNote, type CommitSummary } from "./history-commit-files";
 import { OpenFileAtCommit } from "./open-file-at-commit";
+import { byCommit, revisionLabel } from "./project-files/file-filter";
 import { HistoryFiles } from "./project-files/history-files";
-import { FILES_PARAMS, HistoryViewSwitch, showsFiles } from "./project-files/history-view-switch";
+import { FILES_PARAMS, HistoryViewSwitch, changedSinceSearch, showsFiles } from "./project-files/history-view-switch";
 import { inProject, listedFile, projectFileOf, type ProjectFiles } from "./project-files/file-tree";
 import type { OpenVisualizer } from "./project-files/selected-file";
-import { FileHistoryHeading, FileHistoryNote, type FileHistory, type FileHistoryEntry } from "./file-history";
+import { FileHistoryHeading, FileHistoryNote, fileHistoryContentUrl, type FileHistory, type FileHistoryEntry } from "./file-history";
 import { opensUnderName } from "./history-file-open";
 
 interface Release {
@@ -105,6 +107,7 @@ interface CommitsResponse {
     head?: string | null;
     /** The rest is only in a file's history. */
     path?: string;
+    last_version?: { commit: string; path: string } | null;
     links?: FileHistory["links"];
     in_other_project?: boolean;
     /** The revision this history is of. */
@@ -621,6 +624,8 @@ export function HistoryViewer({
                 applyOpenComparisonParams(current, {
                     base: base.sha,
                     compare: compare.sha,
+                    // Chosen in the history of a board or a sheet, they are compared there.
+                    ...comparisonPlace(compare.path ?? base.path, compare.folder),
                 }),
             { replace: true },
         );
@@ -711,6 +716,13 @@ export function HistoryViewer({
     const filesRead = useCachedFetch<ProjectFiles>(
         filesView || filesSoon ? `/api/projects/${projectId}/project-files?${filesQuery}` : null, "Failed to load the files", active,
     );
+    const last = fileHistory && page?.last_version;
+    const lastVersion = last ? {
+        name: last.path.slice(last.path.lastIndexOf("/") + 1),
+        url: fileHistoryContentUrl(projectId, historySha, { full_hash: last.commit }, fileHistory),
+    } : null;
+    const releaseRevisions = byCommit(releases.map((release) => ({ sha: release.full_hash, label: release.tag })));
+    const baseIsRelease = releaseRevisions.some((release) => release.sha === baseRevision?.sha);
     let projectFile: string | null | undefined = null;
     if (filesRead.data) {
         const outside = file !== null && inProject(filesRead.data.project_folder, file) === null;
@@ -954,7 +966,21 @@ export function HistoryViewer({
                     />
                 )}
 
-                <HistoryFiles projectId={projectId} files={filesRead} shown={filesView} onOpenVisualizer={onOpenVisualizer}>
+                <HistoryFiles
+                    projectId={projectId}
+                    files={filesRead}
+                    shown={filesView}
+                    revisions={baseRevision && !baseIsRelease ? [...releaseRevisions, baseRevision] : releaseRevisions}
+                    lastVersion={lastVersion}
+                    onOpenVisualizer={onOpenVisualizer}
+                    onCompare={canCompareDiffs ? (base, head, path) => {
+                        const folder = filesRead.data?.project_folder;
+                        openComparison(
+                            { sha: base, label: revisionLabel(releaseRevisions, base), kind: "commit" },
+                            { sha: head, label: head.slice(0, 7), kind: "commit", folder, path },
+                        );
+                    } : undefined}
+                >
                     <div
                         aria-busy={commitsRead.busy || undefined}
                         className={cn("space-y-4", commitsRead.busy && "opacity-60 transition-opacity delay-150")}
@@ -997,12 +1023,14 @@ export function HistoryViewer({
                                                 label: commit.message.split("\n")[0] || commit.hash,
                                                 kind: "commit",
                                                 folder: commit.project_folder,
+                                                path: commit.path,
                                             })}
                                             onSetCompare={() => setRevision("compare", {
                                                 sha: commit.full_hash,
                                                 label: commit.message.split("\n")[0] || commit.hash,
                                                 kind: "commit",
                                                 folder: commit.project_folder,
+                                                path: commit.path,
                                             })}
                                             selectable={canCompareDiffs}
                                         />
@@ -1059,6 +1087,19 @@ export function HistoryViewer({
                             </p>
                         )}
                     </div>
+                    {baseRevision && (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            title="List the files that changed since Base"
+                            onClick={() => {
+                                setSearchParams((current) => changedSinceSearch(current, baseRevision.sha));
+                                listSectionRef.current?.scrollIntoView({ block: "start" });
+                            }}
+                        >
+                            Changed files
+                        </Button>
+                    )}
                     <Button
                         variant="outline"
                         size="sm"

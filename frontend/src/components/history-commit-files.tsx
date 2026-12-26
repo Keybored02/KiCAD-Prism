@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from "react";
-import { Minus, Plus, RefreshCw } from "lucide-react";
+import { useState } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { FileStatusIcon, type FileStatus } from "./file-status-icon";
 import { fileTypeIcon } from "./file-type-icon";
 import { FileHistoryButton } from "./file-history";
 import { projectCommitFileUrl } from "./documentation-links";
@@ -11,7 +11,7 @@ import { historyFileOpenAction, visualizerTabForFile, opensUnderName } from "./h
 export interface CommitFile {
     path: string;
     filename: string;
-    status: "added" | "removed" | "modified" | "renamed";
+    status: FileStatus;
     additions: number | null;
     deletions: number | null;
     /** A schematic that is not a sheet of the project's design, such as a simulation circuit. */
@@ -25,20 +25,6 @@ export interface CommitSummary {
     parent_count: number;
     comparison_basis: "first-parent" | "root";
 }
-
-const STATUS_COLOR: Record<string, string> = {
-    added: "text-success",
-    removed: "text-destructive",
-    modified: "text-warning",
-    renamed: "text-primary",
-};
-
-const STATUS_ICON: Record<string, ReactNode> = {
-    added:    <Plus className="h-3 w-3" />,
-    removed:  <Minus className="h-3 w-3" />,
-    modified: <RefreshCw className="h-3 w-3" />,
-    renamed:  <RefreshCw className="h-3 w-3" />,
-};
 
 // Sort rank for the file list inside an expanded commit. Lower rank = shown
 // first. Schematic and PCB files lead, followed by project, libraries, then
@@ -87,9 +73,7 @@ function CommitFileRow({ file, projectId, commitHash, onOpenVisualizer, earlierN
     const rowClassName = "flex w-full items-center gap-2 rounded px-1 py-0.5 text-left text-xs";
     const rowBody = (
         <>
-            <span className={`flex items-center gap-1 shrink-0 ${STATUS_COLOR[file.status] ?? "text-muted-foreground"}`}>
-                {STATUS_ICON[file.status]}
-            </span>
+            <FileStatusIcon status={file.status} />
             <TypeIcon className={`h-3.5 w-3.5 shrink-0 ${typeColor}`} />
             <span className="font-medium truncate">{file.filename}</span>
             <span className="text-muted-foreground truncate hidden sm:block">

@@ -56,9 +56,17 @@ class FileHistoryLink(BaseModel):
     reason: Reason
 
 
+class FileVersion(BaseModel):
+    commit: str
+    #: The file's name in this commit, from the top of the repository.
+    path: str
+
+
 class ProjectFileHistory(BaseModel):
     path: str
     resolved_ref_sha: str
+    #: The newest commit that has the file. For a deleted file, what it last was.
+    last_version: Optional[FileVersion]
     commits: list[FileHistoryCommit]
     links: list[FileHistoryLink]
     total: int
@@ -109,9 +117,11 @@ async def get_project_file_history(
         page = history.commits[offset : offset + limit]
         repo_path, _sub_path = project_outputs.repo_context(project)
         commits = git_service.read_commits(repo_path, [sha for sha, _name in page], history.project_file)
+        last = next((entry for entry in history.commits if entry[0] not in history.removed), None)
         return {
             "path": history.path,
             "resolved_ref_sha": history.resolved_ref_sha,
+            "last_version": {"commit": last[0], "path": last[1]} if last else None,
             "commits": [
                 {
                     **commit,

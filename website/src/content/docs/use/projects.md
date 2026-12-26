@@ -150,6 +150,18 @@ list the files from there, such as shared libraries or the other boards. The
 folder of a project that you cannot see is not listed, and only designers and
 admins see the folder of a project that is not in Prism.
 
+The menu above the list chooses which files to show:
+
+- **Changed since** a release lists the files that are different now, and what
+  happened to each: added, modified, renamed or deleted. To start from another
+  commit, select **Base** on it, then **Changed files** at the bottom of the page.
+  A file that changed and went back is not listed.
+- **Deleted files** lists what is not in the project any more. Select one, then
+  **Download** for its last version. The commits below hold the older ones.
+
+With **Changed since**, a sheet or a board has a **Compare** button that opens
+[Design Comparison](/KiCAD-Prism/use/design-comparison/) on it.
+
 A file stored in Git LFS can be downloaded when the server has its content.
 The files of a submodule are in another repository, so they are not listed.
 
