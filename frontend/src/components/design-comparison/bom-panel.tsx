@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import { Input } from "@/components/ui/input";
 import { csvCell, downloadCsv } from "@/lib/csv";
 import { useWindowedRows } from "@/lib/use-windowed-rows";
@@ -193,20 +194,13 @@ export function BomPanel({ bom }: BomPanelProps) {
         <div className="flex min-h-0 flex-1 flex-col bg-background">
             <div className="space-y-2 border-b p-3">
                 <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex rounded-md border bg-muted/20 p-0.5">
+                    <ViewSwitch label="BOM shown">
                         {(["changes", "base", "compare"] as BomView[]).map((item) => (
-                            <Button
-                                key={item}
-                                variant={view === item ? "secondary" : "ghost"}
-                                size="sm"
-                                className="h-7 capitalize"
-                                onClick={() => setView(item)}
-                                aria-pressed={view === item}
-                            >
+                            <ViewSwitchItem key={item} active={view === item} className="capitalize" onClick={() => setView(item)}>
                                 {item}
-                            </Button>
+                            </ViewSwitchItem>
                         ))}
-                    </div>
+                    </ViewSwitch>
                     <div className="relative min-w-52 flex-1">
                         <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
                         <Input

@@ -100,7 +100,7 @@ const viewButton = (name: RegExp | string) =>
 const placementButton = () => screen.findByRole("button", { name: /^Placement/ });
 const markers = () => screen.queryByLabelText("Parts", { selector: "svg" });
 const partsButton = () =>
-    within(screen.getByRole("group", { name: "Part markers" })).getByRole("button", { name: "Parts" });
+    screen.getByRole("button", { name: "Parts" });
 const flipped = () => document.querySelector('[style*="scaleX(-1)"]');
 
 async function openViewer() {

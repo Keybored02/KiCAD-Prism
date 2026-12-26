@@ -7,6 +7,7 @@ import {
 import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import {
     useResizableWidth,
     type UseResizableWidthOptions,
@@ -159,21 +160,15 @@ function ViewerOverlayRailFrame<T extends string>({
         >
             {separator}
             <div className="flex h-10 shrink-0 items-center gap-1 border-b bg-card/80 p-1">
-                {tabs.map((tab) => (
-                    <Button
-                        key={tab.id}
-                        type="button"
-                        size="sm"
-                        variant={activeTab === tab.id ? "secondary" : "ghost"}
-                        className="h-8 min-w-0 flex-1 text-xs"
-                        onClick={() => onTabChange(tab.id)}
-                        aria-pressed={activeTab === tab.id}
-                    >
-                        {tab.icon}
-                        <span className="truncate">{tab.label}</span>
-                        {tab.badge}
-                    </Button>
-                ))}
+                <ViewSwitch label={ariaLabel} fill className="min-w-0 flex-1">
+                    {tabs.map((tab) => (
+                        <ViewSwitchItem key={tab.id} active={activeTab === tab.id} onClick={() => onTabChange(tab.id)}>
+                            {tab.icon}
+                            <span className="truncate">{tab.label}</span>
+                            {tab.badge}
+                        </ViewSwitchItem>
+                    ))}
+                </ViewSwitch>
                 <Button
                     type="button"
                     variant="ghost"

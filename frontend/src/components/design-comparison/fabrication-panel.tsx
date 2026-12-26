@@ -16,6 +16,7 @@ import {
     ZoomOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import { cn } from "@/lib/utils";
 import { ChangeStatusDot, CHANGE_KIND_LABEL } from "./change-status";
 import type { ComparisonPresentationMode } from "./comparison-url";
@@ -557,30 +558,10 @@ export function FabricationPanel({
                             </Button>
                         </div>
                         {presentationMode === "old-new" && (
-                            <div
-                                className="inline-flex items-center gap-0.5 rounded-md border bg-background p-0.5"
-                                role="group"
-                                aria-label="Revision side"
-                            >
-                                <Button
-                                    variant={oldNewSide === "base" ? "secondary" : "ghost"}
-                                    size="sm"
-                                    className="h-6 px-2 text-xs"
-                                    onClick={() => setOldNewSide("base")}
-                                    aria-pressed={oldNewSide === "base"}
-                                >
-                                    Old
-                                </Button>
-                                <Button
-                                    variant={oldNewSide === "compare" ? "secondary" : "ghost"}
-                                    size="sm"
-                                    className="h-6 px-2 text-xs"
-                                    onClick={() => setOldNewSide("compare")}
-                                    aria-pressed={oldNewSide === "compare"}
-                                >
-                                    New
-                                </Button>
-                            </div>
+                            <ViewSwitch label="Revision side">
+                                <ViewSwitchItem active={oldNewSide === "base"} onClick={() => setOldNewSide("base")}>Old</ViewSwitchItem>
+                                <ViewSwitchItem active={oldNewSide === "compare"} onClick={() => setOldNewSide("compare")}>New</ViewSwitchItem>
+                            </ViewSwitch>
                         )}
                         {presentationSwitcher}
                     </div>

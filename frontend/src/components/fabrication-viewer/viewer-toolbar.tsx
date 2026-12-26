@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
 import { Maximize2, ZoomIn, ZoomOut } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { SEGMENT_GROUP } from "@/components/ui/studio-tabs";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 
 import type { ViewSide } from "./viewer-state";
 
@@ -9,37 +10,6 @@ export type ViewerView = "board" | "drill" | "placement";
 
 /** Compare's zoom step, so the two feel the same under the wheel and the buttons. */
 export const ZOOM_STEP = 1.4;
-
-/** The bordered segmented control Design Comparison uses for Old/New and the like. */
-function Segments({ label, children }: { label: string; children: ReactNode }) {
-    return (
-        <div
-            className="inline-flex items-center gap-0.5 rounded-md border bg-background p-0.5"
-            role="group"
-            aria-label={label}
-        >
-            {children}
-        </div>
-    );
-}
-
-function Segment({ active, onClick, children }: {
-    active: boolean;
-    onClick: () => void;
-    children: ReactNode;
-}) {
-    return (
-        <Button
-            variant={active ? "secondary" : "ghost"}
-            size="sm"
-            className="h-6 px-2 text-xs"
-            onClick={onClick}
-            aria-pressed={active}
-        >
-            {children}
-        </Button>
-    );
-}
 
 export function ViewerToolbar({
     title,
@@ -80,7 +50,7 @@ export function ViewerToolbar({
             <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {view === "board" && (
                     <>
-                        <Segments label="Zoom">
+                        <div role="group" aria-label="Zoom" className={SEGMENT_GROUP}>
                             <Button
                                 variant="ghost"
                                 size="icon"
@@ -108,29 +78,29 @@ export function ViewerToolbar({
                             >
                                 <Maximize2 className="h-3.5 w-3.5" />
                             </Button>
-                        </Segments>
-                        <Segments label="Board side">
-                            <Segment active={side === "top"} onClick={() => onSide("top")}>Top</Segment>
-                            <Segment active={side === "bottom"} onClick={() => onSide("bottom")}>Bottom</Segment>
-                        </Segments>
+                        </div>
+                        <ViewSwitch label="Board side">
+                            <ViewSwitchItem active={side === "top"} onClick={() => onSide("top")}>Top</ViewSwitchItem>
+                            <ViewSwitchItem active={side === "bottom"} onClick={() => onSide("bottom")}>Bottom</ViewSwitchItem>
+                        </ViewSwitch>
                         {hasParts && (
-                            <Segments label="Part markers">
-                                <Segment active={showParts} onClick={onToggleParts}>Parts</Segment>
-                            </Segments>
+                            <Button variant={showParts ? "secondary" : "ghost"} size="sm" className="text-xs" aria-pressed={showParts} onClick={onToggleParts}>
+                                Parts
+                            </Button>
                         )}
                     </>
                 )}
-                <Segments label="Fabrication views">
-                    <Segment active={view === "board"} onClick={() => onView("board")}>Board</Segment>
-                    <Segment active={view === "drill"} onClick={() => onView("drill")}>
+                <ViewSwitch label="Fabrication views">
+                    <ViewSwitchItem active={view === "board"} onClick={() => onView("board")}>Board</ViewSwitchItem>
+                    <ViewSwitchItem active={view === "drill"} onClick={() => onView("drill")}>
                         Drill ({drillCount})
-                    </Segment>
+                    </ViewSwitchItem>
                     {placementLabel !== undefined && (
-                        <Segment active={view === "placement"} onClick={() => onView("placement")}>
+                        <ViewSwitchItem active={view === "placement"} onClick={() => onView("placement")}>
                             {placementLabel}
-                        </Segment>
+                        </ViewSwitchItem>
                     )}
-                </Segments>
+                </ViewSwitch>
             </div>
         </div>
     );

@@ -1,6 +1,7 @@
 import { memo, useMemo, useReducer, type KeyboardEvent, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -130,19 +131,13 @@ export const PlacementPanel = memo(function PlacementPanel({ view, selected, onS
                     aria-label="Search parts"
                     className="h-7 w-64 text-xs"
                 />
-                <div className="flex" role="group" aria-label="Side">
+                <ViewSwitch accent label="Side">
                     {(["all", "top", "bottom"] as const).map((side) => (
-                        <Button
-                            key={side}
-                            size="xs"
-                            variant={filters.side === side ? "default" : "outline"}
-                            aria-pressed={filters.side === side}
-                            onClick={() => dispatch({ type: "side", value: side })}
-                        >
+                        <ViewSwitchItem key={side} active={filters.side === side} onClick={() => dispatch({ type: "side", value: side })}>
                             {side === "all" ? "Both sides" : side === "top" ? "Top" : "Bottom"}
-                        </Button>
+                        </ViewSwitchItem>
                     ))}
-                </div>
+                </ViewSwitch>
                 <span className="ml-auto text-xs text-muted-foreground">
                     {view.counts.placed} placed ({view.counts.top} top, {view.counts.bottom} bottom)
                 </span>

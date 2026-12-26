@@ -16,6 +16,7 @@ import {
     PcbLayerList,
     RailCheckbox,
     RailSectionSwitch,
+    SegmentedSwitch,
     RailSlider,
     ViewerSideRail,
 } from "./ecad-viewer-controls";
@@ -132,20 +133,13 @@ export function Semantic3dControls({
             onVisibleWidthChange={onVisibleWidthChange}
         >
             <div className="shrink-0 space-y-2 border-b p-3">
-                <div className="grid grid-cols-2 gap-1">
-                    {([["3d", "3D"], ["layer", "2D"]] as const).map(([mode, label]) => (
-                        <Button
-                            key={mode}
-                            variant={viewState?.mode === mode ? "secondary" : "ghost"}
-                            size="sm"
-                            className="h-8 text-xs"
-                            aria-pressed={viewState?.mode === mode}
-                            onClick={() => viewer?.setViewMode?.(mode)}
-                        >
-                            {label}
-                        </Button>
-                    ))}
-                </div>
+                <SegmentedSwitch
+                    label="View"
+                    value={viewState?.mode ?? null}
+                    options={[["3d", "3D"], ["layer", "2D"]]}
+                    onChange={(mode) => viewer?.setViewMode?.(mode)}
+                    fill
+                />
                 <div className="grid grid-cols-2 gap-1">
                     <Button
                         variant="outline"
@@ -172,6 +166,7 @@ export function Semantic3dControls({
             </div>
 
             <RailSectionSwitch
+                label="Panel"
                 value={section}
                 onChange={setSection}
                 options={[["layers", "Layers"], ["settings", "Settings"]]}
