@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FileItem, TreeNode, formatBytes, buildFileTree } from "@/lib/file-utils";
 import { fetchJson } from "@/lib/api";
+import { startBrowserDownload } from "@/lib/browser-download";
 import { documentationFileUrl, documentationImageUrl, documentationLinkPath } from "./documentation-links";
 import { FileName } from "./file-name";
 import { isImage, isPdf, isWebPage } from "./history-file-open";
@@ -191,7 +192,7 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
     };
 
     const handleDownload = (path: string) => {
-        window.open(documentationFileUrl(projectId, path, commit), '_blank', 'noopener,noreferrer');
+        startBrowserDownload(documentationFileUrl(projectId, path, commit), path.slice(path.lastIndexOf("/") + 1));
     };
 
     const tree = useMemo(() => buildFileTree(files), [files]);

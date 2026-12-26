@@ -4,6 +4,8 @@ import { DocumentationBrowser } from "./documentation-browser";
 
 const api = vi.hoisted(() => ({ fetchJson: vi.fn() }));
 vi.mock("@/lib/api", () => api);
+const download = vi.hoisted(() => ({ startBrowserDownload: vi.fn() }));
+vi.mock("@/lib/browser-download", () => download);
 vi.mock("@/components/markdown-content", () => ({ MarkdownContent: ({ content }: { content: string }) => <p>{content}</p> }));
 
 const docFile = (path: string) => ({
@@ -139,12 +141,11 @@ describe("DocumentationBrowser", () => {
 
     it("downloads from the documentation folder, whatever it is called", async () => {
         api.fetchJson.mockResolvedValueOnce([docFile("guide.md")]);
-        const open = vi.spyOn(window, "open").mockReturnValue(null);
-
         render(<DocumentationBrowser projectId="p1" commit="c0ffee" />);
         fireEvent.click(await screen.findByTitle("Download"));
 
-        expect(open.mock.calls[0][0]).toBe("/api/projects/p1/docs/file?path=guide.md&commit=c0ffee");
-        open.mockRestore();
+        expect(download.startBrowserDownload).toHaveBeenCalledWith(
+            "/api/projects/p1/docs/file?path=guide.md&commit=c0ffee", "guide.md",
+        );
     });
 });

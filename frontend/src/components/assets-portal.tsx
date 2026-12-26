@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FileItem, TreeNode, formatBytes, buildFileTree, calculateTotalSize } from "@/lib/file-utils";
 import { fetchApi, readApiError } from "@/lib/api";
+import { startBrowserDownload } from "@/lib/browser-download";
 import { FileName } from "@/components/file-name";
 import { isImage, isPdf, isWebPage } from "@/components/history-file-open";
 import { FabricationDialog } from "@/components/fabrication-viewer/fabrication-dialog";
@@ -285,7 +286,7 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
 
     const handleDownload = (path: string, type: string) => {
         const url = appendCommit(`/api/projects/${projectId}/download?path=${encodeURIComponent(path)}&type=${type}`);
-        window.open(url, '_blank', 'noopener,noreferrer');
+        startBrowserDownload(url, path.slice(path.lastIndexOf("/") + 1));
     };
 
     const handlePreview = (path: string, type: string) => {

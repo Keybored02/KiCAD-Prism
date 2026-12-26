@@ -6,6 +6,8 @@ import { AssetsPortal } from "./assets-portal";
 
 const api = vi.hoisted(() => ({ fetchJson: vi.fn(), fetchApi: vi.fn(), readApiError: vi.fn() }));
 vi.mock("@/lib/api", () => api);
+const download = vi.hoisted(() => ({ startBrowserDownload: vi.fn() }));
+vi.mock("@/lib/browser-download", () => download);
 vi.mock("@/components/repository-models/model-viewport", () => ({ ModelViewport: () => null }));
 function Location() { return <output data-testid="location">{useLocation().search}</output>; }
 const file = (path: string) => ({ name: path.split("/").pop(), path, size: 10, is_dir: false, type: path.split(".").pop(), modified_date: "" });
@@ -135,5 +137,18 @@ it("opens a PDF, an image or an HTML page from its name", async () => {
         );
     }
     expect(screen.queryByRole("button", { name: "pos.csv" })).toBeNull();
+    open.mockRestore();
+});
+
+it("saves a file under its own name, without opening a tab", async () => {
+    api.fetchJson.mockResolvedValue({ commit: "c".repeat(40), outputFolders: {}, items: [] });
+    api.fetchApi.mockImplementation(async (url: string) => ({
+        ok: true, json: async () => url.includes("type=design") ? [file("ibom.html")] : [],
+    }));
+    const open = vi.spyOn(window, "open");
+    render(<MemoryRouter><AssetsPortal projectId="p1" /></MemoryRouter>);
+    fireEvent.click(await screen.findByTitle("Download"));
+    expect(download.startBrowserDownload).toHaveBeenCalledWith("/api/projects/p1/download?path=ibom.html&type=design", "ibom.html");
+    expect(open).not.toHaveBeenCalled();
     open.mockRestore();
 });
