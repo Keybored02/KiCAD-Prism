@@ -15,7 +15,7 @@ from app.api import projects
 from app.core.config import settings
 from app.core.security import AuthenticatedUser, require_viewer
 from app.main import app
-from app.services import path_config_service, project_outputs, project_service
+from app.services import path_config_service, project_files, project_outputs, project_service
 from app.services.path_config_service import PathConfig
 from support.repo import commit_all, init_repo
 
@@ -37,6 +37,7 @@ class ProjectDocFileTests(unittest.TestCase):
         self.lookup = self.enterContext(
             patch.object(projects, "get_project_for_role_or_404", return_value=self.project))
         self.enterContext(patch.object(project_outputs, "repo_context", lambda *_: (str(self.repo), "board")))
+        self.enterContext(patch.object(project_files, "hidden_from", lambda *_: lambda _path: False))
         self.enterContext(patch.object(project_outputs, "path_config_at", lambda *_: self.config))
         self.enterContext(patch.object(project_service, "resolved_paths_for", lambda *_: (
             path_config_service.resolve_paths(self.project.path, self.config, repo_root=str(self.repo)))))

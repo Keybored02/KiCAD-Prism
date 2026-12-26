@@ -17,6 +17,7 @@ import { CommentSeverityBadge } from "@/components/comment-severity-badge";
 import { ReplyTrackerState } from "@/features/tracker-integration/reply-tracker-state";
 import { TrackerIssueAction } from "@/features/tracker-integration/tracker-issue-action";
 import { Button } from "@/components/ui/button";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
@@ -134,37 +135,31 @@ export function CommentPanel({
             </div>
             )}
 
-            <div className="flex gap-2 border-b bg-muted/30 p-2">
-                {(["ALL", "OPEN", "RESOLVED"] as const).map((value) => (
-                    <button
-                        key={value}
-                        type="button"
-                        onClick={() => {
-                            setFilter(value);
-                            setView("threads");
-                        }}
-                        className={`rounded-full px-3 py-1 text-xs transition-colors ${
-                            view === "threads" && filter === value
-                                ? "bg-primary font-medium text-primary-foreground"
-                                : "bg-transparent text-muted-foreground hover:bg-muted"
-                        }`}
-                    >
-                        {value === "ALL" ? "All" : value === "OPEN" ? "Open" : "Resolved"}
-                    </button>
-                ))}
-                <button
-                    type="button"
+            <div className="flex items-center gap-2 border-b bg-muted/30 p-2">
+                <ViewSwitch accent label="Comments shown">
+                    {(["ALL", "OPEN", "RESOLVED"] as const).map((value) => (
+                        <ViewSwitchItem
+                            key={value}
+                            active={view === "threads" && filter === value}
+                            onClick={() => {
+                                setFilter(value);
+                                setView("threads");
+                            }}
+                        >
+                            {value === "ALL" ? "All" : value === "OPEN" ? "Open" : "Resolved"}
+                        </ViewSwitchItem>
+                    ))}
+                </ViewSwitch>
+                <Button
+                    size="sm"
+                    variant={view === "snips" ? "secondary" : "ghost"}
+                    className="ml-auto text-xs"
                     onClick={() => setView(view === "snips" ? "threads" : "snips")}
                     aria-pressed={view === "snips"}
-                    className={`ml-auto inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs transition-colors ${
-                        view === "snips"
-                            ? "bg-primary font-medium text-primary-foreground"
-                            : "bg-transparent text-muted-foreground hover:bg-muted"
-                    }`}
                 >
-                    <Images className="h-3 w-3" />
+                    <Images />
                     Snips
-                </button>
+                </Button>
             </div>
 
             <ScrollArea className="flex-1 p-4">

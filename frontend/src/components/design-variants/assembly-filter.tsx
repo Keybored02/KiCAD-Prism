@@ -8,8 +8,7 @@
  * BOM is not treated as DNP, and vice versa).
  */
 
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import type { SemanticComponent } from "@/types/prism-selection";
 
 export type BomAssemblyFilter = "all" | "assembly";
@@ -63,28 +62,13 @@ export function BomAssemblyFilterControl({
         { value: "assembly", label: "Assembly", count: assemblyCount },
     ];
     return (
-        <div
-            role="group"
-            aria-label="Bill of materials assembly filter"
-            title={ASSEMBLY_FILTER_HELP}
-            className="flex items-center gap-1 rounded-md border p-0.5"
-        >
+        <ViewSwitch accent label="Bill of materials assembly filter" title={ASSEMBLY_FILTER_HELP}>
             {options.map((option) => (
-                <Button
-                    key={option.value}
-                    type="button"
-                    size="sm"
-                    variant={value === option.value ? "default" : "ghost"}
-                    aria-pressed={value === option.value}
-                    className={cn("h-6 px-2 text-xs")}
-                    onClick={() => onChange(option.value)}
-                >
+                <ViewSwitchItem key={option.value} active={value === option.value} onClick={() => onChange(option.value)}>
                     {option.label}
-                    <span className="ml-1 text-[10px] opacity-70">
-                        {option.count}
-                    </span>
-                </Button>
+                    <span className="text-[10px] tabular-nums opacity-70">{option.count}</span>
+                </ViewSwitchItem>
             ))}
-        </div>
+        </ViewSwitch>
     );
 }

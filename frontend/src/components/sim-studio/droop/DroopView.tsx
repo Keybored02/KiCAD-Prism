@@ -3,7 +3,7 @@ import { RotateCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
-import { SEGMENT_GROUP, segmentItem } from "@/components/ui/studio-tabs";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 
 import { amps, percent, volts, watts } from "../dc-drop/results/format";
 import { formatHz, piAnalyses } from "../pi/pi-result";
@@ -170,14 +170,14 @@ function Waveforms({ projectId, result, load, run }: { projectId: string; result
     return (
         <>
             <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 py-2 text-xs">
-                <div className={SEGMENT_GROUP} role="group" aria-label="Load pattern">
+                <ViewSwitch label="Load pattern">
                     {([[false, "Load pulse", pulse], [true, "Worst case", worst]] as const).map(([id, label, found]) => (
-                        <button key={label} type="button" aria-pressed={atWorst === id} disabled={!found} onClick={() => pick({ worst: id })} className={segmentItem(atWorst === id)}>{label}</button>
+                        <ViewSwitchItem key={label} active={atWorst === id} disabled={!found} onClick={() => pick({ worst: id })}>{label}</ViewSwitchItem>
                     ))}
-                </div>
-                <div className={SEGMENT_GROUP} role="group" aria-label="Time window">
-                    {views.map((id) => <button key={id} type="button" aria-pressed={!zoom && view === id} onClick={() => pick({ view: id })} className={segmentItem(!zoom && view === id)}>{VIEWS[id]}</button>)}
-                </div>
+                </ViewSwitch>
+                <ViewSwitch label="Time window">
+                    {views.map((id) => <ViewSwitchItem key={id} active={!zoom && view === id} onClick={() => pick({ view: id })}>{VIEWS[id]}</ViewSwitchItem>)}
+                </ViewSwitch>
                 {zoom && <Button variant="ghost" size="xs" onClick={() => setZoom(null)}><RotateCcw className="size-3" aria-hidden /> Reset zoom</Button>}
             </div>
             <Waves part={load.part} shown={shown} window={zoom ?? windowOf(view, shown)} limits={limitsOf(frozen, { rail: load.rail, start_v: shown.start })} cursors={cursors} onWindow={setZoom} />

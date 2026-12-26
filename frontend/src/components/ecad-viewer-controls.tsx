@@ -23,6 +23,7 @@ import {
 
 import { MeasureModeToggle } from "@/components/pcb-measure";
 import { Button } from "@/components/ui/button";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -125,6 +126,7 @@ export function EcadViewerControls({
             {context === "PCB" && (
                 <>
                     <RailSectionSwitch
+                        label="Panel"
                         value={section}
                         onChange={setSection}
                         options={[["layers", "Layers"], ["objects", "Objects & filters"]]}
@@ -344,31 +346,19 @@ export function ViewerSideRail({
 }
 
 export function RailSectionSwitch<T extends string>({
+    label,
     value,
     onChange,
     options,
 }: {
+    label: string;
     value: T;
     onChange: (value: T) => void;
     options: readonly (readonly [T, string])[];
 }) {
     return (
-        <div
-            className="grid border-b p-2"
-            style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
-        >
-            {options.map(([option, label]) => (
-                <Button
-                    key={option}
-                    variant={value === option ? "secondary" : "ghost"}
-                    size="sm"
-                    className="h-8 text-xs"
-                    onClick={() => onChange(option)}
-                    aria-pressed={value === option}
-                >
-                    {label}
-                </Button>
-            ))}
+        <div className="border-b p-2">
+            <SegmentedSwitch label={label} value={value} options={options} onChange={onChange} fill />
         </div>
     );
 }
@@ -501,32 +491,27 @@ export function PcbSideSwitch({
 }
 
 /** A few exclusive choices side by side; `value` null presses none. */
-function SegmentedSwitch<T extends string>({
+export function SegmentedSwitch<T extends string>({
     label,
     value,
     options,
     onChange,
+    fill,
 }: {
     label: string;
     value: T | null;
     options: readonly (readonly [T, string])[];
     onChange: (value: T) => void;
+    fill?: boolean;
 }) {
     return (
-        <div className="flex shrink-0 rounded-md border bg-background p-0.5" role="group" aria-label={label}>
+        <ViewSwitch label={label} fill={fill}>
             {options.map(([option, text]) => (
-                <Button
-                    key={option}
-                    variant={value === option ? "secondary" : "ghost"}
-                    size="sm"
-                    className="h-7 px-2.5 text-xs"
-                    aria-pressed={value === option}
-                    onClick={() => onChange(option)}
-                >
+                <ViewSwitchItem key={option} active={value === option} onClick={() => onChange(option)}>
                     {text}
-                </Button>
+                </ViewSwitchItem>
             ))}
-        </div>
+        </ViewSwitch>
     );
 }
 

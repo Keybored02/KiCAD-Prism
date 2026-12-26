@@ -15,7 +15,7 @@ from app.api import project_reports, projects
 from app.core.config import settings
 from app.core.security import AuthenticatedUser, require_viewer
 from app.main import app
-from app.services import project_outputs
+from app.services import project_files, project_outputs
 from support.repo import commit_all, init_repo
 
 BROWSER = {"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
@@ -35,6 +35,7 @@ class HtmlPageTests(unittest.TestCase):
         self.enterContext(patch.object(project_reports, "get_project_for_role_or_404", return_value=project))
         self.enterContext(patch.object(projects, "get_project_for_role_or_404", return_value=project))
         self.enterContext(patch.object(project_outputs, "repo_context", lambda *_: (str(self.repo), "hw")))
+        self.enterContext(patch.object(project_files, "hidden_from", lambda *_: lambda _path: False))
         self.enterContext(patch.object(project_outputs, "output_dir", lambda *_: str(self.root / "Design-Outputs")))
         config = SimpleNamespace(designOutputs="Design-Outputs", manufacturingOutputs="Manufacturing-Outputs")
         self.enterContext(patch.object(project_outputs, "path_config_at", return_value=config))

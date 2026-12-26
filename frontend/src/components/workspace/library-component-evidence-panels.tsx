@@ -23,6 +23,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { KLC_VALIDATION_LABELS, WORKFLOW_BADGE_VARIANT, WORKFLOW_LABELS } from "@/lib/catalog-badges";
 import { Button } from "@/components/ui/button";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import { Separator } from "@/components/ui/separator";
 import { catalogPreviewUrl as previewUrl, getComponentValidation } from "./catalog-client";
 import { allowedWorkflowTransitions, workflowStage } from "@/lib/roles";
@@ -274,10 +275,10 @@ function RevisionDiffView({ diff }: { diff: CatalogRevisionDiff }) {
       <PanelCard
         title="Symbol and footprint diff"
         action={(
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Visual diff display mode">
-            <Button size="sm" variant={visualMode === "side-by-side" ? "secondary" : "ghost"} aria-pressed={visualMode === "side-by-side"} onClick={() => setVisualMode("side-by-side")}><Columns2 className="h-3.5 w-3.5" /> Side by side</Button>
-            <Button size="sm" variant={visualMode === "overlay" ? "secondary" : "ghost"} aria-pressed={visualMode === "overlay"} onClick={() => setVisualMode("overlay")}><Layers3 className="h-3.5 w-3.5" /> Overlay</Button>
-          </div>
+          <ViewSwitch label="Visual diff display mode">
+            <ViewSwitchItem active={visualMode === "side-by-side"} onClick={() => setVisualMode("side-by-side")}><Columns2 /> Side by side</ViewSwitchItem>
+            <ViewSwitchItem active={visualMode === "overlay"} onClick={() => setVisualMode("overlay")}><Layers3 /> Overlay</ViewSwitchItem>
+          </ViewSwitch>
         )}
       >
         {assets.length ? (
