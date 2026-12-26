@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { History, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { historyFileOpenAction } from "./history-file-open";
+import { projectCommitFileUrl } from "./documentation-links";
+import { historyFileOpenAction, isMarkdown } from "./history-file-open";
+import { MarkdownDialog } from "./markdown-dialog";
 
 /** The file's commit, as the file history API lists it. */
 export interface FileHistoryEntry {
@@ -89,6 +92,8 @@ export function FileHistoryNote({ projectId, revision, entry, history }: {
     if (revision) query.set("ref", revision);
     const url = `/api/projects/${projectId}/file-history/content?${query}`;
     const opens = historyFileOpenAction(path) === "browser";
+    const [reading, setReading] = useState(false);
+    const linkClass = "rounded text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
     return (
         <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {path !== history.path && <span className="break-all font-mono">{path}</span>}
@@ -98,13 +103,22 @@ export function FileHistoryNote({ projectId, revision, entry, history }: {
                     Probable link
                 </Badge>
             )}
-            {entry.removed ? (
-                <span>Deleted or renamed here</span>
-            ) : (
+            {entry.removed && <span>Deleted or renamed here</span>}
+            {!entry.removed && isMarkdown(path) && (
+                <button type="button" className={linkClass} onClick={() => setReading(true)}>Open file</button>
+            )}
+            {reading && (
+                <MarkdownDialog
+                    path={path}
+                    fileUrl={(file) => file === path ? url : projectCommitFileUrl(projectId, entry.full_hash, file, revision)}
+                    onClose={() => setReading(false)}
+                />
+            )}
+            {!entry.removed && !isMarkdown(path) && (
                 <a
                     href={url}
                     {...(opens ? { target: "_blank", rel: "noopener" } : { download: baseName(path) })}
-                    className="rounded text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className={linkClass}
                 >
                     {opens ? "Open file" : "Download file"}
                 </a>

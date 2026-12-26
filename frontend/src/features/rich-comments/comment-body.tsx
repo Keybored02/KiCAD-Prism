@@ -1,10 +1,12 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import ReactMarkdown, { defaultUrlTransform, type Components, type Options as MarkdownOptions } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { Options as SanitizeSchema } from "rehype-sanitize";
 import { Image as ImageIcon, Paperclip } from "lucide-react";
+import { isMarkdown } from "@/components/history-file-open";
+import { MarkdownDialog } from "@/components/markdown-dialog";
 import { cn } from "@/lib/utils";
 import type { CommentAttachment, CommentContentFormat } from "@/types/comments";
 import { attachmentIdFromRef, attachmentUrl, formatBytes } from "./attachments";
@@ -38,6 +40,39 @@ interface CommentBodyProps {
     contentFormat?: CommentContentFormat;
     attachments?: CommentAttachment[];
     className?: string;
+}
+
+/**
+ * A Markdown attachment opens with its formatting; the dialog has the download.
+ * It may render what a comment may, so it loads no image from elsewhere either.
+ */
+function MarkdownAttachment({ projectId, url, filename, children }: {
+    projectId: string;
+    url: string;
+    filename: string;
+    children: ReactNode;
+}) {
+    const [reading, setReading] = useState(false);
+    return (
+        <>
+            <button
+                type="button"
+                onClick={() => setReading(true)}
+                className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs text-primary"
+            >
+                <Paperclip className="h-3 w-3" />
+                {children}
+            </button>
+            {reading && (
+                <MarkdownDialog
+                    path={filename}
+                    fileUrl={() => url}
+                    render={(content) => <CommentBody projectId={projectId} content={content} contentFormat="md" />}
+                    onClose={() => setReading(false)}
+                />
+            )}
+        </>
+    );
 }
 
 export const CommentBody = memo(function CommentBody({
@@ -75,6 +110,9 @@ export const CommentBody = memo(function CommentBody({
             a: ({ href, children }) => {
                 const id = href ? attachmentIdFromRef(hrefToRef(projectId, href)) : null;
                 const file = id ? byId.get(id) : undefined;
+                if (href && file && isMarkdown(file.filename)) {
+                    return <MarkdownAttachment projectId={projectId} url={href} filename={file.filename}>{children}</MarkdownAttachment>;
+                }
                 if (id) {
                     return (
                         <a

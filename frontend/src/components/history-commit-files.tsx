@@ -1,9 +1,11 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { CircuitBoard, Cpu, FileCode, FileText, Minus, Plus, RefreshCw, Settings } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { FileHistoryButton } from "./file-history";
-import { historyFileOpenAction, visualizerTabForFile } from "./history-file-open";
+import { projectCommitFileUrl } from "./documentation-links";
+import { MarkdownDialog } from "./markdown-dialog";
+import { historyFileOpenAction, isMarkdown, visualizerTabForFile } from "./history-file-open";
 
 export interface CommitFile {
     path: string;
@@ -83,6 +85,8 @@ export function EarlierNameNote({ name }: { name: string }) {
 
 function CommitFileRow({ file, projectId, commitHash, onOpenVisualizer, earlierName, historyRef }: Omit<CommitFileListProps, "files"> & { file: CommitFile }) {
     const { Icon: TypeIcon, color: typeColor } = fileTypeIcon(file.filename);
+    const [reading, setReading] = useState(false);
+    const fileUrl = (path: string) => projectCommitFileUrl(projectId, commitHash, path, historyRef);
     const fileAction = historyFileOpenAction(file.filename);
     const openAction = earlierName && fileAction !== "browser" ? "none" : fileAction;
     const rowClassName = "flex w-full items-center gap-2 rounded px-1 py-0.5 text-left text-xs";
@@ -116,14 +120,17 @@ function CommitFileRow({ file, projectId, commitHash, onOpenVisualizer, earlierN
         );
     }
     return (
+        <>
         <button
             type="button"
             className={`${rowClassName} hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
             onClick={() => {
+                if (isMarkdown(file.filename)) {
+                    setReading(true);
+                    return;
+                }
                 if (openAction === "browser") {
-                    const ref = historyRef ? `&ref=${historyRef}` : "";
-                    const url = `/api/projects/${projectId}/commits/${commitHash}/file?path=${encodeURIComponent(file.path)}${ref}`;
-                    window.open(url, "_blank", "noopener");
+                    window.open(fileUrl(file.path), "_blank", "noopener");
                     return;
                 }
                 onOpenVisualizer(
@@ -132,13 +139,15 @@ function CommitFileRow({ file, projectId, commitHash, onOpenVisualizer, earlierN
                 );
             }}
             title={
-                openAction === "browser"
+                openAction === "browser" && !isMarkdown(file.filename)
                     ? `Open ${file.filename} in a new tab`
                     : `Open ${file.filename} at this commit`
             }
         >
             {rowBody}
         </button>
+        {reading && <MarkdownDialog path={file.path} fileUrl={fileUrl} onClose={() => setReading(false)} />}
+        </>
     );
 }
 

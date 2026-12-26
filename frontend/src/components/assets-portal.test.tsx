@@ -152,3 +152,17 @@ it("saves a file under its own name, without opening a tab", async () => {
     expect(open).not.toHaveBeenCalled();
     open.mockRestore();
 });
+
+it("reads a Markdown file in the page", async () => {
+    api.fetchJson.mockResolvedValue({ commit: "c".repeat(40), outputFolders: {}, items: [] });
+    api.fetchApi.mockImplementation(async (url: string) => {
+        if (url.includes("/download?")) return { ok: true, text: async () => "# Notes" };
+        return { ok: true, json: async () => url.includes("type=design") ? [file("sub/notes.md")].map((f) => ({ ...f, path: "notes.md" })) : [] };
+    });
+    render(<MemoryRouter><AssetsPortal projectId="p1" /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: "notes.md" }));
+    expect(await screen.findByRole("heading", { name: "Notes" })).toBeTruthy();
+    expect(api.fetchApi).toHaveBeenLastCalledWith(
+        "/api/projects/p1/download?path=notes.md&type=design&inline=true", expect.anything(),
+    );
+});

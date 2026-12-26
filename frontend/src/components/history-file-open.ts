@@ -3,6 +3,7 @@
 const CAD_FILE = /\.(kicad_pcb|kicad_sch|kicad_pro|kicad_sym|kicad_mod)$/i;
 const BROWSER_FILE = /\.(pdf|csv|txt|md|markdown|html?|png|jpe?g|gif|webp|bmp|svg)$/i;
 
+export const isMarkdown = (name: string) => /\.(md|markdown)$/i.test(name);
 export const isPdf = (name: string) => /\.pdf$/i.test(name);
 export const isImage = (name: string) => /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(name);
 export const isWebPage = (name: string) => /\.html?$/i.test(name);

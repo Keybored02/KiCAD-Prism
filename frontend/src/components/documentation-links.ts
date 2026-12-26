@@ -50,10 +50,22 @@ export function documentationLinkPath(documentPath: string, href: string | undef
     return linkedFile(documentPath, href);
 }
 
+/** The address of a file of the project, from the project's folder. */
+export function projectFileUrl(projectId: string, path: string, commit?: string | null): string {
+    const url = `/api/projects/${projectId}/asset/${path.replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/")}`;
+    return commit ? `${url}?commit=${encodeURIComponent(commit)}` : url;
+}
+
 /** The address of a file the README links to; undefined for anything that is not a file of the project. */
 export function readmeLinkUrl(projectId: string, href: string | undefined, commit?: string | null): string | undefined {
-    const path = documentationLinkPath("", href)?.replace(/^\/+/, "");
+    const path = documentationLinkPath("", href);
     if (!path || path.startsWith("../")) return undefined;
-    const url = `/api/projects/${projectId}/asset/${path.split("/").map(encodeURIComponent).join("/")}`;
-    return commit ? `${url}?commit=${encodeURIComponent(commit)}` : url;
+    return projectFileUrl(projectId, path, commit);
+}
+
+/** The address of a file at a commit. `path` starts from the top of the repository; `ref` is the revision whose history lists the commit. */
+export function projectCommitFileUrl(projectId: string, commit: string, path: string, ref?: string | null): string {
+    const query = new URLSearchParams({ path: path.replace(/^\/+/, "") });
+    if (ref) query.set("ref", ref);
+    return `/api/projects/${projectId}/commits/${commit}/file?${query}`;
 }

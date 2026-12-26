@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { CommentBody } from "./comment-body";
 
@@ -54,6 +54,21 @@ describe("CommentBody", () => {
         const external = Array.from(container.querySelectorAll("a")).find((a) => a.textContent?.includes("ext"));
         expect(external?.getAttribute("href")).toBe("https://x.test/p.gif");
         expect(external?.getAttribute("rel")).toBe("noopener noreferrer");
+    });
+
+    it("reads a Markdown attachment under the rules of a comment", async () => {
+        vi.stubGlobal("fetch", vi.fn(async () => new Response("# Log\n\n![ext](https://x.test/p.gif)")));
+        render(
+            <CommentBody
+                projectId="p1" contentFormat="md" content={`[bringup.md](attachment:${ID})`}
+                attachments={[{ id: ID, filename: "bringup.md", mediaType: "text/markdown", size: 9 }]}
+            />,
+        );
+        fireEvent.click(screen.getByRole("button", { name: "bringup.md" }));
+        expect(await screen.findByRole("heading", { name: "Log" })).toBeTruthy();
+        expect(screen.queryByRole("img")).toBeNull();
+        expect(screen.getByRole("link", { name: "ext" })).toBeTruthy();
+        vi.unstubAllGlobals();
     });
 
     it("renders file attachments as downloads and external links safely", () => {

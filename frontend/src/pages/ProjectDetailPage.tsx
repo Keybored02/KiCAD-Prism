@@ -34,7 +34,9 @@ import { KicadVersions } from "./project-detail/kicad-versions";
 import { ProjectActionsMenu } from "./project-detail/project-actions-menu";
 import { ProjectMobileNav, ProjectSidebar, projectNavItems } from "./project-detail/project-nav";
 import { RevisionBanner } from "./project-detail/revision-banner";
-import { readmeLinkUrl } from "@/components/documentation-links";
+import { documentationLinkPath, projectFileUrl, readmeLinkUrl } from "@/components/documentation-links";
+import { isMarkdown } from "@/components/history-file-open";
+import { MarkdownDialog } from "@/components/markdown-dialog";
 
 const WorkflowsPanel = lazy(() =>
     import("./project-detail/workflows-panel").then((module) => ({ default: module.WorkflowsPanel }))
@@ -123,6 +125,8 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
     // Where the Supply section puts its buttons: on its title row, a little higher than its own controls.
     const [supplyActions, setSupplyActions] = useState<HTMLElement | null>(null);
     const [readme, setReadme] = useState<string>("");
+    // A Markdown file that the README links to.
+    const [readmeDoc, setReadmeDoc] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [activeSection, setActiveSection] = useState<ProjectSection>(() => (
         sectionFromSearchParams(searchParams)
@@ -544,12 +548,21 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                                 resolveImageSrc={resolveProjectAssetSrc}
                                                 resolveLink={(href) => {
                                                     const url = readmeLinkUrl(project.id, href, activeCommit);
-                                                    return url ? { url } : undefined;
+                                                    if (!url) return undefined;
+                                                    const path = documentationLinkPath("", href) ?? "";
+                                                    return { url, onOpen: isMarkdown(path) ? () => setReadmeDoc(path) : undefined };
                                                 }}
                                             />
                                         </Suspense>
                                     ) : (
                                         <p className="text-muted-foreground">No README.md found for this project.</p>
+                                    )}
+                                    {readmeDoc && (
+                                        <MarkdownDialog
+                                            path={readmeDoc}
+                                            fileUrl={(path) => projectFileUrl(project.id, path, activeCommit)}
+                                            onClose={() => setReadmeDoc(null)}
+                                        />
                                     )}
                                 </div>
                             </ErrorBoundary>

@@ -7,6 +7,11 @@ import { DocumentationBrowser } from "./documentation-browser";
 import { HistoryViewer } from "./history-viewer";
 
 const api = vi.hoisted(() => ({ fetchJson: vi.fn() }));
+vi.mock("./markdown-dialog", () => ({
+    MarkdownDialog: ({ path, fileUrl }: { path: string; fileUrl: (path: string) => string }) => (
+        <p role="dialog">{`${path} ${fileUrl(path)} ${fileUrl("/docs/a.png")}`}</p>
+    ),
+}));
 vi.mock("@/lib/api", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/api")>()),
     fetchJson: api.fetchJson,
@@ -156,4 +161,16 @@ it("starts from a document, which says who changed it last", async () => {
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
         "/project/p1?section=history&branch=main&file=hw%2Fdocs%2Fplan.pdf",
     ]);
+});
+
+it("reads a Markdown file with its formatting, as it was in the commit", async () => {
+    page.path = "docs/notes.md";
+    page.commits = [commit("a", { path: "docs/notes.md" })];
+    page.links = [];
+    show(viewer, "?section=history&file=docs%2Fnotes.md");
+    fireEvent.click(within(await row("commit a")).getByRole("button", { name: "Open file" }));
+    expect(screen.getByRole("dialog").textContent).toBe(
+        `docs/notes.md /api/projects/p1/file-history/content?path=docs%2Fnotes.md&commit=${sha("a")}&ref=tip `
+        + `/api/projects/p1/commits/${sha("a")}/file?path=docs%2Fa.png&ref=tip`,
+    );
 });
