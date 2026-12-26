@@ -26,4 +26,5 @@ it("opens a schematic that is not part of the design over the page", () => {
 
 it("opens a circuit of another program over the page", () => {
   expect(historyFileOpenAction("sim/amp.sch")).toBe("dialog");
+  expect(historyFileOpenAction("sim/amp.asc")).toBe("dialog");
 });

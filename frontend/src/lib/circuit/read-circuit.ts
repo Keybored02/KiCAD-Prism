@@ -4,8 +4,9 @@ import { decodeText } from "@/lib/text-file";
 import type { Drawing } from "./drawing";
 import type { CircuitFormat } from "./formats";
 import { gschem } from "./gschem";
+import { ltspice } from "./ltspice";
 
-const FORMATS: CircuitFormat[] = [gschem];
+const FORMATS: CircuitFormat[] = [gschem, ltspice];
 
 /** More symbols than this are drawn as boxes: each may be asked for in several folders. */
 const MAX_SYMBOLS = 100;

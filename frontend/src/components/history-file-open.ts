@@ -12,8 +12,8 @@ export const isImage = (name: string) => /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test
 export const isWebPage = (name: string) => /\.html?$/i.test(name);
 
 export const isSchematic = (name: string) => /\.kicad_sch$/i.test(name);
-/** A circuit of gschem or Lepton EDA. Other files use the name too, so one that is not a circuit opens as text. */
-export const isCircuit = (name: string) => /\.sch$/i.test(name);
+/** A circuit of another program than KiCad. Other files use the name too, so one that is not a circuit opens as text. */
+export const isCircuit = (name: string) => /\.(sch|asc)$/i.test(name);
 export const isTable = (name: string) => /\.(csv|tsv)$/i.test(name);
 /** Whether the file opens over the page, in `FileDialog`. */
 export const opensInDialog = (name: string) =>

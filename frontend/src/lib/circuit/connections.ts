@@ -2,6 +2,8 @@ import type { Pen, Point } from "./drawing";
 
 type Wire = readonly [Point, Point];
 
+const SIDES: Point[] = [[1, 0], [-1, 0], [0, -1], [0, 1]];
+
 export interface UnknownSymbol {
     name: string;
     /** Where the circuit places it. */
@@ -27,6 +29,29 @@ export class Connections {
 
     symbolNotFound(name: string, at: Point, reference?: string): void {
         this.unknown.push({ name, at, reference });
+    }
+
+    /** Whether a wire goes to or through `point`. */
+    reaches(point: Point): boolean {
+        return this.wires.some((wire) => wire.some((end) => key(end) === key(point)) || liesInside(point, wire));
+    }
+
+    /** The side of `point` no wire or part is on: left or right when either is free, otherwise above or below. */
+    freeSide(point: Point): Point {
+        const taken = new Set<string>();
+        for (const wire of this.wires) {
+            const inside = liesInside(point, wire);
+            for (const [end, other] of [wire, [wire[1], wire[0]]] as const) {
+                if (inside || key(end) === key(point)) taken.add([Math.sign(other[0] - point[0]), Math.sign(other[1] - point[1])].join());
+            }
+        }
+        const part = this.pins.get(key(point));
+        if (part) {
+            const [dx, dy] = [part[0] - point[0], part[1] - point[1]];
+            taken.add((Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]).join());
+        }
+        const opposite = SIDES.find(([x, y]) => taken.has([-x, -y].join()) && !taken.has([x, y].join()));
+        return opposite ?? SIDES.find((side) => !taken.has(side.join())) ?? SIDES[0];
     }
 
     get missing(): string[] {
