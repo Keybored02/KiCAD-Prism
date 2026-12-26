@@ -137,7 +137,7 @@ it over the page, or select the button at its foot to keep it open there.
 | **Workflows** | The **Design Outputs**, **Manufacturing Outputs** and **3D Renders** jobs, run from the project's KiCad jobset, with their live log |
 | **Release Studio** | Builds and sign-off of a release; see [Release Studio](/KiCAD-Prism/use/release-studio/) |
 | **Assets Portal** | Files the workflow jobs produced and committed 3D models |
-| **Documentation** | Markdown and other documents from the project's documentation folder, with the images they show |
+| **Documentation** | Markdown and other documents from the project's documentation folder, with the images they show. Select the name of a Markdown document or a PDF to read it in the page |
 
 <video autoplay loop muted playsinline poster="/KiCAD-Prism/media/project-tour-poster.jpg">
   <source src="/KiCAD-Prism/media/project-tour.webm" type="video/webm" />

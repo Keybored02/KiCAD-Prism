@@ -56,7 +56,7 @@ describe("DocumentationBrowser", () => {
             .mockResolvedValueOnce({ content: "Hello" });
 
         render(<DocumentationBrowser projectId="p1" />);
-        fireEvent.click(await screen.findByTitle("View"));
+        fireEvent.click(await screen.findByRole("button", { name: "guide.md" }));
 
         const alert = await screen.findByRole("alert");
         expect(alert.textContent).toContain("Could not open guide.md: Binary file cannot be decoded");
@@ -75,7 +75,7 @@ describe("DocumentationBrowser", () => {
             .mockResolvedValueOnce({ content: "Second" });
 
         render(<DocumentationBrowser projectId="p1" />);
-        const [first, second] = await screen.findAllByTitle("View");
+        const [first, second] = await screen.findAllByRole("button", { name: /\.md$/ });
         fireEvent.click(first);
         fireEvent.click(second);
         expect(await screen.findByText("Second")).toBeTruthy();
@@ -83,6 +83,43 @@ describe("DocumentationBrowser", () => {
         finishFirst({ content: "First" });
         await waitFor(() => expect(screen.queryByText("First")).toBeNull());
         expect(screen.getByText("Second")).toBeTruthy();
+    });
+
+    it("shows a PDF in the page, at the revision selected", async () => {
+        api.fetchJson.mockResolvedValueOnce([{ ...docFile("drawings"), is_dir: true }, docFile("drawings/Fab.PDF")]);
+        render(<DocumentationBrowser projectId="p1" commit="c0ffee" />);
+        fireEvent.click(await screen.findByRole("button", { name: "Expand drawings" }));
+        fireEvent.click(screen.getByRole("button", { name: "Fab.PDF" }));
+
+        expect(screen.getByTitle("Fab.PDF").getAttribute("src")).toBe(
+            "/api/projects/p1/docs/file?path=drawings%2FFab.PDF&commit=c0ffee",
+        );
+        expect(api.fetchJson).toHaveBeenCalledTimes(1);
+
+        fireEvent.click(screen.getByRole("button", { name: "Close" }));
+        expect(screen.getByText("drawings")).toBeTruthy();
+    });
+
+    it("keeps a PDF open when a document asked for before it arrives", async () => {
+        let finish = (_: { content: string }) => {};
+        api.fetchJson
+            .mockResolvedValueOnce([docFile("guide.md"), docFile("fab.pdf")])
+            .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+        render(<DocumentationBrowser projectId="p1" />);
+        fireEvent.click(await screen.findByRole("button", { name: "guide.md" }));
+        fireEvent.click(screen.getByRole("button", { name: "fab.pdf" }));
+
+        finish({ content: "Guide" });
+        await waitFor(() => expect(screen.getByTitle("fab.pdf")).toBeTruthy());
+        expect(screen.queryByText("Guide")).toBeNull();
+    });
+
+    it("does not offer to open a file the page cannot show", async () => {
+        api.fetchJson.mockResolvedValueOnce([docFile("model.step")].map((file) => ({ ...file, type: "step" })));
+        render(<DocumentationBrowser projectId="p1" />);
+        expect(await screen.findByText("model.step")).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "model.step" })).toBeNull();
+        expect(screen.getByTitle("Download")).toBeTruthy();
     });
 
     it("downloads from the documentation folder, whatever it is called", async () => {
