@@ -6,8 +6,9 @@ import type { CircuitFormat } from "./formats";
 import { gschem } from "./gschem";
 import { ltspice } from "./ltspice";
 import { qucs } from "./qucs";
+import { xschem } from "./xschem";
 
-const FORMATS: CircuitFormat[] = [gschem, ltspice, qucs];
+const FORMATS: CircuitFormat[] = [gschem, ltspice, qucs, xschem];
 
 /** More symbols than this are drawn as boxes: each may be asked for in several folders. */
 const MAX_SYMBOLS = 100;
