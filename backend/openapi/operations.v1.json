@@ -1169,6 +1169,11 @@
     "path": "/api/v1/projects/{project_id}/kicad-versions",
     "typed": true
   },
+  "get_project_output_provenance": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/output-provenance",
+    "typed": true
+  },
   "get_project_overview": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/overview",

@@ -29273,6 +29273,73 @@
         "title": "OutlookSignal",
         "type": "object"
       },
+      "OutputFileCommit": {
+        "additionalProperties": true,
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hash",
+          "author",
+          "date",
+          "message"
+        ],
+        "title": "OutputFileCommit",
+        "type": "object"
+      },
+      "OutputFileProvenance": {
+        "additionalProperties": true,
+        "properties": {
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "outdated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outdated By"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "commit",
+          "outdated_by"
+        ],
+        "title": "OutputFileProvenance",
+        "type": "object"
+      },
       "Overload": {
         "additionalProperties": false,
         "description": "A supply whose loads draw more than its rating.",
@@ -32933,6 +33000,36 @@
           "lines"
         ],
         "title": "ProjectOpen",
+        "type": "object"
+      },
+      "ProjectOutputProvenance": {
+        "additionalProperties": true,
+        "properties": {
+          "commits": {
+            "items": {
+              "$ref": "#/components/schemas/OutputFileCommit"
+            },
+            "title": "Commits",
+            "type": "array"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/OutputFileProvenance"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "resolved_commit": {
+            "title": "Resolved Commit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resolved_commit",
+          "files",
+          "commits"
+        ],
+        "title": "ProjectOutputProvenance",
         "type": "object"
       },
       "ProjectOverview": {
@@ -65247,6 +65344,75 @@
           }
         },
         "summary": "Rename the project's display name",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/output-provenance": {
+      "get": {
+        "description": "Say which commit gave each file in Design-Outputs or Manufacturing-Outputs its content,\nand whether a schematic or layout of the project changed since.\nWithout ``commit``, a file that differs from the last commit is left out.\n\nArgs:\n    project_id: Project identifier\n    type: 'design' or 'manufacturing'",
+        "operationId": "get_project_output_provenance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "default": "design",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "commit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOutputProvenance"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The commit each output file comes from",
         "tags": [
           "projects"
         ]

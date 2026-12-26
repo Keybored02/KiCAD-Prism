@@ -40,6 +40,7 @@ from app.api.projects_models import (
     ProjectDeleted,
     ProjectDescriptionUpdated,
     ProjectNameUpdated,
+    ProjectOutputProvenance,
     ProjectPathConfig,
     ProjectReleases,
     ProjectSearchResults,
@@ -59,6 +60,7 @@ from app.services import (
     file_service,
     git_access_service,
     git_remote_access,
+    output_provenance,
     path_config_service,
     project_deletion,
     project_import_service,
@@ -751,6 +753,34 @@ def _project_files_response(
         config = project_outputs.path_config_at(project, commit)
         return project_outputs.list_commit_files(project, commit, project_outputs.output_dir_in(config, output_type))
     return file_service.get_project_files(project.path, output_type)
+
+@router.get(
+    "/{project_id}/output-provenance",
+    response_model=ProjectOutputProvenance,
+    summary="The commit each output file comes from",
+)
+async def get_project_output_provenance(
+    project_id: str,
+    type: str = "design",
+    commit: Optional[str] = None,
+    user: AuthenticatedUser = Depends(require_viewer),
+):
+    """
+    Say which commit gave each file in Design-Outputs or Manufacturing-Outputs its content,
+    and whether a schematic or layout of the project changed since.
+    Without ``commit``, a file that differs from the last commit is left out.
+
+    Args:
+        project_id: Project identifier
+        type: 'design' or 'manufacturing'
+    """
+    output_type = require_output_type(type)
+
+    def _load():
+        project = get_project_for_role_or_404(project_id, user.role)
+        return output_provenance.output_provenance(project, output_type, commit)
+
+    return await asyncio.to_thread(_load)
 
 @router.get(
     "/{project_id}/download",
