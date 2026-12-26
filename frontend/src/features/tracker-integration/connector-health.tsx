@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 import { getConnectorHealth, TrackerApiError } from "@/lib/trackers-client";
+import { formatDateTime } from "@/lib/format-date";
 import type { ConnectorHealth, ProviderErrorDto } from "@/types/trackers";
 
 export type ConnectorHealthPhase = "loading" | "ready" | "forbidden" | "offline" | "rate_limited";
@@ -28,12 +29,7 @@ export interface ConnectorHealthPanelProps {
 
 const ISO_DURATION = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/;
 
-export function formatIsoTimestamp(value?: string | null): string {
-    if (!value) return "Never";
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
-    return date.toLocaleString();
-}
+const lastSeen = (value?: string | null) => formatDateTime(value) || "Never";
 
 export function formatIsoDuration(value?: string | null): string {
     if (!value) return "—";
@@ -102,7 +98,7 @@ function ProviderErrorBanner({ error }: { error: ProviderErrorDto }) {
             <p className="font-medium">{error.class.replace(/_/g, " ")}</p>
             <p className="text-xs">{error.message}</p>
             {error.resumeAt ? (
-                <p className="mt-1 text-xs text-muted-foreground">Resume after {formatIsoTimestamp(error.resumeAt)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">Resume after {formatDateTime(error.resumeAt)}</p>
             ) : null}
         </div>
     );
@@ -215,7 +211,7 @@ export function ConnectorHealthPanel({
                         <div>
                             <p className="font-medium text-warning">Rate limited</p>
                             <p className="text-xs text-muted-foreground">
-                                Sync resumes after {formatIsoTimestamp(health.rateLimitResumeAt ?? health.lastError?.resumeAt)}
+                                Sync resumes after {formatDateTime(health.rateLimitResumeAt ?? health.lastError?.resumeAt)}
                             </p>
                         </div>
                     </div>
@@ -224,9 +220,9 @@ export function ConnectorHealthPanel({
                 {health.lastError ? <ProviderErrorBanner error={health.lastError} /> : null}
 
                 <dl className="grid gap-2 sm:grid-cols-3">
-                    <Metric label="Last webhook" value={formatIsoTimestamp(health.lastWebhookAt)} />
-                    <Metric label="Last poll" value={formatIsoTimestamp(health.lastPollAt)} />
-                    <Metric label="Last sweep" value={formatIsoTimestamp(health.lastSweepAt)} />
+                    <Metric label="Last webhook" value={lastSeen(health.lastWebhookAt)} />
+                    <Metric label="Last poll" value={lastSeen(health.lastPollAt)} />
+                    <Metric label="Last sweep" value={lastSeen(health.lastSweepAt)} />
                 </dl>
 
                 <dl className="grid gap-2 sm:grid-cols-4">

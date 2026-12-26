@@ -115,14 +115,6 @@ export function formatTime(date: Date): string {
   return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
-/** An ISO timestamp as its local date and time, "1 Mar 2026, 10:00". Empty for no time. */
-export function formatDateTime(iso: string | null): string {
-  if (!iso) return "";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-}
-
 /** Shown under a part that has nothing counted, when something is wrong rather than merely unread. */
 export const PROBLEM_LABEL: Record<SupplyProblem, string> = {
   not_found: "No distributor carries this part number",

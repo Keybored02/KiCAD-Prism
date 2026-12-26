@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
+import { formatTimestamp } from "@/lib/format-date";
 
 /** Every event kind a webhook may subscribe to; keep in step with event_log.EVENT_KINDS. */
 const EVENT_KINDS = [
@@ -83,12 +84,6 @@ interface WebhookFormValues {
     url: string;
     eventKinds: string[];
     projectIds: string[] | null;
-}
-
-function timeLabel(value: string | null): string {
-    if (!value) return "Never";
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
 /** Settings → Webhooks: outbound endpoints that receive the event log (ADR §3.10). */
@@ -562,7 +557,7 @@ function WebhookTable({
                                                 className="min-w-0 flex-1 truncate text-muted-foreground"
                                                 title={webhook.lastDeliveryAt ?? undefined}
                                             >
-                                                {timeLabel(webhook.lastDeliveryAt)}
+                                                {formatTimestamp(webhook.lastDeliveryAt) || "Never"}
                                             </span>
                                             <Button
                                                 type="button"
@@ -702,7 +697,7 @@ function DeliveriesPanel({ rows, loading }: { rows: WebhookDelivery[]; loading: 
                     ) : rows.map((row) => (
                         <tr key={row.id}>
                             <td className="px-2 py-1">
-                                <span className="block truncate" title={timeLabel(row.at)}>{timeLabel(row.at)}</span>
+                                <span className="block truncate" title={formatTimestamp(row.at)}>{formatTimestamp(row.at)}</span>
                             </td>
                             <td className="px-2 py-1">{row.eventId ?? "—"}</td>
                             <td className="px-2 py-1" title={row.error ?? undefined}>

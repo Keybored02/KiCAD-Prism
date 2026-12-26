@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Skeleton } from "@/components/ui/skeleton";
 import { listVersions } from "@/lib/kicad-libraries-client";
 import { useServerState } from "@/lib/server-state";
+import { formatDateTime } from "@/lib/format-date";
 import type { KicadLibrary } from "@/types/kicad-libraries";
 
 import { shortCommit } from "./library-status";
@@ -46,7 +47,7 @@ export function LibraryVersions({ library, busy, onUse, onClose }: LibraryVersio
                                 <div className="min-w-0">
                                     <code className="text-sm">{shortCommit(version.commit)}</code>
                                     <p className="text-xs text-muted-foreground">
-                                        {version.ref} · {new Date(version.fetchedAt).toLocaleString()}
+                                        {version.ref} · {formatDateTime(version.fetchedAt)}
                                     </p>
                                 </div>
                                 {version.serving ? (

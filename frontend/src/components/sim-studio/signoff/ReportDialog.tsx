@@ -3,6 +3,7 @@ import { Printer } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { formatDateTime } from "@/lib/format-date";
 
 import { SeverityIcon } from "../suite/verdict";
 import type { QuestionId } from "../types";
@@ -93,7 +94,7 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
 }
 
 function Heading({ report }: { report: SignoffReport }) {
-    const facts: [string, string][] = [["Setup", report.name], ["Setup revision", String(report.revision)], ["Board commit", report.commit ?? "Unknown"], ["Printed", new Date().toLocaleString()]];
+    const facts: [string, string][] = [["Setup", report.name], ["Setup revision", String(report.revision)], ["Board commit", report.commit ?? "Unknown"], ["Printed", formatDateTime(new Date())]];
     return (
         <div className="flex flex-wrap items-start gap-x-8 gap-y-2">
             <StateBadge state={report.state} />
@@ -140,7 +141,7 @@ function Runs({ report }: { report: SignoffReport }) {
                         <td className={cell}>{questionOn(report, item.question, item.rails)}</td>
                         <td className={cell}>{item.state === "done" ? "Up to date" : STATE[item.state].label}</td>
                         <td className={`${cell} tabular-nums`}>{item.revision}</td>
-                        <td className={cell}>{item.finished_at ? new Date(item.finished_at).toLocaleString() : ""}</td>
+                        <td className={cell}>{formatDateTime(item.finished_at)}</td>
                         <td className={cell}>{item.message ?? item.changed.slice(0, 5).join(", ")}</td>
                     </tr>
                 ))}

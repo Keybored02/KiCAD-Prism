@@ -3,9 +3,9 @@ import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { BudgetConnector, BudgetLibrary, BudgetNotices, SupplyConnector } from "@/types/supply";
+import { formatDateTime } from "@/lib/format-date";
 import { DayBar } from "./call-day-bar";
 import { budgetUsedPercent } from "./connector-status";
-import { formatDateTime } from "./supply-format";
 
 /** One line about how a provider is called, where it matters. */
 export function providerNote(provider: string, catalogue = false): string {

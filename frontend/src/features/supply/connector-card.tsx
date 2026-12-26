@@ -10,10 +10,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { type BudgetConnector, type SupplyConnector } from "@/types/supply";
+import { formatDateTime } from "@/lib/format-date";
 import { BudgetDetail } from "./budget-view";
 import { CallBudget, LibraryBar, OffersFile, providerNote, ReportedLimits } from "./connector-card-parts";
 import { ConnectorSignin } from "./connector-signin";
-import { formatDateTime } from "./supply-format";
 import { vendorColor } from "./vendor-colors";
 import { connectorState, errorCodeLabel, lastCallFailed, resting, slowedText } from "./connector-status";
 import { clockTime } from "./supply-format";

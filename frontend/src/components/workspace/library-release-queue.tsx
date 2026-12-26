@@ -27,8 +27,8 @@ import {
   WORKFLOW_BADGE_VARIANT,
 } from "@/lib/catalog-badges";
 import { cn } from "@/lib/utils";
+import { formatDateTime } from "@/lib/format-date";
 import type { CatalogComponent, CatalogReleaseQueueResponse, WorkflowStage } from "@/types/catalog";
-import { formatDate } from "./library-component-chrome";
 
 type QueueFilter = "all" | "qa_review" | "done";
 
@@ -217,7 +217,7 @@ export function LibraryReleaseQueue({ onOpenComponent }: { onOpenComponent: (com
                       <span className="truncate" title={component.created_by}>v{component.revision}<span className="text-muted-foreground"> · {component.created_by || "—"}</span></span>
                       <span className="flex min-w-0"><ReadinessBadge component={component} /></span>
                       <span className="flex min-w-0"><ValidationBadge component={component} /></span>
-                      <span className="truncate text-muted-foreground">{formatDate(component.revision_updated_at)}</span>
+                      <span className="truncate text-muted-foreground">{formatDateTime(component.revision_updated_at)}</span>
                     </button>
                   );
                 })}

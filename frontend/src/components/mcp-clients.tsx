@@ -87,9 +87,9 @@ export function ConnectedMcpClients() {
                             </span>
                             <span
                                 className="whitespace-nowrap text-muted-foreground"
-                                title={`Last used ${formatDate(client.last_used_at)}`}
+                                title={`Last used ${formatDate(client.last_used_at) || "never"}`}
                             >
-                                {formatDate(client.last_used_at)}
+                                {formatDate(client.last_used_at) || "never"}
                             </span>
                             <Button
                                 variant="outline"

@@ -9,9 +9,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { SupplyAlert } from "@/types/supply";
+import { formatDateTime } from "@/lib/format-date";
 import { ALERT_STATE_LABEL, alertTitle, SNOOZE_CHOICES } from "./alert-text";
 import { StatusDot } from "./status-dot";
-import { formatAgo, formatDateTime } from "./supply-format";
+import { formatAgo } from "./supply-format";
 
 interface AlertRowProps {
   alert: SupplyAlert;

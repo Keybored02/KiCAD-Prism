@@ -24,13 +24,13 @@ import {
 import { ApiHttpError } from "@/lib/api";
 import { browseStoredAssets, importComponentAsset, linkComponentAsset } from "./catalog-client";
 import { cn } from "@/lib/utils";
+import { formatBytes } from "@/lib/file-utils";
 import type {
   CatalogAsset,
   CatalogComponent,
 } from "@/types/catalog";
 
 import { AsyncSearchPicker } from "./async-search-picker";
-import { formatBytes } from "./library-component-chrome";
 import { assetMutationRevisionId, isRevisionConflict } from "./library-asset-mutation";
 
 export type AssetType = CatalogAsset["asset_type"];

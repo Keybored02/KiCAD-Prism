@@ -17,6 +17,7 @@ import { fetchDesignJson, DesignDataPendingError } from "@/lib/api";
 import { folderPath } from "@/lib/folder-path";
 import { repositoryWebUrl } from "@/lib/repository-url";
 import { cn } from "@/lib/utils";
+import { formatDateTime } from "@/lib/format-date";
 import type { FolderTreeItem, Project, ProjectPropertiesResponse } from "@/types/project";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -46,36 +47,6 @@ const THUMBNAIL_SOURCE_LABELS: Record<string, string> = {
   custom: "Uploaded image",
   repository: "Committed in the repository",
 };
-
-function formatDateTime(value?: string | null): string {
-  if (!value) {
-    return "Not available";
-  }
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const dateOnly = new Date(`${value}T00:00:00`);
-    if (!Number.isNaN(dateOnly.getTime())) {
-      return dateOnly.toLocaleDateString(undefined, {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      });
-    }
-  }
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return date.toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
 
 function formatBoardSecondaryLabel(data: ProjectPropertiesResponse | null, project: Project): string {
   const pcbTitle = data?.files.pcb?.title_block?.title?.trim();
@@ -535,9 +506,9 @@ export function WorkspaceProjectPropertiesSheet({
               </MetadataSection>
 
               <MetadataSection title="Dates" icon={CalendarDays}>
-                <MetadataRow label="Last Modified" value={formatDateTime(panelProject.last_modified)} />
-                <MetadataRow label="Imported" value={formatDateTime(panelProject.registered_at)} />
-                <MetadataRow label="Latest Commit" value={formatDateTime(data?.repository.latest_commit?.date)} />
+                <MetadataRow label="Last Modified" value={formatDateTime(panelProject.last_modified) || "Not available"} />
+                <MetadataRow label="Imported" value={formatDateTime(panelProject.registered_at) || "Not available"} />
+                <MetadataRow label="Latest Commit" value={formatDateTime(data?.repository.latest_commit?.date) || "Not available"} />
                 <MetadataRow label="Schematic Date" value={data?.files.schematic?.title_block?.date} />
                 <MetadataRow label="PCB Date" value={data?.files.pcb?.title_block?.date} />
               </MetadataSection>

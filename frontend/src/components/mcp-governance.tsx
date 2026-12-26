@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
+import { formatTimestamp } from "@/lib/format-date";
 
 interface McpTool {
     name: string;
@@ -57,11 +58,6 @@ const EMPTY_GOVERNANCE: McpGovernanceView = {
     disabledTools: [],
     tools: [],
 };
-
-function timeLabel(value: string): string {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
-}
 
 /** Settings → MCP: what clients may reach, and what they did (ADR §3.11, D7/D19). */
 export function McpGovernanceSettings() {
@@ -360,7 +356,7 @@ function AuditTable({ projects, tools }: AuditTableProps) {
                             </tr>
                         ) : rows.map((row) => (
                             <tr key={row.id}>
-                                <Cell value={timeLabel(row.at)} label={timeLabel(row.at)} />
+                                <Cell value={formatTimestamp(row.at)} label={formatTimestamp(row.at)} />
                                 <Cell value={row.user_email} label={row.user_email} />
                                 <Cell value={row.client_id} label={row.client_id} />
                                 <Cell value={row.token_id.slice(0, 8)} label={row.token_id} />

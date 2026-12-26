@@ -9,6 +9,7 @@ import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog"
 import { Skeleton } from "@/components/ui/skeleton";
 import { beginIdentityLink, listIdentities, listLinkableCodeHosts, TrackerApiError, unlinkIdentity } from "@/lib/trackers-client";
 import { cn } from "@/lib/utils";
+import { formatDate } from "@/lib/format-date";
 import type { LinkableCodeHost, UserIdentity } from "@/types/trackers";
 
 import { authorizedAppsUrl, CodeHostMark, profileUrl, providerName } from "./code-host-meta";
@@ -45,12 +46,6 @@ function describeRequestError(error: unknown, fallback: string): string {
         return error.message || fallback;
     }
     return error instanceof Error && error.message ? error.message : fallback;
-}
-
-function formatDay(value: string): string {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "";
-    return `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}`;
 }
 
 function hostName(host: LinkableCodeHost): string {
@@ -254,7 +249,7 @@ export function ConnectedAccounts({ signInEnabled, isAdmin, onSetUpCodeHosts }: 
                                                 ) : (
                                                     <span className="font-medium text-foreground">@{identity.forgeLogin}</span>
                                                 )}
-                                                {!expired && formatDay(identity.linkedAt) && ` · since ${formatDay(identity.linkedAt)}`}
+                                                {!expired && identity.linkedAt && ` · since ${formatDate(identity.linkedAt)}`}
                                             </>
                                         ) : "Not connected"}
                                     </p>
