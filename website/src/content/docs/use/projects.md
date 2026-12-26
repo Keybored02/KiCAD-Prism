@@ -108,11 +108,13 @@ whose default branch changed on GitHub or GitLab opens on the new one.
 - **Branch.** The branch menu in the project header lists each branch of the
   remote once. Pick one to view its latest fetched commit.
 - **Commit.** In **History**, select the eye icon (**Open this commit in the
-  visualizer**) on any commit, or select a release.
+  visualizer**) on any commit or release. On a release, the branch icon
+  (**View this release in history**) shows it in the list of commits instead.
 
 While you view anything other than the current checkout, a banner names the
 branch or commit (for a commit, also how many commits it is behind) and
-offers **Return to Branch Head** or **Return to Current Checkout**.
+offers **Return to Branch Head** or **Return to Current Checkout**. You stay in
+the section you are in.
 
 History goes on past a rename or a move of the project, and past the change
 from KiCad 5. A commit from before it says what the project was called then.
@@ -147,8 +149,8 @@ it over the page, or select the button at its foot to keep it open there.
 | **Visualizers** | Schematic, PCB, 3D, BOM, Stackup and Assembly Assistant; see [View a design](/KiCAD-Prism/use/viewing-designs/) |
 | **Workflows** | The **Design Outputs**, **Manufacturing Outputs** and **3D Renders** jobs, run from the project's KiCad jobset, with their live log |
 | **Release Studio** | Builds and sign-off of a release; see [Release Studio](/KiCAD-Prism/use/release-studio/) |
-| **Assets Portal** | Files the workflow jobs produced and committed 3D models |
-| **Documentation** | Markdown and other documents from the project's documentation folder |
+| **Assets Portal** | Files the workflow jobs produced and committed 3D models. Select the name of a PDF, an image or an HTML page to open it in a new tab |
+| **Documentation** | Markdown and other documents from the project's documentation folder, with the images they show. Select the name of a Markdown document, a PDF or an image to see it in the page, or of an HTML page to open it in a new tab |
 
 <video autoplay loop muted playsinline poster="/KiCAD-Prism/media/project-tour-poster.jpg">
   <source src="/KiCAD-Prism/media/project-tour.webm" type="video/webm" />
@@ -173,8 +175,8 @@ does one of three things:
 
 - A schematic, board, project, symbol or footprint file opens in the
   Visualizers at that commit.
-- A PDF, CSV, text or Markdown file opens in a new browser tab, served from
-  that commit.
+- A PDF, image, HTML, CSV, text or Markdown file opens in a new browser tab,
+  served from that commit.
 - Any other file, such as a Gerber, is listed only.
 
 ## Organize projects in folders

@@ -10596,6 +10596,15 @@ class GeneratedClient:
             query={"reference": reference, "pin_name": pin_name, "pin_type": pin_type, "net": net, "sheet": sheet, "floating_only": floating_only, "limit": limit, "cursor": cursor, "revision": revision},
         )
 
+    def get_doc_file(self, project_id: str, *, path: str, commit: str | None = None) -> Any:
+        """Serve one documentation file as it is"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/docs/file",
+            path_params={"project_id": project_id},
+            query={"path": path, "commit": commit},
+        )
+
     def get_doc_file_content(self, project_id: str, *, path: str, commit: str | None = None) -> DocFileContent:
         """Read one documentation file"""
         return self._request(

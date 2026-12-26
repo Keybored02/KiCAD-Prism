@@ -1,5 +1,6 @@
 import { useRef, useState, type ComponentType } from "react";
 import {
+    BookOpen,
     Box,
     FileText,
     FlaskConical,
@@ -43,7 +44,7 @@ export function projectNavItems(role: UserRole | null | undefined, simStudio: bo
         ...(simStudio ? [item("simulation-studio", "Simulation Studio", FlaskConical)] : []),
         ...(canOpenSupply(role) ? [item("supply", "Supply", SupplyNavIcon)] : []),
         item("assets", "Assets Portal", FolderOpen),
-        item("documentation", "Documentation", FileText),
+        item("documentation", "Documentation", BookOpen),
     ];
 }
 

@@ -34,6 +34,7 @@ import { KicadVersions } from "./project-detail/kicad-versions";
 import { ProjectActionsMenu } from "./project-detail/project-actions-menu";
 import { ProjectMobileNav, ProjectSidebar, projectNavItems } from "./project-detail/project-nav";
 import { RevisionBanner } from "./project-detail/revision-banner";
+import { readmeLinkUrl } from "@/components/documentation-links";
 
 const WorkflowsPanel = lazy(() =>
     import("./project-detail/workflows-panel").then((module) => ({ default: module.WorkflowsPanel }))
@@ -247,11 +248,10 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
     };
 
     const handleResetToLatest = () => {
-        if (currentCommit && selectedBranchRef) {
-            setSearchParams({ branch: selectedBranchRef });
-            return;
-        }
-        setSearchParams({});
+        // Only the revision goes: the section and what is open in it stay.
+        const next = new URLSearchParams(searchParams);
+        next.delete(currentCommit ? "commit" : "branch");
+        setSearchParams(next);
     };
 
     const handleBranchChange = (branchRef: string) => {
@@ -542,6 +542,10 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                             <MarkdownContent
                                                 content={readme}
                                                 resolveImageSrc={resolveProjectAssetSrc}
+                                                resolveLink={(href) => {
+                                                    const url = readmeLinkUrl(project.id, href, activeCommit);
+                                                    return url ? { url } : undefined;
+                                                }}
                                             />
                                         </Suspense>
                                     ) : (

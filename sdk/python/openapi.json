@@ -64545,6 +64545,73 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/docs/file": {
+      "get": {
+        "description": "Serve a file for download, or an image a document shows.\n\n`path` starts from the documentation folder, or from the repository when it\nbegins with `/`. It may leave the folder (`../images/board.png`) but not the\nproject.",
+        "operationId": "get_doc_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "commit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {},
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "The requested documentation file."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Serve one documentation file as it is",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/download": {
       "get": {
         "description": "Download a specific file from Design-Outputs or Manufacturing-Outputs.\n\nArgs:\n    project_id: Project identifier\n    path: Relative path to file within output folder\n    type: 'design' or 'manufacturing'\n    inline: If True, serve as inline content (view in browser)",
