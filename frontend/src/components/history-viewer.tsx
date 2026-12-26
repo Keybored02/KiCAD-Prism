@@ -765,16 +765,34 @@ export function HistoryViewer({
                                                 {copiedReleaseTag === release.tag ? "Copied" : "Click to copy full hash"}
                                             </TooltipContent>
                                         </Tooltip>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="h-6 w-6 p-0"
-                                            onClick={() => handleViewCommitLocal(release.full_hash)}
-                                            title="View this release"
-                                            aria-label={`View release ${release.tag} in history`}
-                                        >
-                                            <Eye className="h-3 w-3" />
-                                        </Button>
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-6 w-6 p-0"
+                                                    onClick={() => onOpenVisualizer(release.full_hash)}
+                                                    aria-label={`Open release ${release.tag} in the visualizer`}
+                                                >
+                                                    <Eye className="h-3 w-3" />
+                                                </Button>
+                                            </TooltipTrigger>
+                                            <TooltipContent>Open this release in the visualizer</TooltipContent>
+                                        </Tooltip>
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-6 w-6 p-0"
+                                                    onClick={() => handleViewCommitLocal(release.full_hash)}
+                                                    aria-label={`View release ${release.tag} in history`}
+                                                >
+                                                    <GitBranch className="h-3 w-3" />
+                                                </Button>
+                                            </TooltipTrigger>
+                                            <TooltipContent>View this release in history</TooltipContent>
+                                        </Tooltip>
                                     </div>
                                 </div>
                                 <p className="text-sm text-muted-foreground mb-2 line-clamp-2">

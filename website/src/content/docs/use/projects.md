@@ -108,11 +108,13 @@ whose default branch changed on GitHub or GitLab opens on the new one.
 - **Branch.** The branch menu in the project header lists each branch of the
   remote once. Pick one to view its latest fetched commit.
 - **Commit.** In **History**, select the eye icon (**Open this commit in the
-  visualizer**) on any commit, or select a release.
+  visualizer**) on any commit or release. On a release, the branch icon
+  (**View this release in history**) shows it in the list of commits instead.
 
 While you view anything other than the current checkout, a banner names the
 branch or commit (for a commit, also how many commits it is behind) and
-offers **Return to Branch Head** or **Return to Current Checkout**.
+offers **Return to Branch Head** or **Return to Current Checkout**. You stay in
+the section you are in.
 
 ![The History page: Releases shown as cards with their tag, commit hash, message and date, and the Base and Compare buttons](../../../assets/screenshots/project-history.jpg)
 
@@ -135,7 +137,7 @@ it over the page, or select the button at its foot to keep it open there.
 | **Workflows** | The **Design Outputs**, **Manufacturing Outputs** and **3D Renders** jobs, run from the project's KiCad jobset, with their live log |
 | **Release Studio** | Builds and sign-off of a release; see [Release Studio](/KiCAD-Prism/use/release-studio/) |
 | **Assets Portal** | Files the workflow jobs produced and committed 3D models |
-| **Documentation** | Markdown and other documents from the project's documentation folder |
+| **Documentation** | Markdown and other documents from the project's documentation folder, with the images they show |
 
 <video autoplay loop muted playsinline poster="/KiCAD-Prism/media/project-tour-poster.jpg">
   <source src="/KiCAD-Prism/media/project-tour.webm" type="video/webm" />

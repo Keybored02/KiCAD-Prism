@@ -1,9 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DocumentationBrowser } from "./documentation-browser";
 
 const api = vi.hoisted(() => ({ fetchJson: vi.fn() }));
 vi.mock("@/lib/api", () => api);
+vi.mock("@/components/markdown-content", () => ({ MarkdownContent: ({ content }: { content: string }) => <p>{content}</p> }));
 
 const docFile = (path: string) => ({
     name: path.split("/").pop() ?? path,
@@ -46,5 +47,52 @@ describe("DocumentationBrowser", () => {
         expect(alert.textContent).toContain("Commit B unreadable");
         expect(screen.queryByText("guide.md")).toBeNull();
         expect(screen.queryByText("No documentation found")).toBeNull();
+    });
+
+    it("says which document could not be opened, keeps the list and opens it on Retry", async () => {
+        api.fetchJson
+            .mockResolvedValueOnce([docFile("guide.md")])
+            .mockRejectedValueOnce(new Error("Binary file cannot be decoded"))
+            .mockResolvedValueOnce({ content: "Hello" });
+
+        render(<DocumentationBrowser projectId="p1" />);
+        fireEvent.click(await screen.findByTitle("View"));
+
+        const alert = await screen.findByRole("alert");
+        expect(alert.textContent).toContain("Could not open guide.md: Binary file cannot be decoded");
+        expect(screen.getByText("guide.md")).toBeTruthy();
+
+        fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+        expect(await screen.findByText("Hello")).toBeTruthy();
+        expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("shows the document asked for last", async () => {
+        let finishFirst = (_: { content: string }) => {};
+        api.fetchJson
+            .mockResolvedValueOnce([docFile("first.md"), docFile("second.md")])
+            .mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
+            .mockResolvedValueOnce({ content: "Second" });
+
+        render(<DocumentationBrowser projectId="p1" />);
+        const [first, second] = await screen.findAllByTitle("View");
+        fireEvent.click(first);
+        fireEvent.click(second);
+        expect(await screen.findByText("Second")).toBeTruthy();
+
+        finishFirst({ content: "First" });
+        await waitFor(() => expect(screen.queryByText("First")).toBeNull());
+        expect(screen.getByText("Second")).toBeTruthy();
+    });
+
+    it("downloads from the documentation folder, whatever it is called", async () => {
+        api.fetchJson.mockResolvedValueOnce([docFile("guide.md")]);
+        const open = vi.spyOn(window, "open").mockReturnValue(null);
+
+        render(<DocumentationBrowser projectId="p1" commit="c0ffee" />);
+        fireEvent.click(await screen.findByTitle("Download"));
+
+        expect(open.mock.calls[0][0]).toBe("/api/projects/p1/docs/file?path=guide.md&commit=c0ffee");
+        open.mockRestore();
     });
 });

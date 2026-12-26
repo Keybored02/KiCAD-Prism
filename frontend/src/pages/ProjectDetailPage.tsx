@@ -246,11 +246,10 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
     };
 
     const handleResetToLatest = () => {
-        if (currentCommit && selectedBranchRef) {
-            setSearchParams({ branch: selectedBranchRef });
-            return;
-        }
-        setSearchParams({});
+        // Only the revision goes: the section and what is open in it stay.
+        const next = new URLSearchParams(searchParams);
+        next.delete(currentCommit ? "commit" : "branch");
+        setSearchParams(next);
     };
 
     const handleBranchChange = (branchRef: string) => {

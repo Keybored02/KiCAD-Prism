@@ -934,6 +934,11 @@
     "path": "/api/v1/projects/{project_id}/design/pins",
     "typed": true
   },
+  "get_doc_file": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/docs/file",
+    "typed": true
+  },
   "get_doc_file_content": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/docs/content",

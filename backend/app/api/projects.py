@@ -835,21 +835,27 @@ async def get_project_asset(
     """
     def _load():
         project = get_project_for_role_or_404(project_id, user.role)
-        if not report_links.is_page(asset_path):
-            return asset_response(project, asset_path, commit, request)
-        # A browser opening a page is sent to an address its files load from; anything else gets the page here.
-        # That address does not follow links out of a report, so it names where the page really is.
-        page = asset_path if commit else report_links.real_path(project.path, asset_path)
-        url = None
-        if page and report_links.is_page(page):
-            url = report_links.report_url(project_id, page, commit=commit, role=user.role)
-        if url and "text/html" in request.headers.get("accept", ""):
-            return RedirectResponse(url, status_code=307, headers={"Cache-Control": "no-store", "Vary": "Accept"})
-        response = asset_response(project, asset_path, commit, request)
-        response.headers.add_vary_header("Accept")
-        return response
+        return _asset_or_report(project, asset_path, commit, request, user.role)
 
     return await run_large_read(_load)
+
+
+def _asset_or_report(
+    project: project_service.Project, asset_path: str, commit: Optional[str], request: Request, role: str
+):
+    if not report_links.is_page(asset_path):
+        return asset_response(project, asset_path, commit, request)
+    # A browser opening a page is sent to an address its files load from; anything else gets the page here.
+    # That address does not follow links out of a report, so it names where the page really is.
+    page = asset_path if commit else report_links.real_path(project.path, asset_path)
+    url = None
+    if page and report_links.is_page(page):
+        url = report_links.report_url(project.id, page, commit=commit, role=role)
+    if url and "text/html" in request.headers.get("accept", ""):
+        return RedirectResponse(url, status_code=307, headers={"Cache-Control": "no-store", "Vary": "Accept"})
+    response = asset_response(project, asset_path, commit, request)
+    response.headers.add_vary_header("Accept")
+    return response
 
 
 def asset_response(
@@ -866,10 +872,14 @@ def asset_response(
             commit_file, inline=True, headers=revision_cache_headers(commit), request=request
         )
 
-    file_path = resolve_path_within_root(project.path, asset_path, invalid_detail="Invalid asset path")
+    return _served_file(project.path, asset_path, "asset")
+
+
+def _served_file(root: str, path: str, kind: str) -> FileResponse:
+    file_path = resolve_path_within_root(root, path, invalid_detail=f"Invalid {kind} path")
 
     if not file_path.exists():
-        raise HTTPException(status_code=404, detail="Asset not found")
+        raise HTTPException(status_code=404, detail=f"{kind.capitalize()} not found")
 
     if file_path.is_dir():
         raise HTTPException(status_code=400, detail="Cannot serve directory")
@@ -954,6 +964,55 @@ def _doc_file_content_response(project: project_service.Project, path: str, comm
         ),
         "path": path,
     }
+
+@router.get(
+    "/{project_id}/docs/file",
+    responses={200: {"description": "The requested documentation file.", "content": {"*/*": {}}}},
+    summary="Serve one documentation file as it is",
+)
+async def get_doc_file(
+    project_id: str,
+    path: str,
+    request: Request,
+    commit: Optional[str] = None,
+    user: AuthenticatedUser = Depends(require_viewer),
+):
+    """
+    Serve a file for download, or an image a document shows.
+
+    `path` starts from the documentation folder, or from the repository when it
+    begins with `/`. It may leave the folder (`../images/board.png`) but not the
+    project.
+    """
+    def _load():
+        project = get_project_for_role_or_404(project_id, user.role)
+        return _doc_file_response(project, path, commit, request, user.role)
+
+    return await run_large_read(_load)
+
+
+def _doc_file_response(
+    project: project_service.Project, path: str, commit: Optional[str], request: Request, role: str
+):
+    docs_path = (project_outputs.path_config_at(project, commit).documentation or "docs").replace("\\", "/")
+    if path.startswith("/"):
+        sub_path = project_outputs.repo_context(project)[1] or ""
+        path = posixpath.relpath(path, posixpath.join("/", sub_path, docs_path))
+    in_project = posixpath.normpath(posixpath.join(docs_path, path))
+    if not in_project.startswith("../"):
+        return _asset_or_report(project, in_project, commit, request, role)
+
+    # The project's settings may name a folder elsewhere in the repository; the path stays inside it.
+    path = posixpath.normpath(path)
+    if commit:
+        commit_file = project_outputs.read_commit_file(project, commit, path, relative_prefix=docs_path)
+        return commit_file_response(
+            commit_file, inline=True, headers=revision_cache_headers(commit), request=request
+        )
+    docs_dir = project_service.resolved_paths_for(project).documentation_dir
+    if not docs_dir:
+        raise HTTPException(status_code=404, detail="Documentation folder not found")
+    return _served_file(docs_dir, path, "file")
 
 @router.get(
     "/{project_id}/releases",
