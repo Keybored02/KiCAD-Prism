@@ -184,7 +184,7 @@ attaches the release as `<project>-<tag>.zip` plus each selected manufacturer
 pack. The Publish stage then links to the Release.
 
 If someone deletes the Release on GitHub or GitLab later, Release Studio shows
-the release as missing there. Prism keeps its own record of the publish and
+the release as missing there, and so does the project's **History**. Prism keeps its own record of the publish and
 does not recreate the Release.
 
 ## Find an earlier run

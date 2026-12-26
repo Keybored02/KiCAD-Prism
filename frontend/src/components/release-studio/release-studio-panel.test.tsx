@@ -712,6 +712,16 @@ describe("ReleaseStudioPanel", () => {
         expect(screen.getByRole("tab", { name: /^history$/i })).toHaveAttribute("aria-selected", "true");
     });
 
+    it("opens the files of the release a link names", async () => {
+        render(
+            <MemoryRouter initialEntries={["/project/p1?section=release-studio&build=build-1&stage=outputs"]}>
+                <ReleaseStudioPanel projectId="p1" canMutate={false} />
+            </MemoryRouter>,
+        );
+        expect(await screen.findByRole("button", { name: /Outputs/i })).toHaveAttribute("aria-current", "step");
+        expect(screen.getByRole("tab", { name: /^history$/i })).toHaveAttribute("aria-selected", "true");
+    });
+
     it("publishes a successful build as a GitHub Release without editing identity", async () => {
         vi.mocked(api.getBuild).mockResolvedValue({
             ...detail,
