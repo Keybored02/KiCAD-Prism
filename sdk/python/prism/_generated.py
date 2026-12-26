@@ -5804,6 +5804,7 @@ class ProjectFile(TypedDict, total=True):
     available: bool
     commit: str | None
     kind: str
+    outside_design: bool
     path: str
     size: int | None
 
@@ -10962,13 +10963,13 @@ class GeneratedClient:
             query={"ref": ref},
         )
 
-    def get_project_commits(self, project_id: str, *, limit: int = 50, offset: int = 0, ref: str | None = None, include_total: bool = True) -> ProjectCommits:
+    def get_project_commits(self, project_id: str, *, limit: int = 50, offset: int = 0, ref: str | None = None, include_total: bool = True, folder: str | None = None) -> ProjectCommits:
         """Paginated commit history of the project"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/commits",
             path_params={"project_id": project_id},
-            query={"limit": limit, "offset": offset, "ref": ref, "include_total": include_total},
+            query={"limit": limit, "offset": offset, "ref": ref, "include_total": include_total, "folder": folder},
         )
 
     def get_project_config(self, project_id: str) -> ProjectPathConfig:

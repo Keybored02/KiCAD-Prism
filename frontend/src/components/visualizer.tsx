@@ -1033,8 +1033,9 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
         );
     }, [activeSchematicPage, activeTab, crossProbeGlobal, semanticIndex, viewers]);
 
-    // Apply the URL's view state once the active view has loaded its document
-    // and the semantic index is in, and again whenever the URL changes. A
+    // Apply the URL's view state once the active view has loaded its document,
+    // and again whenever the URL changes. Parts and nets also wait for the
+    // semantic index; a sheet or a region does not, so it opens without it. A
     // reference in `sel` selects the way a design-search pick does, so the
     // selection panel, the other views and window.prism all see it; uuids,
     // the sheet, insets and the framed region go to the element directly,
@@ -1044,7 +1045,9 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
         if (!viewerActive) appliedViewState.current = null;
     }, [viewerActive]);
     useEffect(() => {
-        if (!viewerActive || !semanticIndex) return;
+        const namesDesign = Boolean(requestedViewState.sel?.length || requestedViewState.nets?.length);
+        if (!viewerActive || (!semanticIndex && namesDesign)) return;
+        const components = semanticIndex?.components ?? [];
         const view = activeTab === "sch" ? "sch" : activeTab === "pcb" ? "pcb" : null;
         if (!view) return;
         const viewerKey = view === "sch" ? schematicViewerKey : pcbViewerKey;
@@ -1069,13 +1072,13 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
 
         const selected = requestedViewState.sel ?? [];
         const firstComponent = selected
-            .map((reference) => semanticIndex.components.find((entry) => entry.reference === reference))
+            .map((reference) => components.find((entry) => entry.reference === reference))
             .find((component) => component !== undefined);
         const direct = {
             ...requestedViewState,
             // A sheet path belongs to the schematic; the board ignores it.
             page: view === "sch" ? requestedViewState.page : undefined,
-            sel: selected.filter((item) => !semanticIndex.components.some((entry) => entry.reference === item)),
+            sel: selected.filter((item) => !components.some((entry) => entry.reference === item)),
         };
         void (async () => {
             if (firstComponent) {

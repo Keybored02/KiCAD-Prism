@@ -1,4 +1,4 @@
-import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
+import { Link, useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,6 +37,7 @@ import { RevisionBanner } from "./project-detail/revision-banner";
 import { documentationLinkPath, projectFileUrl, readmeLinkUrl } from "@/components/documentation-links";
 import { opensInDialog } from "@/components/history-file-open";
 import { FileDialog } from "@/components/file-dialog";
+import { projectFilesSearch } from "@/components/project-files/history-view-switch";
 
 const WorkflowsPanel = lazy(() =>
     import("./project-detail/workflows-panel").then((module) => ({ default: module.WorkflowsPanel }))
@@ -235,19 +236,22 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
         const next = new URLSearchParams(searchParams);
         next.set("section", "history");
         next.set("commit", commitHash);
-        next.delete("file");
+        for (const name of ["show", "file", "folder"]) next.delete(name);
         setSearchParams(next);
     };
 
     // Open the design at a commit directly in the visualizer, read-only. Distinct
     // from handleViewCommit, which keeps you in the history section. An optional
-    // tab opens straight onto a specific view (e.g. a changed .kicad_pcb).
-    const handleOpenCommitVisualizer = (commitHash: string, tab?: string) => {
+    // tab opens straight onto a specific view (e.g. a changed .kicad_pcb), and
+    // a page onto one sheet of the schematic.
+    const handleOpenCommitVisualizer = (commitHash: string, tab?: string, page?: string) => {
         const next = new URLSearchParams(searchParams);
         next.set("section", "visualizers");
         next.set("commit", commitHash);
         if (tab) next.set("tab", tab);
         else next.delete("tab");
+        if (page) next.set("page", page);
+        else next.delete("page");
         setSearchParams(next);
     };
 
@@ -540,6 +544,12 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                                         <span>Last updated: {projectLastUpdated(project)}</span>
                                         {projectId && <KicadVersions projectId={projectId} commit={activeCommit} />}
+                                        <Link
+                                            to={projectFilesSearch(location.search)}
+                                            className="rounded text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        >
+                                            Browse files
+                                        </Link>
                                     </div>
                                     {readme ? (
                                         <Suspense fallback={<div className="text-sm text-muted-foreground">Loading README...</div>}>
@@ -605,6 +615,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                         <ProjectSectionPanel
                             key={`${projectId}:history`}
                             active={activeSection === "history"}
+                            className="themed-scrollbar"
                         >
                             <h2 className="mb-6 text-2xl font-bold">History</h2>
                             {projectId && (

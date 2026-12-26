@@ -32,6 +32,8 @@ class ProjectFile(BaseModel):
     #: Whether the content can be read. False for a link, a submodule, and a
     #: Git LFS file that was not downloaded to the server.
     available: bool
+    #: A schematic that is not a sheet of the project's design.
+    outside_design: bool
 
 
 class ProjectFileCommit(BaseModel):

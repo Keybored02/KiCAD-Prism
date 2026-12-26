@@ -44,3 +44,19 @@ describe("HistoryViewer releases", () => {
         expect(onViewCommit).toHaveBeenCalledWith(SHA);
     });
 });
+
+it("marks the commit of the local clone beside its message", async () => {
+    const commit = (hash: string, message: string) => ({ hash: hash.slice(0, 7), full_hash: hash, author: "Ann", email: "", date: "2026-03-01T10:00:00Z", message });
+    api.fetchJson.mockImplementation(async (url: string) => (url.includes("/releases")
+        ? { releases: [] }
+        : { commits: [commit(SHA, "Newest"), commit("b".repeat(40), "Checked out")], head: "b".repeat(40) }));
+    render(
+        <MemoryRouter>
+            <TooltipProvider>
+                <HistoryViewer projectId="p1" onViewCommit={vi.fn()} onOpenVisualizer={vi.fn()} canCompareDiffs={false} canComment={false} />
+            </TooltipProvider>
+        </MemoryRouter>,
+    );
+    const mark = await screen.findByText("Local HEAD");
+    expect(mark.previousElementSibling).toBe(screen.getByRole("button", { name: "Checked out" }));
+});

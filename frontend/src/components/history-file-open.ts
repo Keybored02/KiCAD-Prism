@@ -39,3 +39,34 @@ export function visualizerTabForFile(filename: string): "pcb" | "sch" | undefine
 export function opensUnderName(earlierName: string | null | undefined): boolean {
     return !earlierName || earlierName.endsWith(".kicad_pro");
 }
+
+/** Where the Visualizers show a file: the tab, and the sheet for a schematic. */
+export interface VisualizerPlace {
+    action: "visualizer";
+    tab: "pcb" | "sch";
+    page?: string;
+}
+
+/** The name the Visualizers give the first sheet, whatever its file is called. */
+const FIRST_SHEET = "root.kicad_sch";
+
+/**
+ * How to show exactly this file. Paths start from the top of the repository.
+ * `projectFile` is null when it is not known, and undefined when the project
+ * cannot be opened. The Visualizers show only the layout with the project's name.
+ */
+export function wayToOpen(
+    path: string, projectFile: string | null | undefined, outsideDesign = false,
+): VisualizerPlace | { action: "dialog" | "browser" | "download" } {
+    const stem = projectFile?.replace(/\.kicad_pro$/, "");
+    if (projectFile !== undefined && path.endsWith(".kicad_pcb") && (!stem || path === `${stem}.kicad_pcb`)) {
+        return { action: "visualizer", tab: "pcb" };
+    }
+    if (projectFile !== undefined && isSchematic(path) && !outsideDesign) {
+        const folder = projectFile ? projectFile.slice(0, projectFile.lastIndexOf("/") + 1) : "";
+        const page = path.startsWith(folder) ? path.slice(folder.length) : path;
+        return { action: "visualizer", tab: "sch", page: path === `${stem}.kicad_sch` ? FIRST_SHEET : page };
+    }
+    const action = historyFileOpenAction(path, true);
+    return { action: action === "dialog" || action === "browser" ? action : "download" };
+}

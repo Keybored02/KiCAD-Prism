@@ -39,6 +39,8 @@ class ProjectHistory:
     relative_path: str = ""
     anchor: Optional[str] = None
     nested: tuple[str, ...] = ()
+    #: Only the commits that change this folder of the project, from the top of the repository.
+    folder: str = ""
 
 
 @dataclass(frozen=True)
@@ -85,10 +87,13 @@ def history_scope(repo: Any, sha: str, project: ProjectHistory) -> HistoryScope:
 
     directory, anchor = _location(project)
     pathspecs: list[str] = []
-    if directory or anchor or project.nested:
-        pathspecs.append(_literal(directory) if directory else ":/")
+    listed = project.folder or directory
+    if listed or anchor or project.nested:
+        pathspecs.append(_literal(listed) if listed else ":/")
         pathspecs += _sibling_exclusions(repo, sha, directory, anchor)
-        pathspecs += [_literal(nested, exclude=True) for nested in sorted(project.nested)]
+        pathspecs += [
+            _literal(nested, exclude=True) for nested in sorted(project.nested) if not is_within(f"{listed}/", nested)
+        ]
     return HistoryScope(tuple(pathspecs), _parents_of_first_add(repo, sha, anchor))
 
 
@@ -111,7 +116,8 @@ def with_earlier_names(repo: Any, sha: str, project: ProjectHistory, scope: Hist
     """``scope`` extended to the commits in which the project file had another name."""
 
     directory, anchor = _location(project)
-    names = earlier_names(Path(repo.working_dir), sha, anchor) if anchor else {}
+    # A folder is not followed to where the project was before.
+    names = earlier_names(Path(repo.working_dir), sha, anchor) if anchor and not project.folder else {}
     if not names:
         return scope
 

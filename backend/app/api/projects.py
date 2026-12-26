@@ -5,6 +5,7 @@ import mimetypes
 import os
 import posixpath
 import re
+from dataclasses import replace
 from pathlib import Path
 from typing import List, Optional
 
@@ -1146,6 +1147,7 @@ async def get_project_commits(
     offset: int = Query(default=0, ge=0),
     ref: Optional[str] = None,
     include_total: bool = Query(default=True),
+    folder: Optional[str] = Query(default=None, description="A folder of the project, from the top of the repository"),
     user: AuthenticatedUser = Depends(require_viewer),
 ):
     """
@@ -1154,10 +1156,13 @@ async def get_project_commits(
     The list goes on through renames and moves of the project file: a commit from
     before one has ``earlier_project_file``, and the project cannot be opened there.
     ``head`` is the checkout's HEAD, which a filtered or ``ref`` page may not list.
+    With ``folder``, only the commits that changed it, under the name it has now.
     """
     def _load_commits():
         project = get_project_for_role_or_404(project_id, user.role)
         repo_path, history = project_outputs.history_context(project)
+        if folder:
+            history = replace(history, folder=_folder_of_project(project, folder, user.role))
         return get_commits_page_with_head(
             repo_path,
             limit=limit,
@@ -1174,6 +1179,15 @@ async def get_project_commits(
         return Response(status_code=304, headers=cache_headers)
     response.headers.update(cache_headers)
     return page
+
+
+def _folder_of_project(project: project_service.Project, folder: str, role: Role) -> str:
+    path = posixpath.normpath(folder.replace("\\", "/")).strip("/")
+    inside = project_outputs.project_location(project).relative_path
+    outside = path == ".." or path.startswith("../") or not f"{path}/".startswith(f"{inside}/" if inside else "")
+    if outside or project_files.hidden_from(project, role)(path):
+        raise HTTPException(status_code=404, detail="Folder not found")
+    return "" if path == "." else path
 
 
 def _moved_from(project: project_service.Project, commit: str, ref: Optional[str]) -> tuple[str, ...]:

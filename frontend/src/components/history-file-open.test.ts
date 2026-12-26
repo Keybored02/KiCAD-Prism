@@ -1,5 +1,5 @@
-import { expect, it } from "vitest";
-import { historyFileOpenAction } from "./history-file-open";
+import { describe, expect, it } from "vitest";
+import { historyFileOpenAction, wayToOpen } from "./history-file-open";
 
 it.each([
     ["docs/fab.PDF", "browser"],
@@ -22,4 +22,28 @@ it.each([
 it("opens a schematic that is not part of the design over the page", () => {
     expect(historyFileOpenAction("filter.kicad_sch", true)).toBe("dialog");
     expect(historyFileOpenAction("filter.kicad_pcb", true)).toBe("visualizer");
+});
+
+describe("wayToOpen", () => {
+  const project = "hw/main.kicad_pro";
+
+  it("shows the project's own files in the Visualizers", () => {
+    expect(wayToOpen("hw/main.kicad_pcb", project)).toEqual({ action: "visualizer", tab: "pcb" });
+    expect(wayToOpen("hw/main.kicad_sch", project)).toEqual({ action: "visualizer", tab: "sch", page: "root.kicad_sch" });
+    expect(wayToOpen("hw/sheets/power.kicad_sch", project)).toEqual({ action: "visualizer", tab: "sch", page: "sheets/power.kicad_sch" });
+    expect(wayToOpen("hw/power.kicad_sch", null)).toEqual({ action: "visualizer", tab: "sch", page: "hw/power.kicad_sch" });
+  });
+
+  it("does not show another file in the place of the one asked", () => {
+    expect(wayToOpen("hw/panel.kicad_pcb", project).action).toBe("download");
+    expect(wayToOpen("hw/sim/filter.kicad_sch", project, true).action).toBe("dialog");
+    expect(wayToOpen("hw/lib/part.kicad_mod", project).action).toBe("download");
+    expect(wayToOpen("hw/main.kicad_pcb", undefined).action).toBe("download");
+    expect(wayToOpen("hw/main.kicad_sch", undefined).action).toBe("dialog");
+  });
+
+  it("opens the other files as everywhere else", () => {
+    expect(["a.md", "a.cir", "a.pdf", "a.step"].map((path) => wayToOpen(path, project).action))
+      .toEqual(["dialog", "dialog", "browser", "download"]);
+  });
 });

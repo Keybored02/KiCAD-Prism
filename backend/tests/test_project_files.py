@@ -46,6 +46,7 @@ class ProjectFilesTests(unittest.TestCase):
             (project_files, "workspace", workspace),
             (project_files, "git_read_cache", cache),
             (project_files.project_outputs, "project_location", lambda _project: location),
+            (project_files.project_schematics, "outside_design", self.outside_design),
             (api, "get_project_for_role_or_404", lambda project_id, _role: SimpleNamespace(id=project_id)),
         ):
             patcher = patch.object(target, name, value)
@@ -56,6 +57,10 @@ class ProjectFilesTests(unittest.TestCase):
         app.include_router(api.router, prefix="/api/projects")
         app.dependency_overrides[require_viewer] = lambda: VIEWER
         self.client = TestClient(app)
+
+    @staticmethod
+    def outside_design(_project_id: str, _commit: str, paths: list[str]) -> set[str]:
+        return {path for path in paths if "/sim/" in path}
 
     @staticmethod
     def row(project_id: str, folder: str, file: str) -> dict[str, str]:
@@ -194,6 +199,24 @@ class ProjectFilesTests(unittest.TestCase):
         found = project_files.read_listing(shallow, self.git("rev-parse", "HEAD"), BOARD)
         self.assertEqual([commit["message"] for commit in found["commits"]], ["new"])
         self.assertEqual([file["commit"] is None for file in found["files"]], [True, False])
+
+    def test_a_partial_clone_lists_the_files_it_has_no_content_of(self) -> None:
+        old = self.commit("add", {f"{BOARD}/main.kicad_pro": "{}", f"{BOARD}/notes.txt": "first"})
+        self.commit("change", {f"{BOARD}/notes.txt": "second one"})
+        self.git("config", "uploadpack.allowFilter", "true")
+        clone = self.repo.parent / "clone"
+        self.git("clone", "-q", "--filter=blob:none", self.repo.as_uri(), str(clone))
+        subprocess.run(["git", "-C", str(clone), "remote", "set-url", "origin", "file:///nowhere"], check=True)
+        found = project_files.read_listing(clone, old, BOARD)["files"]
+        self.assertEqual(
+            {file["path"]: (file["size"], file["commit"]) for file in found},
+            {f"{BOARD}/main.kicad_pro": (2, old), f"{BOARD}/notes.txt": (None, old)},
+        )
+
+    def test_a_schematic_that_is_not_a_sheet_of_the_design(self) -> None:
+        self.commit("add", {f"{BOARD}/main.kicad_sch": "a", f"{BOARD}/sim/filter.kicad_sch": "b", f"{BOARD}/sim/n.cir": "c"})
+        found = {file["path"]: file["outside_design"] for file in self.listing()["files"]}
+        self.assertEqual(found, {"main.kicad_sch": False, "sim/filter.kicad_sch": True, "sim/n.cir": False})
 
 
 if __name__ == "__main__":

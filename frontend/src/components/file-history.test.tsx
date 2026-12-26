@@ -28,8 +28,10 @@ function commit(letter: string, extra = {}) {
 }
 
 let page: Record<string, unknown>;
+let summary: Record<string, unknown>;
 
 beforeEach(() => {
+    summary = { path: "docs/new.pdf", filename: "new.pdf", status: "modified", additions: 1, deletions: 0 };
     page = {
         path: "docs/new.pdf", resolved_ref_sha: "tip", has_more: false, in_other_project: false,
         commits: [
@@ -45,9 +47,7 @@ beforeEach(() => {
     api.fetchJson.mockImplementation(async (url: string) => {
         if (url.includes("/file-history?")) return page;
         if (url.includes("/releases")) return { releases: [], has_more: false };
-        if (url.includes("/summary")) {
-            return { files: [{ path: "docs/new.pdf", filename: "new.pdf", status: "modified", additions: 1, deletions: 0 }] };
-        }
+        if (url.includes("/summary")) return { files: [{ ...summary }] };
         if (url.includes("/docs")) {
             const change = { path: "hw/docs/plan.pdf", full_hash: sha("a"), author: "Ada", date: "2026-03-01T10:00:00Z" };
             const file = { size: 42, type: "pdf", modified_date: "", is_dir: false };
@@ -102,12 +102,15 @@ it("lists one file's commits with the name it had, and marks a guess", async () 
     expect(urls()).toEqual(["/api/projects/p1/file-history?ref=main&limit=50&offset=0&path=docs%2Fnew.pdf"]);
 });
 
-it("opens the file as it was, by today's name", async () => {
+it("opens the file as it was, by today's name, in place of the project", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
     show(viewer, "?section=history&file=docs%2Fnew.pdf");
-    const link = within(await row("commit c")).getByRole("link", { name: "Open file" });
-    expect(link.getAttribute("href")).toBe(
-        `/api/projects/p1/file-history/content?path=docs%2Fnew.pdf&commit=${sha("c")}&ref=tip`,
-    );
+    const older = within(await row("commit c"));
+    expect(older.queryByRole("button", { name: /in the visualizer/ })).toBeNull();
+    fireEvent.click(older.getByRole("button", { name: "Open first.pdf as it was in this commit" }));
+    await waitFor(() => expect(open).toHaveBeenCalledWith(
+        `/api/projects/p1/file-history/content?path=docs%2Fnew.pdf&commit=${sha("c")}&ref=tip`, "_blank", "noopener",
+    ));
 });
 
 it("does not offer to open the project where it did not exist", async () => {
@@ -129,12 +132,22 @@ it("has no content to open where the file was deleted, and says what is left out
     expect(screen.getByText(/history is in another project/)).toBeTruthy();
 });
 
-it("opens a sheet on the schematic", async () => {
-    page.path = "top.kicad_sch";
-    page.commits = [commit("a", { path: "top.kicad_sch" })];
-    show(viewer, "?section=history&file=top.kicad_sch");
-    fireEvent.click(await screen.findByRole("button", { name: /in the visualizer/ }));
-    expect(openVisualizer).toHaveBeenCalledWith(sha("a"), "sch");
+it("opens a sheet in the Visualizers, and a circuit that is not in the design over the page", async () => {
+    page.path = "hw/power.kicad_sch";
+    page.commits = [commit("a", { path: "hw/power.kicad_sch" })];
+    show(viewer, "?section=history&file=hw%2Fpower.kicad_sch");
+    const open = await screen.findByRole("button", { name: "Open power.kicad_sch as it was in this commit" });
+    summary.outside_design = true;
+    summary.path = "hw/power.kicad_sch";
+    fireEvent.click(open);
+    expect((await screen.findByRole("dialog")).textContent).toContain("hw/power.kicad_sch");
+    expect(openVisualizer).not.toHaveBeenCalled();
+    cleanup();
+
+    summary.outside_design = false;
+    show(viewer, "?section=history&file=hw%2Fpower.kicad_sch");
+    fireEvent.click(await screen.findByRole("button", { name: "Open power.kicad_sch as it was in this commit" }));
+    await waitFor(() => expect(openVisualizer).toHaveBeenCalledWith(sha("a"), "sch", "hw/power.kicad_sch"));
 });
 
 it("goes up to the commit being viewed, and back to all commits", async () => {
@@ -168,8 +181,8 @@ it("reads a Markdown file with its formatting, as it was in the commit", async (
     page.commits = [commit("a", { path: "docs/notes.md" })];
     page.links = [];
     show(viewer, "?section=history&file=docs%2Fnotes.md");
-    fireEvent.click(within(await row("commit a")).getByRole("button", { name: "Open file" }));
-    expect(screen.getByRole("dialog").textContent).toBe(
+    fireEvent.click(within(await row("commit a")).getByRole("button", { name: "Open notes.md as it was in this commit" }));
+    expect((await screen.findByRole("dialog")).textContent).toBe(
         `docs/notes.md /api/projects/p1/file-history/content?path=docs%2Fnotes.md&commit=${sha("a")}&ref=tip `
         + `/api/projects/p1/commits/${sha("a")}/file?path=docs%2Fa.png&ref=tip`,
     );

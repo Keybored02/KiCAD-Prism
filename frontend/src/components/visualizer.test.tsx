@@ -91,6 +91,12 @@ describe("Visualizer through the ecad-viewer adapter", () => {
         expect(screen.queryByTestId("webgpu-3d-tab")).toBeNull();
     });
 
+    it("opens the sheet of the address when the design data cannot be read", async () => {
+        renderVisualizer("sch&page=power.kicad_sch");
+        await waitFor(() => expect(viewers()).toHaveLength(1));
+        await waitFor(() => expect(viewers()[0].switchPage).toHaveBeenCalledWith("power.kicad_sch"));
+    });
+
     it("does not ask for the board until its tab is opened", async () => {
         const order: string[] = [];
         vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {

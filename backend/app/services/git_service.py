@@ -36,11 +36,12 @@ def _project_history_key(history: ProjectHistory) -> dict[str, Any]:
     directory = history.relative_path.strip("/")
     if directory == ".":
         directory = ""
-    return {
+    key: dict[str, Any] = {
         "relative_path": directory,
         "anchor": history.anchor or "",
         "nested": list(history.nested),
     }
+    return {**key, "folder": history.folder} if history.folder else key
 
 
 def _cached_history_scope(
@@ -357,7 +358,7 @@ def get_commits_page_with_head(
         (
             f"follow-renames|{os.path.realpath(repo_path)}|{resolved_ref_sha}|{head or ''}|"
             f"{effective_history.relative_path.strip('/')}|{effective_history.anchor or ''}|"
-            f"{','.join(effective_history.nested)}|{normalized_limit}|{normalized_offset}|{int(bool(include_total))}"
+            f"{','.join(effective_history.nested)}|{effective_history.folder}|{normalized_limit}|{normalized_offset}|{int(bool(include_total))}"
         ).encode("utf-8")
     ).hexdigest()[:24]
     etag = f'"commits-{etag_material}"'

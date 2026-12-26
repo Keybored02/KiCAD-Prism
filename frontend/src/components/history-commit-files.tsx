@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { CircuitBoard, Cpu, FileCode, FileText, Minus, Plus, RefreshCw, Settings } from "lucide-react";
+import { Minus, Plus, RefreshCw } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { fileTypeIcon } from "./file-type-icon";
 import { FileHistoryButton } from "./file-history";
 import { projectCommitFileUrl } from "./documentation-links";
 import { FileDialog } from "./file-dialog";
@@ -48,18 +49,6 @@ function fileSortRank(filename: string): number {
     if (filename.endsWith(".kicad_pro")) return 2;
     if (filename.endsWith(".kicad_sym") || filename.endsWith(".kicad_mod")) return 3;
     return 4;
-}
-
-// File-type icon picker. Returns the icon + a colour class so KiCad files
-// stand out from generic ones in the file list.
-function fileTypeIcon(filename: string): { Icon: typeof FileText; color: string } {
-    if (filename.endsWith(".kicad_sch")) return { Icon: CircuitBoard, color: "text-primary" };
-    if (filename.endsWith(".kicad_pcb")) return { Icon: Cpu, color: "text-success" };
-    if (filename.endsWith(".kicad_pro")) return { Icon: Settings, color: "text-muted-foreground" };
-    if (filename.endsWith(".kicad_sym") || filename.endsWith(".kicad_mod")) {
-        return { Icon: FileCode, color: "text-primary" };
-    }
-    return { Icon: FileText, color: "text-muted-foreground" };
 }
 
 interface CommitFileListProps {

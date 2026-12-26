@@ -124,11 +124,28 @@ opened or compared.
 
 To see the history of one file, select **File history** next to it in
 **Documentation**, or next to a changed file in **History**. The list goes on
-through renames and moves, and each commit opens the file as it was then. A
-**Probable link** is a guess: Git does not say what the file was before, and
-Prism took the best match among the files deleted in the same commit. The
-address of the page opens the same history for others. **Documentation** also
-says who last changed each document, and when.
+through renames and moves, and the eye icon of each commit opens the file as it
+was then. A **Probable link** is a guess: Git does not say what the file was
+before, and Prism took the best match among the files deleted in the same commit.
+The address of the page opens the same history for others. **Documentation**
+also says who last changed each document, and when.
+
+### Find any file of the project
+
+In **History**, below the releases, switch from **Commits** to **Files** to see
+every file in the project's folder at the revision you are viewing, also those
+that no setting of the project names. **Browse files** in **Overview** opens the
+same view. Find a file by words of its name or folder. Select it to list only
+the commits that changed it, and to open or download it as it is in that
+revision. Select a folder to list the commits that changed anything in it, under
+the name it has now.
+
+While one file is selected, the eye icon of a commit opens that file as it was
+then: a sheet or the board in the Visualizers, another file as in the rest of
+the project page. A file that Prism cannot show has a download icon instead.
+
+A file stored in Git LFS can be downloaded when the server has its content.
+The files of a submodule are in another repository, so they are not listed.
 
 ![The History page: Releases shown as cards with their tag, commit hash, message and date, and the Base and Compare buttons](../../../assets/screenshots/project-history.jpg)
 
@@ -146,7 +163,7 @@ it over the page, or select the button at its foot to keep it open there.
 | Section | What it holds |
 | --- | --- |
 | **Overview** | The project's README, and the KiCad version that saved the PCB and the schematic at the selected revision, or their file format when the file is older than the KiCad Prism runs |
-| **History** | Releases (tags) and commits, with the files each commit changed, and the entry point to [Design Comparison](/KiCAD-Prism/use/design-comparison/) |
+| **History** | Releases (tags) and commits, with the files each commit changed, every file of the project at a revision, and the entry point to [Design Comparison](/KiCAD-Prism/use/design-comparison/) |
 | **Visualizers** | Schematic, PCB, 3D, BOM, Stackup and Assembly Assistant; see [View a design](/KiCAD-Prism/use/viewing-designs/) |
 | **Workflows** | The **Design Outputs**, **Manufacturing Outputs** and **3D Renders** jobs, run from the project's KiCad jobset, with their live log |
 | **Release Studio** | Builds and sign-off of a release; see [Release Studio](/KiCAD-Prism/use/release-studio/) |

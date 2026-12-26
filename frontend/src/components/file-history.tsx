@@ -1,12 +1,8 @@
-import { useState } from "react";
 import { History, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { projectCommitFileUrl } from "./documentation-links";
-import { FileDialog } from "./file-dialog";
-import { historyFileOpenAction } from "./history-file-open";
 
 /** The file's commit, as the file history API lists it. */
 export interface FileHistoryEntry {
@@ -37,6 +33,7 @@ function fileHistorySearch(search: string, path: string): string {
     const params = new URLSearchParams(search);
     params.set("section", "history");
     params.set("file", path);
+    params.delete("folder");
     return `?${params}`;
 }
 
@@ -78,23 +75,18 @@ function linkText({ old, reason }: FileHistoryLink): string {
     }
 }
 
-/** What happened to the file in one commit: the name it had, where that came from, and the file itself. */
-export function FileHistoryNote({ projectId, revision, entry, history }: {
-    projectId: string;
-    /** The revision the history is of. */
-    revision: string | null;
-    entry: FileHistoryEntry;
-    history: FileHistory;
-}) {
-    const path = entry.path ?? history.path;
-    const link = history.links.find((item) => item.commit === entry.full_hash && item.new === path);
+/** The address of the file as it was in one commit of its history. `revision` is the one the history is of. */
+export function fileHistoryContentUrl(projectId: string, revision: string | null, entry: FileHistoryEntry, history: FileHistory): string {
     const query = new URLSearchParams({ path: history.path, commit: entry.full_hash });
     if (revision) query.set("ref", revision);
-    const url = `/api/projects/${projectId}/file-history/content?${query}`;
-    const action = historyFileOpenAction(path, true);
-    const opens = action === "browser";
-    const [reading, setReading] = useState(false);
-    const linkClass = "rounded text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    return `/api/projects/${projectId}/file-history/content?${query}`;
+}
+
+/** What happened to the file in one commit: the name it had, and where that came from. Empty when nothing did. */
+export function FileHistoryNote({ entry, history }: { entry: FileHistoryEntry; history: FileHistory }) {
+    const path = entry.path ?? history.path;
+    const link = history.links.find((item) => item.commit === entry.full_hash && item.new === path);
+    if (path === history.path && !link && !entry.removed) return null;
     return (
         <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {path !== history.path && <span className="break-all font-mono">{path}</span>}
@@ -105,25 +97,6 @@ export function FileHistoryNote({ projectId, revision, entry, history }: {
                 </Badge>
             )}
             {entry.removed && <span>Deleted or renamed here</span>}
-            {!entry.removed && action === "dialog" && (
-                <button type="button" className={linkClass} onClick={() => setReading(true)}>Open file</button>
-            )}
-            {reading && (
-                <FileDialog
-                    path={path}
-                    fileUrl={(file) => file === path ? url : projectCommitFileUrl(projectId, entry.full_hash, file, revision)}
-                    onClose={() => setReading(false)}
-                />
-            )}
-            {!entry.removed && action !== "dialog" && (
-                <a
-                    href={url}
-                    {...(opens ? { target: "_blank", rel: "noopener" } : { download: baseName(path) })}
-                    className={linkClass}
-                >
-                    {opens ? "Open file" : "Download file"}
-                </a>
-            )}
         </div>
     );
 }

@@ -1,0 +1,184 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { HistoryViewer } from "@/components/history-viewer";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import type { ProjectFile } from "./file-tree";
+
+const api = vi.hoisted(() => ({ fetchJson: vi.fn(), startBrowserDownload: vi.fn() }));
+vi.mock("@/lib/api", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/api")>()),
+    fetchJson: api.fetchJson,
+}));
+vi.mock("@/lib/browser-download", () => ({ startBrowserDownload: api.startBrowserDownload }));
+
+const HEAD = "a".repeat(40);
+const file = (path: string, more: Partial<ProjectFile> = {}): ProjectFile =>
+    ({ path, kind: "file", size: 2048, commit: HEAD, available: true, outside_design: false, ...more });
+const listing = {
+    resolved_commit: HEAD,
+    folder: "hw",
+    files: [
+        file("main.kicad_pro"), file("main.kicad_pcb"), file("panel.kicad_pcb"), file("power.kicad_sch"),
+        file("case/lid.step"), file("case/big.step", { available: false }), file("docs/manual.pdf"), file("notes.txt"),
+        file("lib", { kind: "submodule", size: null, available: false }),
+    ],
+    commits: [{ hash: HEAD, author: "Ann", date: "2026-03-01T10:00:00Z", message: "Add the case" }],
+};
+const commit = (message: string, more = {}) => ({
+    hash: HEAD.slice(0, 7), full_hash: HEAD, author: "Ann", email: "", date: "2026-03-01T10:00:00Z", message, ...more,
+});
+
+let search = "";
+function Where() {
+    search = useLocation().search;
+    return null;
+}
+
+const onOpenVisualizer = vi.fn();
+function show(at: string) {
+    render(
+        <MemoryRouter initialEntries={[at]}>
+            <TooltipProvider>
+                <Where />
+                <HistoryViewer
+                    projectId="p1"
+                    branchRef="origin/main"
+                    onViewCommit={vi.fn()}
+                    onOpenVisualizer={onOpenVisualizer}
+                    canCompareDiffs
+                    canComment={false}
+                />
+            </TooltipProvider>
+        </MemoryRouter>,
+    );
+}
+
+const asked = () => api.fetchJson.mock.calls.map(([url]) => new URL(url as string, "http://x"));
+const lastAsked = (end: string) => asked().filter((url) => url.pathname.endsWith(end)).at(-1)?.searchParams;
+const files = async () => within(await screen.findByRole("navigation", { name: "Project files" }));
+const switchTo = async (view: "Commits" | "Files") =>
+    fireEvent.click(await within(await screen.findByRole("group", { name: "History view" })).findByRole("button", { name: view }));
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    api.fetchJson.mockImplementation(async (url: string) => {
+        if (url.includes("/project-files")) return listing;
+        if (url.includes("/releases")) {
+            return { releases: [{ tag: "v1.0", commit_hash: "aaaaaaa", full_hash: HEAD, date: "2026-03-01T10:00:00Z", message: "" }] };
+        }
+        if (url.includes("/file-history")) {
+            const path = new URL(url, "http://x").searchParams.get("path")!;
+            return { path, links: [], commits: [commit(`of ${path}`, { path, project_present: true })] };
+        }
+        return { commits: [commit(url.includes("folder=") ? "of the folder" : "every commit")] };
+    });
+});
+
+describe("the files of History", () => {
+    it("goes back and forth without reading again, and finds the selection where it was", async () => {
+        show("/?section=history");
+        await screen.findByText("every commit");
+        expect(lastAsked("/project-files")).toBeUndefined();
+
+        await switchTo("Files");
+        fireEvent.click((await files()).getByRole("button", { name: "notes.txt" }));
+        await screen.findByText("of hw/notes.txt");
+        expect(lastAsked("/project-files")?.get("commit")).toBe("origin/main");
+        const reads = asked().length;
+
+        await switchTo("Commits");
+        expect(search).toBe("?section=history");
+        expect(screen.getByText("every commit")).toBeTruthy();
+        await switchTo("Files");
+        expect(new URLSearchParams(search).get("file")).toBe("hw/notes.txt");
+        expect(screen.getByText("of hw/notes.txt")).toBeTruthy();
+        expect(asked()).toHaveLength(reads);
+    });
+
+    it("keeps the releases above both views", async () => {
+        show("/?section=history&show=files&file=hw/notes.txt");
+        await screen.findByText("of hw/notes.txt");
+        expect(screen.getByText("v1.0")).toBeTruthy();
+        await switchTo("Commits");
+        expect(screen.getByText("v1.0")).toBeTruthy();
+    });
+
+    it("lists the commits of a file, and of a folder at the commit being viewed", async () => {
+        show(`/?section=history&show=files&commit=${HEAD}`);
+        const tree = await files();
+        expect(lastAsked("/project-files")?.get("commit")).toBe(HEAD);
+
+        fireEvent.click(tree.getByRole("button", { name: "case" }));
+        await screen.findByText("of the folder");
+        expect(lastAsked("/commits")?.get("folder")).toBe("hw/case");
+        expect(lastAsked("/commits")?.get("ref")).toBe(HEAD);
+        expect(tree.getByRole("button", { name: "case" }).getAttribute("aria-expanded")).toBe("true");
+
+        fireEvent.click(tree.getByRole("button", { name: "lid.step" }));
+        await screen.findByText("of hw/case/lid.step");
+        expect(new URLSearchParams(search).get("folder")).toBeNull();
+
+        fireEvent.click(screen.getByRole("button", { name: "Show all commits" }));
+        await waitFor(() => expect(screen.getByText("every commit")).toBeTruthy());
+    });
+
+    it("finds a file outside the configured folders, and downloads it as it is in the revision", async () => {
+        show("/?section=history&show=files");
+        await files();
+        fireEvent.change(screen.getByRole("searchbox", { name: "Find a file" }), { target: { value: "lid" } });
+        const found = (await files()).getAllByRole("button");
+        expect(found).toHaveLength(1);
+        fireEvent.click(found[0]);
+
+        fireEvent.click(await screen.findByRole("button", { name: "Download" }));
+        const [url, name] = api.startBrowserDownload.mock.calls[0];
+        expect(name).toBe("lid.step");
+        expect(Object.fromEntries(new URL(url, "http://x").searchParams)).toEqual({ path: "case/lid.step", commit: HEAD });
+        expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+    });
+
+    it("opens the selected file, now or at one of its commits", async () => {
+        show("/?section=history&show=files&file=hw/main.kicad_pcb");
+        fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+        expect(onOpenVisualizer).toHaveBeenLastCalledWith(HEAD, "pcb", undefined);
+        const tree = await files();
+        fireEvent.click(tree.getByRole("button", { name: "power.kicad_sch" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Open power.kicad_sch as it was in this commit" }));
+        await waitFor(() => expect(onOpenVisualizer).toHaveBeenLastCalledWith(HEAD, "sch", "power.kicad_sch"));
+        expect(lastAsked("/summary")).toBeUndefined();
+
+        // The Visualizers would show the project's own layout in the place of this one.
+        fireEvent.click(tree.getByRole("button", { name: "panel.kicad_pcb" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Download panel.kicad_pcb as it was in this commit" }));
+        await waitFor(() => expect(api.startBrowserDownload.mock.lastCall?.[1]).toBe("panel.kicad_pcb"));
+        expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+        expect(onOpenVisualizer).toHaveBeenCalledTimes(2);
+
+        fireEvent.click(tree.getByRole("button", { name: "docs" }));
+        fireEvent.click(tree.getByRole("button", { name: "manual.pdf" }));
+        expect((await screen.findByRole("link", { name: "Open" })).getAttribute("target")).toBe("_blank");
+    });
+
+    it.each([
+        ["hw/case/big.step", /not downloaded to the server/],
+        ["hw/lib", /A submodule/],
+        ["hw/gone.txt", "Not in this revision"],
+        ["old/case/lid.step", "Not in this revision"],
+    ])("says why %s cannot be downloaded", async (path, reason) => {
+        show(`/?section=history&show=files&file=${path}`);
+        await screen.findByText(reason);
+        expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+    });
+
+    it("says when the files cannot be read, and still lists the commits", async () => {
+        api.fetchJson.mockImplementation(async (url: string) => {
+            if (url.includes("/project-files")) throw new Error("Git ref not found");
+            return { commits: [], releases: [] };
+        });
+        show("/?section=history&show=files");
+        expect((await screen.findByRole("alert")).textContent).toBe("Git ref not found");
+        await screen.findByText("No commits found");
+    });
+});

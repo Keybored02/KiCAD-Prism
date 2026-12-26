@@ -16,7 +16,7 @@ from typing import Any, Callable, Iterator, Optional
 
 from app.core import errors
 from app.core.roles import Role
-from app.services import project_outputs, project_revision, project_service
+from app.services import project_outputs, project_revision, project_schematics, project_service
 from app.services.design_bundle.materialize import lfs_pointer
 from app.services.design_bundle.revision_key import git
 from app.services.file_service import LFS_NOT_DOWNLOADED, LFS_POINTER_SIZES, CommitFile, LfsFile, lfs_stored_path
@@ -35,6 +35,8 @@ def list_files(project: project_service.Project, commit: Optional[str], role: Ro
     location, sha, listing = _visible_listing(project, commit, role)
     git_dir = _git_dir(location.repo_root) if any(file["lfs"] for file in listing["files"]) else ""
     folder = location.relative_path
+    schematics = [file["path"] for file in listing["files"] if file["path"].endswith(".kicad_sch")]
+    outside = project_schematics.outside_design(project.id, sha, schematics)
     files = [
         {
             "path": _inside(file["path"], folder),
@@ -42,6 +44,7 @@ def list_files(project: project_service.Project, commit: Optional[str], role: Ro
             "size": file["size"],
             "commit": file["commit"],
             "available": file["kind"] == "file" and (not file["lfs"] or lfs_stored_path(git_dir, file["lfs"], file["size"]) is not None),
+            "outside_design": file["path"] in outside,
         }
         for file in listing["files"]
     ]
@@ -157,14 +160,16 @@ def read_listing(repo: Path, sha: str, folder: str) -> dict[str, Any]:
 
 def _tree(repo: Path, sha: str, folder: str) -> Iterator[dict[str, Any]]:
     scope = ("--", f"{folder}/") if folder else ()
-    for entry in _text(git(repo, "ls-tree", "-r", "-l", "-z", "--full-tree", sha, *scope)).split("\0")[:-1]:
+    # A partial clone lacks files of older commits: git says BAD for the size of one, which would take a download each.
+    listed = git(repo, "ls-tree", "-r", "-l", "-z", "--full-tree", sha, *scope, fetch_missing=False)
+    for entry in _text(listed).split("\0")[:-1]:
         meta, path = entry.split("\t", 1)
         mode, _type, blob, size = meta.split()
         yield {
             "path": path,
             "kind": _KINDS.get(mode, "file"),
             "blob": blob,
-            "size": int(size) if size != "-" else None,
+            "size": int(size) if size.isdigit() else None,
             "commit": None,
         }
 
