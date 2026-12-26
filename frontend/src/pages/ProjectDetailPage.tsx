@@ -24,13 +24,14 @@ import { projectLastUpdated } from "@/lib/project-dates";
 import { getDisplayName } from "@/lib/project-display-name";
 import { HelpMenu } from "@/features/bug-report/help-menu";
 import { LibraryUsageButton } from "@/features/library-usage/library-usage-button";
+import { LatestRelease } from "@/components/latest-release";
 import { canOpenSupply } from "@/lib/roles";
 import { BranchSelect, type ProjectBranch } from "./project-detail/branch-select";
 import { KicadVersions } from "./project-detail/kicad-versions";
-import { LatestRelease } from "./project-detail/latest-release";
 import { ProjectActionsMenu } from "./project-detail/project-actions-menu";
 import { ProjectMobileNav, ProjectSidebar } from "./project-detail/project-nav";
 import { availableSections, projectSection, type ProjectSection } from "./project-detail/project-sections";
+import { projectBranchesKey } from "./project-detail/project-branches";
 import { RevisionBanner } from "./project-detail/revision-banner";
 
 const WorkflowsPanel = lazy(() =>
@@ -91,7 +92,6 @@ interface ProjectBranchesResponse {
 }
 
 const NO_BRANCHES: ProjectBranch[] = [];
-const projectBranchesKey = (projectId: string) => ["project", projectId, "branches"] as const;
 
 function sectionFromSearchParams(searchParams: URLSearchParams): ProjectSection {
     return projectSection(searchParams.get("section")).id;

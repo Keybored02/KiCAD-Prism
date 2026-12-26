@@ -175,6 +175,13 @@ generated files, and pushes the commit to the remote. The **Assets Portal**
 lists those files. In a repository that holds several projects, the commit
 contains only the project's own folder.
 
+In the **Assets Portal**, each file shows the commit it comes from. Select the
+commit to open the project as it was then. A file is marked **Outdated** when a
+schematic or layout of the project changed after that commit. A folder shows how
+many of its files are outdated. Prism knows the commit that contains a file, not
+the design it was exported from. A file exported from an old design and committed
+later is not marked.
+
 In **History**, expand a commit to see its changed files. Selecting a file
 does one of three things:
 

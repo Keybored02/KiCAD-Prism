@@ -74,6 +74,51 @@ it("clears stale commit files and shows an error state instead of 'No files foun
     expect(screen.queryByText("No files found")).toBeNull();
 });
 
+it("says which commit a file comes from, and whether the design changed since", async () => {
+    const sha = (digit: string) => digit.repeat(40);
+    const commits = [
+        { hash: sha("c"), author: "Ann", date: "2026-03-03T10:00:00Z", message: "Move the connector" },
+        { hash: sha("b"), author: "Bob", date: "2026-03-02T10:00:00Z", message: "Outputs" },
+    ];
+    api.fetchApi.mockImplementation(async (url: string) => ({
+        ok: true,
+        json: async () => url.includes("type=design")
+            ? [{ ...file("fab"), is_dir: true }, file("fab/old.gbr"), file("fab/new.gbr"), file("notes.md"), file("local.pdf")]
+            : [],
+    }));
+    api.fetchJson.mockImplementation(async (url: string) => {
+        if (url.includes("/output-provenance?type=design")) {
+            return { commits, files: [
+                { path: "fab/old.gbr", commit: sha("b"), outdated_by: sha("c") },
+                { path: "fab/new.gbr", commit: sha("c"), outdated_by: null },
+                { path: "notes.md", commit: sha("b"), outdated_by: sha("c") },
+            ] };
+        }
+        if (url.includes("/output-provenance")) return { commits: [], files: [] };
+        if (url.includes("/releases")) return { releases: [] };
+        return { commit: sha("d"), outputFolders: {}, items: [] };
+    });
+    render(<MemoryRouter initialEntries={["/?section=assets"]}><AssetsPortal projectId="p1" commit={sha("d")} /><Location /></MemoryRouter>);
+
+    // One of the two Gerbers. The notes are written by hand.
+    expect(await screen.findByText("1 outdated")).toBeInTheDocument();
+    expect(screen.getByText(/1 file is older than the last change to the design/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Generate them again in Workflows" })).toHaveAttribute("href", "/?section=workflows");
+    expect(api.fetchJson.mock.calls.map(([url]) => url)).toContain(`/api/projects/p1/output-provenance?type=design&commit=${sha("d")}`);
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand fab" }));
+    expect(screen.getAllByText("Outdated")).toHaveLength(1);
+    fireEvent.focus(screen.getByText("Outdated"));
+    expect((await screen.findByRole("tooltip")).textContent).toMatch(/^The design changed in ccccccc, 3 Mar 2026, .*: Move the connector$/);
+
+    // A file that is not committed has no commit to show.
+    expect(screen.getAllByText(/committed in/)).toHaveLength(3);
+    fireEvent.click(screen.getByRole("link", { name: "ccccccc" }));
+    expect(screen.getByTestId("location").textContent).toBe(`?section=assets&commit=${sha("c")}`);
+    // Workflows would not change what an older commit shows.
+    expect(screen.queryByRole("link", { name: "Generate them again in Workflows" })).toBeNull();
+});
+
 it("renders an error state when the assets fetch rejects", async () => {
     api.fetchJson.mockResolvedValue({ commit: "d".repeat(40), outputFolders: {}, items: [] });
     api.fetchApi.mockRejectedValue(new Error("Network offline"));

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { forgetServerState } from "@/lib/server-state";
-import { LatestRelease } from "@/pages/project-detail/latest-release";
+import { LatestRelease } from "@/components/latest-release";
 import { HistoryViewer } from "./history-viewer";
 import type { Release } from "./releases";
 
