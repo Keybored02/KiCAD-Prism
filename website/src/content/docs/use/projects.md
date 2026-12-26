@@ -119,6 +119,14 @@ from KiCad 5. A commit from before it says what the project was called then.
 You can read what it changed, but not open or compare the design at that
 commit.
 
+To see the history of one file, select **File history** next to it in
+**Documentation**, or next to a changed file in **History**. The list goes on
+through renames and moves, and each commit opens the file as it was then. A
+**Probable link** is a guess: Git does not say what the file was before, and
+Prism took the best match among the files deleted in the same commit. The
+address of the page opens the same history for others. **Documentation** also
+says who last changed each document, and when.
+
 ![The History page: Releases shown as cards with their tag, commit hash, message and date, and the Base and Compare buttons](../../../assets/screenshots/project-history.jpg)
 
 To share a view of one exact revision, copy the link while a commit is open:

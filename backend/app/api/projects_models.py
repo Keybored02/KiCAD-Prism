@@ -12,7 +12,7 @@ from typing import Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict
 
-from app.services import path_config_service, project_service
+from app.services import file_service, path_config_service, project_service
 
 
 class ProjectSearchHit(BaseModel):
@@ -94,6 +94,21 @@ class CommitKicadChanges(BaseModel):
     pcb: int
     pro: int
     other: int
+
+
+class DocFileChange(BaseModel):
+    """The newest commit that changed a document."""
+
+    #: The document, from the top of the repository.
+    path: str
+    full_hash: str
+    author: str
+    date: str
+
+
+class DocFileItem(file_service.FileItem):
+    #: None for a folder, and for a file that is not in Git.
+    last_change: Optional[DocFileChange]
 
 
 class ProjectCommit(BaseModel):
@@ -293,7 +308,9 @@ __all__ = [
     "CommitFileChange",
     "CommitKicadChanges",
     "DetectedPaths",
+    "DocFileChange",
     "DocFileContent",
+    "DocFileItem",
     "ImportAccessHelp",
     "JobStarted",
     "PathConfigValidation",

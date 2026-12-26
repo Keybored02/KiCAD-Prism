@@ -2423,9 +2423,27 @@ class DistributorSuggestion(TypedDict, total=True):
     tracked: bool
 
 
+class DocFileChange(TypedDict, total=True):
+    """The newest commit that changed a document."""
+    author: str
+    date: str
+    full_hash: str
+    path: str
+
+
 class DocFileContent(TypedDict, total=True):
     content: str
     path: str
+
+
+class DocFileItem(TypedDict, total=True):
+    is_dir: bool
+    last_change: DocFileChange | None
+    modified_date: str
+    name: str
+    path: str
+    size: int
+    type: str
 
 
 class DocumentReadiness(TypedDict, total=True):
@@ -2712,11 +2730,13 @@ class FieldRunRequest(TypedDict, total=True):
 class FileHistoryCommit(TypedDict, total=True):
     author: str
     date: str
+    earlier_project_file: str | None
     email: str
     full_hash: str
     hash: str
     message: str
     path: str
+    project_present: bool
     removed: bool
 
 
@@ -10585,7 +10605,7 @@ class GeneratedClient:
             query={"path": path, "commit": commit},
         )
 
-    def get_docs_files(self, project_id: str, *, commit: str | None = None) -> list[FileItem]:
+    def get_docs_files(self, project_id: str, *, commit: str | None = None) -> list[DocFileItem]:
         """List the documentation folder"""
         return self._request(
             "GET",

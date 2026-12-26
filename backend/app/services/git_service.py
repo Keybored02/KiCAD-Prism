@@ -2,6 +2,7 @@ from collections import OrderedDict
 import logging
 import hashlib
 import os
+import re
 from pathlib import Path, PurePosixPath
 import subprocess
 import threading
@@ -21,6 +22,8 @@ from app.services.project_history_scope import (
 )
 
 logger = logging.getLogger(__name__)
+
+_LOG_COMMIT = re.compile(r"@[0-9a-f]{40}")
 
 _BRANCHES_CACHE_MAX = 256
 _BRANCHES_CACHE: "OrderedDict[tuple[str, str, str, str], dict[str, Any]]" = OrderedDict()
@@ -100,9 +103,48 @@ def project_history_at(repo_path: str, ref: str | None, history: ProjectHistory)
         raise HTTPException(status_code=500, detail=f"Git error: {str(error)}") from error
 
 
-def read_commits(repo_path: str, shas: Sequence[str]) -> list[Dict[str, str]]:
+def read_commits(repo_path: str, shas: Sequence[str], project_file: str) -> list[dict[str, Any]]:
+    """The commits, each with whether ``project_file`` is in it, so whether the project can be opened there."""
+
     repo = _open_repo(repo_path)
-    return [_serialize_commit(repo.commit(sha)) for sha in shas]
+    commits = [repo.commit(sha) for sha in shas]
+    return [
+        {**_serialize_commit(commit), "project_present": _commit_has_path(commit, project_file)} for commit in commits
+    ]
+
+
+def last_changes(repo_path: str, commit: str | None, folder: str) -> dict[str, dict[str, str]]:
+    """The newest commit that changed each file of ``folder``, by the file's path from the top of the repository.
+
+    ``commit`` is the checkout's HEAD by default. Files deleted since are listed too.
+    """
+
+    repo = _open_repo(repo_path)
+    sha = _resolve_commit(repo, commit).hexsha
+    repo_key = os.path.realpath(repo_path)
+    cached = git_read_cache.unwrap(git_read_cache.get("last_changes", repo_key, sha, {"folder": folder}))
+    if isinstance(cached, dict):
+        return cached
+    # -c: a merge lists only the files that differ from all its parents.
+    fields = iter(repo.git.execute([
+        "git", "log", "-c", "--no-renames", "--name-only", "-z", "--format=@%H%x00%an%x00%ct", sha,
+        "--", f":(literal){folder}" if folder else ":/",
+    ]).split("\0"))
+    changes: dict[str, dict[str, str]] = {}
+    change: dict[str, str] = {}
+    for field in fields:
+        text = field.removeprefix("\n")
+        if _LOG_COMMIT.fullmatch(text):
+            author, seconds = next(fields), int(next(fields))
+            change = {
+                "full_hash": text[1:],
+                "author": author,
+                "date": datetime.datetime.fromtimestamp(seconds).isoformat(),
+            }
+        elif text:
+            changes.setdefault(text, change)
+    git_read_cache.put("last_changes", repo_key, sha, {"folder": folder}, changes)
+    return changes
 
 
 def _open_repo(repo_path: str) -> Repo:

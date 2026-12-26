@@ -13552,6 +13552,35 @@
         "title": "DistributorSuggestion",
         "type": "object"
       },
+      "DocFileChange": {
+        "description": "The newest commit that changed a document.",
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "full_hash": {
+            "title": "Full Hash",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "full_hash",
+          "author",
+          "date"
+        ],
+        "title": "DocFileChange",
+        "type": "object"
+      },
       "DocFileContent": {
         "additionalProperties": true,
         "properties": {
@@ -13569,6 +13598,55 @@
           "path"
         ],
         "title": "DocFileContent",
+        "type": "object"
+      },
+      "DocFileItem": {
+        "properties": {
+          "is_dir": {
+            "title": "Is Dir",
+            "type": "boolean"
+          },
+          "last_change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocFileChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "modified_date": {
+            "title": "Modified Date",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "size",
+          "modified_date",
+          "type",
+          "is_dir",
+          "last_change"
+        ],
+        "title": "DocFileItem",
         "type": "object"
       },
       "DocumentReadiness": {
@@ -15119,6 +15197,17 @@
             "title": "Date",
             "type": "string"
           },
+          "earlier_project_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earlier Project File"
+          },
           "email": {
             "title": "Email",
             "type": "string"
@@ -15139,6 +15228,10 @@
             "title": "Path",
             "type": "string"
           },
+          "project_present": {
+            "title": "Project Present",
+            "type": "boolean"
+          },
           "removed": {
             "title": "Removed",
             "type": "boolean"
@@ -15152,7 +15245,9 @@
           "date",
           "message",
           "path",
-          "removed"
+          "removed",
+          "project_present",
+          "earlier_project_file"
         ],
         "title": "FileHistoryCommit",
         "type": "object"
@@ -64328,7 +64423,7 @@
     },
     "/api/v1/projects/{project_id}/docs": {
       "get": {
-        "description": "List all files in the documentation folder.",
+        "description": "List all files in the documentation folder, each with the commit that last changed it.",
         "operationId": "get_docs_files",
         "parameters": [
           {
@@ -64363,7 +64458,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/FileItem"
+                    "$ref": "#/components/schemas/DocFileItem"
                   },
                   "title": "Response Get Docs Files",
                   "type": "array"

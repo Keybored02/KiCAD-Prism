@@ -29,7 +29,9 @@ from app.api.ibom_page import ibom_page_response
 from app.api.projects_models import (
     CommitDistance,
     DetectedPaths,
+    DocFileChange,
     DocFileContent,
+    DocFileItem,
     ImportAccessHelp,
     JobStarted,
     ProjectBranches,
@@ -73,6 +75,7 @@ from app.services.git_service import (
     get_branches,
     get_commit_distance,
     get_commit_file_summary,
+    last_changes,
     project_history_at,
     get_commits_page_with_head,
     get_releases,
@@ -877,18 +880,18 @@ def asset_response(
 
     return FileResponse(file_path, headers=repository_file_headers(file_path.name))
 
-@router.get("/{project_id}/docs", response_model=List[file_service.FileItem], summary="List the documentation folder")
+@router.get("/{project_id}/docs", response_model=List[DocFileItem], summary="List the documentation folder")
 async def get_docs_files(
     project_id: str,
     commit: Optional[str] = None,
     user: AuthenticatedUser = Depends(require_viewer),
 ):
     """
-    List all files in the documentation folder.
+    List all files in the documentation folder, each with the commit that last changed it.
     """
     def _load():
         project = get_project_for_role_or_404(project_id, user.role)
-        return _docs_files_response(project, commit)
+        return _with_last_change(project, commit, _docs_files_response(project, commit))
 
     return await asyncio.to_thread(_load)
 
@@ -906,6 +909,23 @@ def _docs_files_response(project: project_service.Project, commit: Optional[str]
         return []  # Return empty list if docs not configured/found
 
     return file_service.get_files_recursive(docs_dir)
+
+
+def _with_last_change(
+    project: project_service.Project, commit: Optional[str], files: List[file_service.FileItem]
+) -> List[DocFileItem]:
+    if not files:
+        return []
+    repo_path, sub_path = project_outputs.repo_context(project)
+    config = project_outputs.path_config_at(project, commit)
+    folder = project_outputs.settings_path_in_repo(sub_path, config.documentation or "docs")
+    changes = last_changes(repo_path, commit, folder)
+    listed = []
+    for file in files:
+        path = posixpath.join(folder, file.path)
+        change = None if file.is_dir else changes.get(path)
+        listed.append(DocFileItem(**file.model_dump(), last_change=change and DocFileChange(path=path, **change)))
+    return listed
 
 @router.get("/{project_id}/docs/content", response_model=DocFileContent, summary="Read one documentation file")
 async def get_doc_file_content(

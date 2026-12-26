@@ -101,6 +101,12 @@ def _location(project: ProjectHistory) -> tuple[str, str]:
     return directory, _join(directory, project.anchor) if project.anchor else ""
 
 
+def project_file_of(project: ProjectHistory) -> str:
+    """The project's own file, from the top of the repository; "" when none is recorded."""
+
+    return _location(project)[1]
+
+
 def with_earlier_names(repo: Any, sha: str, project: ProjectHistory, scope: HistoryScope) -> HistoryScope:
     """``scope`` extended to the commits in which the project file had another name."""
 

@@ -1,3 +1,12 @@
+/** The newest commit that changed a file. */
+export interface FileChange {
+    /** The file, from the top of the repository. */
+    path: string;
+    full_hash: string;
+    author: string;
+    date: string;
+}
+
 export interface FileItem {
     name: string;
     path: string;
@@ -5,6 +14,7 @@ export interface FileItem {
     modified_date: string;
     type: string;
     is_dir: boolean;
+    last_change?: FileChange | null;
 }
 
 export interface TreeNode {
@@ -13,6 +23,7 @@ export interface TreeNode {
     isDir: boolean;
     size: number;
     type: string;
+    lastChange?: FileChange | null;
     children: TreeNode[];
 }
 
@@ -37,6 +48,7 @@ export function buildFileTree(files: FileItem[]): TreeNode[] {
             isDir: file.is_dir,
             size: file.size,
             type: file.type,
+            lastChange: file.last_change,
             children: []
         };
 

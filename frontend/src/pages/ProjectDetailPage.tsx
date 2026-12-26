@@ -230,6 +230,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
         const next = new URLSearchParams(searchParams);
         next.set("section", "history");
         next.set("commit", commitHash);
+        next.delete("file");
         setSearchParams(next);
     };
 

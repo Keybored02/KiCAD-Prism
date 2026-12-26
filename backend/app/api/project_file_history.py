@@ -37,6 +37,10 @@ class FileHistoryCommit(BaseModel):
     path: str
     #: The commit deleted the file: there is no content to open.
     removed: bool
+    #: Whether the project can be opened at this commit.
+    project_present: bool
+    #: The project file's name in this commit, when it was not today's.
+    earlier_project_file: Optional[str]
 
 
 class FileHistoryLink(BaseModel):
@@ -86,12 +90,17 @@ async def get_project_file_history(
         history = project_file_history.file_history(project, path, ref, _can_see(user))
         page = history.commits[offset : offset + limit]
         repo_path, _sub_path = project_outputs.repo_context(project)
-        commits = git_service.read_commits(repo_path, [sha for sha, _name in page])
+        commits = git_service.read_commits(repo_path, [sha for sha, _name in page], history.project_file)
         return {
             "path": history.path,
             "resolved_ref_sha": history.resolved_ref_sha,
             "commits": [
-                {**commit, "path": name, "removed": sha in history.removed}
+                {
+                    **commit,
+                    "path": name,
+                    "removed": sha in history.removed,
+                    "earlier_project_file": history.earlier_project_files.get(sha),
+                }
                 for commit, (sha, name) in zip(commits, page)
             ],
             "links": [asdict(link) for link in history.links],

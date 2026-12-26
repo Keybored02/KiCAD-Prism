@@ -1,6 +1,8 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { Download, File, FileText, Folder, ChevronRight, ChevronDown, Eye, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { formatDate } from "@/lib/format-date";
+import { FileHistoryButton } from "./file-history";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FileItem, TreeNode, formatBytes, buildFileTree } from "@/lib/file-utils";
 import { fetchJson } from "@/lib/api";
@@ -66,6 +68,7 @@ function TreeNodeComponent({
                         {!node.isDir && (
                             <p className="text-xs text-muted-foreground">
                                 {formatBytes(node.size)}
+                                {node.lastChange && ` · ${node.lastChange.author}, ${formatDate(node.lastChange.date)}`}
                             </p>
                         )}
                     </div>
@@ -90,6 +93,7 @@ function TreeNodeComponent({
                             >
                                 <Download className="h-4 w-4" />
                             </Button>
+                            {node.lastChange && <FileHistoryButton path={node.lastChange.path} />}
                         </div>
                     )}
                 </div>

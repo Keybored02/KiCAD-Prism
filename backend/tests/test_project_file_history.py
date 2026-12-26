@@ -174,6 +174,49 @@ class FileHistoryApiTests(unittest.TestCase):
             self.get(f"commits/{moved}/summary", ref="main").json(), self.get(f"commits/{moved}/summary").json()
         )
 
+    def test_each_commit_says_whether_the_project_can_be_opened(self) -> None:
+        self.register("a", "", "a.kicad_pro")
+        before = self.commit({"plan.md": "1\n"})
+        old = self.commit({"old.kicad_pro": PRO, "plan.md": "2\n"})
+        today = self.commit({"plan.md": "3\n"}, move={"old.kicad_pro": "a.kicad_pro"})
+        commits = self.get("file-history", path="plan.md").json()["commits"]
+        self.assertEqual(
+            [(c["full_hash"], c["project_present"], c["earlier_project_file"]) for c in commits],
+            [(today, True, None), (old, False, "old.kicad_pro"), (before, False, None)],
+        )
+
+    def test_documents_say_which_commit_changed_them_last(self) -> None:
+        self.register("a", "hw/a", "a.kicad_pro")
+        first = self.commit({MOVED: PRO, "hw/a/docs/x.md": "1\n", "hw/a/docs/sub/y è.md": "1\n"})
+        second = self.commit({"hw/a/docs/x.md": "2\n"})
+        self.commit({"hw/a/docs/gone.md": "1\n"})
+        (self.repo / "hw/a/docs/gone.md").unlink()
+        self.commit()
+        (self.repo / "hw/a/docs/local.md").write_text("not in Git")
+
+        def changed(**params) -> dict:
+            return {
+                item["path"]: (item["last_change"]["path"], item["last_change"]["full_hash"])
+                for item in self.get("docs", **params).json() if item["last_change"]
+            }
+
+        x, y = "hw/a/docs/x.md", "hw/a/docs/sub/y è.md"
+        self.assertEqual(changed(), {"x.md": (x, second), "sub/y è.md": (y, first)})
+        self.assertEqual(changed(commit=first), {"x.md": (x, first), "sub/y è.md": (y, first)})
+        self.assertEqual({item["path"] for item in self.get("docs").json()}, {"x.md", "sub", "sub/y è.md", "local.md"})
+
+    def test_a_documentation_folder_elsewhere_in_the_repository_has_a_history(self) -> None:
+        self.register("a", "hw/a", "a.kicad_pro")
+        self.register("b", "", "b.kicad_pro")
+        self.hidden.add("b")
+        sha = self.commit({
+            MOVED: PRO, "b.kicad_pro": PRO + " ", "manual/x.md": "1\n", "private.md": "1\n",
+            "hw/a/.prism.json": '{"paths": {"documentation": "../../manual"}}',
+        })
+        self.assertEqual([item["last_change"]["path"] for item in self.get("docs").json()], ["manual/x.md"])
+        self.assertEqual(self.names("manual/x.md"), [(sha, "manual/x.md")])
+        self.get("file-history", path="private.md", status=404)
+
     def test_a_merge_that_brings_the_file_is_not_listed(self) -> None:
         self.register("a", "", "a.kicad_pro")
         self.commit({"a.kicad_pro": PRO})

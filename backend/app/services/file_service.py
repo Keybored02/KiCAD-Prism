@@ -338,7 +338,7 @@ def _scan_files_recursive(
             except OSError:
                 continue
 
-            rel_path = os.path.join(base_path, entry.name) if base_path else entry.name
+            rel_path = f"{base_path}/{entry.name}" if base_path else entry.name
             modified_date = datetime.fromtimestamp(stat.st_mtime).isoformat()
 
             if is_dir:

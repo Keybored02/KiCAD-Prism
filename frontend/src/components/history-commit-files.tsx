@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { CircuitBoard, Cpu, FileCode, FileText, Minus, Plus, RefreshCw, Settings } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { FileHistoryButton } from "./file-history";
 import { historyFileOpenAction, visualizerTabForFile } from "./history-file-open";
 
 export interface CommitFile {
@@ -146,5 +147,12 @@ export function CommitFileList({ files, ...open }: CommitFileListProps) {
     if (files.length === 0) return <p className="text-xs text-muted-foreground py-1">No tracked files changed</p>;
     return [...files]
         .sort((a, b) => fileSortRank(a.filename) - fileSortRank(b.filename))
-        .map((file) => <CommitFileRow key={file.path} file={file} {...open} />);
+        .map((file) => (
+            <div key={file.path} className="flex items-center gap-1">
+                <div className="min-w-0 flex-1">
+                    <CommitFileRow file={file} {...open} />
+                </div>
+                {!open.earlierName && <FileHistoryButton path={file.path} size="icon-xs" />}
+            </div>
+        ));
 }

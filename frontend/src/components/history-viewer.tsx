@@ -44,6 +44,8 @@ import {
 } from "./history-comparison-selection";
 import { isLocalHeadCommit, localHeadNote } from "./history-head-label";
 import { CommitFileList, EarlierNameNote, type CommitSummary } from "./history-commit-files";
+import { FileHistoryHeading, FileHistoryNote, type FileHistory, type FileHistoryEntry } from "./file-history";
+import { visualizerTabForFile } from "./history-file-open";
 
 interface Release {
     tag: string;
@@ -60,9 +62,8 @@ interface KicadChanges {
     other: number;
 }
 
-interface Commit {
+interface Commit extends FileHistoryEntry {
     hash: string;
-    full_hash: string;
     author: string;
     email: string;
     date: string;
@@ -70,6 +71,8 @@ interface Commit {
     kicad_changes?: KicadChanges;
     /** The project file's name in this commit, when it was not today's: the project cannot be opened there. */
     earlier_project_file?: string | null;
+    /** In a file's history, false when the project cannot be opened at this commit. */
+    project_present?: boolean;
 }
 
 interface ReleasesResponse {
@@ -88,9 +91,15 @@ interface CommitsResponse {
     offset: number;
     /** The checkout's HEAD, listed or not. */
     head?: string | null;
+    /** The rest is only in a file's history. */
+    path?: string;
+    links?: FileHistory["links"];
+    in_other_project?: boolean;
     /** The revision this history is of. */
     resolved_ref_sha?: string;
 }
+
+const NO_RELEASES = Promise.resolve<Pick<ReleasesResponse, "releases" | "has_more">>({ releases: [], has_more: false });
 
 const COMMITS_PAGE_SIZE_OPTIONS = [25, 50, 100, 200] as const;
 const DEFAULT_COMMITS_PAGE_SIZE = 50;
@@ -168,6 +177,8 @@ interface CommitItemProps {
     isLocalHead?: boolean;
     // The revision whose history this is: a commit from before the project moved folder is read through it.
     historySha: string | null;
+    // Set when the list is one file's history.
+    fileHistory: FileHistory | null;
 }
 
 function OpenInKiCadButton({ projectId, commit }: { projectId: string; commit: Commit }) {
@@ -216,6 +227,7 @@ function CommitItem({
     highlighted = false,
     isLocalHead = false,
     historySha,
+    fileHistory,
 }: CommitItemProps) {
     const rowRef = useRef<HTMLDivElement | null>(null);
     // Bring the URL-named commit into view once, when it first mounts as highlighted.
@@ -236,6 +248,7 @@ function CommitItem({
     const mountedRef = useRef(true);
     const earlierName = commit.earlier_project_file;
     const historyRef = earlierName ? historySha : null;
+    const canOpenProject = !earlierName && commit.project_present !== false;
 
     const handleCopy = async () => {
         try {
@@ -343,7 +356,7 @@ function CommitItem({
                                 </TooltipContent>
                             </Tooltip>
                             {isLocalHead && <LocalHeadMarker />}
-                            {!earlierName && (
+                            {canOpenProject && (
                                 <>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
@@ -376,7 +389,7 @@ function CommitItem({
                                 </TooltipTrigger>
                                 <TooltipContent>View this commit in history</TooltipContent>
                             </Tooltip>
-                            {selectable && !earlierName && (
+                            {selectable && canOpenProject && (
                                 <>
                                     <Button
                                         variant={isBase ? "secondary" : "ghost"}
@@ -402,6 +415,9 @@ function CommitItem({
                             )}
                         </div>
                     </div>
+                    {fileHistory && (
+                        <FileHistoryNote projectId={projectId} revision={historySha} entry={commit} history={fileHistory} />
+                    )}
                     <div className="flex items-center gap-4 text-xs text-muted-foreground">
                         <div className="flex items-center gap-1">
                             <User className="h-3 w-3" />
@@ -481,11 +497,21 @@ export function HistoryViewer({
     // e.g. when the KiCad plugin opens "the commit I'm on". Distinct from the comparison
     // base/compare shas above, which drive the diff, not selection.
     const highlightedCommit = searchParams.get("commit");
+    // A file named in the URL (?file=<path in the repository>) lists only its commits,
+    // up to the commit being viewed if there is one.
+    const file = searchParams.get("file");
+    const listRef = (file && highlightedCommit) || branchRef;
+    const [fileHistory, setFileHistory] = useState<FileHistory | null>(null);
     const [releases, setReleases] = useState<Release[]>([]);
     const [commits, setCommits] = useState<Commit[]>([]);
     const [commitsHasMore, setCommitsHasMore] = useState(false);
     const [releasesHasMore, setReleasesHasMore] = useState(false);
     const [commitsPage, setCommitsPage] = useState(0);
+    const [pagedFile, setPagedFile] = useState(file);
+    if (pagedFile !== file) {
+        setPagedFile(file);
+        setCommitsPage(0);
+    }
     const [commitsPageSize, setCommitsPageSize] = useState(DEFAULT_COMMITS_PAGE_SIZE);
     const [releasesPage, setReleasesPage] = useState(0);
     const commitListRef = useRef<HTMLDivElement | null>(null);
@@ -580,6 +606,7 @@ export function HistoryViewer({
             const next = new URLSearchParams(current);
             next.set("section", "history");
             next.set("commit", commitHash);
+            next.delete("file");
             return next;
         }, { replace: true });
         onViewCommit(commitHash);
@@ -602,10 +629,11 @@ export function HistoryViewer({
 
         const fetchHistory = async () => {
             const params = new URLSearchParams();
-            if (branchRef) params.set("ref", branchRef);
+            if (listRef) params.set("ref", listRef);
             params.set("limit", String(commitsPageSize));
             params.set("offset", String(commitsPage * commitsPageSize));
-            params.set("include_total", "false");
+            if (file) params.set("path", file);
+            else params.set("include_total", "false");
             const commitsQuery = params.toString();
 
             const releaseParams = new URLSearchParams();
@@ -616,13 +644,13 @@ export function HistoryViewer({
             const releasesQuery = releaseParams.toString();
 
             const [releasesResult, commitsResult] = await Promise.allSettled([
-                fetchJson<ReleasesResponse>(
+                file ? NO_RELEASES : fetchJson<ReleasesResponse>(
                     `/api/projects/${projectId}/releases?${releasesQuery}`,
                     { signal: controller.signal },
                     "Failed to load releases"
                 ),
                 fetchJson<CommitsResponse>(
-                    `/api/projects/${projectId}/commits?${commitsQuery}`,
+                    `/api/projects/${projectId}/${file ? "file-history" : "commits"}?${commitsQuery}`,
                     { signal: controller.signal },
                     "Failed to load commits"
                 ),
@@ -642,7 +670,12 @@ export function HistoryViewer({
 
             if (commitsResult.status === "fulfilled") {
                 setCommits(commitsResult.value.commits || []);
-                if (commitsPage === 0) {
+                setFileHistory(file ? {
+                    path: commitsResult.value.path ?? file,
+                    links: commitsResult.value.links ?? [],
+                    in_other_project: Boolean(commitsResult.value.in_other_project),
+                } : null);
+                if (commitsPage === 0 && !file) {
                     setBranchTipSha(
                         commitsResult.value.commits?.[0]?.full_hash ?? null,
                     );
@@ -693,7 +726,7 @@ export function HistoryViewer({
         });
 
         return () => controller.abort();
-    }, [projectId, branchRef, commitsPage, commitsPageSize, releasesPage]);
+    }, [projectId, branchRef, listRef, file, commitsPage, commitsPageSize, releasesPage]);
 
     // A long page renders only the commits near the viewport; the commit the URL
     // names stays mounted so it can scroll itself into view.
@@ -711,7 +744,7 @@ export function HistoryViewer({
         );
     }
 
-    const headNotice = localHeadNote(
+    const headNotice = file ? null : localHeadNote(
         branchTipSha,
         localHeadSha,
         commits.map((commit) => commit.full_hash),
@@ -891,6 +924,17 @@ export function HistoryViewer({
                     </div>
                 </div>
 
+                {file && (
+                    <FileHistoryHeading
+                        path={file}
+                        onClear={() => setSearchParams((current) => {
+                            const next = new URLSearchParams(current);
+                            next.delete("file");
+                            return next;
+                        })}
+                    />
+                )}
+
                 {headNotice && (
                     <p className="text-xs text-muted-foreground">{headNotice}</p>
                 )}
@@ -915,12 +959,14 @@ export function HistoryViewer({
                                     projectId={projectId}
                                     commitUi={commitUi}
                                     onViewCommit={handleViewCommitLocal}
-                                    onOpenVisualizer={onOpenVisualizer}
+                                    onOpenVisualizer={(hash, tab) =>
+                                        onOpenVisualizer(hash, tab ?? visualizerTabForFile(commit.path ?? ""))}
                                     isBase={baseRevision?.sha === commit.full_hash}
                                     isCompare={compareRevision?.sha === commit.full_hash}
                                     isLocalHead={isLocalHeadCommit(commit.full_hash, branchTipSha, localHeadSha)}
                                     highlighted={highlightedCommit === commit.full_hash}
                                     historySha={historySha}
+                                    fileHistory={fileHistory}
                                     onSetBase={() => setRevision("base", {
                                         sha: commit.full_hash,
                                         label: commit.message.split("\n")[0] || commit.hash,
@@ -939,6 +985,11 @@ export function HistoryViewer({
                             <div aria-hidden="true" style={{ height: shownCommits.after }} />
                         ) : null}
                     </div>
+                )}
+                {fileHistory?.in_other_project && !commitsHasMore && (
+                    <p className="text-xs text-muted-foreground">
+                        Part of this file&apos;s history is in another project.
+                    </p>
                 )}
                 {(commitsPage > 0 || commitsHasMore) && (
                     <div className="flex items-center justify-between pt-2">

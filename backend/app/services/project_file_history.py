@@ -3,7 +3,8 @@
 ``file_lineage`` lists every commit that changed a file, under all the names it
 had. Some of those names can be outside the project's folder. A file that came
 from another project shows that part only to a caller who can see that project;
-for anyone else it is left out, and the answer says so.
+for anyone else it is left out, and the answer says so. A folder that the
+project's settings name counts as the project's, wherever it is.
 """
 
 from __future__ import annotations
@@ -12,14 +13,20 @@ import posixpath
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
-from typing import Callable, Iterable, Optional
+from typing import Callable, Iterable, Mapping, Optional
 
 from git import Repo
 
 from app.core.errors import NotFound
 from app.services import file_service, git_service, project_outputs, project_service
 from app.services.file_lineage import FileLineage, FileLink, file_lineage
-from app.services.project_history_scope import OWNED_SUFFIXES, is_within, other_project_files
+from app.services.project_history_scope import (
+    OWNED_SUFFIXES,
+    HistoryScope,
+    is_within,
+    other_project_files,
+    project_file_of,
+)
 from app.services.workspace_service import workspace
 
 #: Whether the caller can see a project, by id.
@@ -36,6 +43,10 @@ class FileHistory:
     removed: frozenset[str]
     #: Part of the history is left out: the file was in a project the caller cannot see.
     in_other_project: bool
+    #: The project's own file today.
+    project_file: str
+    #: The commits in which the project file had another name, with that name.
+    earlier_project_files: Mapping[str, str]
 
 
 def file_history(project: project_service.Project, path: str, ref: Optional[str], can_see: CanSee) -> FileHistory:
@@ -45,12 +56,12 @@ def file_history(project: project_service.Project, path: str, ref: Optional[str]
     name = posixpath.normpath(path.replace("\\", "/")).lstrip("/")
     sha, scope = git_service.project_history_at(repo_path, ref, history)
     owners = _Owners(project, Path(repo_path), sha, history.relative_path, tuple(scope.earlier), can_see)
-    if "\0" in name or not is_within(name, history.relative_path) or owners.hides(name):
+    if "\0" in name or not owners.has(name) or owners.hides(name):
         raise NotFound("File not found")
     lineage = file_lineage(Path(repo_path), str(Path(repo_path).resolve()), sha, name)
     if not lineage.commits:
         raise NotFound("File not found")
-    return _visible(name, sha, lineage, owners)
+    return _visible(name, sha, lineage, owners, scope, project_file_of(history))
 
 
 def read_file(
@@ -67,7 +78,9 @@ def read_file(
     return file_service.read_file_from_commit(repo_path, sha, name, not_found_detail="File not found")
 
 
-def _visible(name: str, sha: str, lineage: FileLineage, owners: _Owners) -> FileHistory:
+def _visible(
+    name: str, sha: str, lineage: FileLineage, owners: _Owners, scope: HistoryScope, project_file: str
+) -> FileHistory:
     names = {entry for _sha, entry in lineage.commits} | {link.old for link in lineage.links}
     hidden = {entry for entry in names if owners.hides(entry)}
     return FileHistory(
@@ -77,6 +90,8 @@ def _visible(name: str, sha: str, lineage: FileLineage, owners: _Owners) -> File
         tuple(link for link in lineage.links if not {link.old, link.new} & hidden),
         frozenset(lineage.removed),
         bool(hidden),
+        project_file,
+        {commit: earlier for commit, earlier in scope.commits if earlier},
     )
 
 
@@ -87,18 +102,25 @@ class _Owners:
         self, project: project_service.Project, repo: Path, sha: str, directory: str, earlier: tuple[str, ...],
         can_see: CanSee,
     ) -> None:
-        self._project_id = project.id
+        self._project = project
         self._repo = repo
         self._sha = sha
         self._directory = directory
         self._earlier = earlier
         self._can_see = can_see
 
+    def has(self, name: str) -> bool:
+        """Whether ``name`` is a file of the project today."""
+
+        return is_within(name, self._directory) or any(is_within(name, folder) for folder in self._settings_folders)
+
     def hides(self, name: str) -> bool:
         if is_within(name, self._directory):
             # Only a registered project inside this one takes files away from it.
             folder = _closest(name, (folder for folder in self._registered if is_within(folder, self._directory)))
             return folder not in (None, self._directory) and not self._shown(folder)
+        if self.has(name):
+            return False
         own = {posixpath.dirname(earlier) for earlier in self._earlier}
         folder = _closest(name, (*own, *self._registered, *self._project_files))
         if folder is None or self._shown(folder):
@@ -117,14 +139,22 @@ class _Owners:
         return any(self._can_see(project_id) for project_id in self._registered.get(folder or "", ()))
 
     @cached_property
+    def _settings_folders(self) -> list[str]:
+        """The documentation and output folders, which the settings may put elsewhere in the repository."""
+
+        config = project_outputs.path_config_at(self._project, self._sha)
+        folders = (config.documentation or "docs", config.designOutputs, config.manufacturingOutputs)
+        return [project_outputs.settings_path_in_repo(self._directory, folder) for folder in folders if folder]
+
+    @cached_property
     def _registered(self) -> dict[str, list[str]]:
         """The other projects of the repository in Prism, by folder."""
 
-        row = workspace.get_project_by_id(self._project_id) or {}
+        row = workspace.get_project_by_id(self._project.id) or {}
         rows = workspace.get_projects_by_repo(str(row["repo_id"])) if row.get("repo_id") else []
         found: dict[str, list[str]] = {}
         for other in rows:
-            if other["id"] != self._project_id:
+            if other["id"] != self._project.id:
                 folder = str(other.get("relative_path") or "").strip("/")
                 found.setdefault("" if folder == "." else folder, []).append(str(other["id"]))
         return found
