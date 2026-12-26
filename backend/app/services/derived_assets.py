@@ -16,7 +16,6 @@ as Git left it.
 
 from __future__ import annotations
 
-import fcntl
 import hashlib
 import io
 import json
@@ -33,6 +32,7 @@ from typing import Iterator, Optional
 
 from app.core import errors
 from app.core.config import settings
+from app.services.file_lock import exclusive_lock
 
 logger = logging.getLogger(__name__)
 
@@ -466,12 +466,8 @@ def checks_lock(project_path: str | Path, *, anchor: Optional[str] = None) -> It
 
     directory = checks_dir(project_path, anchor)
     directory.mkdir(parents=True, exist_ok=True)
-    with open(directory / ".lock", "a+b") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+    with open(directory / ".lock", "a+b") as handle, exclusive_lock(handle):
+        yield
 
 
 def write_checks_record(
