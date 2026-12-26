@@ -1,0 +1,91 @@
+"""The files in a project's folder at a commit.
+
+``GET /api/projects/{project_id}/project-files`` lists them all, with the commit
+that last changed each. ``.../project-files/content`` serves one of them. The
+output and documentation routes list only the folders named in the settings.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any, Literal, Optional
+
+from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import BaseModel
+
+from app.api._blocking import run_large_read
+from app.api._helpers import commit_file_response, get_project_for_role_or_404, revision_cache_headers
+from app.core.security import AuthenticatedUser, require_viewer
+from app.services import project_files
+
+router = APIRouter(dependencies=[Depends(require_viewer)])
+
+
+class ProjectFile(BaseModel):
+    #: From the project's folder.
+    path: str
+    kind: Literal["file", "link", "submodule"]
+    #: The real size of a Git LFS file. A submodule has none.
+    size: Optional[int]
+    #: The last commit that changed the file, or null when the clone does not go back that far.
+    commit: Optional[str]
+    #: Whether the content can be read. False for a link, a submodule, and a
+    #: Git LFS file that was not downloaded to the server.
+    available: bool
+
+
+class ProjectFileCommit(BaseModel):
+    hash: str
+    author: str
+    date: str
+    message: str
+
+
+class ProjectFiles(BaseModel):
+    resolved_commit: str
+    #: The project's folder in the repository, or ``""`` for the top.
+    folder: str
+    files: list[ProjectFile]
+    #: The commits named by ``files``, newest first.
+    commits: list[ProjectFileCommit]
+
+
+@router.get("/{project_id}/project-files", response_model=ProjectFiles, summary="List every file of a project")
+async def list_project_files(
+    project_id: str,
+    response: Response,
+    commit: Optional[str] = Query(default=None, description="A commit or a branch. The checkout's HEAD by default"),
+    user: AuthenticatedUser = Depends(require_viewer),
+) -> dict[str, Any]:
+    """
+    The files in the project's folder. Those of another project inside it are
+    left out when the caller cannot see that project.
+    """
+
+    def _load() -> dict[str, Any]:
+        return project_files.list_files(get_project_for_role_or_404(project_id, user.role), commit, user.role)
+
+    response.headers["Cache-Control"] = "private, no-cache"
+    return await asyncio.to_thread(_load)
+
+
+@router.get(
+    "/{project_id}/project-files/content",
+    responses={200: {"description": "The file's bytes at that commit.", "content": {"*/*": {}}}},
+    summary="Serve one file of a project",
+)
+async def get_project_file_content(
+    project_id: str,
+    request: Request,
+    path: str = Query(min_length=1, description="The file, from the project's folder"),
+    commit: Optional[str] = Query(default=None, description="A commit or a branch. The checkout's HEAD by default"),
+    user: AuthenticatedUser = Depends(require_viewer),
+):
+    """A file that the listing leaves out, or outside the project's folder, is a 404."""
+
+    def _load():
+        project = get_project_for_role_or_404(project_id, user.role)
+        file = project_files.read_file(project, commit, path, user.role)
+        return commit_file_response(file, headers=revision_cache_headers(commit), request=request)
+
+    return await run_large_read(_load)

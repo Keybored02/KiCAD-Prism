@@ -32713,6 +32713,120 @@
         "title": "ProjectDescriptionUpdated",
         "type": "object"
       },
+      "ProjectFile": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "kind": {
+            "enum": [
+              "file",
+              "link",
+              "submodule"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          }
+        },
+        "required": [
+          "path",
+          "kind",
+          "size",
+          "commit",
+          "available"
+        ],
+        "title": "ProjectFile",
+        "type": "object"
+      },
+      "ProjectFileCommit": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hash",
+          "author",
+          "date",
+          "message"
+        ],
+        "title": "ProjectFileCommit",
+        "type": "object"
+      },
+      "ProjectFiles": {
+        "properties": {
+          "commits": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectFileCommit"
+            },
+            "title": "Commits",
+            "type": "array"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "resolved_commit": {
+            "title": "Resolved Commit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resolved_commit",
+          "folder",
+          "files",
+          "commits"
+        ],
+        "title": "ProjectFiles",
+        "type": "object"
+      },
       "ProjectImportRequest": {
         "properties": {
           "project_id": {
@@ -65437,6 +65551,139 @@
         "summary": "Placed parts of a folder's position files, checked against its BOM",
         "tags": [
           "fabrication-view"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/project-files": {
+      "get": {
+        "description": "The files in the project's folder. Those of another project inside it are\nleft out when the caller cannot see that project.",
+        "operationId": "list_project_files",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A commit or a branch. The checkout's HEAD by default",
+            "in": "query",
+            "name": "commit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A commit or a branch. The checkout's HEAD by default",
+              "title": "Commit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List every file of a project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/project-files/content": {
+      "get": {
+        "description": "A file that the listing leaves out, or outside the project's folder, is a 404.",
+        "operationId": "get_project_file_content",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The file, from the project's folder",
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "description": "The file, from the project's folder",
+              "minLength": 1,
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A commit or a branch. The checkout's HEAD by default",
+            "in": "query",
+            "name": "commit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A commit or a branch. The checkout's HEAD by default",
+              "title": "Commit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {},
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "The file's bytes at that commit."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Serve one file of a project",
+        "tags": [
+          "projects"
         ]
       }
     },
