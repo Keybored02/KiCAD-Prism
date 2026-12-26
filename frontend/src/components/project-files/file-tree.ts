@@ -1,6 +1,6 @@
 /** One file of the project at a revision, as the project files API lists it. */
 export interface ProjectFile {
-    /** From the project's folder. */
+    /** From the folder that is listed. */
     path: string;
     kind: "file" | "link" | "submodule";
     size: number | null;
@@ -14,15 +14,17 @@ export interface ProjectFile {
 
 export interface ProjectFiles {
     resolved_commit: string;
-    /** The project's folder in the repository, "" for the top. */
+    /** The folder of the repository that is listed: the project's, or one around it. "" for the top. */
     folder: string;
+    /** The project's folder in the repository, "" for the top. */
+    project_folder: string;
     files: ProjectFile[];
     commits: { hash: string; author: string; date: string; message: string }[];
 }
 
 export interface FileNode {
     name: string;
-    /** From the project's folder. */
+    /** From the folder that is listed. */
     path: string;
     /** Missing for a folder. */
     file?: ProjectFile;
@@ -74,7 +76,7 @@ export function findFiles(files: ProjectFile[], query: string): ProjectFile[] {
     return [...named, ...found.filter((file) => !named.has(file))];
 }
 
-/** A path from the project's folder as one from the top of the repository, and back. */
+/** A path from a folder as one from the top of the repository, and back. */
 export const inRepository = (folder: string, path: string) => folder ? `${folder}/${path}` : path;
 export function inProject(folder: string, path: string): string | null {
     if (!folder) return path;
@@ -88,12 +90,15 @@ export function listedFile(listing: ProjectFiles | null, path: string): ProjectF
 
 /** The project file, from the top of the repository; null when the folder has none, or more than one. */
 export function projectFileOf(listing: ProjectFiles): string | null {
-    const projects = listing.files.filter((file) => /^[^/]+\.kicad_pro$/i.test(file.path));
+    const ownFolder = inProject(listing.folder, listing.project_folder) ?? "";
+    const projects = listing.files.filter((file) => folderOf(file.path) === ownFolder && /\.kicad_pro$/i.test(file.path));
     return projects.length === 1 ? inRepository(listing.folder, projects[0].path) : null;
 }
 
-/** The address of a file. `path` starts from the project's folder, or from the repository when it begins with `/`. */
+/** The address of a file. `path` starts from the folder that is listed, or from the repository when it begins with `/`. */
 export function projectFileContentUrl(projectId: string, listing: ProjectFiles, path: string): string {
     const own = path.startsWith("/") ? inProject(listing.folder, path.slice(1)) ?? path : path;
-    return `/api/projects/${projectId}/project-files/content?${new URLSearchParams({ path: own, commit: listing.resolved_commit })}`;
+    const query = new URLSearchParams({ path: own, commit: listing.resolved_commit });
+    if (listing.folder !== listing.project_folder) query.set("folder", listing.folder);
+    return `/api/projects/${projectId}/project-files/content?${query}`;
 }

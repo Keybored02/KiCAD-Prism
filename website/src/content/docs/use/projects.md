@@ -144,6 +144,11 @@ While one file is selected, the eye icon of a commit opens that file as it was
 then: a sheet or the board in the Visualizers, another file as in the rest of
 the project page. A file that Prism cannot show has a download icon instead.
 
+The folders above the list go from the repository to the project. Choose one to
+list the files from there, such as shared libraries or the other boards. The
+folder of a project that you cannot see is not listed, and only designers and
+admins see the folder of a project that is not in Prism.
+
 A file stored in Git LFS can be downloaded when the server has its content.
 The files of a submodule are in another repository, so they are not listed.
 

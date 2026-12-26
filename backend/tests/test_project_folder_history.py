@@ -48,19 +48,25 @@ class ProjectFolderHistoryTests(unittest.TestCase):
         self.assertEqual(self.commits("hw/sub"), ["nested"])
         self.assertEqual(self.commits("hw/sub/notes"), ["nested"])
 
-    def test_a_folder_outside_the_project_or_hidden_is_not_found(self) -> None:
+    def test_a_folder_is_of_the_project_or_of_the_repository_around_it(self) -> None:
         location = project_revision.ProjectLocation(self.repo, "hw", "a.kicad_pro")
         self.enterContext(patch.object(projects.project_outputs, "project_location", lambda _project: location))
         self.enterContext(patch.object(
             projects.project_files, "hidden_from", lambda *_: lambda path: path.startswith("hw/sub")
         ))
-        project = SimpleNamespace(id="p")
+        around = self.enterContext(patch.object(projects.project_files, "folder_history"))
+        project, history = SimpleNamespace(id="p"), ProjectHistory("hw", "a.kicad_pro", ("hw/sub",))
         for folder in ("hw/case", "/hw/case/", "hw\\case", "hw/x/../case"):
-            self.assertEqual(projects._folder_of_project(project, folder, "viewer"), "hw/case")
-        for folder in ("docs", "hw-other", "hw/../docs", "../x", "hw/sub", "hw/sub/notes"):
+            found = projects._history_of_folder(project, history, folder, None, "viewer")
+            self.assertEqual((found.folder, found.relative_path), ("hw/case", "hw"))
+        for folder in ("..", "../x", "hw/../../x", "hw/sub", "hw/sub/notes"):
             with self.subTest(folder=folder), self.assertRaises(HTTPException) as refused:
-                projects._folder_of_project(project, folder, "viewer")
+                projects._history_of_folder(project, history, folder, None, "viewer")
             self.assertEqual(refused.exception.status_code, 404)
+        around.assert_not_called()
+        for folder, path in (("docs", "docs"), ("hw-other", "hw-other"), ("hw/../docs", "docs")):
+            projects._history_of_folder(project, history, folder, "main", "viewer")
+            around.assert_called_with(project, "main", path, "viewer")
 
 
 if __name__ == "__main__":

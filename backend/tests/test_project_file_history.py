@@ -31,6 +31,7 @@ class FileHistoryApiTests(unittest.TestCase):
             ("get_project_for_role", lambda key, _role: None if key in self.hidden else self.rows.get(key)),
             ("get_project_by_id", self.rows.get),
             ("get_projects_by_repo", lambda _repo: list(self.rows.values())),
+            ("get_all_projects", lambda _role: [row for key, row in self.rows.items() if key not in self.hidden]),
         ):
             self.enterContext(patch.object(workspace, name, side_effect=found))
         app = FastAPI()
@@ -99,10 +100,12 @@ class FileHistoryApiTests(unittest.TestCase):
         self.assertEqual([(c["full_hash"], c["removed"]) for c in commits], [(last, True), (first, False)])
         self.get("file-history/content", path="a.md", commit=last, status=404)
 
-    def test_what_is_not_a_file_of_the_project_is_not_found(self) -> None:
+    def test_what_is_not_a_file_the_caller_sees_is_not_found(self) -> None:
         self.register("a", "hw/a", "a.kicad_pro")
-        self.commit({MOVED: PRO, "hw/a/docs/x.md": "x\n", "hw/ab/x.md": "y\n", "secret.md": "z\n"})
-        for path in ("secret.md", "hw/a/../../secret.md", "../x", "hw/ab/x.md", "hw/a/none.md", "hw/a/docs", "hw/a", "hw/a/\0"):
+        self.register("b", "hw/ab", "b.kicad_pro")
+        self.hidden = {"b"}
+        self.commit({MOVED: PRO, "hw/a/docs/x.md": "x\n", "hw/ab/b.kicad_pro": PRO, "hw/ab/x.md": "y\n"})
+        for path in ("hw/ab/x.md", "hw/a/../ab/x.md", "../x", "hw/a/none.md", "none.md", "hw/a/docs", "hw/a", "hw", "hw/a/\0"):
             with self.subTest(path):
                 self.get("file-history", path=path, status=404)
         self.get("file-history", path="hw/a/docs/x.md", ref="none", status=404)

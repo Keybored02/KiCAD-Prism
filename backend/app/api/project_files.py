@@ -8,7 +8,7 @@ output and documentation routes list only the folders named in the settings.
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel
@@ -36,6 +36,12 @@ class ProjectFile(BaseModel):
     outside_design: bool
 
 
+Around = Annotated[
+    Optional[str],
+    Query(description="Start from this folder of the repository, which has the project's in it. Empty for the top"),
+]
+
+
 class ProjectFileCommit(BaseModel):
     hash: str
     author: str
@@ -45,8 +51,10 @@ class ProjectFileCommit(BaseModel):
 
 class ProjectFiles(BaseModel):
     resolved_commit: str
-    #: The project's folder in the repository, or ``""`` for the top.
+    #: The folder of the repository that the paths start from, or ``""`` for the top.
     folder: str
+    #: The project's folder in the repository: ``folder``, unless another one was asked for.
+    project_folder: str
     files: list[ProjectFile]
     #: The commits named by ``files``, newest first.
     commits: list[ProjectFileCommit]
@@ -57,15 +65,16 @@ async def list_project_files(
     project_id: str,
     response: Response,
     commit: Optional[str] = Query(default=None, description="A commit or a branch. The checkout's HEAD by default"),
+    folder: Around = None,
     user: AuthenticatedUser = Depends(require_viewer),
 ) -> dict[str, Any]:
     """
-    The files in the project's folder. Those of another project inside it are
-    left out when the caller cannot see that project.
+    The files in the project's folder, or in a folder around it. Those of
+    another project are left out when the caller cannot see that project.
     """
 
     def _load() -> dict[str, Any]:
-        return project_files.list_files(get_project_for_role_or_404(project_id, user.role), commit, user.role)
+        return project_files.list_files(get_project_for_role_or_404(project_id, user.role), commit, user.role, folder)
 
     response.headers["Cache-Control"] = "private, no-cache"
     return await asyncio.to_thread(_load)
@@ -79,15 +88,16 @@ async def list_project_files(
 async def get_project_file_content(
     project_id: str,
     request: Request,
-    path: str = Query(min_length=1, description="The file, from the project's folder"),
+    path: str = Query(min_length=1, description="The file, from the project's folder or from `folder`"),
     commit: Optional[str] = Query(default=None, description="A commit or a branch. The checkout's HEAD by default"),
+    folder: Around = None,
     user: AuthenticatedUser = Depends(require_viewer),
 ):
-    """A file that the listing leaves out, or outside the project's folder, is a 404."""
+    """A file that the listing leaves out is a 404."""
 
     def _load():
         project = get_project_for_role_or_404(project_id, user.role)
-        file = project_files.read_file(project, commit, path, user.role)
+        file = project_files.read_file(project, commit, path, user.role, folder)
         return commit_file_response(file, headers=revision_cache_headers(commit), request=request)
 
     return await run_large_read(_load)

@@ -87,7 +87,7 @@ async def get_project_file_history(
 
     def _load() -> dict[str, Any]:
         project = get_project_for_role_or_404(project_id, user.role)
-        history = project_file_history.file_history(project, path, ref, _can_see(user))
+        history = project_file_history.file_history(project, path, ref, _can_see(user), user.role)
         page = history.commits[offset : offset + limit]
         repo_path, _sub_path = project_outputs.repo_context(project)
         commits = git_service.read_commits(repo_path, [sha for sha, _name in page], history.project_file)
@@ -131,6 +131,6 @@ async def get_project_file_history_content(
 
     def _load():
         project = get_project_for_role_or_404(project_id, user.role)
-        return commit_file_response(project_file_history.read_file(project, path, commit, ref, _can_see(user)))
+        return commit_file_response(project_file_history.read_file(project, path, commit, ref, _can_see(user), user.role))
 
     return await run_large_read(_load)

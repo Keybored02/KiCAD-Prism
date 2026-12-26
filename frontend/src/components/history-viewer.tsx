@@ -51,8 +51,8 @@ import { isLocalHeadCommit, localHeadNote } from "./history-head-label";
 import { CommitFileList, EarlierNameNote, type CommitSummary } from "./history-commit-files";
 import { OpenFileAtCommit } from "./open-file-at-commit";
 import { HistoryFiles } from "./project-files/history-files";
-import { HistoryViewSwitch, showsFiles } from "./project-files/history-view-switch";
-import { listedFile, projectFileOf, type ProjectFiles } from "./project-files/file-tree";
+import { FILES_PARAMS, HistoryViewSwitch, showsFiles } from "./project-files/history-view-switch";
+import { inProject, listedFile, projectFileOf, type ProjectFiles } from "./project-files/file-tree";
 import type { OpenVisualizer } from "./project-files/selected-file";
 import { FileHistoryHeading, FileHistoryNote, type FileHistory, type FileHistoryEntry } from "./file-history";
 import { opensUnderName } from "./history-file-open";
@@ -187,7 +187,8 @@ interface CommitItemProps {
     // Set when the list is one file's history.
     fileHistory: FileHistory | null;
     // With it, the project file as far as the list of files tells.
-    projectFile: string | null;
+    /** Undefined for a file that is not the project's. */
+    projectFile: string | null | undefined;
     /** The files that were listed, if they were. */
     files: ProjectFiles | null;
 }
@@ -352,8 +353,8 @@ function CommitItem({
                     <GitCommit className="h-4 w-4 text-muted-foreground" />
                 </div>
                 <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-4 mb-2">
-                        <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-2">
+                        <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
                             <button
                                 type="button"
                                 className="text-sm font-medium leading-relaxed text-left hover:underline flex items-center gap-1.5 min-w-0"
@@ -642,7 +643,7 @@ export function HistoryViewer({
             const next = new URLSearchParams(current);
             next.set("section", "history");
             next.set("commit", commitHash);
-            for (const name of ["show", "file", "folder"]) next.delete(name);
+            for (const name of ["show", ...FILES_PARAMS]) next.delete(name);
             return next;
         }, { replace: true });
         onViewCommit(commitHash);
@@ -702,13 +703,19 @@ export function HistoryViewer({
     // The files are read when they are shown, or about to be.
     const [filesSoon, setFilesSoon] = useState(false);
     const filesRevision = highlightedCommit ?? branchRef;
+    const filesQuery = new URLSearchParams();
+    if (filesRevision) filesQuery.set("commit", filesRevision);
+    // The list starts from the project's folder, or from one around it (?root=/<path in the repository>).
+    const filesRoot = searchParams.get("root");
+    if (filesRoot !== null) filesQuery.set("folder", filesRoot.replace(/^\//, ""));
     const filesRead = useCachedFetch<ProjectFiles>(
-        filesView || filesSoon
-            ? `/api/projects/${projectId}/project-files${filesRevision ? `?${new URLSearchParams({ commit: filesRevision })}` : ""}`
-            : null,
-        "Failed to load the files", active,
+        filesView || filesSoon ? `/api/projects/${projectId}/project-files?${filesQuery}` : null, "Failed to load the files", active,
     );
-    const projectFile = filesRead.data ? projectFileOf(filesRead.data) : null;
+    let projectFile: string | null | undefined = null;
+    if (filesRead.data) {
+        const outside = file !== null && inProject(filesRead.data.project_folder, file) === null;
+        projectFile = outside ? undefined : projectFileOf(filesRead.data);
+    }
     const error = [showsReleases ? releasesRead.error : undefined, commitsRead.error].filter(Boolean).join(". ") || null;
 
     // Coming to a file or to the files, not switching to them, shows them: they are below the releases.

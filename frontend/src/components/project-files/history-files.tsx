@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { CachedFetch } from "@/hooks/use-cached-fetch";
 import { cn } from "@/lib/utils";
 import { inProject, inRepository, type ProjectFiles } from "./file-tree";
+import { FolderPath } from "./folder-path";
 import { ProjectFileList } from "./project-file-list";
 import { SelectedFile, type OpenVisualizer } from "./selected-file";
 
@@ -31,6 +32,13 @@ export function HistoryFiles({ projectId, files, shown, onOpenVisualizer, childr
         return next;
     }, { replace: true });
 
+    const startFrom = (folder: string) => setParams((current) => {
+        const next = new URLSearchParams(current);
+        next.delete("root");
+        if (listing && folder !== listing.project_folder) next.set("root", `/${folder}`);
+        return next;
+    }, { replace: true });
+
     return (
         <div className={cn(shown && "flex flex-col gap-6 lg:flex-row lg:items-start")}>
             {/* Kept once loaded, so the open folders and the search are still there. */}
@@ -47,7 +55,12 @@ export function HistoryFiles({ projectId, files, shown, onOpenVisualizer, childr
                 >
                     {files.error && <p role="alert" className="text-sm text-destructive">{files.error}</p>}
                     {!listing && !files.error && <Skeleton className="h-full w-full" />}
-                    {listing && <ProjectFileList listing={listing} selected={selected} onSelect={select} />}
+                    {listing && (
+                        <div className="flex min-h-0 flex-1 flex-col gap-2">
+                            <FolderPath listing={listing} busy={files.busy} onChoose={startFrom} />
+                            <ProjectFileList key={listing.folder} listing={listing} selected={selected} onSelect={select} />
+                        </div>
+                    )}
                 </ResizablePanel>
             )}
             <div className="min-w-0 flex-1 space-y-4">

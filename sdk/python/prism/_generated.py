@@ -5832,6 +5832,7 @@ class ProjectFiles(TypedDict, total=True):
     commits: list[ProjectFileCommit]
     files: list[ProjectFile]
     folder: str
+    project_folder: str
     resolved_commit: str
 
 
@@ -10988,13 +10989,13 @@ class GeneratedClient:
             path_params={"project_id": project_id},
         )
 
-    def get_project_file_content(self, project_id: str, *, path: str, commit: str | None = None) -> Any:
+    def get_project_file_content(self, project_id: str, *, path: str, commit: str | None = None, folder: str | None = None) -> Any:
         """Serve one file of a project"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/project-files/content",
             path_params={"project_id": project_id},
-            query={"path": path, "commit": commit},
+            query={"path": path, "commit": commit, "folder": folder},
         )
 
     def get_project_file_history(self, project_id: str, *, path: str, ref: str | None = None, limit: int = 50, offset: int = 0) -> ProjectFileHistory:
@@ -11785,13 +11786,13 @@ class GeneratedClient:
             "/api/v1/settings/bom-presets",
         )
 
-    def list_project_files(self, project_id: str, *, commit: str | None = None) -> ProjectFiles:
+    def list_project_files(self, project_id: str, *, commit: str | None = None, folder: str | None = None) -> ProjectFiles:
         """List every file of a project"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/project-files",
             path_params={"project_id": project_id},
-            query={"commit": commit},
+            query={"commit": commit, "folder": folder},
         )
 
     def list_project_import_proposals(self, session_id: str) -> ImportProposalPage:

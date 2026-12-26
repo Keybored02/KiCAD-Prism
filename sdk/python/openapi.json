@@ -33084,6 +33084,10 @@
             "title": "Folder",
             "type": "string"
           },
+          "project_folder": {
+            "title": "Project Folder",
+            "type": "string"
+          },
           "resolved_commit": {
             "title": "Resolved Commit",
             "type": "string"
@@ -33092,6 +33096,7 @@
         "required": [
           "resolved_commit",
           "folder",
+          "project_folder",
           "files",
           "commits"
         ],
@@ -62250,7 +62255,7 @@
     },
     "/api/v1/projects/{project_id}/commits": {
       "get": {
-        "description": "Get paginated commits for a project.\nFor Type-2 projects, shows only commits affecting the subproject.\nThe list goes on through renames and moves of the project file: a commit from\nbefore one has ``earlier_project_file``, and the project cannot be opened there.\n``head`` is the checkout's HEAD, which a filtered or ``ref`` page may not list.\nWith ``folder``, only the commits that changed it, under the name it has now.",
+        "description": "Get paginated commits for a project.\nFor Type-2 projects, shows only commits affecting the subproject.\nThe list goes on through renames and moves of the project file: a commit from\nbefore one has ``earlier_project_file``, and the project cannot be opened there.\n``head`` is the checkout's HEAD, which a filtered or ``ref`` page may not list.\nWith ``folder``, only the commits that changed it, under the name it has now.\nIt can be outside the project's, without what the caller cannot see there.",
         "operationId": "get_project_commits",
         "parameters": [
           {
@@ -62312,7 +62317,7 @@
             }
           },
           {
-            "description": "A folder of the project, from the top of the repository",
+            "description": "A folder, from the top of the repository",
             "in": "query",
             "name": "folder",
             "required": false,
@@ -62325,7 +62330,7 @@
                   "type": "null"
                 }
               ],
-              "description": "A folder of the project, from the top of the repository",
+              "description": "A folder, from the top of the repository",
               "title": "Folder"
             }
           }
@@ -66117,7 +66122,7 @@
     },
     "/api/v1/projects/{project_id}/project-files": {
       "get": {
-        "description": "The files in the project's folder. Those of another project inside it are\nleft out when the caller cannot see that project.",
+        "description": "The files in the project's folder, or in a folder around it. Those of\nanother project are left out when the caller cannot see that project.",
         "operationId": "list_project_files",
         "parameters": [
           {
@@ -66145,6 +66150,24 @@
               ],
               "description": "A commit or a branch. The checkout's HEAD by default",
               "title": "Commit"
+            }
+          },
+          {
+            "description": "Start from this folder of the repository, which has the project's in it. Empty for the top",
+            "in": "query",
+            "name": "folder",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start from this folder of the repository, which has the project's in it. Empty for the top",
+              "title": "Folder"
             }
           }
         ],
@@ -66178,7 +66201,7 @@
     },
     "/api/v1/projects/{project_id}/project-files/content": {
       "get": {
-        "description": "A file that the listing leaves out, or outside the project's folder, is a 404.",
+        "description": "A file that the listing leaves out is a 404.",
         "operationId": "get_project_file_content",
         "parameters": [
           {
@@ -66191,12 +66214,12 @@
             }
           },
           {
-            "description": "The file, from the project's folder",
+            "description": "The file, from the project's folder or from `folder`",
             "in": "query",
             "name": "path",
             "required": true,
             "schema": {
-              "description": "The file, from the project's folder",
+              "description": "The file, from the project's folder or from `folder`",
               "minLength": 1,
               "title": "Path",
               "type": "string"
@@ -66218,6 +66241,24 @@
               ],
               "description": "A commit or a branch. The checkout's HEAD by default",
               "title": "Commit"
+            }
+          },
+          {
+            "description": "Start from this folder of the repository, which has the project's in it. Empty for the top",
+            "in": "query",
+            "name": "folder",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start from this folder of the repository, which has the project's in it. Empty for the top",
+              "title": "Folder"
             }
           }
         ],

@@ -7,7 +7,7 @@ import { isWebPage, wayToOpen, type VisualizerPlace } from "@/components/history
 import { Button } from "@/components/ui/button";
 import { startBrowserDownload } from "@/lib/browser-download";
 import { formatBytes } from "@/lib/file-utils";
-import { baseName, inRepository, projectFileContentUrl, projectFileOf, type ProjectFile, type ProjectFiles } from "./file-tree";
+import { baseName, inProject, inRepository, projectFileContentUrl, projectFileOf, type ProjectFile, type ProjectFiles } from "./file-tree";
 
 /** Opens the Visualizers at a commit, on a tab and a sheet. */
 export type OpenVisualizer = (commit: string, tab?: string, page?: string) => void;
@@ -29,7 +29,10 @@ function FileActions({ projectId, listing, file, onOpenVisualizer }: {
     const [reading, setReading] = useState(false);
     const name = baseName(file.path);
     const url = projectFileContentUrl(projectId, listing, file.path);
-    const way = wayToOpen(inRepository(listing.folder, file.path), projectFileOf(listing), file.outside_design);
+    const path = inRepository(listing.folder, file.path);
+    const own = inProject(listing.project_folder, path);
+    // The Visualizers and the reports are of this project.
+    const way = wayToOpen(path, own === null ? undefined : projectFileOf(listing), file.outside_design);
     const showPlace = ({ tab, page }: VisualizerPlace) => onOpenVisualizer(listing.resolved_commit, tab, page);
     return (
         <>
@@ -41,7 +44,7 @@ function FileActions({ projectId, listing, file, onOpenVisualizer }: {
                 <Button asChild size="sm" variant="outline">
                     {/* The files of a report load from the address of the project's files. */}
                     <a
-                        href={isWebPage(name) ? projectFileUrl(projectId, file.path, listing.resolved_commit) : url}
+                        href={own !== null && isWebPage(name) ? projectFileUrl(projectId, own, listing.resolved_commit) : url}
                         target="_blank"
                         rel="noopener"
                     >
@@ -69,7 +72,7 @@ function FileActions({ projectId, listing, file, onOpenVisualizer }: {
 export function SelectedFile({ projectId, listing, path, name, onOpenVisualizer, onClear }: {
     projectId: string;
     listing: ProjectFiles;
-    /** From the project's folder; null for a file outside it, where the project was before. */
+    /** From the folder that is listed; null for a file outside it. */
     path: string | null;
     /** The path to show. */
     name: string;

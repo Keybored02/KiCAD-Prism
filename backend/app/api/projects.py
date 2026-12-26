@@ -89,6 +89,7 @@ from app.services.git_service import (
 from app.services.git_failures import GitAccessError
 from app.services.git_remote_url import RemoteUrlError, parse_remote_url
 from app.services.path_config_service import PathConfig
+from app.services.project_history_scope import ProjectHistory, is_within
 
 logger = logging.getLogger(__name__)
 
@@ -1147,7 +1148,7 @@ async def get_project_commits(
     offset: int = Query(default=0, ge=0),
     ref: Optional[str] = None,
     include_total: bool = Query(default=True),
-    folder: Optional[str] = Query(default=None, description="A folder of the project, from the top of the repository"),
+    folder: Optional[str] = Query(default=None, description="A folder, from the top of the repository"),
     user: AuthenticatedUser = Depends(require_viewer),
 ):
     """
@@ -1157,12 +1158,13 @@ async def get_project_commits(
     before one has ``earlier_project_file``, and the project cannot be opened there.
     ``head`` is the checkout's HEAD, which a filtered or ``ref`` page may not list.
     With ``folder``, only the commits that changed it, under the name it has now.
+    It can be outside the project's, without what the caller cannot see there.
     """
     def _load_commits():
         project = get_project_for_role_or_404(project_id, user.role)
         repo_path, history = project_outputs.history_context(project)
         if folder:
-            history = replace(history, folder=_folder_of_project(project, folder, user.role))
+            history = _history_of_folder(project, history, folder, ref, user.role)
         return get_commits_page_with_head(
             repo_path,
             limit=limit,
@@ -1181,13 +1183,17 @@ async def get_project_commits(
     return page
 
 
-def _folder_of_project(project: project_service.Project, folder: str, role: Role) -> str:
+def _history_of_folder(
+    project: project_service.Project, history: ProjectHistory, folder: str, ref: Optional[str], role: Role
+) -> ProjectHistory:
     path = posixpath.normpath(folder.replace("\\", "/")).strip("/")
     inside = project_outputs.project_location(project).relative_path
-    outside = path == ".." or path.startswith("../") or not f"{path}/".startswith(f"{inside}/" if inside else "")
-    if outside or project_files.hidden_from(project, role)(path):
+    leaves = path == ".." or path.startswith("../")
+    if not leaves and inside and path != inside and not is_within(path, inside):
+        return project_files.folder_history(project, ref, path, role)
+    if leaves or project_files.hidden_from(project, role)(path):
         raise HTTPException(status_code=404, detail="Folder not found")
-    return "" if path == "." else path
+    return replace(history, folder="" if path == "." else path)
 
 
 def _moved_from(project: project_service.Project, commit: str, ref: Optional[str]) -> tuple[str, ...]:

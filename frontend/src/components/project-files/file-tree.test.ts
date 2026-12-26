@@ -29,16 +29,19 @@ describe("the tree of files", () => {
     });
 
     it("knows the project file, when the folder has only one", () => {
-        const listing = (...paths: string[]) => ({ resolved_commit: "abc", folder: "hw", files: files(...paths), commits: [] });
+        const listing = (...paths: string[]) => ({ resolved_commit: "abc", folder: "hw", project_folder: "hw", files: files(...paths), commits: [] });
         expect(projectFileOf(listing("main.kicad_pro", "test/main.kicad_pro"))).toBe("hw/main.kicad_pro");
         expect(projectFileOf(listing("main.kicad_pro", "other.kicad_pro"))).toBeNull();
+        expect(projectFileOf({ ...listing("top.kicad_pro", "main/main.kicad_pro", "other/other.kicad_pro"), project_folder: "hw/main" }))
+            .toBe("hw/main/main.kicad_pro");
     });
 
     it("reads a file that a document names from the top of the repository", () => {
-        const listing = { resolved_commit: "abc", folder: "hw", files: [], commits: [] };
+        const listing = { resolved_commit: "abc", folder: "hw", project_folder: "hw", files: [], commits: [] };
         const pathOf = (path: string) => new URL(projectFileContentUrl("p1", listing, path), "http://x").searchParams.get("path");
         expect(pathOf("docs/a b.png")).toBe("docs/a b.png");
         expect(pathOf("/hw/docs/a.png")).toBe("docs/a.png");
         expect(pathOf("/other/a.png")).toBe("/other/a.png");
+        expect(projectFileContentUrl("p1", { ...listing, folder: "" }, "/other/a.png")).toContain("path=other%2Fa.png&commit=abc&folder=");
     });
 });

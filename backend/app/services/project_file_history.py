@@ -12,12 +12,14 @@ from __future__ import annotations
 import posixpath
 from dataclasses import dataclass
 from functools import cached_property
+from itertools import takewhile
 from pathlib import Path
 from typing import Callable, Iterable, Mapping, Optional
 
 from git import Repo
 
 from app.core.errors import NotFound
+from app.core.roles import Role
 from app.services import file_service, git_service, project_outputs, project_service
 from app.services.file_lineage import FileLineage, FileLink, file_lineage
 from app.services.project_history_scope import (
@@ -27,6 +29,7 @@ from app.services.project_history_scope import (
     other_project_files,
     project_file_of,
 )
+from app.services.repository_access import RepositoryAccess
 from app.services.workspace_service import workspace
 
 #: Whether the caller can see a project, by id.
@@ -47,34 +50,47 @@ class FileHistory:
     project_file: str
     #: The commits in which the project file had another name, with that name.
     earlier_project_files: Mapping[str, str]
+    #: The file is not the project's.
+    outside: bool = False
 
 
-def file_history(project: project_service.Project, path: str, ref: Optional[str], can_see: CanSee) -> FileHistory:
-    """The history at ``ref`` of ``path``, a file of the project, from the top of the repository."""
+def file_history(
+    project: project_service.Project, path: str, ref: Optional[str], can_see: CanSee, role: Role
+) -> FileHistory:
+    """The history at ``ref`` of ``path``, from the top of the repository.
+
+    A file that is not the project's is not followed to the other names it had.
+    """
 
     repo_path, history = project_outputs.history_context(project)
     name = posixpath.normpath(path.replace("\\", "/")).lstrip("/")
     sha, scope = git_service.project_history_at(repo_path, ref, history)
     owners = _Owners(project, Path(repo_path), sha, history.relative_path, tuple(scope.earlier), can_see)
-    if "\0" in name or not owners.has(name) or owners.hides(name):
+    own = owners.has(name)
+    if "\0" in name or (owners.hides(name) if own else not RepositoryAccess(project, role).shows(sha, name)):
         raise NotFound("File not found")
     lineage = file_lineage(Path(repo_path), str(Path(repo_path).resolve()), sha, name)
     if not lineage.commits:
         raise NotFound("File not found")
+    if not own:
+        commits = tuple(takewhile(lambda entry: entry[1] == name, lineage.commits))
+        return FileHistory(name, sha, commits, (), frozenset(lineage.removed), False, project_file_of(history), {}, True)
     return _visible(name, sha, lineage, owners, scope, project_file_of(history))
 
 
 def read_file(
-    project: project_service.Project, path: str, commit: str, ref: Optional[str], can_see: CanSee
+    project: project_service.Project, path: str, commit: str, ref: Optional[str], can_see: CanSee, role: Role
 ) -> file_service.CommitFile:
     """The file ``path`` as it was in ``commit``, one of its history, under the name it had there."""
 
-    history = file_history(project, path, ref, can_see)
+    history = file_history(project, path, ref, can_see, role)
     repo_path, _sub_path = project_outputs.repo_context(project)
     sha = git_service.resolve_commit_sha(repo_path, commit)
     name = dict(history.commits).get(sha)
     if name is None:
         raise NotFound("The file did not change in this commit")
+    if history.outside and RepositoryAccess(project, role).hidden_at(sha)(name):
+        raise NotFound("File not found")
     return file_service.read_file_from_commit(repo_path, sha, name, not_found_detail="File not found")
 
 

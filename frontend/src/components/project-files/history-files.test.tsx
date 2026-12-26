@@ -19,12 +19,21 @@ const file = (path: string, more: Partial<ProjectFile> = {}): ProjectFile =>
 const listing = {
     resolved_commit: HEAD,
     folder: "hw",
+    project_folder: "hw",
     files: [
         file("main.kicad_pro"), file("main.kicad_pcb"), file("panel.kicad_pcb"), file("power.kicad_sch"),
         file("case/lid.step"), file("case/big.step", { available: false }), file("docs/manual.pdf"), file("notes.txt"),
         file("lib", { kind: "submodule", size: null, available: false }),
     ],
     commits: [{ hash: HEAD, author: "Ann", date: "2026-03-01T10:00:00Z", message: "Add the case" }],
+};
+const around = {
+    ...listing,
+    folder: "",
+    files: [
+        ...listing.files.map((item) => ({ ...item, path: `hw/${item.path}` })),
+        file("README.md"), file("shared/amp.kicad_sch"), file("panel/panel.kicad_pcb"), file("panel/report.html"),
+    ],
 };
 const commit = (message: string, more = {}) => ({
     hash: HEAD.slice(0, 7), full_hash: HEAD, author: "Ann", email: "", date: "2026-03-01T10:00:00Z", message, ...more,
@@ -64,7 +73,7 @@ const switchTo = async (view: "Commits" | "Files") =>
 beforeEach(() => {
     vi.clearAllMocks();
     api.fetchJson.mockImplementation(async (url: string) => {
-        if (url.includes("/project-files")) return listing;
+        if (url.includes("/project-files")) return url.includes("folder=") ? around : listing;
         if (url.includes("/releases")) {
             return { releases: [{ tag: "v1.0", commit_hash: "aaaaaaa", full_hash: HEAD, date: "2026-03-01T10:00:00Z", message: "" }] };
         }
@@ -170,6 +179,47 @@ describe("the files of History", () => {
         show(`/?section=history&show=files&file=${path}`);
         await screen.findByText(reason);
         expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+    });
+
+    it("goes up to the repository and back, with the way to the project open", async () => {
+        show("/?section=history&show=files&file=hw/notes.txt");
+        const path = within(await screen.findByRole("navigation", { name: "Folder" }));
+        expect(path.getAllByRole("button").map((button) => button.textContent)).toEqual(["Repository", "hw"]);
+        expect(path.getByRole("button", { name: "hw" }).getAttribute("aria-current")).toBe("location");
+
+        fireEvent.click(path.getByRole("button", { name: "Repository" }));
+        await screen.findByRole("button", { name: "README.md" });
+        const tree = await files();
+        expect(lastAsked("/project-files")?.get("folder")).toBe("");
+        expect(Object.fromEntries(new URLSearchParams(search))).toMatchObject({ root: "/", file: "hw/notes.txt" });
+        expect(tree.getByRole("button", { name: "notes.txt" }).getAttribute("aria-current")).toBe("true");
+
+        // The place is still there after a look at the commits.
+        await switchTo("Commits");
+        expect(search).toBe("?section=history");
+        await switchTo("Files");
+        expect(new URLSearchParams(search).get("root")).toBe("/");
+
+        fireEvent.click(path.getByRole("button", { name: "hw" }));
+        await waitFor(() => expect(screen.queryByRole("button", { name: "README.md" })).toBeNull());
+        expect(new URLSearchParams(search).get("root")).toBeNull();
+    });
+
+    it("reads a file outside the project from the repository, and does not open it as part of the project", async () => {
+        show("/?section=history&show=files&root=/&file=panel/panel.kicad_pcb");
+        fireEvent.click(await screen.findByRole("button", { name: "Download" }));
+        expect(Object.fromEntries(new URL(api.startBrowserDownload.mock.calls[0][0], "http://x").searchParams))
+            .toEqual({ path: "panel/panel.kicad_pcb", commit: HEAD, folder: "" });
+        expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+        expect(await screen.findByRole("button", { name: "Download panel.kicad_pcb as it was in this commit" })).toBeTruthy();
+
+        const tree = await files();
+        fireEvent.click(tree.getByRole("button", { name: "report.html" }));
+        expect((await screen.findByRole("link", { name: "Open" })).getAttribute("href")).toContain("/project-files/content?");
+        fireEvent.click(tree.getByRole("button", { name: "shared" }));
+        fireEvent.click(tree.getByRole("button", { name: "amp.kicad_sch" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+        expect(onOpenVisualizer).not.toHaveBeenCalled();
     });
 
     it("says when the files cannot be read, and still lists the commits", async () => {

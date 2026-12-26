@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight, Folder } from "lucide-react";
 import { fileTypeIcon } from "@/components/file-type-icon";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { baseName, buildTree, findFiles, folderOf, foldersAround, type FileNode, type ProjectFile, type ProjectFiles } from "./file-tree";
+import { baseName, buildTree, findFiles, folderOf, foldersAround, inProject, type FileNode, type ProjectFile, type ProjectFiles } from "./file-tree";
 
 /** A search on a large repository matches thousands of files. */
 const MAX_FOUND = 200;
@@ -13,7 +13,7 @@ const MAX_FOUND = 200;
 const ROW = "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 interface Selection {
-    /** The path of the selected file or folder, from the project's folder. */
+    /** The path of the selected file or folder, from the folder that is listed. */
     selected: string | null;
     onSelect: (path: string, kind: "file" | "folder") => void;
 }
@@ -85,7 +85,11 @@ function Tree({ nodes, level, open, onFolder, ...row }: TreeProps) {
 /** The project's files at a revision, as folders, or as a list of those a search finds. */
 export function ProjectFileList({ listing, selected, onSelect }: Selection & { listing: ProjectFiles }) {
     const [query, setQuery] = useState("");
-    const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(selected ? foldersAround(selected) : []));
+    const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set([
+        ...(selected ? foldersAround(selected) : []),
+        // Around the project, the way to it is open.
+        ...foldersAround(inProject(listing.folder, listing.project_folder) ?? ""),
+    ]));
     // A file chosen elsewhere, in a search or with "File history", is shown in its folder.
     const [shown, setShown] = useState(selected);
     if (shown !== selected) {
@@ -130,7 +134,7 @@ export function ProjectFileList({ listing, selected, onSelect }: Selection & { l
                     <p className="p-2 text-xs text-muted-foreground">Showing {MAX_FOUND} of {found.length} files</p>
                 )}
                 {listing.files.length === 0 && (
-                    <p className="p-2 text-sm text-muted-foreground">The project's folder is empty in this revision</p>
+                    <p className="p-2 text-sm text-muted-foreground">This folder is empty in this revision</p>
                 )}
             </nav>
         </div>
