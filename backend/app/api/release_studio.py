@@ -32,7 +32,7 @@ from app.core.security import (
     require_project_release_actor,
     require_viewer,
 )
-from app.services import derived_assets, release_studio_service as store
+from app.services import derived_assets, release_studio_service as store, release_tag_builds
 from app.services.release_studio_publish_service import (
     BuildArchives,
     ReleasePublisher,
@@ -164,6 +164,16 @@ def get_source(
         source = apply_source_defaults(source, store.get_source_defaults(project_id))
     except Exception:
         logger.exception("Could not apply saved Source picks for project %s", project_id)
+    shares_repository = bool(source.pop("shares_repository", False))
+    try:
+        tag_prefix = release_tag_builds.tag_prefix(
+            project_id,
+            str(project.get("display_name") or project.get("name") or ""),
+            shares_repository=shares_repository,
+        )
+        source = {**source, "tag_prefix": tag_prefix}
+    except Exception:
+        logger.exception("Could not suggest a tag for project %s", project_id)
     return {"source": source, "ipc": public_ipc_payload(), "forge": forge_summary(project.get("repo_url"))}
 
 

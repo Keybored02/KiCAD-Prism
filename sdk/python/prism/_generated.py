@@ -7220,6 +7220,7 @@ class SourceDiscovery(TypedDict, total=False):
     project: str
     schematic: str
     schematics: list[str]
+    tag_prefix: str
     variant: str
     variants: list[str]
 

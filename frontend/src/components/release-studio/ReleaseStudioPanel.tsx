@@ -729,6 +729,7 @@ export function ReleaseStudioPanel({
                                         <IdentityStep
                                             projectId={projectId}
                                             identity={identity}
+                                            tagPrefix={source?.tag_prefix ?? ""}
                                             canMutate={canStartBuild}
                                             busy={busy}
                                             onChange={setIdentity}

@@ -125,6 +125,34 @@ class ReleaseTagBuildTests(unittest.TestCase):
         self.assertEqual(self.builds(("v1.0", "b" * 40), ("sibling-v1.0", SHA)), [None, None])
         self.assertEqual(self.builds(), [])
 
+    def test_published_tags_are_told_apart_by_project(self) -> None:
+        seed_repository(self.conn, "elsewhere")
+        seed_project(self.conn, "stranger", "elsewhere")
+        self.publish("v1.0")
+        self.publish("sibling-v1.0", project="sibling")
+        self.publish("v7.0", project="stranger")
+
+        tags = release_tag_builds.published_tags("board")
+        self.assertEqual(tags, git_service.PublishedTags({"v1.0": SHA}, frozenset({"sibling-v1.0"})))
+        self.assertEqual(release_tag_builds.published_tags("unknown"), git_service.PublishedTags())
+
+    def test_the_next_tag_starts_like_the_last_or_with_the_project_name(self) -> None:
+        def prefix(name: str = "PSU board", shares: bool = True) -> str:
+            return release_tag_builds.tag_prefix("board", name, shares_repository=shares)
+
+        self.assertEqual(prefix(), "PSU-board-")
+        self.assertEqual(prefix(shares=False), "")
+        self.assertEqual(prefix("  "), "")
+        for tag, expected in (
+            ("psu-v1.0", "psu-"), ("psu-v1.1-rc1", "psu-"), ("C100.03-2", "C100.03-"),
+            ("v1.2", ""), ("v1.2-rc1", ""), ("1.2-3", ""), ("first", ""),
+        ):
+            with self.subTest(tag=tag):
+                self.conn.execute("DELETE FROM ws_release_publish_records")
+                self.conn.commit()
+                self.publish(tag)
+                self.assertEqual(prefix(), expected)
+
     def forge_states(self) -> dict[str, tuple[str, str]]:
         rows = release_tag_builds.forge_releases("board", "https://github.com/x/y.git")
         return {row["tag"]: (row["state"], row["url"]) for row in rows}

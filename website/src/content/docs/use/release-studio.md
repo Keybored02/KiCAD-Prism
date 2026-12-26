@@ -60,7 +60,9 @@ you pick. A remembered variant that the new commit no longer has falls back to
 1. Enter the **Tag**, for example `v1.0.0`. It is printed as the drawing
    revision and becomes the name of the GitHub or GitLab Release. Start it
    with a letter or digit and use only letters, digits, dots, underscores and
-   hyphens.
+   hyphens. The boards of one repository share its tags, so for one of several
+   boards Prism suggests a tag that starts with the board's name, or like the
+   board's last published one.
 2. Enter the **Document Name**. It is printed as DOCUMENT in the cover title
    block.
 3. Pick the **Date** printed on the cover.

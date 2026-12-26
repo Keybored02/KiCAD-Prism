@@ -164,6 +164,18 @@ does one of three things:
   that commit.
 - Any other file, such as a Gerber, is listed only.
 
+### Tags in a repository with several boards
+
+The **History** of a board in a subfolder lists:
+
+- every release published for the board, also before its tag is synced
+- tags on a commit that changed the board's folder
+- tags of the whole repository: on a commit that changed no board, such as a
+  README update
+
+It leaves out the tags of the other boards: on a commit that changed a folder
+that has, or once had, a `.kicad_pro` file, or a schematic or layout elsewhere.
+
 ## Organize projects in folders
 
 The workspace shows folders and projects in **Gallery** or **List** view, and

@@ -10,6 +10,7 @@ that a slow or unreachable forge never holds up the list of releases.
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -17,13 +18,54 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from app.services import forge_publish_service
+from app.services.git_service import PublishedTags
 from app.services.workspace_connection import connect
+
+#: ``psu-`` of ``psu-v1.2``. Not ``v1.2-`` of ``v1.2-3``, which has no prefix.
+_PREFIXED_TAG_RE = re.compile(r"(?!v?\d[\d.]*[-_])(.*[-_])v?\d[\w.]*(?:-[A-Za-z][\w.]*)?$")
+_UNSAFE_TAG_CHARS_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 _FORGE_TTL_SECONDS = 60.0
 _FORGE_CACHE_MAX = 256
 _forge_lock = threading.Lock()
 #: By repository and published tags, so that a new publish is a new question.
 _forge_answers: OrderedDict[tuple[str, frozenset[str]], tuple[float, dict[str, str] | None]] = OrderedDict()
+
+
+def published_tags(project_id: str) -> PublishedTags:
+    """The tags published in the project's repository, by it and by the other projects there."""
+
+    with connect() as conn:
+        records = conn.execute(
+            """
+            SELECT record.tag, record.commit_sha, record.project_id
+            FROM ws_release_publish_records record
+            JOIN ws_projects project ON project.id = record.project_id
+            WHERE project.repo_id = (SELECT repo_id FROM ws_projects WHERE id = %s)
+            """,
+            (project_id,),
+        ).fetchall()
+    own = {record["tag"]: record["commit_sha"].lower() for record in records if record["project_id"] == project_id}
+    return PublishedTags(own, frozenset(record["tag"] for record in records) - own.keys())
+
+
+def tag_prefix(project_id: str, project_name: str, *, shares_repository: bool) -> str:
+    """How the project's next tag should start: as its last published one, or with its name.
+
+    Tags belong to the repository, so its boards need different ones. Empty
+    when no prefix is needed.
+    """
+
+    with connect() as conn:
+        last = conn.execute(
+            "SELECT tag FROM ws_release_publish_records WHERE project_id = %s ORDER BY created_at DESC LIMIT 1",
+            (project_id,),
+        ).fetchone()
+    if last:
+        match = _PREFIXED_TAG_RE.match(last["tag"])
+        return match[1] if match else ""
+    name = _UNSAFE_TAG_CHARS_RE.sub("-", project_name).strip("-._")
+    return f"{name[:60]}-" if shares_repository and name else ""
 
 
 def with_builds(project_id: str, releases: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -129,4 +171,4 @@ def _release_urls(repo_url: str, tags: frozenset[str]) -> dict[str, str] | None:
     return urls
 
 
-__all__ = ["forge_releases", "with_builds"]
+__all__ = ["forge_releases", "published_tags", "tag_prefix", "with_builds"]
