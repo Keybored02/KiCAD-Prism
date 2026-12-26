@@ -6,6 +6,7 @@ import { FileItem, TreeNode, formatBytes, buildFileTree } from "@/lib/file-utils
 import { fetchJson } from "@/lib/api";
 import { documentationFileUrl, documentationImageUrl } from "./documentation-links";
 import { FileName } from "./file-name";
+import { isImage, isPdf, isWebPage } from "./history-file-open";
 
 const MarkdownContent = lazy(() =>
     import("@/components/markdown-content").then((module) => ({ default: module.MarkdownContent }))
@@ -16,7 +17,7 @@ interface DocumentationBrowserProps {
     commit?: string | null;
 }
 
-const isPdf = (name: string) => name.toLowerCase().endsWith(".pdf");
+const opensHere = (name: string) => isPdf(name) || isImage(name);
 
 function PdfFrame({ title, src }: { title: string; src: string }) {
     // react-doctor-disable-next-line react-doctor/iframe-missing-sandbox - unsandboxed by design: Chromium never loads its PDF viewer in a sandboxed frame, and only a PDF gets here
@@ -39,7 +40,7 @@ function TreeNodeComponent({
     const [expanded, setExpanded] = useState(false);
     const hasChildren = node.children.length > 0;
     const isMarkdown = node.type === 'md';
-    const canOpen = !node.isDir && (isMarkdown || isPdf(node.name));
+    const canOpen = !node.isDir && (isMarkdown || opensHere(node.name) || isWebPage(node.name));
 
     return (
         <div>
@@ -169,7 +170,11 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
         opening.current = controller;
         const { signal } = controller;
         setOpenError(null);
-        if (isPdf(name)) {
+        if (isWebPage(name)) {
+            window.open(documentationFileUrl(projectId, path, commit), '_blank', 'noopener,noreferrer');
+            return;
+        }
+        if (opensHere(name)) {
             setViewingDoc({ path, name });
             return;
         }
@@ -194,6 +199,7 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
     }
 
     if (viewingDoc) {
+        const url = documentationFileUrl(projectId, viewingDoc.path, commit);
         return (
             <div className="space-y-4">
                 <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b pb-4 -mx-6 px-6 -mt-6 pt-6 flex items-center justify-between">
@@ -203,9 +209,17 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
                         Close
                     </Button>
                 </div>
-                {viewingDoc.content === undefined ? (
-                    <PdfFrame title={viewingDoc.name} src={documentationFileUrl(projectId, viewingDoc.path, commit)} />
-                ) : (
+                {viewingDoc.content === undefined && isPdf(viewingDoc.name) && (
+                    <PdfFrame title={viewingDoc.name} src={url} />
+                )}
+                {viewingDoc.content === undefined && isImage(viewingDoc.name) && (
+                    <img
+                        alt={viewingDoc.name}
+                        src={url}
+                        className="max-h-[75vh] w-full rounded-md border bg-preview-surface object-contain"
+                    />
+                )}
+                {viewingDoc.content !== undefined && (
                     <Suspense fallback={<div className="text-sm text-muted-foreground">Loading document...</div>}>
                         <MarkdownContent
                             content={viewingDoc.content}

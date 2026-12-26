@@ -760,6 +760,7 @@ def _project_files_response(
 async def download_file(
     project_id: str,
     path: str,
+    request: Request,
     type: str = "design",
     inline: bool = False,
     commit: Optional[str] = None,
@@ -775,7 +776,7 @@ async def download_file(
         inline: If True, serve as inline content (view in browser)
     """
     output_type = require_output_type(type)
-    return await run_large_read(_download_file_response, project_id, path, output_type, inline, commit, user)
+    return await run_large_read(_download_file_response, project_id, path, output_type, inline, commit, request, user)
 
 
 def _download_file_response(
@@ -784,20 +785,23 @@ def _download_file_response(
     output_type: str,
     inline: bool,
     commit: Optional[str],
+    request: Request,
     user: AuthenticatedUser,
 ):
     project = get_project_for_role_or_404(project_id, user.role)
 
     if commit:
-        config = project_outputs.path_config_at(project, commit)
+        folder = project_outputs.output_dir_in(project_outputs.path_config_at(project, commit), output_type)
         commit_file = project_outputs.read_commit_file(
             project,
             commit,
             path,
-            relative_prefix=project_outputs.output_dir_in(config, output_type),
+            relative_prefix=folder,
             not_found_detail="File not found",
         )
-        return commit_file_response(commit_file, inline=inline)
+        page = posixpath.join(folder.replace("\\", "/"), path)
+        report = _report_redirect(project, page, commit, request, user.role) if inline else None
+        return report or commit_file_response(commit_file, inline=inline)
 
     output_dir = project_outputs.output_dir(project, output_type)
 
@@ -809,6 +813,9 @@ def _download_file_response(
     if file_path.is_dir():
         raise HTTPException(status_code=400, detail="Cannot download directory")
 
+    report = _report_redirect(project, str(file_path), commit, request, user.role) if inline else None
+    if report:
+        return report
     disposition = "inline" if inline else "attachment"
     return FileResponse(
         file_path,
@@ -840,19 +847,34 @@ async def get_project_asset(
     return await run_large_read(_load)
 
 
+def _report_redirect(
+    project: project_service.Project, path: str, commit: Optional[str], request: Request, role: str
+) -> Optional[RedirectResponse]:
+    """Where a browser opens an HTML page of the project so that the page's own files load too.
+
+    None for any other file, for a client that is not a browser opening a page, and for a page
+    that is not in the project's folder.
+    """
+    if not report_links.is_page(path) or "text/html" not in request.headers.get("accept", ""):
+        return None
+    # The address does not follow links out of a report, so it names where the page really is.
+    page = posixpath.normpath(path) if commit else report_links.real_path(project.path, path)
+    if not page or page.startswith("../") or not report_links.is_page(page):
+        return None
+    url = report_links.report_url(project.id, page, commit=commit, role=role)
+    if not url:
+        return None
+    return RedirectResponse(url, status_code=307, headers={"Cache-Control": "no-store", "Vary": "Accept"})
+
+
 def _asset_or_report(
     project: project_service.Project, asset_path: str, commit: Optional[str], request: Request, role: str
 ):
     if not report_links.is_page(asset_path):
         return asset_response(project, asset_path, commit, request)
-    # A browser opening a page is sent to an address its files load from; anything else gets the page here.
-    # That address does not follow links out of a report, so it names where the page really is.
-    page = asset_path if commit else report_links.real_path(project.path, asset_path)
-    url = None
-    if page and report_links.is_page(page):
-        url = report_links.report_url(project.id, page, commit=commit, role=role)
-    if url and "text/html" in request.headers.get("accept", ""):
-        return RedirectResponse(url, status_code=307, headers={"Cache-Control": "no-store", "Vary": "Accept"})
+    report = _report_redirect(project, asset_path, commit, request, role)
+    if report:
+        return report
     response = asset_response(project, asset_path, commit, request)
     response.headers.add_vary_header("Accept")
     return response
@@ -1172,6 +1194,7 @@ async def get_project_commit_summary(
 )
 async def get_project_commit_file(
     project_id: str,
+    request: Request,
     commit_hash: str,
     path: str,
     user: AuthenticatedUser = Depends(require_viewer),
@@ -1189,7 +1212,13 @@ async def get_project_commit_file(
         project = get_project_for_role_or_404(project_id, user.role)
         return _commit_file_response_for_project(project, commit_hash, path)
 
-    return await run_large_read(_load)
+    def _open_report():
+        project = get_project_for_role_or_404(project_id, user.role)
+        folder = project_outputs.repo_context(project)[1] or "."
+        page = posixpath.relpath(posixpath.join("/", path), posixpath.join("/", folder))
+        return _report_redirect(project, page, commit_hash, request, user.role)
+
+    return await asyncio.to_thread(_open_report) or await run_large_read(_load)
 
 
 def _commit_file_response_for_project(

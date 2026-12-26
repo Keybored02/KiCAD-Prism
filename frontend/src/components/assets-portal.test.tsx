@@ -118,3 +118,22 @@ it("isolates a rejection or malformed JSON in one pane without clobbering the ot
     expect(alerts).toHaveLength(1);
     expect(alerts[0]?.textContent).toContain("Unexpected token < in JSON");
 });
+
+it("opens a PDF, an image or an HTML page from its name", async () => {
+    api.fetchJson.mockResolvedValue({ commit: "c".repeat(40), outputFolders: {}, items: [] });
+    api.fetchApi.mockImplementation(async (url: string) => ({
+        ok: true,
+        json: async () => url.includes("type=design") ? ["fab.pdf", "top.png", "ibom.html", "pos.csv"].map(file) : [],
+    }));
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    render(<MemoryRouter><AssetsPortal projectId="p1" commit="c0ffee" /></MemoryRouter>);
+
+    for (const name of ["fab.pdf", "top.png", "ibom.html"]) {
+        fireEvent.click(await screen.findByRole("button", { name }));
+        expect(open).toHaveBeenLastCalledWith(
+            `/api/projects/p1/download?path=${name}&type=design&inline=true&commit=c0ffee`, "_blank", "noopener,noreferrer",
+        );
+    }
+    expect(screen.queryByRole("button", { name: "pos.csv" })).toBeNull();
+    open.mockRestore();
+});

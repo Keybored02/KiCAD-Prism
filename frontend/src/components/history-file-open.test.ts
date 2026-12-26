@@ -1,0 +1,15 @@
+import { expect, it } from "vitest";
+import { historyFileOpenAction } from "./history-file-open";
+
+it.each([
+    ["docs/fab.PDF", "browser"],
+    ["images/top.jpeg", "browser"],
+    ["logo.svg", "browser"],
+    ["bom/ibom.html", "browser"],
+    ["report.htm", "browser"],
+    ["top.kicad_sch", "visualizer"],
+    ["case.step", "none"],
+    ["png", "none"],
+])("opens %s in: %s", (name, action) => {
+    expect(historyFileOpenAction(name)).toBe(action);
+});

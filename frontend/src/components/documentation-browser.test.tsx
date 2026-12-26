@@ -114,6 +114,21 @@ describe("DocumentationBrowser", () => {
         expect(screen.queryByText("Guide")).toBeNull();
     });
 
+    it("shows an image in the page and opens a web page in its own tab", async () => {
+        api.fetchJson.mockResolvedValueOnce([docFile("board.png"), docFile("report.html")]);
+        const open = vi.spyOn(window, "open").mockReturnValue(null);
+        render(<DocumentationBrowser projectId="p1" />);
+
+        fireEvent.click(await screen.findByRole("button", { name: "report.html" }));
+        expect(open.mock.calls[0][0]).toBe("/api/projects/p1/docs/file?path=report.html");
+        fireEvent.click(screen.getByRole("button", { name: "board.png" }));
+        expect(screen.getByRole("img", { name: "board.png" }).getAttribute("src")).toBe(
+            "/api/projects/p1/docs/file?path=board.png",
+        );
+        expect(open).toHaveBeenCalledTimes(1);
+        open.mockRestore();
+    });
+
     it("does not offer to open a file the page cannot show", async () => {
         api.fetchJson.mockResolvedValueOnce([docFile("model.step")].map((file) => ({ ...file, type: "step" })));
         render(<DocumentationBrowser projectId="p1" />);

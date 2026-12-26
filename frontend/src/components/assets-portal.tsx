@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FileItem, TreeNode, formatBytes, buildFileTree, calculateTotalSize } from "@/lib/file-utils";
 import { fetchApi, readApiError } from "@/lib/api";
+import { FileName } from "@/components/file-name";
+import { isImage, isPdf, isWebPage } from "@/components/history-file-open";
 import { FabricationDialog } from "@/components/fabrication-viewer/fabrication-dialog";
 import { RepositoryModels, outputModelPath, useModelSelection, useRepositoryModels } from "@/components/repository-models/repository-models";
 import { holdsLayers, isLayerName, outputsSource, type OutputType } from "@/components/fabrication-viewer/sources";
@@ -87,7 +89,7 @@ function TreeNodeComponent({
     const [expanded, setExpanded] = useState(false);
     const Icon = getFileIcon(node.type, node.isDir);
     const hasChildren = node.children.length > 0;
-    const isPdf = node.type.toLowerCase() === 'pdf';
+    const opensInBrowser = !node.isDir && (isPdf(node.name) || isImage(node.name) || isWebPage(node.name));
     const openModel = node.isDir ? null : modelPreview(node.path);
     const isLayer = !node.isDir && isLayerName(node.name);
     const opensAsPackage = node.isDir && holdsLayers(node.children);
@@ -95,7 +97,7 @@ function TreeNodeComponent({
     return (
         <div>
             <div
-                className="flex items-center gap-2 p-2 rounded-md hover:bg-muted/50 transition-colors"
+                className={`relative flex items-center gap-2 p-2 rounded-md transition-colors ${opensInBrowser ? "hover:bg-muted/60" : ""}`}
                 style={{ paddingLeft: `${level * 1.5 + 0.5}rem` }}
             >
                 {node.isDir && hasChildren && (
@@ -117,7 +119,7 @@ function TreeNodeComponent({
 
                 <div className="flex-1 min-w-0 flex items-center justify-between gap-4">
                     <div className="min-w-0">
-                        <p className="text-sm font-medium truncate">{node.name}</p>
+                        <FileName name={node.name} onOpen={opensInBrowser ? () => onPreview(node.path, type) : undefined} />
                         {!node.isDir && (
                             <p className="text-xs text-muted-foreground">
                                 {formatBytes(node.size)}
@@ -139,7 +141,7 @@ function TreeNodeComponent({
                     )}
 
                     {!node.isDir && (
-                        <div className="flex items-center gap-1">
+                        <div className="relative flex items-center gap-1">
                             {isLayer && (
                                 <Button
                                     size="sm"
@@ -150,17 +152,6 @@ function TreeNodeComponent({
                                     aria-label={`Open ${node.name} in the Gerber viewer`}
                                 >
                                     <CircuitBoard className="h-4 w-4" />
-                                </Button>
-                            )}
-                            {isPdf && (
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => onPreview(node.path, type)}
-                                    className="flex-shrink-0"
-                                    title="View PDF"
-                                >
-                                    <Eye className="h-4 w-4" />
                                 </Button>
                             )}
                             {openModel && (

@@ -136,8 +136,8 @@ it over the page, or select the button at its foot to keep it open there.
 | **Visualizers** | Schematic, PCB, 3D, BOM, Stackup and Assembly Assistant; see [View a design](/KiCAD-Prism/use/viewing-designs/) |
 | **Workflows** | The **Design Outputs**, **Manufacturing Outputs** and **3D Renders** jobs, run from the project's KiCad jobset, with their live log |
 | **Release Studio** | Builds and sign-off of a release; see [Release Studio](/KiCAD-Prism/use/release-studio/) |
-| **Assets Portal** | Files the workflow jobs produced and committed 3D models |
-| **Documentation** | Markdown and other documents from the project's documentation folder, with the images they show. Select the name of a Markdown document or a PDF to read it in the page |
+| **Assets Portal** | Files the workflow jobs produced and committed 3D models. Select the name of a PDF, an image or an HTML page to open it in a new tab |
+| **Documentation** | Markdown and other documents from the project's documentation folder, with the images they show. Select the name of a Markdown document, a PDF or an image to see it in the page, or of an HTML page to open it in a new tab |
 
 <video autoplay loop muted playsinline poster="/KiCAD-Prism/media/project-tour-poster.jpg">
   <source src="/KiCAD-Prism/media/project-tour.webm" type="video/webm" />
@@ -162,8 +162,8 @@ does one of three things:
 
 - A schematic, board, project, symbol or footprint file opens in the
   Visualizers at that commit.
-- A PDF, CSV, text or Markdown file opens in a new browser tab, served from
-  that commit.
+- A PDF, image, HTML, CSV, text or Markdown file opens in a new browser tab,
+  served from that commit.
 - Any other file, such as a Gerber, is listed only.
 
 ## Organize projects in folders
