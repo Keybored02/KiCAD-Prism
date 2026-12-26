@@ -32,10 +32,18 @@ const DialogOverlay = React.forwardRef<
 ))
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
+/** Sizes that follow the screen, for a dialog that shows a file. Other dialogs set a `max-w-*`. */
+const SCREEN_SIZES = {
+    /** A viewer fills the screen. Placed by its edges and without the zoom: a transform puts a canvas between two pixels and blurs it. */
+    viewer: "inset-2 flex w-auto max-w-none translate-x-0 translate-y-0 flex-col !animate-none sm:inset-6 2xl:inset-10",
+    /** Text and tables: as wide as the content needs, up to the screen. */
+    reading: "inset-0 m-auto flex h-fit max-h-[85vh] w-fit min-w-[calc(100%-1rem)] max-w-[calc(100%-1rem)] translate-x-0 translate-y-0 flex-col sm:min-w-[min(56rem,calc(100%-3rem))] sm:max-w-[calc(100%-3rem)] 2xl:max-w-[calc(100%-5rem)]",
+}
+
 const DialogContent = React.forwardRef<
     React.ElementRef<typeof DialogPrimitive.Content>,
-    React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+    React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { size?: keyof typeof SCREEN_SIZES }
+>(({ className, children, size, ...props }, ref) => (
     <DialogPortal>
         <DialogOverlay />
         <DialogPrimitive.Content
@@ -43,6 +51,7 @@ const DialogContent = React.forwardRef<
             data-slot="dialog-content"
             className={cn(
                 "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed left-[50%] top-[50%] z-modal grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border p-6 shadow-lg duration-200 sm:rounded-lg",
+                size && SCREEN_SIZES[size],
                 className
             )}
             {...props}

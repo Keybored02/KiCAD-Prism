@@ -98,7 +98,7 @@ export function TextFileDialog({ name, url, onDownload, onClose }: TextFileDialo
 
     return (
         <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-            <DialogContent className="flex max-h-[85vh] max-w-4xl flex-col" aria-describedby={undefined}>
+            <DialogContent size="reading" aria-describedby={undefined}>
                 <DialogHeader className="flex-row items-center justify-between gap-4 space-y-0 pr-8 text-left">
                     <DialogTitle className="min-w-0 truncate">{name}</DialogTitle>
                     <Button size="sm" variant="outline" onClick={onDownload}>

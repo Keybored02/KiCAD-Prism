@@ -49,6 +49,10 @@ these fits, and don't restyle one per screen.
 - **Long lists:** a list that can hold thousands of rows (catalog, bulk edit)
   renders only the visible rows with `use-virtual-viewport`. Shorter lists
   paginate or filter instead.
+- **Dialogs that show a file** follow the screen, so they also use an ultrawide
+  one. Set `size` on `DialogContent`: `viewer` for a canvas, which fills the
+  screen, or `reading` for text and tables, which is as wide as its content.
+  Don't set a width or height for them.
 
 ## Colour, type and spacing
 

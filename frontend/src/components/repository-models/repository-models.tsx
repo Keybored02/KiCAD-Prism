@@ -57,7 +57,7 @@ function Preview({ commit, source, onClose }: { commit: string; source: ModelSou
     }, { retainMs: 0 });
     return (
         <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-            <DialogContent className="flex h-[85vh] max-w-6xl flex-col gap-0 p-0">
+            <DialogContent size="viewer" className="gap-0 p-0">
                 <DialogHeader className="shrink-0 border-b px-4 py-3">
                     <DialogTitle>{source.name}</DialogTitle>
                     <DialogDescription className="truncate font-mono text-xs">{source.path} · {commit.slice(0, 10)}</DialogDescription>
