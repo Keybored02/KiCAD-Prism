@@ -175,9 +175,9 @@ does one of three things:
 
 - A schematic, board, project, symbol or footprint file opens in the
   Visualizers at that commit.
-- A Markdown file opens with its formatting.
-- A PDF, image, HTML, CSV or text file opens in a new browser tab, served from
-  that commit.
+- A Markdown file opens with its formatting, a CSV or TSV file as a table, and a
+  text file as text. SPICE netlists, models and logs are text files.
+- A PDF, image or HTML file opens in a new browser tab, served from that commit.
 - Any other file, such as a Gerber, is listed only.
 
 ## Organize projects in folders

@@ -1,18 +1,26 @@
-/** How a History file row should respond to a click. */
+/** How a file should open when its name is selected. */
 
 const CAD_FILE = /\.(kicad_pcb|kicad_sch|kicad_pro|kicad_sym|kicad_mod)$/i;
-const BROWSER_FILE = /\.(pdf|csv|txt|md|markdown|html?|png|jpe?g|gif|webp|bmp|svg)$/i;
+const BROWSER_FILE = /\.(pdf|html?|png|jpe?g|gif|webp|bmp|svg)$/i;
+
+// Reports, and the netlists, models and logs of ngspice, LTspice, Xyce and gnucap.
+const TEXT_FILE = /\.(txt|log|rpt|cir|ckt|sp|spice|net|lib|mod|mdl|sub|subckt|inc)$/i;
 
 export const isMarkdown = (name: string) => /\.(md|markdown)$/i.test(name);
 export const isPdf = (name: string) => /\.pdf$/i.test(name);
 export const isImage = (name: string) => /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(name);
 export const isWebPage = (name: string) => /\.html?$/i.test(name);
 
-export type HistoryFileOpenAction = "visualizer" | "browser" | "none";
+export const isTable = (name: string) => /\.(csv|tsv)$/i.test(name);
+/** Whether the file opens over the page, in `FileDialog`. */
+export const opensInDialog = (name: string) => isMarkdown(name) || isTable(name) || TEXT_FILE.test(name);
+
+export type HistoryFileOpenAction = "visualizer" | "dialog" | "browser" | "none";
 
 export function historyFileOpenAction(filename: string): HistoryFileOpenAction {
   const name = filename.split(/[/\\]/).pop() || filename;
   if (CAD_FILE.test(name)) return "visualizer";
+  if (opensInDialog(name)) return "dialog";
   if (BROWSER_FILE.test(name)) return "browser";
   return "none";
 }

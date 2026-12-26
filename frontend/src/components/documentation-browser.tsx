@@ -9,8 +9,8 @@ import { fetchJson } from "@/lib/api";
 import { startBrowserDownload } from "@/lib/browser-download";
 import { documentationFileUrl, documentationImageUrl, documentationLinkPath } from "./documentation-links";
 import { FileName } from "./file-name";
-import { MarkdownDialog } from "./markdown-dialog";
-import { isImage, isMarkdown, isPdf, isWebPage } from "./history-file-open";
+import { FileDialog } from "./file-dialog";
+import { isImage, isMarkdown, isPdf, isWebPage, opensInDialog } from "./history-file-open";
 
 const MarkdownContent = lazy(() =>
     import("@/components/markdown-content").then((module) => ({ default: module.MarkdownContent }))
@@ -22,7 +22,7 @@ interface DocumentationBrowserProps {
 }
 
 const opensHere = (name: string) => isPdf(name) || isImage(name);
-const opensFromName = ({ name }: { name: string }) => isMarkdown(name) || opensHere(name) || isWebPage(name);
+const opensFromName = ({ name }: { name: string }) => opensInDialog(name) || opensHere(name) || isWebPage(name);
 
 function PdfFrame({ title, src }: { title: string; src: string }) {
     // react-doctor-disable-next-line react-doctor/iframe-missing-sandbox - unsandboxed by design: Chromium never loads its PDF viewer in a sandboxed frame, and only a PDF gets here
@@ -126,8 +126,8 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
     const [loading, setLoading] = useState(true);
     const [viewingDoc, setViewingDoc] = useState<{ path: string; name: string; content?: string } | null>(null);
     const [openError, setOpenError] = useState<{ path: string; name: string; message: string } | null>(null);
-    // A Markdown file that a document links to and the list does not have.
-    const [linkedDoc, setLinkedDoc] = useState<string | null>(null);
+    // A text file, or a Markdown file that a document links to and the list does not have.
+    const [dialogFile, setDialogFile] = useState<string | null>(null);
     // The document being opened: a later click, or another revision, replaces it.
     const opening = useRef<AbortController | null>(null);
 
@@ -149,6 +149,7 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
             setError(null);
             setViewingDoc(null);
             setOpenError(null);
+            setDialogFile(null);
             try {
                 const data = await fetchJson<FileItem[]>(appendCommit(`/api/projects/${projectId}/docs`), { signal });
                 if (!signal.aborted) setFiles(data);
@@ -186,6 +187,10 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
             setViewingDoc({ path, name });
             return;
         }
+        if (!isMarkdown(name)) {
+            setDialogFile(path);
+            return;
+        }
         try {
             const url = appendCommit(`/api/projects/${projectId}/docs/content?path=${encodeURIComponent(path)}`);
             const data = await fetchJson<{ content: string }>(url, { signal });
@@ -206,6 +211,14 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
     if (loading) {
         return <Skeleton className="h-64 w-full" />;
     }
+
+    const dialog = dialogFile && (
+        <FileDialog
+            path={dialogFile}
+            fileUrl={(path) => documentationFileUrl(projectId, path, commit)}
+            onClose={() => setDialogFile(null)}
+        />
+    );
 
     if (viewingDoc) {
         const url = documentationFileUrl(projectId, viewingDoc.path, commit);
@@ -237,20 +250,14 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
                                 const path = documentationLinkPath(viewingDoc.path, href);
                                 if (!path) return undefined;
                                 const file = files.find((item) => item.path === path && opensFromName(item));
-                                let onOpen = isMarkdown(path) ? () => setLinkedDoc(path) : undefined;
+                                let onOpen = opensInDialog(path) ? () => setDialogFile(path) : undefined;
                                 if (file) onOpen = () => void handleView(path, file.name);
                                 return { url: documentationFileUrl(projectId, path, commit), onOpen };
                             }}
                         />
                     </Suspense>
                 )}
-                {linkedDoc && (
-                    <MarkdownDialog
-                        path={linkedDoc}
-                        fileUrl={(path) => documentationFileUrl(projectId, path, commit)}
-                        onClose={() => setLinkedDoc(null)}
-                    />
-                )}
+                {dialog}
             </div>
         );
     }
@@ -296,6 +303,7 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
                     ))}
                 </div>
             </div>
+            {dialog}
         </div>
     );
 }

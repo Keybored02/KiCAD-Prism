@@ -4,8 +4,8 @@ import { CircuitBoard, Cpu, FileCode, FileText, Minus, Plus, RefreshCw, Settings
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { FileHistoryButton } from "./file-history";
 import { projectCommitFileUrl } from "./documentation-links";
-import { MarkdownDialog } from "./markdown-dialog";
-import { historyFileOpenAction, isMarkdown, visualizerTabForFile } from "./history-file-open";
+import { FileDialog } from "./file-dialog";
+import { historyFileOpenAction, visualizerTabForFile } from "./history-file-open";
 
 export interface CommitFile {
     path: string;
@@ -88,7 +88,7 @@ function CommitFileRow({ file, projectId, commitHash, onOpenVisualizer, earlierN
     const [reading, setReading] = useState(false);
     const fileUrl = (path: string) => projectCommitFileUrl(projectId, commitHash, path, historyRef);
     const fileAction = historyFileOpenAction(file.filename);
-    const openAction = earlierName && fileAction !== "browser" ? "none" : fileAction;
+    const openAction = earlierName && fileAction === "visualizer" ? "none" : fileAction;
     const rowClassName = "flex w-full items-center gap-2 rounded px-1 py-0.5 text-left text-xs";
     const rowBody = (
         <>
@@ -125,7 +125,7 @@ function CommitFileRow({ file, projectId, commitHash, onOpenVisualizer, earlierN
             type="button"
             className={`${rowClassName} hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
             onClick={() => {
-                if (isMarkdown(file.filename)) {
+                if (openAction === "dialog") {
                     setReading(true);
                     return;
                 }
@@ -139,14 +139,14 @@ function CommitFileRow({ file, projectId, commitHash, onOpenVisualizer, earlierN
                 );
             }}
             title={
-                openAction === "browser" && !isMarkdown(file.filename)
+                openAction === "browser"
                     ? `Open ${file.filename} in a new tab`
                     : `Open ${file.filename} at this commit`
             }
         >
             {rowBody}
         </button>
-        {reading && <MarkdownDialog path={file.path} fileUrl={fileUrl} onClose={() => setReading(false)} />}
+        {reading && <FileDialog path={file.path} fileUrl={fileUrl} onClose={() => setReading(false)} />}
         </>
     );
 }

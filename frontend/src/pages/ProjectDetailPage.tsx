@@ -35,8 +35,8 @@ import { ProjectActionsMenu } from "./project-detail/project-actions-menu";
 import { ProjectMobileNav, ProjectSidebar, projectNavItems } from "./project-detail/project-nav";
 import { RevisionBanner } from "./project-detail/revision-banner";
 import { documentationLinkPath, projectFileUrl, readmeLinkUrl } from "@/components/documentation-links";
-import { isMarkdown } from "@/components/history-file-open";
-import { MarkdownDialog } from "@/components/markdown-dialog";
+import { opensInDialog } from "@/components/history-file-open";
+import { FileDialog } from "@/components/file-dialog";
 
 const WorkflowsPanel = lazy(() =>
     import("./project-detail/workflows-panel").then((module) => ({ default: module.WorkflowsPanel }))
@@ -550,7 +550,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                                     const url = readmeLinkUrl(project.id, href, activeCommit);
                                                     if (!url) return undefined;
                                                     const path = documentationLinkPath("", href) ?? "";
-                                                    return { url, onOpen: isMarkdown(path) ? () => setReadmeDoc(path) : undefined };
+                                                    return { url, onOpen: opensInDialog(path) ? () => setReadmeDoc(path) : undefined };
                                                 }}
                                             />
                                         </Suspense>
@@ -558,7 +558,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                         <p className="text-muted-foreground">No README.md found for this project.</p>
                                     )}
                                     {readmeDoc && (
-                                        <MarkdownDialog
+                                        <FileDialog
                                             path={readmeDoc}
                                             fileUrl={(path) => projectFileUrl(project.id, path, activeCommit)}
                                             onClose={() => setReadmeDoc(null)}

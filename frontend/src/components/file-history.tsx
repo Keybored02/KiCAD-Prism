@@ -5,8 +5,8 @@ import { Link, useLocation } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { projectCommitFileUrl } from "./documentation-links";
-import { historyFileOpenAction, isMarkdown } from "./history-file-open";
-import { MarkdownDialog } from "./markdown-dialog";
+import { FileDialog } from "./file-dialog";
+import { historyFileOpenAction } from "./history-file-open";
 
 /** The file's commit, as the file history API lists it. */
 export interface FileHistoryEntry {
@@ -91,7 +91,8 @@ export function FileHistoryNote({ projectId, revision, entry, history }: {
     const query = new URLSearchParams({ path: history.path, commit: entry.full_hash });
     if (revision) query.set("ref", revision);
     const url = `/api/projects/${projectId}/file-history/content?${query}`;
-    const opens = historyFileOpenAction(path) === "browser";
+    const action = historyFileOpenAction(path);
+    const opens = action === "browser";
     const [reading, setReading] = useState(false);
     const linkClass = "rounded text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
     return (
@@ -104,17 +105,17 @@ export function FileHistoryNote({ projectId, revision, entry, history }: {
                 </Badge>
             )}
             {entry.removed && <span>Deleted or renamed here</span>}
-            {!entry.removed && isMarkdown(path) && (
+            {!entry.removed && action === "dialog" && (
                 <button type="button" className={linkClass} onClick={() => setReading(true)}>Open file</button>
             )}
             {reading && (
-                <MarkdownDialog
+                <FileDialog
                     path={path}
                     fileUrl={(file) => file === path ? url : projectCommitFileUrl(projectId, entry.full_hash, file, revision)}
                     onClose={() => setReading(false)}
                 />
             )}
-            {!entry.removed && !isMarkdown(path) && (
+            {!entry.removed && action !== "dialog" && (
                 <a
                     href={url}
                     {...(opens ? { target: "_blank", rel: "noopener" } : { download: baseName(path) })}

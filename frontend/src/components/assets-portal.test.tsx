@@ -125,7 +125,7 @@ it("opens a PDF, an image or an HTML page from its name", async () => {
     api.fetchJson.mockResolvedValue({ commit: "c".repeat(40), outputFolders: {}, items: [] });
     api.fetchApi.mockImplementation(async (url: string) => ({
         ok: true,
-        json: async () => url.includes("type=design") ? ["fab.pdf", "top.png", "ibom.html", "pos.csv"].map(file) : [],
+        json: async () => url.includes("type=design") ? ["fab.pdf", "top.png", "ibom.html", "pos.csv", "board.step"].map(file) : [],
     }));
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     render(<MemoryRouter><AssetsPortal projectId="p1" commit="c0ffee" /></MemoryRouter>);
@@ -136,7 +136,12 @@ it("opens a PDF, an image or an HTML page from its name", async () => {
             `/api/projects/p1/download?path=${name}&type=design&inline=true&commit=c0ffee`, "_blank", "noopener,noreferrer",
         );
     }
-    expect(screen.queryByRole("button", { name: "pos.csv" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "board.step" })).toBeNull();
+
+    api.fetchApi.mockResolvedValue({ ok: true, arrayBuffer: async () => new TextEncoder().encode("Ref,Side\nR1,top").buffer });
+    fireEvent.click(screen.getByRole("button", { name: "pos.csv" }));
+    expect(await screen.findByRole("cell", { name: "R1" })).toBeTruthy();
+    expect(open).toHaveBeenCalledTimes(3);
     open.mockRestore();
 });
 

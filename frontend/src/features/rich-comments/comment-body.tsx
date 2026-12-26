@@ -5,8 +5,8 @@ import remarkGfm from "remark-gfm";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { Options as SanitizeSchema } from "rehype-sanitize";
 import { Image as ImageIcon, Paperclip } from "lucide-react";
-import { isMarkdown } from "@/components/history-file-open";
-import { MarkdownDialog } from "@/components/markdown-dialog";
+import { FileDialog } from "@/components/file-dialog";
+import { opensInDialog } from "@/components/history-file-open";
 import { cn } from "@/lib/utils";
 import type { CommentAttachment, CommentContentFormat } from "@/types/comments";
 import { attachmentIdFromRef, attachmentUrl, formatBytes } from "./attachments";
@@ -43,10 +43,10 @@ interface CommentBodyProps {
 }
 
 /**
- * A Markdown attachment opens with its formatting; the dialog has the download.
- * It may render what a comment may, so it loads no image from elsewhere either.
+ * An attachment that opens over the page; the dialog has the download.
+ * Markdown may render what a comment may, so it loads no image from elsewhere.
  */
-function MarkdownAttachment({ projectId, url, filename, children }: {
+function OpenableAttachment({ projectId, url, filename, children }: {
     projectId: string;
     url: string;
     filename: string;
@@ -64,10 +64,10 @@ function MarkdownAttachment({ projectId, url, filename, children }: {
                 {children}
             </button>
             {reading && (
-                <MarkdownDialog
+                <FileDialog
                     path={filename}
                     fileUrl={() => url}
-                    render={(content) => <CommentBody projectId={projectId} content={content} contentFormat="md" />}
+                    renderMarkdown={(content) => <CommentBody projectId={projectId} content={content} contentFormat="md" />}
                     onClose={() => setReading(false)}
                 />
             )}
@@ -110,8 +110,8 @@ export const CommentBody = memo(function CommentBody({
             a: ({ href, children }) => {
                 const id = href ? attachmentIdFromRef(hrefToRef(projectId, href)) : null;
                 const file = id ? byId.get(id) : undefined;
-                if (href && file && isMarkdown(file.filename)) {
-                    return <MarkdownAttachment projectId={projectId} url={href} filename={file.filename}>{children}</MarkdownAttachment>;
+                if (href && file && opensInDialog(file.filename)) {
+                    return <OpenableAttachment projectId={projectId} url={href} filename={file.filename}>{children}</OpenableAttachment>;
                 }
                 if (id) {
                     return (

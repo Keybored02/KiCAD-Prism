@@ -6,8 +6,8 @@ import { FileItem, TreeNode, formatBytes, buildFileTree, calculateTotalSize } fr
 import { fetchApi, readApiError } from "@/lib/api";
 import { startBrowserDownload } from "@/lib/browser-download";
 import { FileName } from "@/components/file-name";
-import { MarkdownDialog } from "@/components/markdown-dialog";
-import { isImage, isMarkdown, isPdf, isWebPage } from "@/components/history-file-open";
+import { FileDialog } from "@/components/file-dialog";
+import { isImage, isPdf, isWebPage, opensInDialog } from "@/components/history-file-open";
 import { FabricationDialog } from "@/components/fabrication-viewer/fabrication-dialog";
 import { RepositoryModels, outputModelPath, useModelSelection, useRepositoryModels } from "@/components/repository-models/repository-models";
 import { holdsLayers, isLayerName, outputsSource, type OutputType } from "@/components/fabrication-viewer/sources";
@@ -91,7 +91,7 @@ function TreeNodeComponent({
     const [expanded, setExpanded] = useState(false);
     const Icon = getFileIcon(node.type, node.isDir);
     const hasChildren = node.children.length > 0;
-    const opensInBrowser = !node.isDir && (isMarkdown(node.name) || isPdf(node.name) || isImage(node.name) || isWebPage(node.name));
+    const opensInBrowser = !node.isDir && (opensInDialog(node.name) || isPdf(node.name) || isImage(node.name) || isWebPage(node.name));
     const openModel = node.isDir ? null : modelPreview(node.path);
     const isLayer = !node.isDir && isLayerName(node.name);
     const opensAsPackage = node.isDir && holdsLayers(node.children);
@@ -297,7 +297,7 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
         appendCommit(`/api/projects/${projectId}/download?path=${encodeURIComponent(path)}&type=${type}&inline=true`);
 
     const handlePreview = (path: string, type: string) => {
-        if (isMarkdown(path)) {
+        if (opensInDialog(path)) {
             setReading({ path, type });
             return;
         }
@@ -403,7 +403,7 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
             <RepositoryModels projectId={projectId} commit={commit} />
 
             {reading && (
-                <MarkdownDialog
+                <FileDialog
                     path={reading.path}
                     fileUrl={(path) => previewUrl(path, reading.type)}
                     onClose={() => setReading(null)}

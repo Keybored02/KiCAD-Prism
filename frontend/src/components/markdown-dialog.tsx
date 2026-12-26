@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState, type ReactNode } from "react";
+import { Suspense, lazy, type ReactNode } from "react";
 import { Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { fetchApi, readApiError } from "@/lib/api";
 import { startBrowserDownload } from "@/lib/browser-download";
 import { useServerState } from "@/lib/server-state";
 import { documentationLinkPath } from "./documentation-links";
-import { isMarkdown } from "./history-file-open";
+import { opensInDialog } from "./history-file-open";
 
 const MarkdownContent = lazy(() =>
     import("./markdown-content").then((module) => ({ default: module.MarkdownContent }))
@@ -20,12 +20,13 @@ interface MarkdownDialogProps {
     fileUrl: (path: string) => string;
     /** Another renderer for the text, where a document may show less. */
     render?: (content: string) => ReactNode;
+    /** Opens a file the document links to, which `opensInDialog` names. */
+    onOpen: (path: string) => void;
     onClose: () => void;
 }
 
 /** Shows a Markdown file with its formatting, over the page it was opened from. */
-export function MarkdownDialog({ path: opened, fileUrl, render, onClose }: MarkdownDialogProps) {
-    const [path, setPath] = useState(opened);
+export function MarkdownDialog({ path, fileUrl, render, onOpen, onClose }: MarkdownDialogProps) {
     const url = fileUrl(path);
     const name = path.slice(path.lastIndexOf("/") + 1);
     const { data: content, error } = useServerState(["markdown", url], async (signal) => {
@@ -59,7 +60,7 @@ export function MarkdownDialog({ path: opened, fileUrl, render, onClose }: Markd
                                 resolveLink={(href) => {
                                     const file = documentationLinkPath(path, href);
                                     if (!file) return undefined;
-                                    return { url: fileUrl(file), onOpen: isMarkdown(file) ? () => setPath(file) : undefined };
+                                    return { url: fileUrl(file), onOpen: opensInDialog(file) ? () => onOpen(file) : undefined };
                                 }}
                             />
                         </Suspense>

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { MarkdownDialog } from "./markdown-dialog";
+import { FileDialog } from "./file-dialog";
 
 const api = vi.hoisted(() => ({ fetchApi: vi.fn(), readApiError: vi.fn(async () => "File not found") }));
 vi.mock("@/lib/api", () => api);
@@ -12,7 +12,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 const text = (content: string) => ({ ok: true, text: async () => content });
 const show = (path: string) => {
     const onClose = vi.fn();
-    render(<MarkdownDialog path={path} fileUrl={(file) => `/files?path=${file}`} onClose={onClose} />);
+    render(<FileDialog path={path} fileUrl={(file) => `/files?path=${file}`} onClose={onClose} />);
     return onClose;
 };
 

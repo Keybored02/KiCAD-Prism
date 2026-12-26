@@ -8,6 +8,11 @@ it.each([
     ["bom/ibom.html", "browser"],
     ["report.htm", "browser"],
     ["top.kicad_sch", "visualizer"],
+    ["docs/guide.md", "dialog"],
+    ["bom.CSV", "dialog"],
+    ["erc.rpt", "dialog"],
+    ["sim/filter.cir", "dialog"],
+    ["sim/ltspice.net", "dialog"],
     ["case.step", "none"],
     ["png", "none"],
 ])("opens %s in: %s", (name, action) => {

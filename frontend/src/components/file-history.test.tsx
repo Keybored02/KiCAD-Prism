@@ -7,8 +7,8 @@ import { DocumentationBrowser } from "./documentation-browser";
 import { HistoryViewer } from "./history-viewer";
 
 const api = vi.hoisted(() => ({ fetchJson: vi.fn() }));
-vi.mock("./markdown-dialog", () => ({
-    MarkdownDialog: ({ path, fileUrl }: { path: string; fileUrl: (path: string) => string }) => (
+vi.mock("./file-dialog", () => ({
+    FileDialog: ({ path, fileUrl }: { path: string; fileUrl: (path: string) => string }) => (
         <p role="dialog">{`${path} ${fileUrl(path)} ${fileUrl("/docs/a.png")}`}</p>
     ),
 }));
