@@ -59,14 +59,20 @@ active one filled. Build it with `SEGMENT_GROUP` and `segmentItem` from
 `components/ui/studio-tabs.tsx`, as the Thermal results do for **Settled** and
 **Over time**.
 
-- The active option has a neutral fill. The primary colour belongs to the
-  view's main action.
+- The active option has a neutral fill. When the choice filters a list, and so
+  hides part of it, fill it with the primary colour, like **All**, **Open** and
+  **Resolved** in Comments.
+- The primary colour is also an option for an editing mode or a tool that is on,
+  and for legends, states and units. Use it as well where similar controls sit
+  close together and this one has to stand out. Keep one meaning for the colour
+  within a toolbar or panel.
 - The group has `role="group"` and an `aria-label`, and each option sets
   `aria-pressed`.
 - With more options, or long names, use `Select`.
-- Options that can be on together are filters, not a view switch.
+- Options that can be on together are separate buttons, not a segmented group.
 - A single on/off control is a `Button` with `aria-pressed`: `secondary` when
-  on, `ghost` when off, like **Comments** in Visualizers.
+  on, `ghost` when off, like **Comments** in Visualizers. In the cases above it
+  can be `default` when on, like **Show DNP** in the 3D view.
 
 ### Buttons
 
@@ -78,8 +84,8 @@ active one filled. Build it with `SEGMENT_GROUP` and `segmentItem` from
 | `secondary` | a toggle that is on |
 | `destructive` | the button that confirms, not the one that opens the confirmation |
 
-- **One filled button per view.** An action repeated on every row is `ghost` or
-  `outline`.
+- **One filled button per view**, not counting a toggle that is on. An action
+  repeated on every row is `ghost` or `outline`.
 - **Sizes:** the default size in dialogs and forms, `sm` and `icon-sm` in
   toolbars, panels and rows, `xs` and `icon-xs` only where a row is too dense
   for `sm`. Pick a size instead of setting a height with `h-*`.
