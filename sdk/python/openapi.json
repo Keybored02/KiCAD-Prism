@@ -7870,6 +7870,11 @@
             "title": "Filename",
             "type": "string"
           },
+          "outside_design": {
+            "default": false,
+            "title": "Outside Design",
+            "type": "boolean"
+          },
           "path": {
             "title": "Path",
             "type": "string"

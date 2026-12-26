@@ -151,6 +151,8 @@ class CommitFileChange(BaseModel):
     status: str
     additions: Optional[int]
     deletions: Optional[int]
+    #: A schematic that is not a sheet of the project's design, such as a simulation circuit.
+    outside_design: bool = False
 
 
 class ProjectCommitSummary(BaseModel):

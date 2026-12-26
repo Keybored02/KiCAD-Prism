@@ -11,15 +11,18 @@ export const isPdf = (name: string) => /\.pdf$/i.test(name);
 export const isImage = (name: string) => /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(name);
 export const isWebPage = (name: string) => /\.html?$/i.test(name);
 
+export const isSchematic = (name: string) => /\.kicad_sch$/i.test(name);
 export const isTable = (name: string) => /\.(csv|tsv)$/i.test(name);
 /** Whether the file opens over the page, in `FileDialog`. */
-export const opensInDialog = (name: string) => isMarkdown(name) || isTable(name) || TEXT_FILE.test(name);
+export const opensInDialog = (name: string) =>
+  isMarkdown(name) || isTable(name) || isSchematic(name) || TEXT_FILE.test(name);
 
 export type HistoryFileOpenAction = "visualizer" | "dialog" | "browser" | "none";
 
-export function historyFileOpenAction(filename: string): HistoryFileOpenAction {
+/** `outsideDesign`: a schematic the project's design does not use, which the Visualizers cannot show. */
+export function historyFileOpenAction(filename: string, outsideDesign = false): HistoryFileOpenAction {
   const name = filename.split(/[/\\]/).pop() || filename;
-  if (CAD_FILE.test(name)) return "visualizer";
+  if (CAD_FILE.test(name) && !(outsideDesign && isSchematic(name))) return "visualizer";
   if (opensInDialog(name)) return "dialog";
   if (BROWSER_FILE.test(name)) return "browser";
   return "none";

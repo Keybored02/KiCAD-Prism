@@ -1340,10 +1340,11 @@ class CommitDistance(TypedDict, total=True):
     commits_behind: int
 
 
-class CommitFileChange(TypedDict, total=True):
+class CommitFileChange(TypedDict, total=False):
     additions: int | None
     deletions: int | None
     filename: str
+    outside_design: bool
     path: str
     status: str
 

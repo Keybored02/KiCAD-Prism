@@ -1,9 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { Suspense, lazy, useState, type ReactNode } from "react";
 
 import { startBrowserDownload } from "@/lib/browser-download";
-import { isMarkdown } from "./history-file-open";
+import { isMarkdown, isSchematic } from "./history-file-open";
 import { MarkdownDialog } from "./markdown-dialog";
 import { TextFileDialog } from "./text-file-dialog";
+
+const SchematicDialog = lazy(() =>
+    import("./schematic-dialog").then((module) => ({ default: module.SchematicDialog }))
+);
 
 interface FileDialogProps {
     /** The file, as `fileUrl` takes it. */
@@ -20,6 +24,13 @@ export function FileDialog({ path: opened, fileUrl, renderMarkdown, onClose }: F
     const [path, setPath] = useState(opened);
     if (isMarkdown(path)) {
         return <MarkdownDialog path={path} fileUrl={fileUrl} render={renderMarkdown} onOpen={setPath} onClose={onClose} />;
+    }
+    if (isSchematic(path)) {
+        return (
+            <Suspense fallback={null}>
+                <SchematicDialog path={path} fileUrl={fileUrl} onClose={onClose} />
+            </Suspense>
+        );
     }
     const name = path.slice(path.lastIndexOf("/") + 1);
     const url = fileUrl(path);

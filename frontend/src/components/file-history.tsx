@@ -91,7 +91,7 @@ export function FileHistoryNote({ projectId, revision, entry, history }: {
     const query = new URLSearchParams({ path: history.path, commit: entry.full_hash });
     if (revision) query.set("ref", revision);
     const url = `/api/projects/${projectId}/file-history/content?${query}`;
-    const action = historyFileOpenAction(path);
+    const action = historyFileOpenAction(path, true);
     const opens = action === "browser";
     const [reading, setReading] = useState(false);
     const linkClass = "rounded text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";

@@ -65,6 +65,7 @@ from app.services import (
     project_deletion,
     project_import_service,
     project_outputs,
+    project_schematics,
     project_service,
     project_settings_service,
     report_links,
@@ -1176,7 +1177,7 @@ def _moved_from(project: project_service.Project, commit: str, ref: Optional[str
 
 def _commit_summary_etag(commit_sha: str, relative_path: Optional[str], moved_from: tuple[str, ...]) -> str:
     scope_hash = hashlib.sha256("\0".join([relative_path or "", *moved_from]).encode("utf-8")).hexdigest()[:12]
-    return f'"commit-summary-{commit_sha.lower()}-{scope_hash}"'
+    return f'"commit-summary-2-{commit_sha.lower()}-{scope_hash}"'
 
 
 @router.get(
@@ -1214,7 +1215,10 @@ async def get_project_commit_summary(
         etag = _commit_summary_etag(str(summary["compare_commit"]), relative_path, moved_from)
         if etag_matches(request, etag):
             return etag, None
-        return etag, summary
+        present = [file["path"] for file in summary["files"] if file["status"] != "removed"]
+        outside = project_schematics.outside_design(project_id, str(summary["compare_commit"]), present)
+        files = [{**file, "outside_design": file["path"] in outside} for file in summary["files"]]
+        return etag, {**summary, "files": files}
 
     etag, summary = await asyncio.to_thread(_load_summary)
     headers = {**cache_headers, "ETag": etag}

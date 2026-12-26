@@ -108,6 +108,29 @@ class FileHistoryApiTests(unittest.TestCase):
         self.get("file-history", path="hw/a/docs/x.md", ref="none", status=404)
         self.get("file-history", project="none", path="hw/a/docs/x.md", status=404)
 
+    def test_a_commit_tells_the_schematics_that_are_not_part_of_the_design(self) -> None:
+        self.register("a", "hw", "a.kicad_pro")
+        sheet = '(kicad_sch (property "Sheetfile" "{}"))'
+        first = self.commit({
+            "hw/a.kicad_pro": PRO, "hw/a.kicad_sch": sheet.format("sheets/Power.kicad_sch"),
+            "hw/sheets/power.kicad_sch": sheet.format("../adc.kicad_sch"), "hw/adc.kicad_sch": "(kicad_sch)",
+            "hw/sim/filter.kicad_sch": sheet.format("stage.kicad_sch"), "hw/sim/stage.kicad_sch": "(kicad_sch)",
+            "hw/readme.md": "x\n",
+        })
+        self.assertEqual(self.outside(first), ["hw/sim/filter.kicad_sch", "hw/sim/stage.kicad_sch"])
+
+        reused = self.commit({"hw/adc.kicad_sch": sheet.format("sim/stage.kicad_sch"), "hw/sim/stage.kicad_sch": "(kicad_sch )"})
+        self.assertEqual(self.outside(reused), [])
+        (self.repo / "hw/sim/filter.kicad_sch").unlink()
+        self.assertEqual(self.outside(self.commit()), [])
+
+    def outside(self, commit: str) -> list[str]:
+        return [file["path"] for file in self.get(f"commits/{commit}/summary").json()["files"] if file["outside_design"]]
+
+    def test_a_project_without_a_root_schematic_has_none_outside_it(self) -> None:
+        self.register("a", "", "a.kicad_pro")
+        self.assertEqual(self.outside(self.commit({"a.kicad_pro": PRO, "sim.kicad_sch": "(kicad_sch)"})), [])
+
     def test_pages(self) -> None:
         self.register("a", "", "a.kicad_pro")
         shas = [self.commit({"a.kicad_pro": PRO, "a.md": f"{index}\n"}) for index in range(5)]

@@ -18,3 +18,8 @@ it.each([
 ])("opens %s in: %s", (name, action) => {
     expect(historyFileOpenAction(name)).toBe(action);
 });
+
+it("opens a schematic that is not part of the design over the page", () => {
+    expect(historyFileOpenAction("filter.kicad_sch", true)).toBe("dialog");
+    expect(historyFileOpenAction("filter.kicad_pcb", true)).toBe("visualizer");
+});

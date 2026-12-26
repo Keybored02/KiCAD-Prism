@@ -171,10 +171,12 @@ lists those files. In a repository that holds several projects, the commit
 contains only the project's own folder.
 
 In **History**, expand a commit to see its changed files. Selecting a file
-does one of three things:
+does one of these things:
 
 - A schematic, board, project, symbol or footprint file opens in the
   Visualizers at that commit.
+- A schematic that is not part of the board, such as a simulation circuit, opens
+  over the page with its sheets.
 - A Markdown file opens with its formatting, a CSV or TSV file as a table, and a
   text file as text. SPICE netlists, models and logs are text files.
 - A PDF, image or HTML file opens in a new browser tab, served from that commit.

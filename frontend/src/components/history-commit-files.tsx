@@ -13,6 +13,8 @@ export interface CommitFile {
     status: "added" | "removed" | "modified" | "renamed";
     additions: number | null;
     deletions: number | null;
+    /** A schematic that is not a sheet of the project's design, such as a simulation circuit. */
+    outside_design?: boolean;
 }
 
 export interface CommitSummary {
@@ -87,7 +89,7 @@ function CommitFileRow({ file, projectId, commitHash, onOpenVisualizer, earlierN
     const { Icon: TypeIcon, color: typeColor } = fileTypeIcon(file.filename);
     const [reading, setReading] = useState(false);
     const fileUrl = (path: string) => projectCommitFileUrl(projectId, commitHash, path, historyRef);
-    const fileAction = historyFileOpenAction(file.filename);
+    const fileAction = historyFileOpenAction(file.filename, file.outside_design);
     const openAction = earlierName && fileAction === "visualizer" ? "none" : fileAction;
     const rowClassName = "flex w-full items-center gap-2 rounded px-1 py-0.5 text-left text-xs";
     const rowBody = (

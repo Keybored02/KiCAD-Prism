@@ -22,7 +22,7 @@ const files = ["old/top.kicad_sch", "old/notes.pdf"].map((path) => ({
     path, filename: path.split("/")[1], status: "modified", additions: 1, deletions: 0,
 }));
 
-function show(summaryFiles: typeof files) {
+function show(summaryFiles: object[], onOpenVisualizer = vi.fn()) {
     api.fetchJson.mockImplementation(async (url: string) => {
         if (url.includes("/releases")) return { releases: [] };
         if (url.includes("/summary")) return { files: summaryFiles };
@@ -35,7 +35,7 @@ function show(summaryFiles: typeof files) {
         <MemoryRouter>
             <TooltipProvider>
                 <HistoryViewer
-                    projectId="p1" onViewCommit={vi.fn()} onOpenVisualizer={vi.fn()} canCompareDiffs canComment={false}
+                    projectId="p1" onViewCommit={vi.fn()} onOpenVisualizer={onOpenVisualizer} canCompareDiffs canComment={false}
                 />
             </TooltipProvider>
         </MemoryRouter>,
@@ -82,4 +82,21 @@ it("asks for any other commit without a revision", async () => {
     expect(api.fetchJson.mock.calls.map(([url]) => url)).toContain(
         `/api/projects/p1/commits/${"a".repeat(40)}/summary`,
     );
+});
+
+it("opens a simulation circuit over the page, and the board's schematic in the Visualizers", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ detail: "File not found" }, { status: 404 })));
+    const onOpenVisualizer = vi.fn();
+    const schematic = (path: string, outside_design: boolean) => ({
+        path, filename: path.split("/").pop(), status: "modified", additions: 1, deletions: 0, outside_design,
+    });
+    show([schematic("top.kicad_sch", false), schematic("sim/filter.kicad_sch", true)], onOpenVisualizer);
+    fireEvent.click(await screen.findByText("commit a"));
+    fireEvent.click(await screen.findByRole("button", { name: /filter\.kicad_sch/ }));
+    expect(await screen.findByRole("dialog", { name: "filter.kicad_sch" })).toBeTruthy();
+    expect(onOpenVisualizer).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(await screen.findByRole("button", { name: /top\.kicad_sch/ }));
+    expect(onOpenVisualizer).toHaveBeenCalledWith("a".repeat(40), "sch");
+    vi.unstubAllGlobals();
 });
