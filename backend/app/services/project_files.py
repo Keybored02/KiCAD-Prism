@@ -11,7 +11,6 @@ see it, and which Git LFS files this server has, are looked up on every request.
 from __future__ import annotations
 
 import posixpath
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
 
@@ -20,7 +19,7 @@ from app.core.roles import Role
 from app.services import project_outputs, project_revision, project_service
 from app.services.design_bundle.materialize import lfs_pointer
 from app.services.design_bundle.revision_key import git
-from app.services.file_service import CommitFile
+from app.services.file_service import LFS_NOT_DOWNLOADED, LFS_POINTER_SIZES, CommitFile, LfsFile, lfs_stored_path
 from app.services.git_read_cache_service import git_read_cache
 from app.services.project_history_scope import OWNED_SUFFIXES
 from app.services.workspace_service import workspace
@@ -28,29 +27,13 @@ from app.services.workspace_service import workspace
 #: Part of the cache key: raise it when the same commit would give another answer.
 _VERSION = 1
 _KINDS = {"120000": "link", "160000": "submodule"}
-#: An LFS pointer is a short text file.
-_POINTER_SIZES = range(100, 1025)
-
-
-@dataclass(frozen=True)
-class _LfsFile(CommitFile):
-    """A file of a commit that Git LFS keeps outside the repository's objects."""
-
-    stored: Path
-
-    @property
-    def content(self) -> bytes:
-        return self.stored.read_bytes()
-
-    def cached_path(self) -> Path:
-        return self.stored
 
 
 def list_files(project: project_service.Project, commit: Optional[str], role: Role) -> dict[str, Any]:
     """The project's files at ``commit``, or at ``HEAD``, with paths from the project's folder."""
 
     location, sha, listing = _visible_listing(project, commit, role)
-    store = _lfs_store(location.repo_root) if any(file["lfs"] for file in listing["files"]) else None
+    git_dir = _git_dir(location.repo_root) if any(file["lfs"] for file in listing["files"]) else ""
     folder = location.relative_path
     files = [
         {
@@ -58,7 +41,7 @@ def list_files(project: project_service.Project, commit: Optional[str], role: Ro
             "kind": file["kind"],
             "size": file["size"],
             "commit": file["commit"],
-            "available": file["kind"] == "file" and (not file["lfs"] or _stored(store, file) is not None),
+            "available": file["kind"] == "file" and (not file["lfs"] or lfs_stored_path(git_dir, file["lfs"], file["size"]) is not None),
         }
         for file in listing["files"]
     ]
@@ -82,10 +65,10 @@ def read_file(project: project_service.Project, commit: Optional[str], path: str
     name = posixpath.basename(path)
     if not file["lfs"]:
         return CommitFile(name, path, str(location.repo_root), file["blob"], file["size"])
-    stored = _stored(_lfs_store(location.repo_root), file)
+    stored = lfs_stored_path(_git_dir(location.repo_root), file["lfs"], file["size"])
     if stored is None:
-        raise errors.NotFound("This file is stored in Git LFS and has not been downloaded to the server.")
-    return _LfsFile(name, path, str(location.repo_root), file["lfs"], file["size"], stored)
+        raise errors.NotFound(LFS_NOT_DOWNLOADED)
+    return LfsFile(name, path, str(location.repo_root), file["lfs"], file["size"], stored)
 
 
 def _visible_listing(
@@ -148,7 +131,7 @@ def read_listing(repo: Path, sha: str, folder: str) -> dict[str, Any]:
     files = list(_tree(repo, sha, folder))
     if not files:
         return {"files": [], "commits": []}
-    pointers = _pointers(repo, [file["blob"] for file in files if file["kind"] == "file" and file["size"] in _POINTER_SIZES])
+    pointers = _pointers(repo, [file["blob"] for file in files if file["kind"] == "file" and file["size"] in LFS_POINTER_SIZES])
     for file in files:
         file["lfs"], file["size"] = pointers.get(file["blob"], (None, file["size"]))
 
@@ -227,22 +210,8 @@ def _log(repo: Path, sha: str, folder: str) -> Iterator[tuple[dict[str, str], li
         yield current
 
 
-def _lfs_store(repo: Path) -> Path:
-    common = _text(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")).strip()
-    return Path(common) / "lfs" / "objects"
-
-
-def _stored(store: Optional[Path], file: dict[str, Any]) -> Optional[Path]:
-    """The file in the LFS store, when it is there and complete."""
-
-    if store is None:
-        return None
-    oid = file["lfs"]
-    path = store / oid[:2] / oid[2:4] / oid
-    try:
-        return path if path.stat().st_size == file["size"] else None
-    except OSError:
-        return None
+def _git_dir(repo: Path) -> str:
+    return _text(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")).strip()
 
 
 def _folder_of(row: dict[str, Any]) -> str:
