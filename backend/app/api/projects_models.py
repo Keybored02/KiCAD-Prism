@@ -182,6 +182,35 @@ class ProjectCommitSummary(BaseModel):
     comparison_basis: str
 
 
+class OutputFileCommit(BaseModel):
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
+
+    hash: str
+    author: str
+    date: str
+    message: str
+
+
+class OutputFileProvenance(BaseModel):
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
+
+    #: As in the listing of the same folder.
+    path: str
+    #: The commit that gave the file the content it has. Null when a shallow clone does not have it.
+    commit: Optional[str]
+    #: The newest change to a schematic or layout that ``commit`` does not have. Null when it has them all.
+    outdated_by: Optional[str]
+
+
+class ProjectOutputProvenance(BaseModel):
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
+
+    resolved_commit: str
+    files: List[OutputFileProvenance]
+    #: The commits that ``files`` names, newest first.
+    commits: List[OutputFileCommit]
+
+
 class ProjectPathConfig(BaseModel):
     model_config = ConfigDict(extra="allow", populate_by_name=True)
 

@@ -5115,6 +5115,19 @@ class OutlookSignal(TypedDict, total=True):
     weight: str
 
 
+class OutputFileCommit(TypedDict, total=True):
+    author: str
+    date: str
+    hash: str
+    message: str
+
+
+class OutputFileProvenance(TypedDict, total=True):
+    commit: str | None
+    outdated_by: str | None
+    path: str
+
+
 class Overload(TypedDict, total=True):
     """A supply whose loads draw more than its rating."""
     current_a: float
@@ -5799,6 +5812,12 @@ class ProjectOpen(TypedDict, total=True):
     """What a tracked project waits on a person for."""
     choices: list[SupplyChoice]
     lines: list[TrackLine]
+
+
+class ProjectOutputProvenance(TypedDict, total=True):
+    commits: list[OutputFileCommit]
+    files: list[OutputFileProvenance]
+    resolved_commit: str
 
 
 class ProjectOverview(TypedDict, total=True):
@@ -10979,6 +10998,15 @@ class GeneratedClient:
             "/api/v1/projects/{project_id}/kicad-versions",
             path_params={"project_id": project_id},
             query={"commit": commit},
+        )
+
+    def get_project_output_provenance(self, project_id: str, *, type: str = 'design', commit: str | None = None) -> ProjectOutputProvenance:
+        """The commit each output file comes from"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/output-provenance",
+            path_params={"project_id": project_id},
+            query={"type": type, "commit": commit},
         )
 
     def get_project_overview(self, project_id: str, *, commit: str | None = None) -> ProjectOverview:
