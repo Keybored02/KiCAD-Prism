@@ -121,6 +121,10 @@ current revision, select the object and then **Reattach to selected object**.
 Reattaching applies from that commit onwards; the thread's original position
 is kept.
 
+When the sheet or board changed after the comment, up to the revision you are
+viewing, the thread says so, such as **3 changes since this comment**. Select
+it to see the commits. A sheet that was renamed is still the same sheet.
+
 ## Publish a thread as an issue
 
 If your administrator has connected GitHub, GitLab or Forgejo, a project can

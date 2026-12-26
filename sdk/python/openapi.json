@@ -5742,6 +5742,29 @@
         "title": "ChangedPart",
         "type": "object"
       },
+      "ChangesSinceComment": {
+        "properties": {
+          "changes": {
+            "title": "Changes",
+            "type": "integer"
+          },
+          "comment_id": {
+            "title": "Comment Id",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "comment_id",
+          "path",
+          "changes"
+        ],
+        "title": "ChangesSinceComment",
+        "type": "object"
+      },
       "Check": {
         "additionalProperties": false,
         "properties": {
@@ -12279,6 +12302,27 @@
           "components"
         ],
         "title": "DesignComponentsOut",
+        "type": "object"
+      },
+      "DesignFileHistory": {
+        "properties": {
+          "comments": {
+            "items": {
+              "$ref": "#/components/schemas/ChangesSinceComment"
+            },
+            "title": "Comments",
+            "type": "array"
+          },
+          "project_file": {
+            "title": "Project File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_file",
+          "comments"
+        ],
+        "title": "DesignFileHistory",
         "type": "object"
       },
       "DesignFloatingPin": {
@@ -65188,6 +65232,65 @@
           }
         },
         "summary": "Serve a file as it was in one commit of its history",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/file-history/design": {
+      "get": {
+        "description": "Changes are counted up to ``ref``, the checkout's HEAD by default. A comment\nwithout a revision, or on one that is not in the history of ``ref``, is not listed.",
+        "operationId": "get_project_design_file_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignFileHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "How often sheets and board changed since each comment",
         "tags": [
           "projects"
         ]

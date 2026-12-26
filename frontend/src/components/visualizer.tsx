@@ -13,6 +13,9 @@ import { EcadViewerPair, useEcadViewer, type EcadSource, type EcadViewer, type E
 import { MeasureReadout } from "./pcb-measure";
 import { EcadViewerControls } from "./ecad-viewer-controls";
 import { VisualizerToolbar } from "./visualizer-toolbar";
+import type { DesignFileHistory } from "./file-history";
+import { visualizerFile } from "./history-file-open";
+import { useCachedFetch } from "@/hooks/use-cached-fetch";
 import { useVisualizerCommentActions } from "./visualizer-comment-actions";
 import { ThreadUpdateContext } from "@/features/rich-comments/thread-updates";
 import { useLiveComments } from "@/features/live-comments/use-live-comments";
@@ -1359,6 +1362,17 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
         ? semanticIndexError
         : null;
 
+    // Which files are on screen, and how often they changed since each comment. It can wait for the design.
+    const { data: designHistory } = useCachedFetch<DesignFileHistory>(
+        schematicContentLoaded || pcbContentLoaded
+            ? `/api/projects/${projectId}/file-history/design${commit ? `?ref=${encodeURIComponent(commit)}` : ""}`
+            : null,
+        "Failed to load the file history", viewerActive,
+    );
+    const shownFile = designHistory && (activeTab === "pcb" || (activeTab === "sch" && activeSchematicPage))
+        ? visualizerFile(designHistory.project_file, activeTab, activeSchematicPage?.filename)
+        : null;
+
     const prefetched3dRef = useRef(false);
     const handleTabIntent = useCallback((tab: VisualizerTab) => {
         // Do not mount the PCB viewer on hover/focus (avoids eager parse + GPU
@@ -1396,6 +1410,7 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                         onRetry={() => { void generateSemanticIdentity(); }}
                     />
                 ) : null}
+                shownFile={shownFile}
                 commentMode={commentModeAvailable(activeTab, canModifyComments) ? commentMode : null}
                 onToggleCommentMode={() => dispatchMode({ type: "toggle-comment-mode" })}
                 commentsOpen={rightRailTab === "comments"}
@@ -1651,6 +1666,7 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                                 canModify={canModifyComments}
                                 highlightedId={selectedCommentId}
                                 anchorStatuses={commentMarkerResolutions}
+                                changedSince={designHistory?.comments}
                                 onReattach={commentActions.reattach}
                                 onPromote={commentActions.promote}
                                 onRetrySync={commentActions.retrySync}

@@ -1149,6 +1149,11 @@
     "path": "/api/v1/projects/{project_id}/config",
     "typed": true
   },
+  "get_project_design_file_history": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/file-history/design",
+    "typed": true
+  },
   "get_project_detail": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}",

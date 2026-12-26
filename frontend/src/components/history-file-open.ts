@@ -50,6 +50,19 @@ export interface VisualizerPlace {
 /** The name the Visualizers give the first sheet, whatever its file is called. */
 const FIRST_SHEET = "root.kicad_sch";
 
+/** The file that a view of the Visualizers shows: the layout, or a sheet by the name it has there. */
+export function visualizerFile(projectFile: string, view: "pcb" | "sch", page = FIRST_SHEET): string {
+    const stem = projectFile.replace(/\.[^./]+$/, "");
+    if (view === "pcb") return `${stem}.kicad_pcb`;
+    if (page === FIRST_SHEET) return `${stem}.kicad_sch`;
+    const folders = projectFile.split("/").slice(0, -1);
+    for (const part of page.split("/")) {
+        if (part === "..") folders.pop();
+        else folders.push(part);
+    }
+    return folders.join("/");
+}
+
 /**
  * How to show exactly this file. Paths start from the top of the repository.
  * `projectFile` is null when it is not known, and undefined when the project

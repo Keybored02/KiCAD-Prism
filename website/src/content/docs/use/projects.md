@@ -123,8 +123,9 @@ project must be in the same folder in both. A KiCad 5 project (`.pro`) cannot be
 opened or compared.
 
 To see the history of one file, select **File history** next to it in
-**Documentation**, or next to a changed file in **History**. The list goes on
-through renames and moves, and the eye icon of each commit opens the file as it
+**Documentation**, or next to a changed file in **History**. In the **Schematic**
+and **PCB** views of **Visualizers**, the same icon in the toolbar is for the
+sheet or the board on screen. The list goes on through renames and moves, and the eye icon of each commit opens the file as it
 was then. A **Probable link** is a guess: Git does not say what the file was
 before, and Prism took the best match among the files deleted in the same commit.
 The address of the page opens the same history for others. **Documentation**

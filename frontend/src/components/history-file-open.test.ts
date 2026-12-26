@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { historyFileOpenAction, wayToOpen } from "./history-file-open";
+import { historyFileOpenAction, visualizerFile, wayToOpen } from "./history-file-open";
 
 it.each([
     ["docs/fab.PDF", "browser"],
@@ -22,6 +22,15 @@ it.each([
 it("opens a schematic that is not part of the design over the page", () => {
     expect(historyFileOpenAction("filter.kicad_sch", true)).toBe("dialog");
     expect(historyFileOpenAction("filter.kicad_pcb", true)).toBe("visualizer");
+});
+
+it("says which file the Visualizers show", () => {
+    const project = "hw/v1.2.kicad_pro";
+    expect(visualizerFile(project, "pcb")).toBe("hw/v1.2.kicad_pcb");
+    expect(visualizerFile(project, "sch", "root.kicad_sch")).toBe("hw/v1.2.kicad_sch");
+    expect(visualizerFile(project, "sch", "sheets/power.kicad_sch")).toBe("hw/sheets/power.kicad_sch");
+    expect(visualizerFile(project, "sch", "../shared/power.kicad_sch")).toBe("shared/power.kicad_sch");
+    expect(visualizerFile("main.kicad_pro", "sch", "power.kicad_sch")).toBe("power.kicad_sch");
 });
 
 describe("wayToOpen", () => {

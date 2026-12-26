@@ -4,6 +4,8 @@
 changed the file, with the name it had in each. ``.../file-history/content``
 serves the file as it was in one of them: the caller names today's file and the
 server finds the old name, so nothing outside that history can be read.
+``.../file-history/design`` says which file the sheets and the board are, and
+how often they changed since each comment on them.
 """
 
 from __future__ import annotations
@@ -18,7 +20,8 @@ from pydantic import BaseModel
 from app.api._blocking import run_large_read
 from app.api._helpers import commit_file_response, get_project_for_role_or_404
 from app.core.security import AuthenticatedUser, require_viewer
-from app.services import git_service, project_file_history, project_outputs
+from app.services import comment_file_changes, git_service, project_file_history, project_outputs
+from app.services.comments_store_service import comments_store
 from app.services.file_lineage import Reason
 from app.services.project_file_history import CanSee
 from app.services.workspace_service import workspace
@@ -64,6 +67,21 @@ class ProjectFileHistory(BaseModel):
     has_more: bool
     #: Commits are missing: the file was in another project, which the caller cannot see.
     in_other_project: bool
+
+
+class ChangesSinceComment(BaseModel):
+    comment_id: str
+    #: The comment's sheet or board at ``ref``, from the top of the repository.
+    path: str
+    #: The commits that changed it after the revision the comment was written on.
+    changes: int
+
+
+class DesignFileHistory(BaseModel):
+    #: The project file at ``ref``, from the top of the repository. The sheets are beside it.
+    project_file: str
+    #: Only the comments whose sheet or board changed since.
+    comments: list[ChangesSinceComment]
 
 
 def _can_see(user: AuthenticatedUser) -> CanSee:
@@ -134,3 +152,30 @@ async def get_project_file_history_content(
         return commit_file_response(project_file_history.read_file(project, path, commit, ref, _can_see(user), user.role))
 
     return await run_large_read(_load)
+
+
+@router.get(
+    "/{project_id}/file-history/design",
+    response_model=DesignFileHistory,
+    summary="How often sheets and board changed since each comment",
+)
+async def get_project_design_file_history(
+    project_id: str,
+    response: Response,
+    ref: Optional[str] = None,
+    user: AuthenticatedUser = Depends(require_viewer),
+) -> dict[str, Any]:
+    """
+    Changes are counted up to ``ref``, the checkout's HEAD by default. A comment
+    without a revision, or on one that is not in the history of ``ref``, is not listed.
+    """
+
+    def _load() -> dict[str, Any]:
+        project = get_project_for_role_or_404(project_id, user.role)
+        project_file = comment_file_changes.project_file_at(project, ref)
+        comments = comments_store.get_comments_file(project.id, project.path)["comments"]
+        changes = comment_file_changes.changes_since_comments(project, ref, comments, _can_see(user), user.role)
+        return {"project_file": project_file, "comments": [asdict(change) for change in changes]}
+
+    response.headers["Cache-Control"] = "private, no-cache"
+    return await asyncio.to_thread(_load)

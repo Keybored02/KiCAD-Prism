@@ -29,7 +29,8 @@ export interface FileHistory {
 const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
 /** The address of a file's history, in the page the reader is on. */
-function fileHistorySearch(search: string, path: string): string {
+function useFileHistorySearch(path: string): string {
+    const { search } = useLocation();
     const params = new URLSearchParams(search);
     params.set("section", "history");
     params.set("file", path);
@@ -37,12 +38,33 @@ function fileHistorySearch(search: string, path: string): string {
     return `?${params}`;
 }
 
+/** The commits that changed a comment's sheet or board after the comment, up to the revision shown. */
+export interface ChangesSinceComment {
+    comment_id: string;
+    /** The sheet or the board, from the top of the repository. */
+    path: string;
+    changes: number;
+}
+
+/** What the file history API says about the design at a revision. */
+export interface DesignFileHistory {
+    project_file: string;
+    comments: ChangesSinceComment[];
+}
+
+export function ChangesSinceCommentLink({ path, changes }: ChangesSinceComment) {
+    return (
+        <Link className="text-primary underline" to={useFileHistorySearch(path)} title={`File history of ${path}`}>
+            {changes === 1 ? "1 change" : `${changes} changes`} since this comment
+        </Link>
+    );
+}
+
 /** Opens a file's history. ``path`` starts from the top of the repository. */
 export function FileHistoryButton({ path, size = "icon-sm" }: { path: string; size?: "icon-sm" | "icon-xs" }) {
-    const { search } = useLocation();
     return (
         <Button asChild size={size} variant="ghost">
-            <Link to={fileHistorySearch(search, path)} title="File history" aria-label={`File history of ${baseName(path)}`}>
+            <Link to={useFileHistorySearch(path)} title="File history" aria-label={`File history of ${baseName(path)}`}>
                 <History />
             </Link>
         </Button>

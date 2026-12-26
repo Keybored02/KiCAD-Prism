@@ -1001,6 +1001,12 @@ class ChangedPart(TypedDict, total=True):
     was: str | None
 
 
+class ChangesSinceComment(TypedDict, total=True):
+    changes: int
+    comment_id: str
+    path: str
+
+
 class Check(TypedDict, total=False):
     analysis_id: str | None
     finding: str | None
@@ -2187,6 +2193,11 @@ class DesignComponentsOut(TypedDict, total=False):
     components: list[DesignComponent]
     missing: list[str]
     revision: DesignRevisionOut
+
+
+class DesignFileHistory(TypedDict, total=True):
+    comments: list[ChangesSinceComment]
+    project_file: str
 
 
 class DesignFloatingPin(TypedDict, total=False):
@@ -10979,6 +10990,15 @@ class GeneratedClient:
             "GET",
             "/api/v1/projects/{project_id}/config",
             path_params={"project_id": project_id},
+        )
+
+    def get_project_design_file_history(self, project_id: str, *, ref: str | None = None) -> DesignFileHistory:
+        """How often sheets and board changed since each comment"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/file-history/design",
+            path_params={"project_id": project_id},
+            query={"ref": ref},
         )
 
     def get_project_detail(self, project_id: str) -> Project:
