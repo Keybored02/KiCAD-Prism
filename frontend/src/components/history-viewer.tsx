@@ -88,6 +88,8 @@ interface CommitsResponse {
     offset: number;
     /** The checkout's HEAD, listed or not. */
     head?: string | null;
+    /** The revision this history is of. */
+    resolved_ref_sha?: string;
 }
 
 const COMMITS_PAGE_SIZE_OPTIONS = [25, 50, 100, 200] as const;
@@ -164,6 +166,8 @@ interface CommitItemProps {
     highlighted?: boolean;
     // The checkout's HEAD, when it differs from the listed branch tip.
     isLocalHead?: boolean;
+    // The revision whose history this is: a commit from before the project moved folder is read through it.
+    historySha: string | null;
 }
 
 function OpenInKiCadButton({ projectId, commit }: { projectId: string; commit: Commit }) {
@@ -211,6 +215,7 @@ function CommitItem({
     selectable,
     highlighted = false,
     isLocalHead = false,
+    historySha,
 }: CommitItemProps) {
     const rowRef = useRef<HTMLDivElement | null>(null);
     // Bring the URL-named commit into view once, when it first mounts as highlighted.
@@ -230,6 +235,7 @@ function CommitItem({
     const summaryAbortRef = useRef<AbortController | null>(null);
     const mountedRef = useRef(true);
     const earlierName = commit.earlier_project_file;
+    const historyRef = earlierName ? historySha : null;
 
     const handleCopy = async () => {
         try {
@@ -249,7 +255,7 @@ function CommitItem({
         summaryAbortRef.current = controller;
         try {
             const data = await fetchJson<CommitSummary>(
-                `/api/projects/${projectId}/commits/${commit.full_hash}/summary`,
+                `/api/projects/${projectId}/commits/${commit.full_hash}/summary${historyRef ? `?ref=${historyRef}` : ""}`,
                 { signal: controller.signal },
                 "Failed to load commit summary"
             );
@@ -265,7 +271,7 @@ function CommitItem({
                 summaryAbortRef.current = null;
             }
         }
-    }, [projectId, commit.full_hash, summary, summaryLoading]);
+    }, [projectId, commit.full_hash, historyRef, summary, summaryLoading]);
 
     const commitHash = commit.full_hash;
     useEffect(() => {
@@ -447,6 +453,7 @@ function CommitItem({
                             commitHash={commit.full_hash}
                             onOpenVisualizer={onOpenVisualizer}
                             earlierName={earlierName}
+                            historyRef={historyRef}
                         />
                     )}
                 </div>
@@ -489,6 +496,7 @@ export function HistoryViewer({
     // The checkout's HEAD, read without a ref so Git resolves it locally
     // rather than resolving the remote branch the list is showing.
     const [localHeadSha, setLocalHeadSha] = useState<string | null>(null);
+    const [historySha, setHistorySha] = useState<string | null>(null);
     const [copiedReleaseTag, setCopiedReleaseTag] = useState<string | null>(null);
     const [baseRevision, setBaseRevision] = useState<RevisionRef | null>(() => {
         const sha = comparisonUrl.base;
@@ -640,6 +648,7 @@ export function HistoryViewer({
                     );
                 }
                 setCommitsHasMore(Boolean(commitsResult.value.has_more));
+                setHistorySha(commitsResult.value.resolved_ref_sha ?? null);
             } else {
                 setCommits([]);
                 setCommitsHasMore(false);
@@ -911,6 +920,7 @@ export function HistoryViewer({
                                     isCompare={compareRevision?.sha === commit.full_hash}
                                     isLocalHead={isLocalHeadCommit(commit.full_hash, branchTipSha, localHeadSha)}
                                     highlighted={highlightedCommit === commit.full_hash}
+                                    historySha={historySha}
                                     onSetBase={() => setRevision("base", {
                                         sha: commit.full_hash,
                                         label: commit.message.split("\n")[0] || commit.hash,

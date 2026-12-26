@@ -117,8 +117,7 @@ offers **Return to Branch Head** or **Return to Current Checkout**.
 History goes on past a rename or a move of the project, and past the change
 from KiCad 5. A commit from before it says what the project was called then.
 You can read what it changed, but not open or compare the design at that
-commit. For a project that moved here from another folder, the files changed
-there are not listed.
+commit.
 
 ![The History page: Releases shown as cards with their tag, commit hash, message and date, and the Base and Compare buttons](../../../assets/screenshots/project-history.jpg)
 

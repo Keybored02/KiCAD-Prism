@@ -8,7 +8,7 @@ import threading
 from fastapi import HTTPException
 from git import Repo
 from git.exc import BadName, GitCommandError
-from typing import Callable, Dict, Any
+from typing import Callable, Dict, Any, Sequence
 import datetime
 
 from app.services.git_read_cache_service import git_read_cache
@@ -87,6 +87,22 @@ def _cached_history_scope(
         },
     )
     return scope
+
+
+def project_history_at(repo_path: str, ref: str | None, history: ProjectHistory) -> tuple[str, HistoryScope]:
+    """The full SHA of ``ref`` (the checkout's HEAD without one), and the project's history there."""
+
+    repo = _open_repo(repo_path)
+    sha = _resolve_commit(repo, ref).hexsha
+    try:
+        return sha, _cached_history_scope(repo, os.path.realpath(repo_path), sha, history, True)
+    except GitCommandError as error:
+        raise HTTPException(status_code=500, detail=f"Git error: {str(error)}") from error
+
+
+def read_commits(repo_path: str, shas: Sequence[str]) -> list[Dict[str, str]]:
+    repo = _open_repo(repo_path)
+    return [_serialize_commit(repo.commit(sha)) for sha in shas]
 
 
 def _open_repo(repo_path: str) -> Repo:
@@ -842,7 +858,7 @@ def resolve_commit_sha(repo_path: str, commit_hash: str) -> str:
 
 
 def get_commit_file_summary(
-    repo_path: str, commit_hash: str, relative_path: str = None
+    repo_path: str, commit_hash: str, relative_path: str = None, moved_from: Sequence[str] = ()
 ) -> dict[str, Any]:
     """
     Return a commit's changed files with explicit first-parent context.
@@ -850,13 +866,18 @@ def get_commit_file_summary(
     Merge commits intentionally compare against their first parent, matching
     the file list and GitHub's default commit view. Root commits compare with
     Git's empty tree.
+
+    ``moved_from`` is where the project was at that commit, as pathspecs, when
+    that is outside ``relative_path`` (``HistoryScope.moved_from``).
     """
     try:
         repo = _open_repo(repo_path)
         commit = repo.commit(commit_hash)
         commit_sha = commit.hexsha
         repo_key = os.path.realpath(repo_path)
-        cache_parameters = {"relative_path": relative_path or ""}
+        cache_parameters: dict[str, Any] = {"relative_path": relative_path or ""}
+        if moved_from:
+            cache_parameters["moved_from"] = list(moved_from)
         cached = git_read_cache.unwrap(
             git_read_cache.get(
                 "commit_file_summary",
@@ -878,10 +899,15 @@ def get_commit_file_summary(
         )
         line_stats = _diff_line_stats_map(repo, base_sha, commit_sha)
 
+        moved = set(
+            repo.git.execute(["git", "diff", "--name-only", "--no-renames", "-z", base_sha, commit_sha, "--", *moved_from])
+            .split("\0")
+        ) if moved_from else set()
+
         result = []
         for d in diffs:
             path = d.b_path or d.a_path
-            if not path or not _path_is_within(path, relative_path):
+            if not path or not (path in moved or _path_is_within(path, relative_path)):
                 continue
             if d.change_type == "A":
                 status = "added"

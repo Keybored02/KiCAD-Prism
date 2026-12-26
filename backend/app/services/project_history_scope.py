@@ -58,8 +58,18 @@ class HistoryScope:
     def revs(self, sha: str) -> list[str]:
         return [sha, "--not", *self.before] if self.before else [sha]
 
+    def moved_from(self, commit: str, directory: str) -> tuple[str, ...]:
+        """The project's pathspecs at ``commit``, if it was in a folder outside ``directory`` then."""
+
+        name = dict(self.commits).get(commit, "")
+        return self.earlier[name] if name and not is_within(name, directory) else ()
+
     def key(self) -> str:
         return "\0".join([*self.pathspecs, "--not", *self.before])
+
+
+def is_within(path: str, directory: str) -> bool:
+    return not directory or path.startswith(f"{directory}/")
 
 
 def _join(directory: str, name: str) -> str:
@@ -102,7 +112,7 @@ def with_earlier_names(repo: Any, sha: str, project: ProjectHistory, scope: Hist
     def commits(*args: str) -> list[str]:
         return repo.git.execute(["git", "log", "--format=%H", *args]).split()
 
-    others = _other_project_files(repo, sha, {anchor, *names})
+    others = other_project_files(repo, sha, {anchor, *names})
     found = dict.fromkeys(commits(*scope.revs(sha), "--", *scope.pathspecs), "")
     earlier = {}
     for name, held in names.items():
@@ -115,7 +125,7 @@ def with_earlier_names(repo: Any, sha: str, project: ProjectHistory, scope: Hist
     return HistoryScope(scope.pathspecs, scope.before, history, earlier)
 
 
-def _other_project_files(repo: Any, sha: str, own: set[str]) -> list[str]:
+def other_project_files(repo: Any, sha: str, own: set[str]) -> list[str]:
     """Every project file the repository ever had, except this project's."""
 
     added = repo.git.execute([
@@ -136,7 +146,7 @@ def _earlier_pathspecs(
     """
 
     old_directory = posixpath.dirname(name)
-    inside = not directory or f"{old_directory}/".startswith(f"{directory}/")
+    inside = is_within(name, directory)
     base = directory if inside else old_directory
     excluded = set(nested) if inside else set()
     stem = posixpath.splitext(name)[0]

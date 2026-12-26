@@ -29,7 +29,7 @@ from app.services.git_read_cache_service import git_read_cache
 Reason = Literal["renamed", "kicad5", "restored", "same_content", "probable"]
 
 #: Part of the cache key: raise it when the same commit would give another answer.
-_VERSION = 1
+_VERSION = 2
 _KICAD5_SUFFIX = {".kicad_pro": ".pro", ".kicad_sch": ".sch"}
 _EMPTY_BLOB = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
 #: Git compares the content of at most this many deleted and added files in one commit.
@@ -53,6 +53,8 @@ class FileLineage:
     #: ``(commit, the file's name in it)``, newest first, in ``git log`` order.
     commits: tuple[tuple[str, str], ...]
     links: tuple[FileLink, ...]
+    #: Those of ``commits`` that deleted the file.
+    removed: tuple[str, ...] = ()
 
 
 class _Change(NamedTuple):
@@ -80,6 +82,7 @@ def file_lineage(repo: Path, repository_key: str, commit: str, path: str) -> Fil
         return FileLineage(
             tuple((sha, name) for sha, name in cached["commits"]),
             tuple(FileLink(*link) for link in cached["links"]),
+            tuple(cached["removed"]),
         )
     lineage = read_file_lineage(repo, commit, path)
     git_read_cache.put(
@@ -90,6 +93,7 @@ def file_lineage(repo: Path, repository_key: str, commit: str, path: str) -> Fil
         {
             "commits": [list(entry) for entry in lineage.commits],
             "links": [[link.commit, link.old, link.new, link.reason] for link in lineage.links],
+            "removed": list(lineage.removed),
         },
     )
     return lineage
@@ -139,9 +143,11 @@ class _Walk:
                 self._links.setdefault((link.commit, link.old, link.new), link)
                 todo.append((link.old, birth.parent))
         order = {sha: index for index, sha in enumerate(self._parents)}
+        commits = tuple((sha, self._names[sha]) for sha in sorted(self._names, key=order.__getitem__))
         return FileLineage(
-            tuple((sha, self._names[sha]) for sha in sorted(self._names, key=order.__getitem__)),
+            commits,
             tuple(sorted(self._links.values(), key=lambda link: (order[link.commit], link.new, link.old))),
+            tuple(sha for sha, name in commits if any(c.status == "D" for c in self._changes_of(name)[sha])),
         )
 
     def _life(self, path: str, start: str) -> list[_Birth]:
@@ -174,21 +180,23 @@ class _Walk:
         return births
 
     def _changes_of(self, path: str) -> dict[str, list[_Change]]:
-        """Each commit that touched ``path``, with one change per parent it differs from."""
+        """Each commit that touched the file ``path``, with one change per parent it differs from."""
 
         if path not in self._changes:
             rows: dict[str, list[_Change]] = {}
             sha = ""
-            output = self._git(
-                "log", "--full-history", "-m", "--root", "--no-renames", "--raw", "--no-abbrev", "--format=@%H",
+            fields = iter(self._git(
+                "log", "--full-history", "-m", "--root", "--no-renames", "--raw", "--no-abbrev", "-z", "--format=@%H",
                 self._tip, "--", f":(literal){path}",
-            )
-            for line in output.splitlines():
-                if line.startswith("@"):
-                    sha = line[1:]
-                elif line.startswith(":"):
-                    _old_mode, _new_mode, _old_blob, blob, status = line.split("\t", 1)[0].split()
-                    rows.setdefault(sha, []).append(_Change(status[0], blob))
+            ).split("\0"))
+            for text in fields:
+                if text.startswith("@"):
+                    sha = text[1:]
+                elif text.strip():
+                    _old_mode, _new_mode, _old_blob, blob, status = text.split()
+                    # A folder matches too, with the files in it.
+                    if next(fields) == path:
+                        rows.setdefault(sha, []).append(_Change(status[0], blob))
             self._changes[path] = rows
         return self._changes[path]
 

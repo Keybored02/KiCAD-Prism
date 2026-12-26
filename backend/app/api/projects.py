@@ -73,6 +73,7 @@ from app.services.git_service import (
     get_branches,
     get_commit_distance,
     get_commit_file_summary,
+    project_history_at,
     get_commits_page_with_head,
     get_releases,
     get_releases_filtered,
@@ -1062,8 +1063,18 @@ async def get_project_commits(
     return page
 
 
-def _commit_summary_etag(commit_sha: str, relative_path: Optional[str]) -> str:
-    scope_hash = hashlib.sha256((relative_path or "").encode("utf-8")).hexdigest()[:12]
+def _moved_from(project: project_service.Project, commit: str, ref: Optional[str]) -> tuple[str, ...]:
+    """Where the project was at ``commit``, if the history of ``ref`` says it was in another folder."""
+
+    if not ref:
+        return ()
+    repo_path, history = project_outputs.history_context(project)
+    _sha, scope = project_history_at(repo_path, ref, history)
+    return scope.moved_from(resolve_commit_sha(repo_path, commit), history.relative_path)
+
+
+def _commit_summary_etag(commit_sha: str, relative_path: Optional[str], moved_from: tuple[str, ...]) -> str:
+    scope_hash = hashlib.sha256("\0".join([relative_path or "", *moved_from]).encode("utf-8")).hexdigest()[:12]
     return f'"commit-summary-{commit_sha.lower()}-{scope_hash}"'
 
 
@@ -1077,25 +1088,29 @@ async def get_project_commit_summary(
     commit_hash: str,
     request: Request,
     response: Response,
+    ref: Optional[str] = None,
     user: AuthenticatedUser = Depends(require_viewer),
 ):
     """
     Return files changed in a commit using Git's exact line statistics and
     explicit first-parent semantics.
-    For Type-2 projects, the file list is scoped to the subproject path.
+    For Type-2 projects, the file list is scoped to the subproject path. With
+    ``ref``, the revision whose history lists the commit, it also has the files
+    of a project that was in another folder then.
     """
     cache_headers = revision_cache_headers(commit_hash)
 
     def _load_summary():
         project = get_project_for_role_or_404(project_id, user.role)
         repo_path, relative_path = project_outputs.repo_context(project)
+        moved_from = _moved_from(project, commit_hash, ref)
         if _FULL_SHA_RE.fullmatch(commit_hash) and request.headers.get("if-none-match"):
             resolved_sha = resolve_commit_sha(repo_path, commit_hash)
-            etag = _commit_summary_etag(resolved_sha, relative_path)
+            etag = _commit_summary_etag(resolved_sha, relative_path, moved_from)
             if etag_matches(request, etag):
                 return etag, None
-        summary = get_commit_file_summary(repo_path, commit_hash, relative_path)
-        etag = _commit_summary_etag(str(summary["compare_commit"]), relative_path)
+        summary = get_commit_file_summary(repo_path, commit_hash, relative_path, moved_from)
+        etag = _commit_summary_etag(str(summary["compare_commit"]), relative_path, moved_from)
         if etag_matches(request, etag):
             return etag, None
         return etag, summary
@@ -1117,11 +1132,12 @@ async def get_project_commit_file(
     project_id: str,
     commit_hash: str,
     path: str,
+    ref: Optional[str] = None,
     user: AuthenticatedUser = Depends(require_viewer),
 ):
     """
     Serve one file from a commit as inline content, keyed by the repo-relative
-    path the commit summary returns. Used to open non-CAD files (PDFs, images)
+    path the commit summary returns for the same ``ref``. Used to open non-CAD files (PDFs, images)
     in the browser's own viewer rather than routing them to the visualizer.
 
     The mime type is guessed from the name, so a PDF is served as
@@ -1130,13 +1146,13 @@ async def get_project_commit_file(
     """
     def _load():
         project = get_project_for_role_or_404(project_id, user.role)
-        return _commit_file_response_for_project(project, commit_hash, path)
+        return _commit_file_response_for_project(project, commit_hash, path, ref)
 
     return await run_large_read(_load)
 
 
 def _commit_file_response_for_project(
-    project: project_service.Project, commit_hash: str, path: str
+    project: project_service.Project, commit_hash: str, path: str, ref: Optional[str]
 ):
     repo_path, relative_path = project_outputs.repo_context(project)
 
@@ -1149,7 +1165,7 @@ def _commit_file_response_for_project(
         raise HTTPException(status_code=400, detail="Invalid file path")
     if relative_path:
         prefix = f"{posixpath.normpath(relative_path).strip('/')}/"
-        if not (normalized + "/").startswith(prefix):
+        if not (normalized + "/").startswith(prefix) and not _is_moved_file(project, commit_hash, normalized, ref):
             raise HTTPException(status_code=404, detail="File not found")
 
     commit_file = file_service.read_file_from_commit(
@@ -1159,6 +1175,17 @@ def _commit_file_response_for_project(
         not_found_detail="File not found",
     )
     return commit_file_response(commit_file, inline=True)
+
+
+def _is_moved_file(project: project_service.Project, commit: str, path: str, ref: Optional[str]) -> bool:
+    """Whether the commit summary lists ``path`` although it is outside the project's folder today."""
+
+    moved_from = _moved_from(project, commit, ref)
+    if not moved_from:
+        return False
+    repo_path, relative_path = project_outputs.repo_context(project)
+    files = get_commit_file_summary(repo_path, commit, relative_path, moved_from)["files"]
+    return any(file["path"] == path for file in files)
 
 
 @router.head(

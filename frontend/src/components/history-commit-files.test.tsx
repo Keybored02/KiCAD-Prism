@@ -26,7 +26,10 @@ function show(summaryFiles: typeof files) {
     api.fetchJson.mockImplementation(async (url: string) => {
         if (url.includes("/releases")) return { releases: [] };
         if (url.includes("/summary")) return { files: summaryFiles };
-        return { commits: [commit("a"), commit("b", { earlier_project_file: "old/top.kicad_pro" })] };
+        return {
+            commits: [commit("a"), commit("b", { earlier_project_file: "old/top.kicad_pro" })],
+            resolved_ref_sha: "tip",
+        };
     });
     render(
         <MemoryRouter>
@@ -39,7 +42,7 @@ function show(summaryFiles: typeof files) {
     );
 }
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 it("offers to open and compare only the commits in which the project has its name", async () => {
     show(files);
@@ -61,8 +64,22 @@ it("lists the files of an earlier commit, and opens only those a browser can sho
     expect(screen.getByTitle("Open notes.pdf in a new tab")).toBeTruthy();
 });
 
-it("says why the files of another folder are not listed", async () => {
-    show([]);
+it("reads the commits from before a rename through the revision the history is of", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    show(files);
     fireEvent.click(await screen.findByRole("button", { name: "commit b" }));
-    expect(await screen.findByText(/The project was in another folder/)).toBeTruthy();
+    fireEvent.click(await screen.findByTitle("Open notes.pdf in a new tab"));
+
+    const commitUrl = `/api/projects/p1/commits/${"b".repeat(40)}`;
+    expect(api.fetchJson.mock.calls.map(([url]) => url)).toContain(`${commitUrl}/summary?ref=tip`);
+    expect(open).toHaveBeenCalledWith(`${commitUrl}/file?path=old%2Fnotes.pdf&ref=tip`, "_blank", "noopener");
+});
+
+it("asks for any other commit without a revision", async () => {
+    show(files);
+    fireEvent.click(await screen.findByRole("button", { name: "commit a" }));
+    await screen.findByText("top.kicad_sch");
+    expect(api.fetchJson.mock.calls.map(([url]) => url)).toContain(
+        `/api/projects/p1/commits/${"a".repeat(40)}/summary`,
+    );
 });

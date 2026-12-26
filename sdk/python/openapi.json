@@ -15109,6 +15109,90 @@
         "title": "FieldRunRequest",
         "type": "object"
       },
+      "FileHistoryCommit": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "full_hash": {
+            "title": "Full Hash",
+            "type": "string"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "removed": {
+            "title": "Removed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hash",
+          "full_hash",
+          "author",
+          "email",
+          "date",
+          "message",
+          "path",
+          "removed"
+        ],
+        "title": "FileHistoryCommit",
+        "type": "object"
+      },
+      "FileHistoryLink": {
+        "description": "The commit in which ``old`` became ``new``.",
+        "properties": {
+          "commit": {
+            "title": "Commit",
+            "type": "string"
+          },
+          "new": {
+            "title": "New",
+            "type": "string"
+          },
+          "old": {
+            "title": "Old",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "renamed",
+              "kicad5",
+              "restored",
+              "same_content",
+              "probable"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "commit",
+          "old",
+          "new",
+          "reason"
+        ],
+        "title": "FileHistoryLink",
+        "type": "object"
+      },
       "FileItem": {
         "properties": {
           "is_dir": {
@@ -32723,6 +32807,65 @@
           "message"
         ],
         "title": "ProjectDescriptionUpdated",
+        "type": "object"
+      },
+      "ProjectFileHistory": {
+        "properties": {
+          "commits": {
+            "items": {
+              "$ref": "#/components/schemas/FileHistoryCommit"
+            },
+            "title": "Commits",
+            "type": "array"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "in_other_project": {
+            "title": "In Other Project",
+            "type": "boolean"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/FileHistoryLink"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "resolved_ref_sha": {
+            "title": "Resolved Ref Sha",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "resolved_ref_sha",
+          "commits",
+          "links",
+          "total",
+          "limit",
+          "offset",
+          "has_more",
+          "in_other_project"
+        ],
+        "title": "ProjectFileHistory",
         "type": "object"
       },
       "ProjectImportRequest": {
@@ -62037,7 +62180,7 @@
     },
     "/api/v1/projects/{project_id}/commits/{commit_hash}/file": {
       "get": {
-        "description": "Serve one file from a commit as inline content, keyed by the repo-relative\npath the commit summary returns. Used to open non-CAD files (PDFs, images)\nin the browser's own viewer rather than routing them to the visualizer.\n\nThe mime type is guessed from the name, so a PDF is served as\napplication/pdf and the browser opens it inline. History only opens this\nendpoint for PDF, CSV, text, and markdown; CAD files go to the visualizer.",
+        "description": "Serve one file from a commit as inline content, keyed by the repo-relative\npath the commit summary returns for the same ``ref``. Used to open non-CAD files (PDFs, images)\nin the browser's own viewer rather than routing them to the visualizer.\n\nThe mime type is guessed from the name, so a PDF is served as\napplication/pdf and the browser opens it inline. History only opens this\nendpoint for PDF, CSV, text, and markdown; CAD files go to the visualizer.",
         "operationId": "get_project_commit_file",
         "parameters": [
           {
@@ -62065,6 +62208,22 @@
             "schema": {
               "title": "Path",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref"
             }
           }
         ],
@@ -62097,7 +62256,7 @@
     },
     "/api/v1/projects/{project_id}/commits/{commit_hash}/summary": {
       "get": {
-        "description": "Return files changed in a commit using Git's exact line statistics and\nexplicit first-parent semantics.\nFor Type-2 projects, the file list is scoped to the subproject path.",
+        "description": "Return files changed in a commit using Git's exact line statistics and\nexplicit first-parent semantics.\nFor Type-2 projects, the file list is scoped to the subproject path. With\n``ref``, the revision whose history lists the commit, it also has the files\nof a project that was in another folder then.",
         "operationId": "get_project_commit_summary",
         "parameters": [
           {
@@ -62116,6 +62275,22 @@
             "schema": {
               "title": "Commit Hash",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref"
             }
           }
         ],
@@ -64522,6 +64697,179 @@
         "summary": "One layer of an output folder's package as SVG",
         "tags": [
           "fabrication-view"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/file-history": {
+      "get": {
+        "description": "The commits that changed a file, newest first, through renames, folder\nmoves, merges and deletions. ``ref`` is the checkout's HEAD by default.",
+        "operationId": "get_project_file_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The file at ``ref``, from the top of the repository",
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "description": "The file at ``ref``, from the top of the repository",
+              "minLength": 1,
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectFileHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "History of one project file",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/file-history/content": {
+      "get": {
+        "description": "The file under the name it had then. A commit outside its history is a 404.",
+        "operationId": "get_project_file_history_content",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "commit",
+            "required": true,
+            "schema": {
+              "title": "Commit",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The file at ``ref``, from the top of the repository",
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "description": "The file at ``ref``, from the top of the repository",
+              "minLength": 1,
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {},
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "The file's bytes at that commit."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Serve a file as it was in one commit of its history",
+        "tags": [
+          "projects"
         ]
       }
     },

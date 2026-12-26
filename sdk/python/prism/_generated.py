@@ -2709,6 +2709,25 @@ class FieldRunRequest(TypedDict, total=True):
     f_hz: float
 
 
+class FileHistoryCommit(TypedDict, total=True):
+    author: str
+    date: str
+    email: str
+    full_hash: str
+    hash: str
+    message: str
+    path: str
+    removed: bool
+
+
+class FileHistoryLink(TypedDict, total=True):
+    """The commit in which ``old`` became ``new``."""
+    commit: str
+    new: str
+    old: str
+    reason: str
+
+
 class FileItem(TypedDict, total=True):
     is_dir: bool
     modified_date: str
@@ -5757,6 +5776,18 @@ class ProjectDescriptionRequest(TypedDict, total=True):
 class ProjectDescriptionUpdated(TypedDict, total=True):
     description: str
     message: str
+
+
+class ProjectFileHistory(TypedDict, total=True):
+    commits: list[FileHistoryCommit]
+    has_more: bool
+    in_other_project: bool
+    limit: int
+    links: list[FileHistoryLink]
+    offset: int
+    path: str
+    resolved_ref_sha: str
+    total: int
 
 
 class ProjectImportRequest(TypedDict, total=False):
@@ -10860,21 +10891,22 @@ class GeneratedClient:
             query={"commit": commit, "ref": ref},
         )
 
-    def get_project_commit_file(self, project_id: str, commit_hash: str, *, path: str) -> Any:
+    def get_project_commit_file(self, project_id: str, commit_hash: str, *, path: str, ref: str | None = None) -> Any:
         """Serve one file from a commit"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/commits/{commit_hash}/file",
             path_params={"project_id": project_id, "commit_hash": commit_hash},
-            query={"path": path},
+            query={"path": path, "ref": ref},
         )
 
-    def get_project_commit_summary(self, project_id: str, commit_hash: str) -> ProjectCommitSummary:
+    def get_project_commit_summary(self, project_id: str, commit_hash: str, *, ref: str | None = None) -> ProjectCommitSummary:
         """Files changed in one commit"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/commits/{commit_hash}/summary",
             path_params={"project_id": project_id, "commit_hash": commit_hash},
+            query={"ref": ref},
         )
 
     def get_project_commits(self, project_id: str, *, limit: int = 50, offset: int = 0, ref: str | None = None, include_total: bool = True) -> ProjectCommits:
@@ -10900,6 +10932,24 @@ class GeneratedClient:
             "GET",
             "/api/v1/projects/{project_id}",
             path_params={"project_id": project_id},
+        )
+
+    def get_project_file_history(self, project_id: str, *, path: str, ref: str | None = None, limit: int = 50, offset: int = 0) -> ProjectFileHistory:
+        """History of one project file"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/file-history",
+            path_params={"project_id": project_id},
+            query={"path": path, "ref": ref, "limit": limit, "offset": offset},
+        )
+
+    def get_project_file_history_content(self, project_id: str, *, commit: str, path: str, ref: str | None = None) -> Any:
+        """Serve a file as it was in one commit of its history"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/file-history/content",
+            path_params={"project_id": project_id},
+            query={"commit": commit, "path": path, "ref": ref},
         )
 
     def get_project_files(self, project_id: str, *, type: str = 'design', commit: str | None = None) -> list[FileItem]:

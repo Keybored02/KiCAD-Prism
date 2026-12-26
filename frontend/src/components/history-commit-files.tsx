@@ -64,6 +64,8 @@ interface CommitFileListProps {
     onOpenVisualizer: (hash: string, tab?: string) => void;
     /** The project's name at this commit when it had another one: nothing opens in the visualizer there. */
     earlierName?: string | null;
+    /** Set with ``earlierName``: the revision whose history lists this commit. */
+    historyRef?: string | null;
 }
 
 /** Says why a commit from before a rename has no open or compare buttons. */
@@ -78,7 +80,7 @@ export function EarlierNameNote({ name }: { name: string }) {
     );
 }
 
-function CommitFileRow({ file, projectId, commitHash, onOpenVisualizer, earlierName }: Omit<CommitFileListProps, "files"> & { file: CommitFile }) {
+function CommitFileRow({ file, projectId, commitHash, onOpenVisualizer, earlierName, historyRef }: Omit<CommitFileListProps, "files"> & { file: CommitFile }) {
     const { Icon: TypeIcon, color: typeColor } = fileTypeIcon(file.filename);
     const fileAction = historyFileOpenAction(file.filename);
     const openAction = earlierName && fileAction !== "browser" ? "none" : fileAction;
@@ -118,7 +120,8 @@ function CommitFileRow({ file, projectId, commitHash, onOpenVisualizer, earlierN
             className={`${rowClassName} hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
             onClick={() => {
                 if (openAction === "browser") {
-                    const url = `/api/projects/${projectId}/commits/${commitHash}/file?path=${encodeURIComponent(file.path)}`;
+                    const ref = historyRef ? `&ref=${historyRef}` : "";
+                    const url = `/api/projects/${projectId}/commits/${commitHash}/file?path=${encodeURIComponent(file.path)}${ref}`;
                     window.open(url, "_blank", "noopener");
                     return;
                 }
@@ -140,15 +143,7 @@ function CommitFileRow({ file, projectId, commitHash, onOpenVisualizer, earlierN
 
 /** The files one commit changed, schematics and boards first; each opens at that commit when Prism can show it. */
 export function CommitFileList({ files, ...open }: CommitFileListProps) {
-    if (files.length === 0) {
-        return (
-            <p className="text-xs text-muted-foreground py-1">
-                {open.earlierName
-                    ? "The project was in another folder. Files changed there are not listed."
-                    : "No tracked files changed"}
-            </p>
-        );
-    }
+    if (files.length === 0) return <p className="text-xs text-muted-foreground py-1">No tracked files changed</p>;
     return [...files]
         .sort((a, b) => fileSortRank(a.filename) - fileSortRank(b.filename))
         .map((file) => <CommitFileRow key={file.path} file={file} {...open} />);
