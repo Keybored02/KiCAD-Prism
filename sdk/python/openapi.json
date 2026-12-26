@@ -36958,6 +36958,51 @@
         "title": "ReplyCreatedView",
         "type": "object"
       },
+      "RepositoryFolder": {
+        "description": "Where to open the project's folder on its Git server.",
+        "properties": {
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "folder": {
+            "default": "",
+            "title": "Folder",
+            "type": "string"
+          },
+          "server": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "RepositoryFolder",
+        "type": "object"
+      },
       "RepositoryModel": {
         "properties": {
           "name": {
@@ -66954,6 +66999,65 @@
         "summary": "Download a rendered PNG",
         "tags": [
           "renders"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/repository-folder": {
+      "get": {
+        "description": "The folder at ``ref``, a commit or branch; the default branch without it.",
+        "operationId": "get_project_repository_folder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryFolder"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Web page of the project's folder on its Git server",
+        "tags": [
+          "projects"
         ]
       }
     },

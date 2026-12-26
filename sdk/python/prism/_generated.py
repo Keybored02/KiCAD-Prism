@@ -6484,6 +6484,14 @@ class ReplyCreatedView(TypedDict, total=True):
     reply: CommentReplyView
 
 
+class RepositoryFolder(TypedDict, total=False):
+    """Where to open the project's folder on its Git server."""
+    commit: str | None
+    folder: str
+    server: str | None
+    url: str | None
+
+
 class RepositoryModel(TypedDict, total=True):
     name: str
     path: str
@@ -10969,6 +10977,15 @@ class GeneratedClient:
             "/api/v1/projects/{project_id}/releases",
             path_params={"project_id": project_id},
             query={"ref": ref, "limit": limit, "offset": offset, "include_total": include_total},
+        )
+
+    def get_project_repository_folder(self, project_id: str, *, ref: str | None = None) -> RepositoryFolder:
+        """Web page of the project's folder on its Git server"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/repository-folder",
+            path_params={"project_id": project_id},
+            query={"ref": ref},
         )
 
     def get_project_schematic(self, project_id: str, *, commit: str | None = None) -> Any:

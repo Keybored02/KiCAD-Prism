@@ -15,6 +15,7 @@ import {
 
 import { fetchDesignJson, DesignDataPendingError } from "@/lib/api";
 import { folderPath } from "@/lib/folder-path";
+import { useRepositoryFolder } from "@/lib/repository-folder";
 import { repositoryWebUrl } from "@/lib/repository-url";
 import { cn } from "@/lib/utils";
 import type { FolderTreeItem, Project, ProjectPropertiesResponse } from "@/types/project";
@@ -292,6 +293,7 @@ export function WorkspaceProjectPropertiesSheet({
   const displayName = activeProject?.display_name || activeProject?.name || "Project";
   const repositoryLabel = panelProject ? resolveRepositoryLabel(panelProject) : "Standalone Project";
   const repositoryUrl = panelProject ? repositoryWebUrl(panelProject.repo_url) : null;
+  const repositoryFolder = useRepositoryFolder(open && panelProject ? panelProject.id : null, null);
   const projectFolderPath = useMemo(
     () => folderPath(panelProject?.folder_id ?? null, folderById),
     [panelProject?.folder_id, folderById]
@@ -468,6 +470,21 @@ export function WorkspaceProjectPropertiesSheet({
                     )
                   }
                 />
+                {repositoryFolder?.url && repositoryFolder.server && repositoryFolder.folder ? (
+                  <MetadataRow
+                    label="Repository Folder"
+                    value={
+                      <a
+                        href={repositoryFolder.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="break-all underline underline-offset-4 transition-colors hover:text-primary"
+                      >
+                        {repositoryFolder.folder}
+                      </a>
+                    }
+                  />
+                ) : null}
               </MetadataSection>
 
               <MetadataSection title="Versions" icon={GitBranch}>

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState } from "react";
-import { ExternalLink, Link2, MoreHorizontal, Settings } from "lucide-react";
+import { ExternalLink, FolderGit2, Link2, MoreHorizontal, Settings } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -8,6 +8,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useRepositoryFolder } from "@/lib/repository-folder";
 
 const PathConfigDialog = lazy(() =>
     import("@/components/path-config-dialog").then((module) => ({ default: module.PathConfigDialog }))
@@ -19,14 +20,17 @@ const TrackerSettingsDialog = lazy(() =>
 
 /**
  * The header's less frequent project actions behind one button: open in
- * KiCad, the issue tracker and project settings, with the dialogs they open.
+ * KiCad or on the Git server, the issue tracker and project settings, with the
+ * dialogs they open. `revision` is the commit or branch the page shows.
  */
-export function ProjectActionsMenu({ projectId, canManage, isAdmin }: {
+export function ProjectActionsMenu({ projectId, revision, canManage, isAdmin }: {
     projectId: string;
+    revision: string | null;
     canManage: boolean;
     isAdmin: boolean;
 }) {
     const [dialog, setDialog] = useState<"settings" | "tracker" | null>(null);
+    const repository = useRepositoryFolder(projectId, revision);
     const close = (open: boolean) => { if (!open) setDialog(null); };
 
     return (
@@ -46,6 +50,14 @@ export function ProjectActionsMenu({ projectId, canManage, isAdmin }: {
                         <ExternalLink />
                         Open in KiCad
                     </DropdownMenuItem>
+                    {repository?.url ? (
+                        <DropdownMenuItem asChild>
+                            <a href={repository.url} target="_blank" rel="noreferrer">
+                                <FolderGit2 />
+                                {repository.server ? `Open on ${repository.server}` : "Open Repository"}
+                            </a>
+                        </DropdownMenuItem>
+                    ) : null}
                     <DropdownMenuItem onSelect={() => setDialog("tracker")}>
                         <Link2 />
                         Issue Tracker

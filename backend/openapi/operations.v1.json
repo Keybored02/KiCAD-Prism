@@ -1189,6 +1189,11 @@
     "path": "/api/v1/projects/{project_id}/releases",
     "typed": true
   },
+  "get_project_repository_folder": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/repository-folder",
+    "typed": true
+  },
   "get_project_schematic": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/schematic",
