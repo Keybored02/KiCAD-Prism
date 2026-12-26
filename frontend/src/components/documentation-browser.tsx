@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FileItem, TreeNode, formatBytes, buildFileTree } from "@/lib/file-utils";
 import { fetchJson } from "@/lib/api";
-import { documentationFileUrl, documentationImageUrl } from "./documentation-links";
+import { documentationFileUrl, documentationImageUrl, documentationLinkPath } from "./documentation-links";
 import { FileName } from "./file-name";
 import { isImage, isPdf, isWebPage } from "./history-file-open";
 
@@ -18,6 +18,7 @@ interface DocumentationBrowserProps {
 }
 
 const opensHere = (name: string) => isPdf(name) || isImage(name);
+const opensFromName = ({ name, type }: { name: string; type: string }) => type === "md" || opensHere(name) || isWebPage(name);
 
 function PdfFrame({ title, src }: { title: string; src: string }) {
     // react-doctor-disable-next-line react-doctor/iframe-missing-sandbox - unsandboxed by design: Chromium never loads its PDF viewer in a sandboxed frame, and only a PDF gets here
@@ -40,7 +41,7 @@ function TreeNodeComponent({
     const [expanded, setExpanded] = useState(false);
     const hasChildren = node.children.length > 0;
     const isMarkdown = node.type === 'md';
-    const canOpen = !node.isDir && (isMarkdown || opensHere(node.name) || isWebPage(node.name));
+    const canOpen = !node.isDir && opensFromName(node);
 
     return (
         <div>
@@ -184,6 +185,7 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
             if (!signal.aborted) setViewingDoc({ path, name, content: data.content });
         } catch (err) {
             if (signal.aborted) return;
+            setViewingDoc(null);
             setOpenError({ path, name, message: err instanceof Error && err.message ? err.message : "Failed to open the document" });
         }
     };
@@ -224,6 +226,15 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
                         <MarkdownContent
                             content={viewingDoc.content}
                             resolveImageSrc={(src) => documentationImageUrl(projectId, viewingDoc.path, src, commit)}
+                            resolveLink={(href) => {
+                                const path = documentationLinkPath(viewingDoc.path, href);
+                                if (!path) return undefined;
+                                const file = files.find((item) => item.path === path && opensFromName(item));
+                                return {
+                                    url: documentationFileUrl(projectId, path, commit),
+                                    onOpen: file && (() => void handleView(path, file.name)),
+                                };
+                            }}
                         />
                     </Suspense>
                 )}
