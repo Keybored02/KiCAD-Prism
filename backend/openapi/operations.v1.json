@@ -1154,6 +1154,11 @@
     "path": "/api/v1/projects/{project_id}/files",
     "typed": true
   },
+  "get_project_forge_releases": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/releases/forge",
+    "typed": true
+  },
   "get_project_ibom": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/ibom",

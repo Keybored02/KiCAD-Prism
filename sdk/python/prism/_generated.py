@@ -5926,12 +5926,36 @@ class ProjectPropertiesTitleBlock(TypedDict, total=False):
 
 
 class ProjectRelease(TypedDict, total=False):
+    build: ProjectReleaseBuild | None
     commit_hash: str
     date: str
     full_hash: str
     message: str
     subproject_files_changed: int | None
     tag: str
+
+
+class ProjectReleaseApproval(TypedDict, total=True):
+    """Who approved a published build, as ``designer`` or ``qa``."""
+    actor: str
+    approved_at: str
+    slot: str
+
+
+class ProjectReleaseBuild(TypedDict, total=True):
+    """The Release Studio build a tag was published from."""
+    approvals: list[ProjectReleaseApproval]
+    build_id: str
+    forge_url: str
+    published_at: str
+    published_by: str
+
+
+class ProjectReleaseOnForge(TypedDict, total=True):
+    """A release published from Prism, and whether GitHub or GitLab still has it."""
+    state: str
+    tag: str
+    url: str
 
 
 class ProjectReleases(TypedDict, total=False):
@@ -5941,6 +5965,10 @@ class ProjectReleases(TypedDict, total=False):
     releases: list[ProjectRelease]
     resolved_ref_sha: str | None
     total: int | None
+
+
+class ProjectReleasesOnForge(TypedDict, total=True):
+    releases: list[ProjectReleaseOnForge]
 
 
 class ProjectSavedWith(TypedDict, total=True):
@@ -10908,6 +10936,14 @@ class GeneratedClient:
             "/api/v1/projects/{project_id}/files",
             path_params={"project_id": project_id},
             query={"type": type, "commit": commit},
+        )
+
+    def get_project_forge_releases(self, project_id: str) -> ProjectReleasesOnForge:
+        """Whether GitHub or GitLab still has the releases published from Prism"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/releases/forge",
+            path_params={"project_id": project_id},
         )
 
     def get_project_ibom(self, project_id: str, *, commit: str | None = None) -> Any:

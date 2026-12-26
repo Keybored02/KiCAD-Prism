@@ -42,6 +42,7 @@ from app.api.projects_models import (
     ProjectNameUpdated,
     ProjectPathConfig,
     ProjectReleases,
+    ProjectReleasesOnForge,
     ProjectSearchResults,
     SyncQueued,
     ThumbnailCleared,
@@ -65,6 +66,7 @@ from app.services import (
     project_outputs,
     project_service,
     project_settings_service,
+    release_tag_builds,
     report_links,
 )
 from app.services.workspace_service import ProjectHasSignedReleasesError, workspace
@@ -972,12 +974,13 @@ async def get_project_releases(
     """
     Get paginated Git releases/tags for a project.
     For Type-2 projects, uses parent repo with subproject file tracking.
+    A tag published from Prism names its Release Studio build and who approved it.
     """
     def _load_releases():
         project = get_project_for_role_or_404(project_id, user.role)
         repo_path, relative_path = project_outputs.repo_context(project)
         if relative_path:
-            return get_releases_filtered(
+            page = get_releases_filtered(
                 repo_path,
                 relative_path,
                 ref,
@@ -985,24 +988,36 @@ async def get_project_releases(
                 offset,
                 include_total,
             )
-        return get_releases(
-            project.path,
-            ref,
-            limit,
-            offset,
-            include_total,
-        )
+        else:
+            page = get_releases(
+                project.path,
+                ref,
+                limit,
+                offset,
+                include_total,
+            )
+        return {**page, "releases": release_tag_builds.with_builds(project.id, page["releases"])}
 
-    page = await asyncio.to_thread(_load_releases)
-    if isinstance(page, dict):
-        return page
-    return {
-        "releases": page,
-        "total": len(page) if include_total else None,
-        "has_more": False,
-        "limit": limit,
-        "offset": offset,
-    }
+    return await asyncio.to_thread(_load_releases)
+
+@router.get(
+    "/{project_id}/releases/forge",
+    response_model=ProjectReleasesOnForge,
+    summary="Whether GitHub or GitLab still has the releases published from Prism",
+)
+async def get_project_forge_releases(
+    project_id: str,
+    user: AuthenticatedUser = Depends(require_viewer),
+):
+    """
+    Ask the project's forge about every release published from Prism.
+    Answers are kept for a minute. Tags made by hand are not listed.
+    """
+    def _load():
+        row = authorized_project(user, project_id)
+        return release_tag_builds.forge_releases(project_id, str(row.get("repo_url") or ""))
+
+    return {"releases": await asyncio.to_thread(_load)}
 
 @router.get("/{project_id}/commits/distance", response_model=CommitDistance, summary="How many commits behind a revision is")
 async def get_project_commit_distance(
