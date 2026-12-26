@@ -39758,6 +39758,50 @@
         "title": "SheetRows",
         "type": "object"
       },
+      "SiblingBoard": {
+        "properties": {
+          "at_commit": {
+            "title": "At Commit",
+            "type": "boolean"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "folder",
+          "at_commit"
+        ],
+        "title": "SiblingBoard",
+        "type": "object"
+      },
+      "SiblingBoards": {
+        "properties": {
+          "boards": {
+            "items": {
+              "$ref": "#/components/schemas/SiblingBoard"
+            },
+            "title": "Boards",
+            "type": "array"
+          }
+        },
+        "required": [
+          "boards"
+        ],
+        "title": "SiblingBoards",
+        "type": "object"
+      },
       "Side": {
         "additionalProperties": false,
         "description": "One report being compared.",
@@ -67366,6 +67410,65 @@
           }
         },
         "summary": "Whether the revision's semantic index is ready",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/siblings": {
+      "get": {
+        "description": "Only the projects the caller can see. Without ``commit``, every board is at it.",
+        "operationId": "get_project_siblings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "commit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiblingBoards"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The projects of the same repository, this one included",
         "tags": [
           "projects"
         ]

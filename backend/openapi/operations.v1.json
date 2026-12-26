@@ -1194,6 +1194,11 @@
     "path": "/api/v1/projects/{project_id}/schematic",
     "typed": true
   },
+  "get_project_siblings": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/siblings",
+    "typed": true
+  },
   "get_project_subsheets": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/schematic/subsheets",

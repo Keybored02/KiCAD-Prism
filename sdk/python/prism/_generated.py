@@ -7033,6 +7033,17 @@ class SheetRows(TypedDict, total=True):
     rows: list[list[str]]
 
 
+class SiblingBoard(TypedDict, total=True):
+    at_commit: bool
+    folder: str
+    id: str
+    name: str
+
+
+class SiblingBoards(TypedDict, total=True):
+    boards: list[SiblingBoard]
+
+
 class Side(TypedDict, total=False):
     """One report being compared."""
     commit: str | None
@@ -10976,6 +10987,15 @@ class GeneratedClient:
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/schematic",
+            path_params={"project_id": project_id},
+            query={"commit": commit},
+        )
+
+    def get_project_siblings(self, project_id: str, *, commit: str | None = None) -> SiblingBoards:
+        """The projects of the same repository, this one included"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/siblings",
             path_params={"project_id": project_id},
             query={"commit": commit},
         )

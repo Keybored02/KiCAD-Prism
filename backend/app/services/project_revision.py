@@ -44,7 +44,7 @@ import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Any, Iterator, Mapping, Optional
+from typing import Any, Iterable, Iterator, Mapping, Optional
 
 from app.services import kicad_noise_service, path_config_service
 
@@ -739,6 +739,23 @@ def checkout(
 # ---------------------------------------------------------------------------
 # Single files
 # ---------------------------------------------------------------------------
+
+
+def paths_at(repo_root: Path, commit: str, paths: Iterable[str]) -> set[str]:
+    """Which of these repository files and folders exist at ``commit``."""
+
+    wanted = sorted({path for path in paths if path and "\n" not in path})
+    if not wanted:
+        return set()
+    result = subprocess.run(
+        ["git", "-C", str(repo_root), "cat-file", "--batch-check"],
+        input="".join(f"{commit}:{path}\n" for path in wanted).encode(),
+        capture_output=True,
+        check=True,
+    )
+    # One line for each path, in order.
+    answers = result.stdout.splitlines()
+    return {path for path, answer in zip(wanted, answers, strict=True) if not answer.endswith(b" missing")}
 
 
 def read_file(location: ProjectLocation, commit: str, project_path: str) -> Optional[bytes]:

@@ -1,4 +1,4 @@
-"""Browse the folders of repositories that hold several projects.
+"""Browse the folders and the projects of repositories that hold several projects.
 
 Everything follows project visibility: a repository, or a folder in it, that
 holds only projects hidden from the caller is reported as if it did not exist.
@@ -7,6 +7,7 @@ holds only projects hidden from the caller is reported as if it did not exist.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from pathlib import Path, PurePosixPath
 from typing import Any, Optional
 
@@ -14,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.core.security import AuthenticatedUser, require_viewer
-from app.services import project_service
+from app.services import project_revision, project_service
 from app.services.workspace_service import workspace
 
 router = APIRouter(dependencies=[Depends(require_viewer)])
@@ -62,6 +63,63 @@ def _projects_by_repo(user: AuthenticatedUser) -> tuple[dict[str, list[dict[str,
         if str(row["id"]) not in seen:
             hidden.setdefault(str(row["repo_id"]), []).append(row)
     return visible, hidden
+
+
+class SiblingBoard(BaseModel):
+    id: str
+    name: str
+    #: The project's folder in the repository, empty at the root.
+    folder: str
+    #: Whether the board exists at the requested commit.
+    at_commit: bool
+
+
+class SiblingBoards(BaseModel):
+    boards: list[SiblingBoard]
+
+
+def _exist_at(rows: list[dict[str, Any]], commit: str) -> set[str]:
+    """The ids of the projects whose folder ``commit`` holds."""
+    folders = Counter(_folder_of(row) for row in rows)
+    paths = {}
+    for row in rows:
+        folder, file = _folder_of(row), row.get("project_file_rel")
+        # Projects that share a folder are told apart by their own file.
+        path = folder / file if file and folders[folder] > 1 else folder
+        paths[str(row["id"])] = "" if path == PurePosixPath(".") else str(path)
+    root = Path(rows[0]["parent_repo_path"])
+    try:
+        found = project_revision.paths_at(root, project_revision.resolve_commit(root, commit), paths.values())
+    except project_revision.RevisionNotFound:
+        return set()
+    return {project_id for project_id, path in paths.items() if not path or path in found}
+
+
+@router.get(
+    "/{project_id}/siblings",
+    response_model=SiblingBoards,
+    summary="The projects of the same repository, this one included",
+)
+def get_project_siblings(
+    project_id: str, commit: Optional[str] = None, user: AuthenticatedUser = Depends(require_viewer)
+):
+    """Only the projects the caller can see. Without ``commit``, every board is at it."""
+    visible = workspace.get_all_projects(user.role)
+    current = next((row for row in visible if str(row["id"]) == project_id), None)
+    if current is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    rows = [row for row in visible if row["repo_id"] == current["repo_id"]]
+    present = _exist_at(rows, commit) if commit and len(rows) > 1 else {str(row["id"]) for row in rows}
+    boards = [
+        SiblingBoard(
+            id=str(row["id"]),
+            name=row.get("display_name") or row["name"],
+            folder="" if _folder_of(row) == PurePosixPath(".") else str(_folder_of(row)),
+            at_commit=str(row["id"]) in present,
+        )
+        for row in rows
+    ]
+    return SiblingBoards(boards=sorted(boards, key=lambda board: (board.name.casefold(), board.folder)))
 
 
 def _folder_of(project: dict[str, Any]) -> PurePosixPath:

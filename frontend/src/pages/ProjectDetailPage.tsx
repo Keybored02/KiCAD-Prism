@@ -29,6 +29,7 @@ import { getDisplayName } from "@/lib/project-display-name";
 import { HelpMenu } from "@/features/bug-report/help-menu";
 import { LibraryUsageButton } from "@/features/library-usage/library-usage-button";
 import { canOpenSupply } from "@/lib/roles";
+import { BoardSwitcher } from "./project-detail/board-switcher";
 import { BranchSelect, type ProjectBranch } from "./project-detail/branch-select";
 import { KicadVersions } from "./project-detail/kicad-versions";
 import { ProjectActionsMenu } from "./project-detail/project-actions-menu";
@@ -446,7 +447,11 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                         "truncate text-base font-semibold tracking-tight",
                         activeSection === "visualizers" ? "" : "max-w-[200px] md:max-w-none",
                     )}>
-                        {project ? getDisplayName(project) : ""}
+                        <BoardSwitcher
+                            projectId={project.id}
+                            name={getDisplayName(project)}
+                            revision={currentCommit ?? (selectedBranchRef ? activeCommit : null)}
+                        />
                     </h1>
                     <p className={cn(
                         "truncate text-xs text-muted-foreground",
