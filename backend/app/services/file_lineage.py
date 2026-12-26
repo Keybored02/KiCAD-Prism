@@ -101,17 +101,30 @@ def read_file_lineage(repo: Path, commit: str, path: str) -> FileLineage:
     return _Walk(repo, commit).run(path)
 
 
+def earlier_names(repo: Path, commit: str, path: str) -> dict[str, set[str]]:
+    """The other names ``path`` had before ``commit``, each with the commits in which it had it.
+
+    Guesses are left out. Not cached: the sets hold every commit, not only those that changed the file.
+    """
+
+    walk = _Walk(repo, commit, guess=False)
+    walk.run(path)
+    return {name: commits for name, commits in walk.visited.items() if name != path}
+
+
 class _Walk:
-    def __init__(self, repo: Path, tip: str) -> None:
+    def __init__(self, repo: Path, tip: str, *, guess: bool = True) -> None:
         self._repo = repo
         self._tip = tip
+        self._guess = guess
         #: Every commit up to the tip with its parents, in ``git log`` order.
         self._parents: dict[str, list[str]] = {}
         for line in self._git("rev-list", "--parents", tip, "--").splitlines():
             sha, *parents = line.split()
             self._parents[sha] = parents
         self._changes: dict[str, dict[str, list[_Change]]] = {}
-        self._visited: dict[str, set[str]] = {}
+        #: Each name, with the commits that were read for it.
+        self.visited: dict[str, set[str]] = {}
         self._names: dict[str, str] = {}
         self._links: dict[tuple[str, str, str], FileLink] = {}
 
@@ -135,7 +148,7 @@ class _Walk:
         """List the commits that changed ``path``, from ``start`` back to where the name appears."""
 
         changes = self._changes_of(path)
-        visited = self._visited.setdefault(path, set())
+        visited = self.visited.setdefault(path, set())
         births = []
         todo = [start]
         while todo:
@@ -200,7 +213,7 @@ class _Walk:
         same = self._deleted_with_same_content(birth)
         if same:
             return link(same, "same_content")
-        if len(self._parents[birth.commit]) > 1:
+        if not self._guess or len(self._parents[birth.commit]) > 1:
             return None
         partner = self._best_partner(birth, renames)
         return link(partner, "probable") if partner else None
@@ -338,4 +351,4 @@ class _Moves:
         )
 
 
-__all__ = ["FileLineage", "FileLink", "Reason", "file_lineage", "read_file_lineage"]
+__all__ = ["FileLineage", "FileLink", "Reason", "earlier_names", "file_lineage", "read_file_lineage"]

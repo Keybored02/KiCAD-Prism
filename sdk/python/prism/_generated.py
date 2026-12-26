@@ -5686,6 +5686,7 @@ class ProjectCommentsSourceUrls(TypedDict, total=True):
 class ProjectCommit(TypedDict, total=True):
     author: str
     date: str
+    earlier_project_file: str | None
     email: str
     full_hash: str
     hash: str

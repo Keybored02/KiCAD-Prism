@@ -43,7 +43,7 @@ import {
     type RevisionRef,
 } from "./history-comparison-selection";
 import { isLocalHeadCommit, localHeadNote } from "./history-head-label";
-import { CommitFileList, type CommitSummary } from "./history-commit-files";
+import { CommitFileList, EarlierNameNote, type CommitSummary } from "./history-commit-files";
 
 interface Release {
     tag: string;
@@ -68,6 +68,8 @@ interface Commit {
     date: string;
     message: string;
     kicad_changes?: KicadChanges;
+    /** The project file's name in this commit, when it was not today's: the project cannot be opened there. */
+    earlier_project_file?: string | null;
 }
 
 interface ReleasesResponse {
@@ -227,6 +229,7 @@ function CommitItem({
     const [summaryError, setSummaryError] = useState<string | null>(null);
     const summaryAbortRef = useRef<AbortController | null>(null);
     const mountedRef = useRef(true);
+    const earlierName = commit.earlier_project_file;
 
     const handleCopy = async () => {
         try {
@@ -334,21 +337,25 @@ function CommitItem({
                                 </TooltipContent>
                             </Tooltip>
                             {isLocalHead && <LocalHeadMarker />}
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-6 w-6 p-0"
-                                        onClick={() => onOpenVisualizer(commit.full_hash)}
-                                        aria-label={`Open commit ${commit.hash} in the visualizer`}
-                                    >
-                                        <Eye className="h-3 w-3" />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>Open this commit in the visualizer</TooltipContent>
-                            </Tooltip>
-                            <OpenInKiCadButton projectId={projectId} commit={commit} />
+                            {!earlierName && (
+                                <>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-6 w-6 p-0"
+                                                onClick={() => onOpenVisualizer(commit.full_hash)}
+                                                aria-label={`Open commit ${commit.hash} in the visualizer`}
+                                            >
+                                                <Eye className="h-3 w-3" />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>Open this commit in the visualizer</TooltipContent>
+                                    </Tooltip>
+                                    <OpenInKiCadButton projectId={projectId} commit={commit} />
+                                </>
+                            )}
                             <Tooltip>
                                 <TooltipTrigger asChild>
                                     <Button
@@ -363,7 +370,7 @@ function CommitItem({
                                 </TooltipTrigger>
                                 <TooltipContent>View this commit in history</TooltipContent>
                             </Tooltip>
-                            {selectable && (
+                            {selectable && !earlierName && (
                                 <>
                                     <Button
                                         variant={isBase ? "secondary" : "ghost"}
@@ -394,6 +401,7 @@ function CommitItem({
                             <User className="h-3 w-3" />
                             {commit.author || "Unknown"}
                         </div>
+                        {earlierName && <EarlierNameNote name={earlierName} />}
                         {commit.kicad_changes && (
                             <div className="flex items-center gap-1">
                                 <KicadChip icon={CircuitBoard} label="Schematic" count={commit.kicad_changes.sch} color="text-primary" />
@@ -438,6 +446,7 @@ function CommitItem({
                             projectId={projectId}
                             commitHash={commit.full_hash}
                             onOpenVisualizer={onOpenVisualizer}
+                            earlierName={earlierName}
                         />
                     )}
                 </div>

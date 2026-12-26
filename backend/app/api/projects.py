@@ -1037,6 +1037,8 @@ async def get_project_commits(
     """
     Get paginated commits for a project.
     For Type-2 projects, shows only commits affecting the subproject.
+    The list goes on through renames and moves of the project file: a commit from
+    before one has ``earlier_project_file``, and the project cannot be opened there.
     ``head`` is the checkout's HEAD, which a filtered or ``ref`` page may not list.
     """
     def _load_commits():

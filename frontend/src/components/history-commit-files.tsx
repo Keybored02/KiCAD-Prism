@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CircuitBoard, Cpu, FileCode, FileText, Minus, Plus, RefreshCw, Settings } from "lucide-react";
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { historyFileOpenAction, visualizerTabForFile } from "./history-file-open";
 
 export interface CommitFile {
@@ -61,11 +62,26 @@ interface CommitFileListProps {
     projectId: string;
     commitHash: string;
     onOpenVisualizer: (hash: string, tab?: string) => void;
+    /** The project's name at this commit when it had another one: nothing opens in the visualizer there. */
+    earlierName?: string | null;
 }
 
-function CommitFileRow({ file, projectId, commitHash, onOpenVisualizer }: Omit<CommitFileListProps, "files"> & { file: CommitFile }) {
+/** Says why a commit from before a rename has no open or compare buttons. */
+export function EarlierNameNote({ name }: { name: string }) {
+    return (
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <span className="min-w-0 truncate" tabIndex={0}>Project was {name}</span>
+            </TooltipTrigger>
+            <TooltipContent>The project had another name or folder, so it can&apos;t be opened or compared at this commit</TooltipContent>
+        </Tooltip>
+    );
+}
+
+function CommitFileRow({ file, projectId, commitHash, onOpenVisualizer, earlierName }: Omit<CommitFileListProps, "files"> & { file: CommitFile }) {
     const { Icon: TypeIcon, color: typeColor } = fileTypeIcon(file.filename);
-    const openAction = historyFileOpenAction(file.filename);
+    const fileAction = historyFileOpenAction(file.filename);
+    const openAction = earlierName && fileAction !== "browser" ? "none" : fileAction;
     const rowClassName = "flex w-full items-center gap-2 rounded px-1 py-0.5 text-left text-xs";
     const rowBody = (
         <>
@@ -124,7 +140,15 @@ function CommitFileRow({ file, projectId, commitHash, onOpenVisualizer }: Omit<C
 
 /** The files one commit changed, schematics and boards first; each opens at that commit when Prism can show it. */
 export function CommitFileList({ files, ...open }: CommitFileListProps) {
-    if (files.length === 0) return <p className="text-xs text-muted-foreground py-1">No tracked files changed</p>;
+    if (files.length === 0) {
+        return (
+            <p className="text-xs text-muted-foreground py-1">
+                {open.earlierName
+                    ? "The project was in another folder. Files changed there are not listed."
+                    : "No tracked files changed"}
+            </p>
+        );
+    }
     return [...files]
         .sort((a, b) => fileSortRank(a.filename) - fileSortRank(b.filename))
         .map((file) => <CommitFileRow key={file.path} file={file} {...open} />);

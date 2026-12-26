@@ -12,7 +12,13 @@ from typing import Callable, Dict, Any
 import datetime
 
 from app.services.git_read_cache_service import git_read_cache
-from app.services.project_history_scope import HistoryScope, ProjectHistory, history_scope
+from app.services.design_bundle.revision_key import RevisionKeyError
+from app.services.project_history_scope import (
+    HistoryScope,
+    ProjectHistory,
+    history_scope,
+    with_earlier_names,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -37,8 +43,11 @@ def _cached_history_scope(
     repo_key: str,
     resolved_ref_sha: str,
     effective_history: ProjectHistory,
+    follow_renames: bool,
 ) -> HistoryScope:
     history_params = _project_history_key(effective_history)
+    if follow_renames:
+        history_params["follow_renames"] = True
     cached_scope = git_read_cache.unwrap(
         git_read_cache.get(
             "history_scope",
@@ -55,8 +64,16 @@ def _cached_history_scope(
         return HistoryScope(
             tuple(str(item) for item in cached_scope["pathspecs"]),
             tuple(str(item) for item in cached_scope["before"]),
+            tuple((sha, name) for sha, name in cached_scope.get("commits", ())),
+            {name: tuple(specs) for name, specs in cached_scope.get("earlier", {}).items()},
         )
     scope = history_scope(repo, resolved_ref_sha, effective_history)
+    if follow_renames:
+        try:
+            scope = with_earlier_names(repo, resolved_ref_sha, effective_history, scope)
+        except (GitCommandError, RevisionKeyError):
+            logger.exception("Could not follow the project's earlier names; its history starts at the last rename")
+            return scope
     git_read_cache.put(
         "history_scope",
         repo_key,
@@ -65,6 +82,8 @@ def _cached_history_scope(
         {
             "pathspecs": list(scope.pathspecs),
             "before": list(scope.before),
+            "commits": [list(entry) for entry in scope.commits],
+            "earlier": {name: list(specs) for name, specs in scope.earlier.items()},
         },
     )
     return scope
@@ -133,6 +152,7 @@ def _get_commits(
     *,
     repo: Repo | None = None,
     resolved_ref_sha: str | None = None,
+    follow_renames: bool = False,
 ):
     repo = repo if repo is not None else _open_repo(repo_path)
     resolved_ref_sha = resolved_ref_sha or _resolve_commit(repo, ref).hexsha
@@ -146,6 +166,8 @@ def _get_commits(
         "offset": normalized_offset,
         "include_total": bool(include_total),
     }
+    if follow_renames:
+        cache_parameters["follow_renames"] = True
     cached = git_read_cache.unwrap(
         git_read_cache.get(
             "commits",
@@ -158,30 +180,15 @@ def _get_commits(
         return cached
 
     try:
-        scope = _cached_history_scope(repo, repo_key, resolved_ref_sha, effective_history)
+        scope = _cached_history_scope(repo, repo_key, resolved_ref_sha, effective_history, follow_renames)
     except GitCommandError as error:
         raise HTTPException(status_code=500, detail=f"Git error: {str(error)}") from error
 
-    iter_kwargs = {
-        "max_count": normalized_limit + (0 if include_total else 1),
-        "skip": normalized_offset,
-        "rev": scope.revs(resolved_ref_sha),
-    }
-    if scope.pathspecs:
-        iter_kwargs["paths"] = list(scope.pathspecs)
-
     try:
-        commits = [_serialize_commit(commit) for commit in repo.iter_commits(**iter_kwargs)]
-        has_more = len(commits) > normalized_limit
-        if has_more:
-            commits = commits[:normalized_limit]
-        total = None
-        if include_total:
-            count_args = ["rev-list", "--count", *scope.revs(resolved_ref_sha)]
-            if scope.pathspecs:
-                count_args.extend(["--", *scope.pathspecs])
-            total = int(repo.git.execute(["git", *count_args]))
-            has_more = normalized_offset + len(commits) < total
+        read = _listed_commits if scope.commits else _logged_commits
+        commits, total, has_more = read(
+            repo, resolved_ref_sha, scope, normalized_limit, normalized_offset, include_total
+        )
     except HTTPException:
         raise
     except Exception as error:
@@ -191,7 +198,10 @@ def _get_commits(
     # touched (without running a full diff per commit). One `git log` call
     # covers the whole page. Best-effort — never blocks the commits list.
     try:
-        flags_by_hash = _kicad_change_flags(repo, [c["full_hash"] for c in commits], scope.pathspecs)
+        flags_by_hash: dict[str, dict[str, int]] = {}
+        for name, pathspecs in (("", scope.pathspecs), *scope.earlier.items()):
+            hashes = [c["full_hash"] for c in commits if (c.get("earlier_project_file") or "") == name]
+            flags_by_hash.update(_kicad_change_flags(repo, hashes, pathspecs))
         for c in commits:
             c["kicad_changes"] = flags_by_hash.get(
                 c["full_hash"], {"sch": 0, "pcb": 0, "pro": 0, "other": 0}
@@ -216,6 +226,43 @@ def _get_commits(
         result,
     )
     return result
+
+
+def _logged_commits(
+    repo: Repo, sha: str, scope: HistoryScope, limit: int, offset: int, include_total: bool
+) -> tuple[list[dict[str, Any]], int | None, bool]:
+    """One page of ``scope``, its total when asked for, and whether more follow."""
+
+    iter_kwargs = {
+        "max_count": limit + (0 if include_total else 1),
+        "skip": offset,
+        "rev": scope.revs(sha),
+    }
+    if scope.pathspecs:
+        iter_kwargs["paths"] = list(scope.pathspecs)
+    commits = [
+        {**_serialize_commit(commit), "earlier_project_file": None} for commit in repo.iter_commits(**iter_kwargs)
+    ]
+    if not include_total:
+        return commits[:limit], None, len(commits) > limit
+    count_args = ["rev-list", "--count", *scope.revs(sha)]
+    if scope.pathspecs:
+        count_args.extend(["--", *scope.pathspecs])
+    total = int(repo.git.execute(["git", *count_args]))
+    return commits, total, offset + len(commits) < total
+
+
+def _listed_commits(
+    repo: Repo, _sha: str, scope: HistoryScope, limit: int, offset: int, include_total: bool
+) -> tuple[list[dict[str, Any]], int | None, bool]:
+    """``_logged_commits`` for a project that had other names: its history is already listed."""
+
+    commits = [
+        {**_serialize_commit(repo.commit(commit)), "earlier_project_file": name or None}
+        for commit, name in scope.commits[offset:offset + limit]
+    ]
+    total = len(scope.commits)
+    return commits, total if include_total else None, offset + len(commits) < total
 
 
 def get_commits_page_with_head(
@@ -244,7 +291,7 @@ def get_commits_page_with_head(
     normalized_offset = max(0, int(offset))
     etag_material = hashlib.sha256(
         (
-            f"{os.path.realpath(repo_path)}|{resolved_ref_sha}|{head or ''}|"
+            f"follow-renames|{os.path.realpath(repo_path)}|{resolved_ref_sha}|{head or ''}|"
             f"{effective_history.relative_path.strip('/')}|{effective_history.anchor or ''}|"
             f"{','.join(effective_history.nested)}|{normalized_limit}|{normalized_offset}|{int(bool(include_total))}"
         ).encode("utf-8")
@@ -262,6 +309,7 @@ def get_commits_page_with_head(
         effective_history,
         repo=repo,
         resolved_ref_sha=resolved_ref_sha,
+        follow_renames=True,
     )
     return etag, {**page, "head": head}
 
@@ -298,11 +346,11 @@ def _kicad_change_flags(
             continue
         if not current or not line.strip():
             continue
-        if line.endswith(".kicad_sch"):
+        if line.endswith((".kicad_sch", ".sch")):
             out[current]["sch"] += 1
         elif line.endswith(".kicad_pcb"):
             out[current]["pcb"] += 1
-        elif line.endswith(".kicad_pro"):
+        elif line.endswith((".kicad_pro", ".pro")):
             out[current]["pro"] += 1
         else:
             out[current]["other"] += 1

@@ -106,6 +106,8 @@ class ProjectCommit(BaseModel):
     date: str
     message: str
     kicad_changes: CommitKicadChanges
+    #: The project file's name in this commit, when it was not today's: the project cannot be opened there.
+    earlier_project_file: Optional[str]
 
 
 class ProjectCommits(BaseModel):
