@@ -281,6 +281,20 @@ describe("Visualizer through the ecad-viewer adapter", () => {
 });
 
 describe("Visualizer while design data is still building", () => {
+    it("asks for the documents and their support files as committed, and for nothing else that way", async () => {
+        const fetchMock = vi.fn(async (input: RequestInfo | URL) => serve(String(input)));
+        vi.stubGlobal("fetch", fetchMock);
+        renderVisualizer();
+        await waitFor(() => expect(viewers()).toHaveLength(1));
+        fireEvent.click(screen.getByRole("button", { name: /^PCB/ }));
+        const early = () => fetchMock.mock.calls
+            .map(([input]) => new URL(String(input), "http://prism.test"))
+            .filter((url) => url.searchParams.get("early") === "true")
+            .map((url) => url.pathname.replace("/api/projects/p1", ""));
+        await waitFor(() => expect(early()).toHaveLength(4));
+        expect(early().sort()).toEqual(["/pcb", "/schematic", "/schematic/subsheets", "/viewer/support-files"]);
+    });
+
     it("shows pending, never an empty board, while the PCB source builds", async () => {
         vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
             const path = new URL(String(input), "http://prism.test").pathname;

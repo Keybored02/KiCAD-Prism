@@ -35,7 +35,7 @@ from app.services.design_bundle.consumer import BundleRead
 PROJECT_JSON = "projections/project.json"
 _SOURCE_PREFIX = "sources/"
 #: The ``drawing-sheet`` settings, in the precedence today's route reads them.
-_SHEET_FIELDS = ("/schematic/page_layout_descr_file", "/pcbnew/page_layout_descr_file")
+SHEET_SETTINGS = (("schematic", "page_layout_descr_file"), ("pcbnew", "page_layout_descr_file"))
 #: The most sheet text one ``subsheets`` answer inlines (``include=content``).
 #: A larger hierarchy leaves the sheets past it to per-file reads, so one
 #: response never grows without bound.
@@ -105,7 +105,7 @@ def project_relative(config: Mapping[str, Any], repo_path: str) -> str:
     return repo_path
 
 
-def _within_project(config: Mapping[str, Any], repo_path: str) -> bool:
+def within_project(config: Mapping[str, Any], repo_path: str) -> bool:
     directory = _project_dir(config)
     return not directory or repo_path == directory or repo_path.startswith(directory + "/")
 
@@ -192,13 +192,13 @@ def subsheets(
         for entry in document.get("documents", ())
         if entry.get("kind") == "schematic"
         and entry.get("path") != root
-        and _within_project(config, str(entry["path"]))
+        and within_project(config, str(entry["path"]))
     ]
     files: list[dict[str, str]] = []
     remaining = MAX_INLINE_SUBSHEET_CONTENT_BYTES
     exhausted = False
     for name, repo_path in sorted(names, key=lambda entry: entry[0]):
-        item = _asset_url(project_id, commit, name)
+        item = asset_url(project_id, commit, name)
         if include_content and not exhausted:
             member = source(read, repo_path)
             if member is not None:
@@ -211,7 +211,7 @@ def subsheets(
     return files
 
 
-def _asset_url(project_id: str, commit: str | None, name: str) -> dict[str, str]:
+def asset_url(project_id: str, commit: str | None, name: str) -> dict[str, str]:
     if commit:
         return {
             "name": name,
@@ -262,8 +262,8 @@ def _worksheet(
         for reference in document.get("references", ())
         if reference.get("kind") == "drawing-sheet" and reference.get("documentPath") == project_file
     ]
-    for field in _SHEET_FIELDS:
-        reference = next((item for item in references if item.get("field") == field), None)
+    for section, name in SHEET_SETTINGS:
+        reference = next((item for item in references if item.get("field") == f"/{section}/{name}"), None)
         if reference is None:
             continue
         target = reference.get("target") or {}

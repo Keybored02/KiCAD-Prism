@@ -500,6 +500,13 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
         return `${url}${url.includes("?") ? "&" : "?"}commit=${encodeURIComponent(commit)}`;
     }, [commit]);
 
+    // The documents and their support files are drawn as committed while the
+    // rest of the design data is being built.
+    const appendEarly = useCallback((url: string) => {
+        const revision = appendCommit(url);
+        return `${revision}${revision.includes("?") ? "&" : "?"}early=true`;
+    }, [appendCommit]);
+
     // Initial Data Fetch
     useEffect(() => {
         const controller = new AbortController();
@@ -559,7 +566,7 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
             let files: EcadSource[] = [];
             try {
                 const { data, workingTreeDirty: dirty } = await fetchDesignJson<{ files?: EcadSource[] }>(
-                    appendCommit(`/api/projects/${projectId}/viewer/support-files`),
+                    appendEarly(`/api/projects/${projectId}/viewer/support-files`),
                     { signal: controller.signal },
                     { fallbackError: "Could not load the viewer support files" },
                 );
@@ -579,7 +586,7 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
             cancelled = true;
             controller.abort();
         };
-    }, [appendCommit, projectId]);
+    }, [appendEarly, projectId]);
 
     useEffect(() => {
         if (semanticIndex) return;
@@ -689,9 +696,9 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                 // Fetch root schematic and subsheets in parallel, but release
                 // the root sheet to the canvas as soon as it arrives instead of
                 // blocking first paint on up to 64 MB of subsheet JSON.
-                const schPromise = fetchDesignText(appendCommit(`${baseUrl}/schematic`), { signal }, { onPending });
+                const schPromise = fetchDesignText(appendEarly(`${baseUrl}/schematic`), { signal }, { onPending });
                 const subsheetsPromise = fetchDesignJson<{ files?: { name?: string; path?: string; url: string; content?: string }[] }>(
-                    appendCommit(`${baseUrl}/schematic/subsheets?include=content`),
+                    appendEarly(`${baseUrl}/schematic/subsheets?include=content`),
                     { signal },
                     { onPending },
                 );
@@ -769,7 +776,7 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
             cancelled = true;
             controller.abort();
         };
-    }, [schematicLoadTriggered, schematicFetchAttempt, projectId, appendCommit]);
+    }, [schematicLoadTriggered, schematicFetchAttempt, projectId, appendEarly]);
 
     // Load PCB content once the board view first mounts (pcbLoadReleased).
     useEffect(() => {
@@ -784,7 +791,7 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
             try {
                 const baseUrl = `/api/projects/${projectId}`;
                 const loaded = await fetchDesignText(
-                    appendCommit(`${baseUrl}/pcb`),
+                    appendEarly(`${baseUrl}/pcb`),
                     { signal },
                     { onPending: () => { if (!cancelled) setPcbPending(true); } },
                 );
@@ -814,7 +821,7 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
             cancelled = true;
             controller.abort();
         };
-    }, [pcbContentLoaded, pcbLoadReleased, projectId, appendCommit]);
+    }, [pcbContentLoaded, pcbLoadReleased, projectId, appendEarly]);
 
     // A read that ended pending keeps its settled state so the view can offer
     // "Check again"; clearing the settled flag starts the read again.

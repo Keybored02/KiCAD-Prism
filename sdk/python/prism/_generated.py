@@ -11027,13 +11027,13 @@ class GeneratedClient:
             query={"commit": commit},
         )
 
-    def get_project_pcb(self, project_id: str, *, commit: str | None = None) -> Any:
+    def get_project_pcb(self, project_id: str, *, commit: str | None = None, early: bool = False) -> Any:
         """The revision's board file"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/pcb",
             path_params={"project_id": project_id},
-            query={"commit": commit},
+            query={"commit": commit, "early": early},
         )
 
     def get_project_properties(self, project_id: str) -> ProjectPropertiesResponse:
@@ -11053,22 +11053,22 @@ class GeneratedClient:
             query={"ref": ref, "limit": limit, "offset": offset, "include_total": include_total},
         )
 
-    def get_project_schematic(self, project_id: str, *, commit: str | None = None) -> Any:
+    def get_project_schematic(self, project_id: str, *, commit: str | None = None, early: bool = False) -> Any:
         """The revision's root schematic"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/schematic",
             path_params={"project_id": project_id},
-            query={"commit": commit},
+            query={"commit": commit, "early": early},
         )
 
-    def get_project_subsheets(self, project_id: str, *, commit: str | None = None, include: str | None = None) -> Subsheets:
+    def get_project_subsheets(self, project_id: str, *, commit: str | None = None, include: str | None = None, early: bool = False) -> Subsheets:
         """The schematics below the root, optionally with their text"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/schematic/subsheets",
             path_params={"project_id": project_id},
-            query={"commit": commit, "include": include},
+            query={"commit": commit, "include": include, "early": early},
         )
 
     def get_project_thumbnail(self, project_id: str) -> Any:
@@ -11104,13 +11104,13 @@ class GeneratedClient:
             query={"commit": commit},
         )
 
-    def get_project_viewer_support_files(self, project_id: str, *, commit: str | None = None) -> ViewerSupportFiles:
+    def get_project_viewer_support_files(self, project_id: str, *, commit: str | None = None, early: bool = False) -> ViewerSupportFiles:
         """The project file and drawing sheet the viewer needs"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/viewer/support-files",
             path_params={"project_id": project_id},
-            query={"commit": commit},
+            query={"commit": commit, "early": early},
         )
 
     def get_reply_history(self, project_id: str, comment_id: str, reply_id: str) -> list[CommentHistoryEntry]:
