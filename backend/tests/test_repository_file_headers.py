@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from app.api import projects as projects_api
 from app.core.security import AuthenticatedUser, require_viewer
 from app.main import app
-from app.services import project_outputs
+from app.services import project_files, project_outputs
 from support.repo import commit_all, init_repo
 
 PAGE = "<script>fetch('/api/auth/me')</script>"
@@ -39,6 +39,7 @@ class RepositoryFileHeadersTests(unittest.TestCase):
             (project_outputs, "output_dir", lambda *_: str(self.root)),
             (project_outputs, "path_config_at", lambda *_: None),
             (project_outputs, "output_dir_in", lambda *_: ""),
+            (project_files, "hidden_from", lambda *_: lambda _path: False),
         ):
             patcher = patch.object(target, name, value)
             patcher.start()

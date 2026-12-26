@@ -1154,6 +1154,11 @@
     "path": "/api/v1/projects/{project_id}",
     "typed": true
   },
+  "get_project_file_content": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/project-files/content",
+    "typed": true
+  },
   "get_project_file_history": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/file-history",
@@ -1637,6 +1642,11 @@
   "list_presets": {
     "method": "GET",
     "path": "/api/v1/settings/bom-presets",
+    "typed": true
+  },
+  "list_project_files": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/project-files",
     "typed": true
   },
   "list_project_import_proposals": {
