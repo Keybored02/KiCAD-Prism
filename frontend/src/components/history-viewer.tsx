@@ -39,13 +39,14 @@ import {
 import { fetchJson } from "@/lib/api";
 import { useWindowedRows } from "@/lib/use-windowed-rows";
 import {
+    movedBetween,
     selectRevisionSlot,
     type RevisionRef,
 } from "./history-comparison-selection";
 import { isLocalHeadCommit, localHeadNote } from "./history-head-label";
 import { CommitFileList, EarlierNameNote, type CommitSummary } from "./history-commit-files";
 import { FileHistoryHeading, FileHistoryNote, type FileHistory, type FileHistoryEntry } from "./file-history";
-import { visualizerTabForFile } from "./history-file-open";
+import { opensUnderName, visualizerTabForFile } from "./history-file-open";
 
 interface Release {
     tag: string;
@@ -69,8 +70,10 @@ interface Commit extends FileHistoryEntry {
     date: string;
     message: string;
     kicad_changes?: KicadChanges;
-    /** The project file's name in this commit, when it was not today's: the project cannot be opened there. */
+    /** The project file's name in this commit, when it was not today's. */
     earlier_project_file?: string | null;
+    /** The project's folder in this commit. */
+    project_folder?: string | null;
     /** In a file's history, false when the project cannot be opened at this commit. */
     project_present?: boolean;
 }
@@ -248,7 +251,7 @@ function CommitItem({
     const mountedRef = useRef(true);
     const earlierName = commit.earlier_project_file;
     const historyRef = earlierName ? historySha : null;
-    const canOpenProject = !earlierName && commit.project_present !== false;
+    const canOpenProject = earlierName ? opensUnderName(earlierName) : commit.project_present !== false;
 
     const handleCopy = async () => {
         try {
@@ -372,7 +375,8 @@ function CommitItem({
                                         </TooltipTrigger>
                                         <TooltipContent>Open this commit in the visualizer</TooltipContent>
                                     </Tooltip>
-                                    <OpenInKiCadButton projectId={projectId} commit={commit} />
+                                    {/* The agent opens the project file by its name of today. */}
+                                    {!earlierName && <OpenInKiCadButton projectId={projectId} commit={commit} />}
                                 </>
                             )}
                             <Tooltip>
@@ -989,11 +993,13 @@ export function HistoryViewer({
                                         sha: commit.full_hash,
                                         label: commit.message.split("\n")[0] || commit.hash,
                                         kind: "commit",
+                                        folder: commit.project_folder,
                                     })}
                                     onSetCompare={() => setRevision("compare", {
                                         sha: commit.full_hash,
                                         label: commit.message.split("\n")[0] || commit.hash,
                                         kind: "commit",
+                                        folder: commit.project_folder,
                                     })}
                                     selectable={canCompareDiffs}
                                 />
@@ -1042,6 +1048,11 @@ export function HistoryViewer({
                         <span className="mx-2 text-muted-foreground">→</span>
                         <span className="text-muted-foreground">Compare: </span>
                         <span className="font-medium">{compareRevision?.label ?? "Choose Compare below"}</span>
+                        {movedBetween(baseRevision, compareRevision) && (
+                            <p className="mt-1 text-warning">
+                                The project was in another folder in one of these commits, so they can&apos;t be compared.
+                            </p>
+                        )}
                     </div>
                     <Button
                         variant="outline"
@@ -1057,7 +1068,8 @@ export function HistoryViewer({
                     </Button>
                     <Button
                         size="sm"
-                        disabled={!baseRevision || !compareRevision || baseRevision.sha === compareRevision.sha}
+                        disabled={!baseRevision || !compareRevision || baseRevision.sha === compareRevision.sha
+                            || movedBetween(baseRevision, compareRevision)}
                         onClick={() => {
                             if (baseRevision && compareRevision) {
                                 openComparison(baseRevision, compareRevision);

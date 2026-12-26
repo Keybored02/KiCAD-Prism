@@ -5723,7 +5723,7 @@ class ProjectCommentsSourceUrls(TypedDict, total=True):
     reply_url_template: str
 
 
-class ProjectCommit(TypedDict, total=True):
+class ProjectCommit(TypedDict, total=False):
     author: str
     date: str
     earlier_project_file: str | None
@@ -5732,6 +5732,7 @@ class ProjectCommit(TypedDict, total=True):
     hash: str
     kicad_changes: CommitKicadChanges
     message: str
+    project_folder: str | None
 
 
 class ProjectCommitSummary(TypedDict, total=True):

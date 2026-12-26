@@ -121,8 +121,10 @@ class ProjectCommit(BaseModel):
     date: str
     message: str
     kicad_changes: CommitKicadChanges
-    #: The project file's name in this commit, when it was not today's: the project cannot be opened there.
+    #: The project file's name in this commit, when it was not today's. A KiCad 5 one, a ``.pro``, cannot be opened.
     earlier_project_file: Optional[str]
+    #: The folder of the project file in this commit. Two commits compare only when it is the same.
+    project_folder: Optional[str] = None
 
 
 class ProjectCommits(BaseModel):

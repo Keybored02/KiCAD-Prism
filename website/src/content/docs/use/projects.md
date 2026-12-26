@@ -118,8 +118,9 @@ the section you are in.
 
 History goes on past a rename or a move of the project, and past the change
 from KiCad 5. A commit from before it says what the project was called then.
-You can read what it changed, but not open or compare the design at that
-commit.
+Prism opens the design as it was, under that name. To compare two commits, the
+project must be in the same folder in both. A KiCad 5 project (`.pro`) cannot be
+opened or compared.
 
 To see the history of one file, select **File history** next to it in
 **Documentation**, or next to a changed file in **History**. The list goes on

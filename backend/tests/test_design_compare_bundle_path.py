@@ -188,6 +188,15 @@ def test_compare_failures_fail_the_job_without_publishing(tmp_path: Path, exit_c
     assert raised.value.code == "generator-mismatch"  # type: ignore[attr-defined]
 
 
+def test_a_project_that_moved_to_another_folder_is_not_compared(tmp_path: Path) -> None:
+    sides = {name: bundle_side(name, commit * 40, tmp_path / f"{name}.prism") for name, commit in (("base", "a"), ("head", "b"))}
+    sides["base"].config["project_file"] = "hw/top.kicad_pro"
+    sides["head"].config["project_file"] = "top.kicad_pro"
+    with pytest.raises(PermanentJobError, match="in hw at aaaaaaa and in the top folder at bbbbbbb") as raised:
+        run(FakeStages(sides), tmp_path)
+    assert raised.value.code == "project-moved"
+
+
 def test_a_result_of_another_schema_is_refused(tmp_path: Path) -> None:
     stages = FakeStages({"base": bundle_side("base", BASE, tmp_path / "a"), "head": bundle_side("head", HEAD, tmp_path / "b")},
                         document={"schema": "prism.semantic_comparison_v3"})

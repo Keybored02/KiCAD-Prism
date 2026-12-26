@@ -5,7 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { FileHistoryButton } from "./file-history";
 import { projectCommitFileUrl } from "./documentation-links";
 import { FileDialog } from "./file-dialog";
-import { historyFileOpenAction, visualizerTabForFile } from "./history-file-open";
+import { historyFileOpenAction, visualizerTabForFile, opensUnderName } from "./history-file-open";
 
 export interface CommitFile {
     path: string;
@@ -67,20 +67,24 @@ interface CommitFileListProps {
     projectId: string;
     commitHash: string;
     onOpenVisualizer: (hash: string, tab?: string) => void;
-    /** The project's name at this commit when it had another one: nothing opens in the visualizer there. */
+    /** The project's name at this commit when it had another one. */
     earlierName?: string | null;
     /** Set with ``earlierName``: the revision whose history lists this commit. */
     historyRef?: string | null;
 }
 
-/** Says why a commit from before a rename has no open or compare buttons. */
+/** Says which name the project had, and why a KiCad 5 one has no open or compare buttons. */
 export function EarlierNameNote({ name }: { name: string }) {
     return (
         <Tooltip>
             <TooltipTrigger asChild>
                 <span className="min-w-0 truncate" tabIndex={0}>Project was {name}</span>
             </TooltipTrigger>
-            <TooltipContent>The project had another name or folder, so it can&apos;t be opened or compared at this commit</TooltipContent>
+            <TooltipContent>
+                {opensUnderName(name)
+                    ? "The project had another name or folder. It opens as it was then"
+                    : "This is a KiCad 5 project, so it can't be opened or compared at this commit"}
+            </TooltipContent>
         </Tooltip>
     );
 }
@@ -90,7 +94,7 @@ function CommitFileRow({ file, projectId, commitHash, onOpenVisualizer, earlierN
     const [reading, setReading] = useState(false);
     const fileUrl = (path: string) => projectCommitFileUrl(projectId, commitHash, path, historyRef);
     const fileAction = historyFileOpenAction(file.filename, file.outside_design);
-    const openAction = earlierName && fileAction === "visualizer" ? "none" : fileAction;
+    const openAction = !opensUnderName(earlierName) && fileAction === "visualizer" ? "none" : fileAction;
     const rowClassName = "flex w-full items-center gap-2 rounded px-1 py-0.5 text-left text-xs";
     const rowBody = (
         <>

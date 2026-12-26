@@ -34,3 +34,8 @@ export function visualizerTabForFile(filename: string): "pcb" | "sch" | undefine
   if (name.endsWith(".kicad_sch")) return "sch";
   return undefined;
 }
+
+/** Whether Prism can open the project under the name it had: a KiCad 5 project, a ``.pro``, it cannot. */
+export function opensUnderName(earlierName: string | null | undefined): boolean {
+    return !earlierName || earlierName.endsWith(".kicad_pro");
+}

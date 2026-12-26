@@ -2,6 +2,7 @@ from collections import OrderedDict
 import logging
 import hashlib
 import os
+import posixpath
 import re
 from pathlib import Path, PurePosixPath
 import subprocess
@@ -18,6 +19,7 @@ from app.services.project_history_scope import (
     HistoryScope,
     ProjectHistory,
     history_scope,
+    project_file_of,
     with_earlier_names,
 )
 
@@ -251,6 +253,10 @@ def _get_commits(
         raise
     except Exception as error:
         raise HTTPException(status_code=500, detail=f"Git error: {str(error)}") from error
+
+    own_file = project_file_of(effective_history)
+    for c in commits:
+        c["project_folder"] = posixpath.dirname(c.get("earlier_project_file") or own_file) if own_file else None
 
     # Cheap enrichment: per-commit counts of which kinds of KiCad files were
     # touched (without running a full diff per commit). One `git log` call

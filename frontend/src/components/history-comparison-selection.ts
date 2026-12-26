@@ -2,6 +2,13 @@ export interface RevisionRef {
     sha: string;
     label: string;
     kind: "commit" | "release";
+    /** The project's folder in the commit, when it is known. */
+    folder?: string | null;
+}
+
+/** Whether the project was in another folder in one of the two: Prism cannot compare those. */
+export function movedBetween(base: RevisionRef | null, compare: RevisionRef | null): boolean {
+    return base?.folder != null && compare?.folder != null && base.folder !== compare.folder;
 }
 
 export function selectRevisionSlot(

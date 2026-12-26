@@ -48,6 +48,13 @@ class ProjectHistoryRenameTests(unittest.TestCase):
         self.assertEqual(self.history("", "new.kicad_pro"),
                          [(first, old), (second, old), (renamed, None), (last, None)])
 
+    def test_the_folder_the_project_was_in(self) -> None:
+        self.commit({"hw/a.kicad_pro": PRO})
+        self.commit(move={"hw/a.kicad_pro": "hw/b.kicad_pro"})
+        self.commit(move={"hw/b.kicad_pro": "b.kicad_pro"})
+        page = self.page(ProjectHistory("", "b.kicad_pro"))
+        self.assertEqual([c["project_folder"] for c in page["commits"]], ["", "hw", "hw"])
+
     def test_the_kicad_5_history_is_kept(self) -> None:
         first = self.commit({"top.pro": "update=1\n", "top.sch": "a\n"})
         second = self.commit({"top.sch": "b\n"})

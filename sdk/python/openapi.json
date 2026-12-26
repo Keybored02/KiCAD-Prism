@@ -32566,6 +32566,17 @@
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "project_folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Folder"
           }
         },
         "required": [

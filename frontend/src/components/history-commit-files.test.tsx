@@ -22,12 +22,12 @@ const files = ["old/top.kicad_sch", "old/notes.pdf"].map((path) => ({
     path, filename: path.split("/")[1], status: "modified", additions: 1, deletions: 0,
 }));
 
-function show(summaryFiles: object[], onOpenVisualizer = vi.fn()) {
+function show(summaryFiles: object[], onOpenVisualizer = vi.fn(), earlierName = "old/top.kicad_pro") {
     api.fetchJson.mockImplementation(async (url: string) => {
         if (url.includes("/releases")) return { releases: [] };
         if (url.includes("/summary")) return { files: summaryFiles };
         return {
-            commits: [commit("a"), commit("b", { earlier_project_file: "old/top.kicad_pro" })],
+            commits: [commit("a", { project_folder: "" }), commit("c", { project_folder: "" }), commit("b", { earlier_project_file: earlierName, project_folder: "old" })],
             resolved_ref_sha: "tip",
         };
     });
@@ -44,21 +44,42 @@ function show(summaryFiles: object[], onOpenVisualizer = vi.fn()) {
 
 afterEach(() => vi.restoreAllMocks());
 
-it("offers to open and compare only the commits in which the project has its name", async () => {
-    show(files);
+it("opens and compares a commit from before a rename", async () => {
+    const onOpenVisualizer = vi.fn();
+    show(files, onOpenVisualizer);
     expect(await screen.findByText("Project was old/top.kicad_pro")).toBeTruthy();
-
-    expect(screen.getByRole("button", { name: "Open commit aaaaaaa in the visualizer" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Open commit bbbbbbb in the visualizer" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Base" })).toHaveLength(3);
+    // The agent looks for the project file under its name of today.
     expect(screen.queryByRole("button", { name: "Open commit bbbbbbb in KiCad" })).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Base" })).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: "Compare" })).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "View commit bbbbbbb in history" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open commit bbbbbbb in the visualizer" }));
+    expect(onOpenVisualizer.mock.lastCall?.[0]).toBe("b".repeat(40));
+    fireEvent.click(screen.getByRole("button", { name: "commit b" }));
+    fireEvent.click(await screen.findByTitle("Open top.kicad_sch at this commit"));
+    expect(onOpenVisualizer).toHaveBeenLastCalledWith("b".repeat(40), "sch");
 });
 
-it("lists the files of an earlier commit, and opens only those a browser can show", async () => {
+it("compares only commits with the project in the same folder", async () => {
     show(files);
-    fireEvent.click(await screen.findByRole("button", { name: "commit b" }));
+    await screen.findByText("commit b");
+    const pick = (label: string, index: number) => fireEvent.click(screen.getAllByRole("button", { name: label })[index]);
+    const compare = () => (screen.getByRole("button", { name: "Open comparison" }) as HTMLButtonElement);
+    pick("Compare", 0);
+    pick("Base", 2);
+    expect(screen.getByText(/The project was in another folder in one of these commits/)).toBeTruthy();
+    expect(compare().disabled).toBe(true);
+    pick("Base", 1);
+    expect(compare().disabled).toBe(false);
+});
+
+it("does not open or compare a KiCad 5 project, only the files a browser can show", async () => {
+    show(files, vi.fn(), "old/top.pro");
+    expect(await screen.findByText("Project was old/top.pro")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open commit bbbbbbb in the visualizer" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Compare" })).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "View commit bbbbbbb in history" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "commit b" }));
     expect(await screen.findByText("top.kicad_sch")).toBeTruthy();
     expect(screen.queryByTitle("Open top.kicad_sch at this commit")).toBeNull();
     expect(screen.getByTitle("Open notes.pdf in a new tab")).toBeTruthy();

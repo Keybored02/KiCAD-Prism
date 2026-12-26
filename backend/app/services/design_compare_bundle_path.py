@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import logging
+import posixpath
 import shutil
 import tempfile
 import time
@@ -334,6 +335,18 @@ class Publisher:
         return primary, tuple(sidecars)
 
 
+def _refuse_two_folders(base: Side, head: Side) -> None:
+    """``prism-kicad compare`` names every object from the project's folder, so it takes one folder only."""
+
+    was, now = (posixpath.dirname(str(side.config.get("project_file") or "")) for side in (base, head))
+    if was != now:
+        raise PermanentJobError(
+            f"The project was in {was or 'the top folder'} at {base.commit[:7]} and in {now or 'the top folder'} at "
+            f"{head.commit[:7]}. Prism can only compare revisions with the project in the same folder.",
+            code="project-moved",
+        )
+
+
 def run_comparison(
     inputs: ComparisonInputs,
     publisher: Any,
@@ -364,6 +377,7 @@ def run_comparison(
     with ThreadPoolExecutor(max_workers=2, thread_name_prefix="compare-side") as pool:
         futures = {name: pool.submit(read_side, name) for name in commits}
         sides: Dict[str, Side] = {name: future.result() for name, future in futures.items()}
+    _refuse_two_folders(sides["base"], sides["head"])
     modes = {name: side.mode for name, side in sides.items()}
     check_cancelled()
 
