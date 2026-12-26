@@ -4,6 +4,7 @@ import { PanelLeftClose } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { formatDateTime, formatRecent } from "@/lib/format-date";
 
 import type { ReleaseCandidate } from "./types";
 
@@ -15,12 +16,6 @@ function elapsed(started?: string | null, completed?: string | null): string {
     return `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`;
 }
 
-function when(value?: string | null): string {
-    if (!value) return "";
-    const at = new Date(value);
-    return Number.isNaN(at.getTime()) ? "" : at.toLocaleString();
-}
-
 const STATUS_DOT: Record<string, string> = {
     succeeded: "bg-success",
     failed: "bg-destructive",
@@ -28,17 +23,6 @@ const STATUS_DOT: Record<string, string> = {
     running: "bg-primary",
     queued: "bg-primary",
 };
-
-/** A run's time in one short column: the time today, else the date and time. */
-function short(value?: string | null): string {
-    if (!value) return "";
-    const at = new Date(value);
-    if (Number.isNaN(at.getTime())) return "";
-    const today = new Date().toDateString() === at.toDateString();
-    return today
-        ? at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-        : at.toLocaleDateString([], { day: "2-digit", month: "short" }) + " " + at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
 
 export function RunList({
     candidates,
@@ -81,7 +65,7 @@ export function RunList({
                         candidate.variant,
                         `attempt ${build.attempt}`,
                         elapsed(build.started_at, build.completed_at),
-                        when(at),
+                        formatDateTime(at),
                     ].filter(Boolean).join(" · ");
                     return (
                         <button
@@ -103,7 +87,7 @@ export function RunList({
                                 {[candidate.config_key, candidate.variant].filter(Boolean).join(" · ")}
                             </span>
                             <span className="shrink-0 font-mono text-muted-foreground">{elapsed(build.started_at, build.completed_at)}</span>
-                            <span className="min-w-0 truncate text-right text-muted-foreground">{short(at)}</span>
+                            <span className="min-w-0 truncate text-right text-muted-foreground">{formatRecent(at)}</span>
                         </button>
                     );
                 })}

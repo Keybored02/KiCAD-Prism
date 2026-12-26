@@ -38,6 +38,7 @@ import {
 } from "./design-comparison/comparison-url";
 import { fetchJson } from "@/lib/api";
 import { useWindowedRows } from "@/lib/use-windowed-rows";
+import { formatAge, formatDateTime } from "@/lib/format-date";
 import {
     selectRevisionSlot,
     type RevisionRef,
@@ -100,20 +101,6 @@ interface HistoryViewerProps {
     canCompareDiffs: boolean;
     canComment: boolean;
     active?: boolean;
-}
-
-function formatDate(isoDate: string): string {
-    const date = new Date(isoDate);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 0) return "Today";
-    if (diffDays === 1) return "Yesterday";
-    if (diffDays < 7) return `${diffDays} days ago`;
-    if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`;
-    if (diffDays < 365) return `${Math.floor(diffDays / 30)} months ago`;
-    return date.toLocaleDateString();
 }
 
 // Small chip indicating that a commit (or file) touched N items of a given
@@ -401,9 +388,9 @@ function CommitItem({
                                 <KicadChip icon={Settings} label="Project" count={commit.kicad_changes.pro} color="text-muted-foreground" />
                             </div>
                         )}
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1" title={formatDateTime(commit.date)}>
                             <Clock className="h-3 w-3" />
-                            {formatDate(commit.date)}
+                            {formatAge(commit.date)}
                         </div>
                     </div>
                 </div>
@@ -798,9 +785,9 @@ export function HistoryViewer({
                                 <p className="text-sm text-muted-foreground mb-2 line-clamp-2">
                                     {release.message || "No description"}
                                 </p>
-                                <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                                <div className="flex items-center gap-1 text-xs text-muted-foreground" title={formatDateTime(release.date)}>
                                     <Calendar className="h-3 w-3" />
-                                    {formatDate(release.date)}
+                                    {formatAge(release.date)}
                                 </div>
                                 {canCompareDiffs && (
                                     <div className="mt-4 flex justify-end gap-1.5">

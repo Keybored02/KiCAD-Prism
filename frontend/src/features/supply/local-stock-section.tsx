@@ -3,9 +3,9 @@ import { useCallback } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { LocalStock } from "@/types/supply";
+import { formatDateTime } from "@/lib/format-date";
 import { getLocalStock } from "./component-supply-api";
 import { StoresCell } from "./stores-cell";
-import { formatDateTime } from "./supply-format";
 import { useLoaded } from "./use-loaded";
 
 const number = (value: number | null, uom: string) => (value === null ? "-" : `${value.toLocaleString()}${uom ? ` ${uom}` : ""}`);

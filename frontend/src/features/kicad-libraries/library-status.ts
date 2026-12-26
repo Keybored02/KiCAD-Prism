@@ -103,13 +103,6 @@ export function stateLine(library: KicadLibrary, now: number = Date.now()): stri
     return `Following ${library.ref}${served ? `, at ${served}` : ""}, ${checked}`;
 }
 
-export function formatBytes(bytes: number | null): string {
-    if (bytes === null) return "";
-    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-    if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-    return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
-}
-
 /** Variable names from free text: commas, spaces or new lines, no duplicates, no `${}`. */
 export function parseVariables(text: string): string[] {
     const names = text

@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useServerState } from "@/lib/server-state";
 import { cn } from "@/lib/utils";
+import { formatDate } from "@/lib/format-date";
 
 import { SeverityIcon } from "../suite/verdict";
 
@@ -15,7 +16,6 @@ import {
 } from "./signoff-model";
 
 const idOf = (item: SignoffRevision) => `${item.setup_id}@${item.commit ?? ""}`;
-const date = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 /** This setup's results against those of another revision: margin changes, and findings that are new or gone. */
 export function CompareDialog({ projectId, report, onClose }: { projectId: string; report: SignoffReport; onClose: () => void }) {
@@ -41,7 +41,7 @@ export function CompareDialog({ projectId, report, onClose }: { projectId: strin
                         <SelectContent>
                             {options.map((item) => (
                                 <SelectItem key={idOf(item)} value={idOf(item)}>
-                                    <span className="font-mono">{shortCommit(item.commit)}</span> {item.name}, {date(item.ran_at)}
+                                    <span className="font-mono">{shortCommit(item.commit)}</span> {item.name}, {formatDate(item.ran_at)}
                                 </SelectItem>
                             ))}
                         </SelectContent>

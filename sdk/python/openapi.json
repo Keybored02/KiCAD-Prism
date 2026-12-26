@@ -33792,6 +33792,16 @@
       "ProjectRelease": {
         "additionalProperties": true,
         "properties": {
+          "build": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectReleaseBuild"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "commit_hash": {
             "title": "Commit Hash",
             "type": "string"
@@ -33829,9 +33839,100 @@
           "commit_hash",
           "full_hash",
           "date",
-          "message"
+          "message",
+          "build"
         ],
         "title": "ProjectRelease",
+        "type": "object"
+      },
+      "ProjectReleaseApproval": {
+        "description": "Who approved a published build, as ``designer`` or ``qa``.",
+        "properties": {
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "approved_at": {
+            "title": "Approved At",
+            "type": "string"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot",
+          "actor",
+          "approved_at"
+        ],
+        "title": "ProjectReleaseApproval",
+        "type": "object"
+      },
+      "ProjectReleaseBuild": {
+        "description": "The Release Studio build a tag was published from.",
+        "properties": {
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectReleaseApproval"
+            },
+            "title": "Approvals",
+            "type": "array"
+          },
+          "build_id": {
+            "title": "Build Id",
+            "type": "string"
+          },
+          "forge_url": {
+            "title": "Forge Url",
+            "type": "string"
+          },
+          "published_at": {
+            "title": "Published At",
+            "type": "string"
+          },
+          "published_by": {
+            "title": "Published By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "build_id",
+          "published_by",
+          "published_at",
+          "forge_url",
+          "approvals"
+        ],
+        "title": "ProjectReleaseBuild",
+        "type": "object"
+      },
+      "ProjectReleaseOnForge": {
+        "description": "A release published from Prism, and whether GitHub or GitLab still has it.",
+        "properties": {
+          "state": {
+            "enum": [
+              "present",
+              "deleted",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag",
+          "state",
+          "url"
+        ],
+        "title": "ProjectReleaseOnForge",
         "type": "object"
       },
       "ProjectReleases": {
@@ -33887,6 +33988,22 @@
           "offset"
         ],
         "title": "ProjectReleases",
+        "type": "object"
+      },
+      "ProjectReleasesOnForge": {
+        "properties": {
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectReleaseOnForge"
+            },
+            "title": "Releases",
+            "type": "array"
+          }
+        },
+        "required": [
+          "releases"
+        ],
+        "title": "ProjectReleasesOnForge",
         "type": "object"
       },
       "ProjectSavedWith": {
@@ -66784,7 +66901,7 @@
     },
     "/api/v1/projects/{project_id}/releases": {
       "get": {
-        "description": "Get paginated Git releases/tags for a project.\nFor Type-2 projects, uses parent repo with subproject file tracking.",
+        "description": "Get paginated Git releases/tags for a project.\nFor Type-2 projects, uses parent repo with subproject file tracking.\nA tag published from Prism names its Release Studio build and who approved it.",
         "operationId": "get_project_releases",
         "parameters": [
           {
@@ -66869,6 +66986,49 @@
           }
         },
         "summary": "Paginated Git tags of the project's repository",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/releases/forge": {
+      "get": {
+        "description": "Ask the project's forge about every release published from Prism.\nAnswers are kept for a minute. Tags made by hand are not listed.",
+        "operationId": "get_project_forge_releases",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectReleasesOnForge"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Whether GitHub or GitLab still has the releases published from Prism",
         "tags": [
           "projects"
         ]

@@ -8,7 +8,7 @@ their plain dictionaries.
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict
 
@@ -64,6 +64,26 @@ class DocFileContent(BaseModel):
     path: str
 
 
+class ProjectReleaseApproval(BaseModel):
+    """Who approved a published build, as ``designer`` or ``qa``."""
+
+    slot: str
+    actor: str
+    approved_at: str
+
+
+class ProjectReleaseBuild(BaseModel):
+    """The Release Studio build a tag was published from."""
+
+    build_id: str
+    published_by: str
+    published_at: str
+    #: The release on GitHub or GitLab, as recorded when it was published. It can have been deleted
+    #: there since: ``/releases/forge`` says so.
+    forge_url: str
+    approvals: List[ProjectReleaseApproval]
+
+
 class ProjectRelease(BaseModel):
     model_config = ConfigDict(extra="allow", populate_by_name=True)
 
@@ -74,6 +94,8 @@ class ProjectRelease(BaseModel):
     message: str
     # Only a Type-2 page counts the subproject's files a tag changed.
     subproject_files_changed: Optional[int] = None
+    #: None for a tag this project did not publish from Prism, or that has moved to another commit since.
+    build: Optional[ProjectReleaseBuild]
 
 
 class ProjectReleases(BaseModel):
@@ -85,6 +107,20 @@ class ProjectReleases(BaseModel):
     limit: int
     offset: int
     resolved_ref_sha: Optional[str] = None
+
+
+class ProjectReleaseOnForge(BaseModel):
+    """A release published from Prism, and whether GitHub or GitLab still has it."""
+
+    tag: str
+    #: ``unknown`` when the forge could not tell: no token, no access, or no answer.
+    state: Literal["present", "deleted", "unknown"]
+    #: Its page there. Empty when it was deleted.
+    url: str
+
+
+class ProjectReleasesOnForge(BaseModel):
+    releases: List[ProjectReleaseOnForge]
 
 
 class CommitKicadChanges(BaseModel):
@@ -307,7 +343,11 @@ __all__ = [
     "ProjectOverview",
     "ProjectPathConfig",
     "ProjectRelease",
+    "ProjectReleaseApproval",
+    "ProjectReleaseBuild",
+    "ProjectReleaseOnForge",
     "ProjectReleases",
+    "ProjectReleasesOnForge",
     "ProjectSearchHit",
     "ProjectSearchResults",
     "SyncQueued",
