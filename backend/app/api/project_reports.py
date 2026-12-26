@@ -36,7 +36,7 @@ async def get_report_file(project_id: str, token: str, path: str, request: Reque
             real = report_links.real_path(project.path, path)
             if real is None or not access.covers(real):
                 return _session_address(project_id, path, None)
-        return asset_response(project, path, access.commit, request)
+        return asset_response(project, path, access.commit, request, access.role)
 
     response = await run_large_read(_load)
     response.headers.update({"Referrer-Policy": "no-referrer", **report_links.cross_origin_headers(path)})

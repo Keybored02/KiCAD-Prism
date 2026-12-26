@@ -18,7 +18,7 @@ from app.api import project_reports, projects
 from app.core.config import settings
 from app.core.security import AuthenticatedUser, require_viewer
 from app.main import app
-from app.services import project_outputs, report_links
+from app.services import project_files, project_outputs, report_links
 from support.repo import commit_all, init_repo
 
 PAGE = "/api/projects/p/asset/docs/report/index.html"
@@ -39,6 +39,7 @@ class ProjectReportTests(unittest.TestCase):
         self.lookup = self.enterContext(patch.object(project_reports, "get_project_for_role_or_404", return_value=project))
         self.enterContext(patch.object(projects, "get_project_for_role_or_404", return_value=project))
         self.enterContext(patch.object(project_outputs, "repo_context", lambda *_: (str(self.root), None)))
+        self.enterContext(patch.object(project_files, "hidden_from", lambda *_: lambda _path: False))
         self.enterContext(patch.object(settings, "SESSION_SECRET", "test-only-value"))
         self.enterContext(patch.dict(app.dependency_overrides, {
             require_viewer: lambda: AuthenticatedUser(email="v@example.com", name="V", role="viewer"),

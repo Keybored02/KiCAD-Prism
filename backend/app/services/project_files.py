@@ -80,16 +80,20 @@ def _visible_listing(
     except project_revision.RevisionNotFound as error:
         raise errors.NotFound(f"Commit not found: {commit or 'HEAD'}") from error
     listing = _cached(location.repo_root, sha, location.relative_path)
-    hidden = _hidden_from(project.id, location.relative_path, role)
+    hidden = hidden_from(project, role)
     return location, sha, {**listing, "files": [file for file in listing["files"] if not hidden(file["path"])]}
 
 
-def _hidden_from(project_id: str, folder: str, role: Role) -> Callable[[str], bool]:
-    """Whether a path belongs to another project of the repository that ``role`` cannot see."""
+def hidden_from(project: project_service.Project, role: Role) -> Callable[[str], bool]:
+    """Whether a path in the project's folder belongs to another project, which ``role`` cannot see.
 
-    row = workspace.get_project_by_id(project_id) or {}
+    Paths are from the top of the repository.
+    """
+
+    folder = project_outputs.project_location(project).relative_path
+    row = workspace.get_project_by_id(project.id) or {}
     rows = workspace.get_projects_by_repo(str(row["repo_id"])) if row.get("repo_id") else []
-    others = [(_folder_of(other), other) for other in rows if other["id"] != project_id]
+    others = [(_folder_of(other), other) for other in rows if other["id"] != project.id]
     others = [(at, other) for at, other in others if _is_within(at, folder)]
     if not others:
         return lambda path: False
@@ -232,4 +236,4 @@ def _text(output: bytes) -> str:
     return output.decode("utf-8", "replace")
 
 
-__all__ = ["list_files", "read_file", "read_listing"]
+__all__ = ["hidden_from", "list_files", "read_file", "read_listing"]
