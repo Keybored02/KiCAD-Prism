@@ -833,7 +833,7 @@ describe("ReleaseStudioPanel", () => {
     it("lists DRC, ERC, and closure warnings as stacked expandable lists", async () => {
         vi.mocked(api.memberJson).mockResolvedValue({
             violations: [
-                { type: "clearance", severity: "error", description: "Pad to track clearance" },
+                { type: "clearance", severity: "error", description: "Pad to track clearance", items: [{ description: "Pad 1 of J3" }] },
                 { type: "clearance", severity: "error", description: "Via to track clearance" },
                 { type: "silk_overlap", severity: "warning", description: "Silkscreen overlap" },
             ],
@@ -868,11 +868,15 @@ describe("ReleaseStudioPanel", () => {
         await openOutputs();
         fireEvent.mouseDown(screen.getByRole("tab", { name: /Evidence \(2\)/i }));
         expect(screen.queryByRole("combobox", { name: /Warning group/i })).toBeNull();
-        expect(await screen.findByRole("button", { name: "DRC details" })).toBeTruthy();
-        expect(screen.getByRole("button", { name: "ERC details" })).toBeTruthy();
-        expect(screen.getByRole("button", { name: "Closure details" })).toBeTruthy();
-        expect(screen.getByText("Error: 42")).toBeTruthy();
-        expect(await screen.findByText("Pad to track clearance")).toBeTruthy();
+        const drc = within(await screen.findByRole("region", { name: "DRC" }));
+        expect(within(screen.getByRole("region", { name: "ERC" })).getByText("4 errors")).toBeTruthy();
+        expect(drc.getByText("42 errors")).toBeTruthy();
+        expect(await drc.findByRole("button", { name: "Silk overlap 1 warning" })).toBeTruthy();
+        expect(drc.queryByText("Pad to track clearance")).toBeNull();
+        fireEvent.click(drc.getByRole("button", { name: "Clearance 2 errors" }));
+        expect(drc.getByText("Pad to track clearance")).toBeTruthy();
+        expect(drc.getByText("Pad 1 of J3")).toBeTruthy();
+        fireEvent.click(screen.getByRole("button", { name: "Closure 1 warning" }));
         expect(screen.getByText(/C_0805_2012Metric\.step is outside the closure/)).toBeTruthy();
     });
 
