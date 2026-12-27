@@ -46,6 +46,7 @@ from app.api.project_import_followups import router as project_import_followups_
 from app.api.design_bundles import router as design_bundles_router
 from app.api.comments import router as comments_router
 from app.api.comments_anchored import router as comments_anchored_router
+from app.api.review_threads import router as review_threads_router
 from app.api.comment_attachment_links import router as comment_attachment_links_router
 from app.api.project_reports import router as project_reports_router
 from app.api.comment_live import router as comment_live_router
@@ -438,6 +439,7 @@ app.include_router(
 )
 app.include_router(comments_router, prefix="/api/projects", tags=["comments"])
 app.include_router(comments_anchored_router, prefix="/api/projects", tags=["comments"])
+app.include_router(review_threads_router, prefix="/api/projects", tags=["comments"])
 app.include_router(comment_live_router, prefix="/api/projects", tags=["comments-live"])
 app.include_router(project_variants_router, prefix="/api/projects", tags=["variants"])
 app.include_router(project_design_query_router, prefix="/api/projects", tags=["design-query"])

@@ -6603,6 +6603,12 @@ class ReuseAssetRequest(TypedDict, total=False):
     counterpart_asset_id: str
 
 
+class ReviewAuthor(TypedDict, total=True):
+    count: int
+    key: str
+    name: str
+
+
 class ReviewCounts(TypedDict, total=True):
     near: int
     unresolved: int
@@ -6636,6 +6642,14 @@ class ReviewGroupOut(TypedDict, total=False):
     section: str
     summary: str
     title: str
+
+
+class ReviewThreads(TypedDict, total=False):
+    authors: list[ReviewAuthor]
+    cursor: int
+    nextCursor: str | None
+    threads: list[CommentView]
+    total: int
 
 
 class RevisionComparison(TypedDict, total=True):
@@ -11715,6 +11729,15 @@ class GeneratedClient:
             "/api/v1/projects/{project_id}/repository-models",
             path_params={"project_id": project_id},
             query={"commit": commit},
+        )
+
+    def list_review_threads(self, project_id: str, *, status: str = 'open', scope: str | None = None, commentClass: list[str] = [], severity: list[str] = [], author: list[str] = [], limit: int = 50, cursor: str | None = None) -> ReviewThreads:
+        """List a project's review threads"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/review-threads",
+            path_params={"project_id": project_id},
+            query={"status": status, "scope": scope, "commentClass": commentClass, "severity": severity, "author": author, "limit": limit, "cursor": cursor},
         )
 
     def list_run_children(self, project_id: str, run_id: str) -> list[dict[str, Any]]:

@@ -17,6 +17,12 @@ an empty successful comment list. Comparison snapshots use
 `GET /api/projects/{id}/comparison-comments?base=…&compare=…` and the same
 project cursor.
 
+`GET /api/projects/{id}/review-threads` returns the threads of both, newest
+first and only the open ones by default, with the same `cursor`. It takes
+`status`, `scope`, `commentClass`, `severity` and `author`. A page starts after
+the last thread of the one before, so resolving threads while reading the list
+hides none.
+
 `GET /api/projects/{id}/comments/changes?after=<cursor>` returns ordered
 metadata-only changes, the last delivered cursor, and `hasMore`. The WebSocket
 `/api/projects/{id}/comments/live?after=<cursor>` replays the same changes as
