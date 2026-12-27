@@ -110,6 +110,10 @@ is first. It opens on the threads that are still open.
 - **Where** shows the view and the object, and the page the thread opens on:
   **Visualizers**, or **Comparison** with its two revisions, by tag when they
   have one.
+- **Issue** appears when the project publishes threads as issues. The number
+  opens the issue. **Sync failed**, **Issue deleted**, **Issue moved** or **No
+  access** below it means that the two are out of step; **Not synced** in the
+  menu lists only those.
 - The filters are part of the page's address, so you can share a filtered list.
 
 Select a thread to open it where it was written, with its place in the design
@@ -155,10 +159,10 @@ is kept.
 ## Publish a thread as an issue
 
 If your administrator has connected GitHub, GitLab or Forgejo, a project can
-publish comment threads as issues in a repository. The project's rules are under
-**⋯ → Issue Tracker** in the project header: which
-repository, which severities publish automatically (for example **Minor and
-above**), whether tasks always publish, and **Who can publish**.
+publish comment threads as issues in a repository. The project's rules are in
+**Review**, under **Issue settings**: which repository, which severities
+publish automatically (for example **Minor and above**), whether tasks always
+publish, and **Who can publish**.
 
 To publish a thread yourself, select **Create … issue** on the thread (the
 button names the tracker). Once linked, the thread shows **Open … issue** and

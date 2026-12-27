@@ -19,7 +19,12 @@ from app.api import review_threads  # noqa: E402
 from app.api.pagination import encode_cursor  # noqa: E402
 from app.core.errors import install_error_handlers  # noqa: E402
 from app.core.security import AuthenticatedUser, require_viewer  # noqa: E402
-from support.postgres import comments_store_on, requires_scratch_postgres, scratch_schema  # noqa: E402
+from support.postgres import (  # noqa: E402
+    comments_store_on,
+    requires_scratch_postgres,
+    scratch_schema,
+    tracker_tables,
+)
 
 VIEWER = AuthenticatedUser(email="viewer@example.com", name="Viewer", role="viewer", user_id="u_viewer")
 START = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
@@ -124,6 +129,72 @@ class ReviewThreadsTests(unittest.TestCase):
             {"key": "Old Name", "name": "Old Name", "count": 1},
         ])
         self.assertEqual(self.ask(commentClass="question")["authors"], [{"key": "u_bo", "name": "Bo", "count": 1}])
+
+    def link(self, comment_id: str, link_state: str = "linked", ops: tuple[str, ...] = (), **values) -> None:
+        """An issue for a comment, with its sync operations from the oldest to the newest."""
+        row = {
+            "id": f"tt_{comment_id}", "comment_id": comment_id, "project_tracker_id": "pt", "destination_generation": 1,
+            "connector_id": "cn", "remote_container_id": "1", "external_id": f"x_{comment_id}", "external_number": "12",
+            "link_state": link_state,
+        } | values
+        with self.store._connect() as conn:
+            conn.execute("UPDATE comments SET anchor_state = 'pinned', anchor_commit = %s WHERE id = %s", (BASE, comment_id))
+            conn.execute(
+                f"INSERT INTO tracked_threads ({', '.join(row)}) VALUES ({', '.join(['%s'] * len(row))})",
+                tuple(row.values()),
+            )
+            for number, state in enumerate(ops):
+                conn.execute(
+                    "INSERT INTO sync_ops (id, tracked_thread_id, op, state, created_at, next_attempt_at,"
+                    " destination_generation) VALUES (%s, %s, 'set_state', %s, %s, %s, 1)",
+                    (f"op_{comment_id}_{number}", row["id"], state, START + timedelta(minutes=number), START),
+                )
+
+    def test_filters_by_the_issue_a_thread_has(self) -> None:
+        self.add("plain", 0)
+        self.assertFalse(self.ask()["issues"])
+        self.add("synced", 1)
+        self.link("synced", ops=("confirmed",))
+        self.add("unlinked", 2)
+        self.link("unlinked", unlinked_at=START)
+        self.add("failed", 3)
+        self.link("failed", ops=("confirmed", "failed"))
+        self.add("retrying", 4)
+        self.link("retrying", ops=("failed", "pending"))
+        self.add("unsure", 5)
+        self.link("unsure", ops=("quarantine", "pending"))
+        self.add("gone", 6)
+        self.link("gone", link_state="deleted")
+
+        self.assertTrue(self.ask()["issues"])
+        self.assertEqual(self.ids(issue="none"), ["unlinked", "plain"])
+        self.assertEqual(self.ids(issue="linked"), ["gone", "unsure", "retrying", "failed", "synced"])
+        self.assertEqual(self.ids(issue="failed"), ["gone", "unsure", "failed"])
+        # The filter and the state each row shows agree.
+        shown = {thread["id"]: thread["tracker"] for thread in self.ask(issue="linked")["threads"]}
+        self.assertEqual(
+            {key: (tracker["linkState"], tracker["syncState"]) for key, tracker in shown.items()},
+            {
+                "gone": ("deleted", "confirmed"), "unsure": ("linked", "quarantine"),
+                "retrying": ("linked", "pending"), "failed": ("linked", "failed"), "synced": ("linked", "confirmed"),
+            },
+        )
+        cursor = self.ask(limit=1, issue="linked")["nextCursor"]
+        self.assertEqual(self.ask(400, limit=1, issue="none", cursor=cursor)["code"], "invalid-cursor")
+
+    def test_a_project_with_a_destination_publishes_issues(self) -> None:
+        with self.store._connect() as conn:
+            tracker_tables(conn)
+            conn.execute(
+                "INSERT INTO tracker_connectors (id, provider, instance_kind, display_name)"
+                " VALUES ('cn', 'github', 'github.com', 'GitHub')"
+            )
+            conn.execute(
+                "INSERT INTO project_trackers (id, project_id, connector_id, container_kind, container_path,"
+                " remote_container_id) VALUES ('pt', 'prj', 'cn', 'repo', 'team/board', '1')"
+            )
+        self.store.workspace_schema = self.store.schema
+        self.assertEqual((self.ask()["threads"], self.ask()["issues"]), ([], True))
 
     def test_a_thread_resolved_between_two_pages_does_not_hide_another(self) -> None:
         for number in range(5):

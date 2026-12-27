@@ -110,6 +110,44 @@ def _sync_state(*, live_op: Mapping[str, Any] | None, failed_op: Mapping[str, An
     return "pending"
 
 
+#: Whether the issue of a ``tracked_threads`` row ``t`` is out of step with its
+#: thread. The same answer as ``linkState`` and ``_sync_state``, for a listing's WHERE.
+_NOT_SYNCED_SQL = """
+    (t.link_state <> 'linked' OR COALESCE(
+        (SELECT o.state = 'quarantine' FROM sync_ops o
+         WHERE o.tracked_thread_id = t.id AND o.state = ANY(%s)
+         ORDER BY o.created_at, o.id LIMIT 1),
+        EXISTS (SELECT 1 FROM sync_ops o WHERE o.tracked_thread_id = t.id AND o.state = 'failed')
+    ))
+"""
+
+
+def issue_filter_sql(issue: str) -> tuple[str, list[Any]]:
+    """The WHERE clause for the ``comments`` with an issue, without one, or with one not synced."""
+
+    linked = "SELECT 1 FROM tracked_threads t WHERE t.comment_id = comments.id AND t.unlinked_at IS NULL"
+    if issue == "none":
+        return f"NOT EXISTS ({linked})", []
+    if issue == "failed":
+        return f"EXISTS ({linked} AND {_NOT_SYNCED_SQL})", [list(LIVE_OP_STATES)]
+    return f"EXISTS ({linked})", []
+
+
+def publishes_issues(conn: Any, project_id: str, *, workspace_schema: str = WORKSPACE_SCHEMA) -> bool:
+    """The project has a destination for its threads, or a thread that already has an issue."""
+
+    if load_policy_row(conn, project_id, workspace_schema=workspace_schema) is not None:
+        return True
+    return conn.execute(
+        """
+        SELECT 1 FROM tracked_threads t JOIN comments c ON c.id = t.comment_id
+        WHERE c.project_id = %s AND c.deleted_at IS NULL AND t.unlinked_at IS NULL
+        LIMIT 1
+        """,
+        (project_id,),
+    ).fetchone() is not None
+
+
 def _reply_sync_from_link(link: Mapping[str, Any]) -> dict:
     return {
         "state": "confirmed",

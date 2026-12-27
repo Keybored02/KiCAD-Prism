@@ -19,9 +19,10 @@ project cursor.
 
 `GET /api/projects/{id}/review-threads` returns the threads of both, newest
 first and only the open ones by default, with the same `cursor`. It takes
-`status`, `scope`, `commentClass`, `severity` and `author`. A page starts after
-the last thread of the one before, so resolving threads while reading the list
-hides none.
+`status`, `scope`, `commentClass`, `severity`, `author` and `issue`. A page
+starts after the last thread of the one before, so resolving threads while
+reading the list hides none. `issues` in the answer says whether the project
+publishes threads as issues, or has some that were.
 
 In the browser, `?section=review&review=<filters>` is that list, with the same
 filter names in one encoded value. `?comment=<id>` on the Visualizers opens a

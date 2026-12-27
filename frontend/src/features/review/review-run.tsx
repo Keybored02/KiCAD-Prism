@@ -17,6 +17,7 @@ interface ReviewPage {
     threads: Comment[];
     total: number;
     authors: ReviewAuthor[];
+    issues: boolean;
     nextCursor?: string;
 }
 
@@ -25,7 +26,7 @@ interface LoadedList extends ReviewPage {
     key: string;
 }
 
-const NOTHING: LoadedList = { key: "", threads: [], total: 0, authors: [] };
+const NOTHING: LoadedList = { key: "", threads: [], total: 0, authors: [], issues: false };
 const message = (error: unknown) => (error instanceof Error ? error.message : "Failed to load the review");
 
 /** Holds the review list for a project page, so the thread open on the design knows the next one. */
@@ -86,6 +87,8 @@ export function ReviewRunProvider({ projectId, listOpen, children }: {
     usePoll(listOpen && list.threads.length <= MAX_LIMIT, refresh, { intervalMs: REFRESH_MS, onError: fail });
 
     const current = list.key === key ? list : NOTHING;
+    // The project's, whatever the filters: the menu stays while the list for other filters loads.
+    const issues = list.key.startsWith(`${projectId}?`) && Boolean(list.issues);
     const { threads, nextCursor } = current;
     const error = failure?.key === key ? failure.text : null;
 
@@ -121,6 +124,7 @@ export function ReviewRunProvider({ projectId, listOpen, children }: {
             threads,
             total: Math.max(current.total, threads.length),
             authors: current.authors,
+            issues,
             loading: current.key !== key && !error,
             error,
             refresh: () => setAttempt((count) => count + 1),
@@ -138,7 +142,7 @@ export function ReviewRunProvider({ projectId, listOpen, children }: {
             },
             backToList: () => setSearchParams((params) => reviewListParams(params, filters)),
         };
-    }, [current, error, filters, index, key, loadingMore, nextCursor, readMore, reviewing, setSearchParams, threads]);
+    }, [current, error, filters, index, issues, key, loadingMore, nextCursor, readMore, reviewing, setSearchParams, threads]);
 
     return <ReviewRunContext.Provider value={run}>{children}</ReviewRunContext.Provider>;
 }

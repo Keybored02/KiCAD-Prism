@@ -274,7 +274,7 @@ function RepositoryOption({ value, selected, disabled = false, label, descriptio
         <div className={cn("px-3 py-2.5 ring-1 ring-foreground/10 transition-colors", selected && "bg-primary/5 ring-primary/40", disabled && "opacity-60")}>
             <div className="flex items-start gap-2.5">
                 <RadioGroupItem id={id} value={value} disabled={disabled} aria-label={label} className="mt-0.5" />
-                <Label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 font-normal">
+                <Label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-0.5 font-normal">
                     <span className="text-sm font-medium">{label}</span>
                     <span className="text-[11px] text-muted-foreground">{description}</span>
                 </Label>

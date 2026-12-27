@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState } from "react";
-import { ExternalLink, Link2, MoreHorizontal, Settings } from "lucide-react";
+import { ExternalLink, MoreHorizontal, Settings } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -12,22 +12,16 @@ import {
 const PathConfigDialog = lazy(() =>
     import("@/components/path-config-dialog").then((module) => ({ default: module.PathConfigDialog }))
 );
-const TrackerSettingsDialog = lazy(() =>
-    import("@/features/tracker-integration/tracker-settings-dialog")
-        .then((module) => ({ default: module.TrackerSettingsDialog }))
-);
 
 /**
  * The header's less frequent project actions behind one button: open in
- * KiCad, the issue tracker and project settings, with the dialogs they open.
+ * KiCad and project settings, with the dialog it opens.
  */
-export function ProjectActionsMenu({ projectId, canManage, isAdmin }: {
+export function ProjectActionsMenu({ projectId, canManage }: {
     projectId: string;
     canManage: boolean;
-    isAdmin: boolean;
 }) {
-    const [dialog, setDialog] = useState<"settings" | "tracker" | null>(null);
-    const close = (open: boolean) => { if (!open) setDialog(null); };
+    const [settingsOpen, setSettingsOpen] = useState(false);
 
     return (
         <>
@@ -46,12 +40,8 @@ export function ProjectActionsMenu({ projectId, canManage, isAdmin }: {
                         <ExternalLink />
                         Open in KiCad
                     </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setDialog("tracker")}>
-                        <Link2 />
-                        Issue Tracker
-                    </DropdownMenuItem>
                     {canManage ? (
-                        <DropdownMenuItem onSelect={() => setDialog("settings")}>
+                        <DropdownMenuItem onSelect={() => setSettingsOpen(true)}>
                             <Settings />
                             Project Settings
                         </DropdownMenuItem>
@@ -59,14 +49,9 @@ export function ProjectActionsMenu({ projectId, canManage, isAdmin }: {
                 </DropdownMenuContent>
             </DropdownMenu>
 
-            {dialog === "settings" ? (
+            {settingsOpen ? (
                 <Suspense fallback={null}>
-                    <PathConfigDialog projectId={projectId} open onOpenChange={close} />
-                </Suspense>
-            ) : null}
-            {dialog === "tracker" ? (
-                <Suspense fallback={null}>
-                    <TrackerSettingsDialog projectId={projectId} isAdmin={isAdmin} open onOpenChange={close} />
+                    <PathConfigDialog projectId={projectId} open onOpenChange={setSettingsOpen} />
                 </Suspense>
             ) : null}
         </>
