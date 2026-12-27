@@ -52,7 +52,7 @@ function currentState(search: URLSearchParams): ViewState {
 }
 
 /** Replace the view-state keys, keeping every unrelated query key (branch, variant, …). */
-function withViewState(search: URLSearchParams, state: ViewState): URLSearchParams {
+export function withViewState(search: URLSearchParams, state: ViewState): URLSearchParams {
     const next = new URLSearchParams(search);
     for (const key of VIEW_STATE_KEYS) next.delete(key);
     buildViewStateParams(state).forEach((value, key) => next.set(key, value));
@@ -65,6 +65,8 @@ export function createPrismScriptApi(
 ): PrismScriptApi {
     const stateOf = (partial: Partial<ViewState> = {}): ViewState => ({
         ...currentState(hooks.search()),
+        // Another view is not of the violation on screen.
+        ...(Object.keys(partial).length > 0 && { check: undefined }),
         ...partial,
     });
 

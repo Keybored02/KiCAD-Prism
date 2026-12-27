@@ -90,6 +90,10 @@ class ReportTests(unittest.TestCase):
         (erc,) = report.flatten("erc", ERC)
         self.assertEqual((erc["sheet"], erc["references"], erc["nets"]), ("/Power/", ["R1"], []))
 
+    def test_an_item_keeps_the_uuid_it_has_in_the_design(self):
+        items = report.flatten("drc", {"violations": [{"items": [_item("Pad 1 of U1"), {"description": "Board"}]}]})[0]["items"]
+        self.assertEqual([item["uuid"] for item in items], ["u", None])
+
     def test_summary_counts_by_kind_severity_and_rule(self):
         summary = report.summarize(report.flatten("drc", DRC) + report.flatten("erc", ERC))
         self.assertEqual(summary["total"], 5)
@@ -102,6 +106,7 @@ class ReportTests(unittest.TestCase):
         self.assertEqual([v["id"] for v in report.select(violations, reference="u1")], ["drc:0"])
         self.assertEqual([v["id"] for v in report.select(violations, net="vcc")], ["unconnected:0"])
         self.assertEqual(report.select(violations, reference="U"), [])
+        self.assertEqual([v["kind"] for v in report.select(violations, violation_id="unconnected:0")], ["unconnected"])
         self.assertEqual([v["id"] for v in report.select(violations, kind="parity", severity="warning")], ["parity:0"])
         self.assertEqual([v["id"] for v in report.select(violations, rule="CLEARANCE")], ["drc:0"])
 
@@ -262,6 +267,16 @@ class ServiceTests(_Checks):
         self.assertEqual(self.tool.calls, [])
         self.assertEqual(self.read()["buildId"], "build-1")
 
+    def test_a_stored_report_about_another_sheet_is_not_an_answer(self):
+        self.release.return_value = ({"erc": {**ERC, "source": "sub.kicad_sch"}, "drc": {**DRC, "source": "top.kicad_pcb"}}, "build-1")
+        self.read()
+        self.release.return_value = None
+        self.assertEqual(self.read()["kinds"], ["drc"])
+        started = self.start()
+        self.assertEqual(self.jobs.rows[started["jobId"]]["payload"]["kinds"], ["erc"])
+        self.work(started["jobId"])
+        self.assertEqual(self.read()["sources"], {"drc": "release", "erc": "job"})
+
     def test_reading_finds_release_evidence_without_a_start(self):
         self.release.return_value = ({"erc": ERC, "drc": DRC}, "build-1")
         self.assertEqual(self.read()["summary"]["total"], 5)
@@ -284,12 +299,12 @@ class ReleaseEvidenceTests(unittest.TestCase):
             build_members=lambda build_id: [{"path": path} for path in evidence.MEMBERS.values()],
         )
 
-    def _reports(self, store, commit=COMMIT):
+    def _reports(self, store, commit=COMMIT, report=b"{}"):
         archives = SimpleNamespace(
-            released_members=lambda build, members: {member["path"]: b"{}" for member in members}
+            released_members=lambda build, members: {member["path"]: report for member in members}
         )
         with mock.patch.object(evidence, "_store", return_value=store), mock.patch.object(evidence, "_archives", return_value=archives):
-            return evidence.release_reports("p1", commit, ["erc", "drc"], VERSION)
+            return evidence.release_reports("p1", commit, {"erc": "hw/top.kicad_sch", "drc": "hw/top.kicad_pcb"}, VERSION)
 
     def test_reads_a_succeeded_build_of_the_same_commit_and_release(self):
         self.assertEqual(self._reports(self._store()), ({"erc": {}, "drc": {}}, "b1"))
@@ -298,6 +313,10 @@ class ReleaseEvidenceTests(unittest.TestCase):
         self.assertIsNone(self._reports(self._store(status="failed")))
         self.assertIsNone(self._reports(self._store(toolchain={"kicad_version": "9.0.1"})))
         self.assertIsNone(self._reports(self._store(), commit="b" * 40))
+
+    def test_a_build_of_another_sheet_is_a_miss(self):
+        self.assertIsNone(self._reports(self._store(), report=b'{"source": "sub.kicad_sch"}'))
+        self.assertTrue(evidence.checked({"source": "C:\\work\\top.kicad_sch"}, "hw/top.kicad_sch"))
 
     def test_an_unreadable_store_is_a_miss(self):
         self.assertIsNone(self._reports(SimpleNamespace()))
@@ -310,7 +329,7 @@ class RouteAndToolTests(_Checks):
         self.user = SimpleNamespace(email="v@example.com", role="viewer")
 
     def _get(self, **query):
-        arguments = {name: None for name in ("revision", "kind", "severity", "rule", "reference", "net", "cursor")}
+        arguments = {name: None for name in ("revision", "id", "kind", "severity", "rule", "reference", "net", "cursor")}
         arguments["limit"] = 50
         arguments.update(query)
         payload = asyncio.run(api.get_design_checks("p1", user=self.user, **arguments))
@@ -404,6 +423,17 @@ class RealKicadTests(unittest.TestCase):
         self.assertLessEqual({"erc", "drc", "parity"}, set(summary["byKind"]))
         self.assertTrue(any(v["kind"] == "parity" and v["references"] for v in violations))
         self.assertTrue(any(v["kind"] == "erc" and v["references"] and v["sheet"] for v in violations))
+
+    def test_the_custom_rules_of_the_project_apply(self):
+        sources = service.Sources("variants_oracle.kicad_pcb", None, "none")
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "project"
+            shutil.copytree(FIXTURE, project)
+            (project / "variants_oracle.kicad_dru").write_text(
+                '(version 1)\n(rule "fixture_rule" (constraint disallow footprint))\n', encoding="utf-8"
+            )
+            found = service._run_kind(kicad_tools.kicad_cli(), "drc", project, sources, Path(tmp) / "drc.json")
+        self.assertIn("fixture_rule", " ".join(violation["description"] for violation in found["violations"]))
 
 
 if __name__ == "__main__":

@@ -1,14 +1,4 @@
-interface SavedWith {
-    /** Distinct KiCad versions, oldest first. */
-    versions: string[];
-    /** Committed file formats of the documents whose KiCad version is not known. */
-    formats: number[];
-}
-
-export interface ProjectKicadVersions {
-    pcb: SavedWith | null;
-    schematic: SavedWith | null;
-}
+import type { ProjectKicadVersions, SavedWith } from "@/hooks/use-kicad-versions";
 
 type FormatReleases = Readonly<Record<number, string>>;
 

@@ -50252,6 +50252,18 @@
             "title": "Description",
             "type": "string"
           },
+          "uuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item in the design file: a pad, a track, a pin.",
+            "title": "Uuid"
+          },
           "x": {
             "anyOf": [
               {
@@ -63158,6 +63170,25 @@
               ],
               "description": "A full commit sha, branch or tag; omitted reads HEAD.",
               "title": "Revision"
+            }
+          },
+          {
+            "description": "One violation, e.g. `drc:12`.",
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One violation, e.g. `drc:12`.",
+              "title": "Id"
             }
           },
           {

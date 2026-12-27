@@ -52,6 +52,7 @@ class ChecksStartOut(BaseModel):
 
 class ViolationItemOut(BaseModel):
     description: str
+    uuid: Optional[str] = Field(default=None, description="The item in the design file: a pad, a track, a pin.")
     x: Optional[float] = None
     y: Optional[float] = None
 
@@ -133,6 +134,7 @@ async def start_design_checks(
 async def get_design_checks(
     project_id: str,
     revision: Optional[str] = Query(default=None, description="A full commit sha, branch or tag; omitted reads HEAD."),
+    id: Optional[str] = Query(default=None, max_length=40, description="One violation, e.g. `drc:12`."),
     kind: Optional[Kind] = Query(default=None, description="`unconnected` and `parity` are DRC's own lists."),
     severity: Optional[Severity] = Query(default=None),
     rule: Optional[str] = Query(default=None, max_length=200, description="KiCad's violation type, e.g. `clearance`."),
@@ -146,10 +148,16 @@ async def get_design_checks(
         project = get_project_for_role_or_404(project_id, user.role)
         stored = service.read_checks(project, revision, requested_by=user.email)
         chosen = report.select(
-            stored.pop("violations"), kind=kind, severity=severity, rule=rule, reference=reference, net=net
+            stored.pop("violations"),
+            violation_id=id,
+            kind=kind,
+            severity=severity,
+            rule=rule,
+            reference=reference,
+            net=net,
         )
         scope = "|".join(
-            ("checks", stored["checksId"], *(str(value or "").casefold() for value in (kind, severity, rule, reference, net)))
+            ("checks", stored["checksId"], *(str(value or "").casefold() for value in (id, kind, severity, rule, reference, net)))
         )
         page, next_cursor = paged(chosen, limit=limit, cursor=cursor, scope=scope)
         return {**stored, "matched": len(chosen), "violations": page, "nextCursor": next_cursor}

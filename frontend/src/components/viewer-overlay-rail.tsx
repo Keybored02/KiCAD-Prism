@@ -33,9 +33,10 @@ export const SELECTION_INSPECTOR_RAIL_RESIZE: ViewerOverlayRailResize = {
 
 type ViewerOverlayRailProps<T extends string> = {
     activeTab: T | null;
-    tabs: ViewerOverlayRailTab<T>[];
-    onTabChange: (tab: T) => void;
-    onClose: () => void;
+    /** Its own tabs and close button; omit them when the page's toolbar has them. */
+    tabs?: ViewerOverlayRailTab<T>[];
+    onTabChange?: (tab: T) => void;
+    onClose?: () => void;
     onVisibleWidthChange?: (width: number) => void;
     ariaLabel: string;
     className?: string;
@@ -158,7 +159,7 @@ function ViewerOverlayRailFrame<T extends string>({
             )}
         >
             {separator}
-            <div className="flex h-10 shrink-0 items-center gap-1 border-b bg-card/80 p-1">
+            {tabs && <div className="flex h-10 shrink-0 items-center gap-1 border-b bg-card/80 p-1">
                 {tabs.map((tab) => (
                     <Button
                         key={tab.id}
@@ -166,7 +167,7 @@ function ViewerOverlayRailFrame<T extends string>({
                         size="sm"
                         variant={activeTab === tab.id ? "secondary" : "ghost"}
                         className="h-8 min-w-0 flex-1 text-xs"
-                        onClick={() => onTabChange(tab.id)}
+                        onClick={() => onTabChange?.(tab.id)}
                         aria-pressed={activeTab === tab.id}
                     >
                         {tab.icon}
@@ -184,7 +185,7 @@ function ViewerOverlayRailFrame<T extends string>({
                 >
                     <X className="size-4" />
                 </Button>
-            </div>
+            </div>}
             <div className="min-h-0 min-w-0 flex-1">{children}</div>
         </aside>
     );

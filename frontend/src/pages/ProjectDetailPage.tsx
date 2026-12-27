@@ -1,5 +1,6 @@
 import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { OverviewChecks } from "@/components/design-checks/overview-checks";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSimStudioAvailable } from "@/components/sim-studio/use-sim-studio-available";
@@ -535,6 +536,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                                         <span>Last updated: {projectLastUpdated(project)}</span>
                                         {projectId && <KicadVersions projectId={projectId} commit={activeCommit} />}
+                                        {projectId && <OverviewChecks key={activeCommit} projectId={projectId} commit={activeCommit} />}
                                     </div>
                                     {readme ? (
                                         <Suspense fallback={<div className="text-sm text-muted-foreground">Loading README...</div>}>

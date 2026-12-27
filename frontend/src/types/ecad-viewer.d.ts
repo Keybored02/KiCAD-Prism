@@ -471,6 +471,15 @@ export interface EcadModeChangeDetail {
     on: boolean;
 }
 
+export interface EcadIssueRequest {
+    context: "SCH" | "PCB";
+    severity: "error" | "warning";
+    /** The items as KiCad's report names them. */
+    items: { uuid: string; x?: number; y?: number }[];
+    /** The sheet to prefer when an item is on more than one. */
+    page?: string;
+}
+
 export interface ECadViewerElement extends HTMLElement {
     readonly isReady: boolean;
     /** Design-variant API (packet 3.4); required by the vendored bundle. */
@@ -563,6 +572,12 @@ export interface ECadViewerElement extends HTMLElement {
     /** Abort in-flight comparison loads without tearing down painted presentation. */
     abortDocumentComparisonLoad?(): void;
     clearDocumentComparison(): void;
+    /**
+     * Point an arrow at an ERC or DRC violation and light its items alone,
+     * on the sheet or board they are on. False when none can be found.
+     */
+    showIssue?(request: EcadIssueRequest): Promise<boolean>;
+    clearIssue?(): void;
     zoomToLocation(x: number, y: number): void;
     switchPage(pageId: string): void;
     /** Resolves once the project has loaded (parse + first paint). */

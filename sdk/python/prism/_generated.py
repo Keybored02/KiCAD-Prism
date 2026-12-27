@@ -8736,6 +8736,7 @@ class ViewerSupportFiles(TypedDict, total=True):
 
 class ViolationItemOut(TypedDict, total=False):
     description: str
+    uuid: str | None
     x: float | None
     y: float | None
 
@@ -10481,13 +10482,13 @@ class GeneratedClient:
             path_params={"project_id": project_id},
         )
 
-    def get_design_checks(self, project_id: str, *, revision: str | None = None, kind: str | None = None, severity: str | None = None, rule: str | None = None, reference: str | None = None, net: str | None = None, limit: int = 50, cursor: str | None = None) -> ChecksOut:
+    def get_design_checks(self, project_id: str, *, revision: str | None = None, id: str | None = None, kind: str | None = None, severity: str | None = None, rule: str | None = None, reference: str | None = None, net: str | None = None, limit: int = 50, cursor: str | None = None) -> ChecksOut:
         """ERC and DRC violations of a revision: counts, and the violations filtered and paged"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/design/checks",
             path_params={"project_id": project_id},
-            query={"revision": revision, "kind": kind, "severity": severity, "rule": rule, "reference": reference, "net": net, "limit": limit, "cursor": cursor},
+            query={"revision": revision, "id": id, "kind": kind, "severity": severity, "rule": rule, "reference": reference, "net": net, "limit": limit, "cursor": cursor},
         )
 
     def get_design_component(self, project_id: str, ref: str, *, revision: str | None = None, id: str | None = None) -> DesignComponentOut:

@@ -1,6 +1,8 @@
 import type { CommentContext, CommentLocation } from "@/types/comments";
 import type { ECadViewerElement, EcadSemanticSelectionDetail } from "@/types/ecad-viewer";
 
+import type { CheckKind } from "./design-checks/check-data";
+
 /**
  * The project viewer's interaction modes: which tab is open, comment mode,
  * the comment draft, the selected comment and the right rail, and the rules
@@ -17,7 +19,7 @@ import type { ECadViewerElement, EcadSemanticSelectionDetail } from "@/types/eca
 /** Toolbar order is also the shortcut order: 1 through 6 select the nth tab. */
 export const VIEWER_TABS = ["sch", "pcb", "3d", "bom", "stackup", "assembly"] as const;
 export type VisualizerTab = (typeof VIEWER_TABS)[number];
-export type ViewerRightRailTab = "selection" | "comments";
+export type ViewerRightRailTab = "selection" | "comments" | "checks";
 type ViewerElementKind = "sch" | "pcb";
 
 /** Read only when the comment submits, never on screen. */
@@ -77,17 +79,24 @@ function mountTab(mounted: ViewerModes["mounted"], tab: VisualizerTab): ViewerMo
     return mounted;
 }
 
-/** Opens on the tab a caller asked for (`?tab=`), else the schematic. */
-export function initialViewerModes(requestedTab: string | null): ViewerModes {
+/** Opens on the tab a caller asked for (`?tab=`), else the schematic; with the checks when `?check=` names one. */
+export function initialViewerModes(query: URLSearchParams): ViewerModes {
+    const requestedTab = query.get("tab");
     const tab = VIEWER_TABS.find((candidate) => candidate === requestedTab) ?? "sch";
     return {
-        tab, commentMode: false, draft: null, selectedCommentId: null, rightRail: null,
+        tab, commentMode: false, draft: null, selectedCommentId: null, rightRail: query.has("check") ? "checks" : null,
         mounted: mountTab({ pcb: false, "3d": false }, tab),
     };
 }
 
 function isCadTab(tab: VisualizerTab): tab is ViewerElementKind {
     return tab === "sch" || tab === "pcb";
+}
+
+/** The checks of a tab: ERC on the schematic, DRC on the board and in 3D, none elsewhere. */
+export function checkKindOf(tab: VisualizerTab): CheckKind | null {
+    if (tab === "sch") return "erc";
+    return tab === "pcb" || tab === "3d" ? "drc" : null;
 }
 
 /** Comment mode, its button and C exist on the schematic and the board. */
@@ -160,7 +169,9 @@ export function viewerModesReducer(state: ViewerModes, input: ViewerModeInput): 
             return { ...state, rightRail: state.rightRail === input.tab ? null : input.tab };
         case "inspector":
             // Content opens the selection panel; losing it closes only that
-            // panel, never the comments.
+            // panel, never the comments. The checks stay open: each violation
+            // the reader opens there selects its parts.
+            if (state.rightRail === "checks" && checkKindOf(state.tab)) return state;
             if (input.hasContent) return state.rightRail === "selection" ? state : { ...state, rightRail: "selection" };
             return state.rightRail === "selection" ? { ...state, rightRail: null } : state;
         case "mount":
