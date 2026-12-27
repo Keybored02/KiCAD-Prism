@@ -81,6 +81,10 @@ Select **Comments** in the toolbar to open the comments panel.
 - **Snips** shows every pasted image in the review as one gallery. Click an
   image to open its thread.
 - Click a thread to jump to its place in the design.
+- **+2 on SCH** or **+1 on PCB** on a thread: the open threads about the same
+  component in the other view. Select it to open the first. A thread on a pin or
+  a pad counts for its component. Threads on nets, areas and free points do not
+  show it.
 
 ![The Comments panel with a thread open: its class and severity, a formatted message, reactions, and the Reply, Delete and Resolve actions](../../../assets/screenshots/comments-panel.jpg)
 

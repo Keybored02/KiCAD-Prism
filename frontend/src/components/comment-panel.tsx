@@ -25,6 +25,8 @@ import { useWindowedRows } from "@/lib/use-windowed-rows";
 import type { EcadCommentAnchorResolution } from "@/types/ecad-viewer";
 import { SnipGallery } from "@/features/rich-comments/snip-gallery";
 import { isCardClick } from "@/features/review/card-click";
+import { linkedThreads } from "@/features/review/linked-threads";
+import { ThreadLinks } from "@/features/review/thread-links";
 import { ThreadMessage } from "@/features/rich-comments/thread-message";
 import { useUnreadThreads } from "@/features/rich-comments/unread";
 import {
@@ -100,6 +102,13 @@ export function CommentPanel({
         () => comments.filter((c) => filter === "ALL" || c.status === filter),
         [comments, filter],
     );
+    // Of every thread, whatever the filter: the other view may be the one filtered out.
+    const linked = useMemo(() => linkedThreads(comments), [comments]);
+    const openLinked = useCallback((comment: Comment) => {
+        // A thread the filter hides could not be shown.
+        setFilter((current) => (current === "RESOLVED" ? "ALL" : current));
+        openThread(comment);
+    }, [openThread]);
     // Context headings and their threads as one flat list, so a long panel
     // renders only the rows near the viewport.
     const rows = useMemo(() => {
@@ -199,6 +208,8 @@ export function CommentPanel({
                                     onReply={onReply}
                                     onDelete={onDelete}
                                     onClick={openThread}
+                                    linked={linked.get(comment.id)}
+                                    onOpenLinked={openLinked}
                                     canModify={canModify}
                                     anchorStatus={anchorStatuses[comment.id]}
                                     onReattach={onReattach}
@@ -280,6 +291,8 @@ const PanelCommentCard = memo(function PanelCommentCard({
     onReply,
     onDelete,
     onClick,
+    linked,
+    onOpenLinked,
     canModify,
     anchorStatus,
     onReattach,
@@ -297,6 +310,9 @@ const PanelCommentCard = memo(function PanelCommentCard({
     onReply: (id: string, content: string) => Promise<boolean>;
     onDelete: (id: string) => Promise<void>;
     onClick: (comment: Comment) => void;
+    /** Open threads about the same component in the other view. */
+    linked?: readonly Comment[];
+    onOpenLinked: (comment: Comment) => void;
     canModify: boolean;
     anchorStatus?: EcadCommentAnchorResolution;
     onReattach?: (comment: Comment) => Promise<void>;
@@ -339,9 +355,6 @@ const PanelCommentCard = memo(function PanelCommentCard({
             coordinate_review: "Area needs review on this revision",
         } as Record<string, string>)[comment.anchorResolution.reason] ?? "Anchor needs review"
         : anchorStatus?.state === "missing" ? "Object is missing on this revision" : null;
-    const creationCommit = comment.anchor?.commit;
-    const creationUrl = creationCommit ? new URL(window.location.href) : null;
-    creationUrl?.searchParams.set("commit", creationCommit ?? "");
 
     const canInteract = canModify && comment.permissions?.canReply !== false;
     const { quote: quoteInReply } = replyBox;
@@ -417,15 +430,12 @@ const PanelCommentCard = memo(function PanelCommentCard({
                 )}
             </div>
 
-            {(creationUrl || (anchorIssue && comment.permissions?.canEdit && onReattach)) && (
-                <div className="flex flex-wrap items-center gap-2 px-3 pb-2 text-xs">
-                    {creationUrl && <a className="text-primary underline" href={creationUrl.toString()}>Creation revision</a>}
-                    {anchorIssue && comment.permissions?.canEdit && onReattach && (
-                        <button type="button" className="text-primary underline"
-                            onClick={() => void onReattach(comment)}>Reattach to selected object</button>
-                    )}
-                </div>
-            )}
+            <ThreadLinks
+                comment={comment}
+                linked={linked}
+                onOpenLinked={onOpenLinked}
+                onReattach={anchorIssue && comment.permissions?.canEdit ? onReattach : undefined}
+            />
 
             {(comment.tracker?.linkState || comment.permissions?.canPublish) && (
                 <div className="px-3 pb-2">
