@@ -258,6 +258,37 @@ class ApprovalEventTests(_Desk):
             self.assertEqual(conn.execute("SELECT COUNT(*) AS count FROM ws_events").fetchone()["count"], 0)
 
 
+@requires_scratch_postgres("the release.published producer")
+class PublishEventTests(_Desk):
+    def setUp(self) -> None:
+        super().setUp()
+        self.events = scratch_schema(self, "release_events", ledgers=(WORKSPACE_LEDGER,))
+        patcher = patch.object(event_log, "connect", self.events.connection)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def recorded(self) -> list[dict]:
+        with self.events.connect() as conn:
+            return conn.execute("SELECT kind, project_id, payload FROM ws_events").fetchall()
+
+    def test_a_publish_appends_release_published_with_the_tag_and_the_link(self) -> None:
+        self.publish()
+        rows = self.recorded()
+        self.assertEqual([(row["kind"], row["project_id"]) for row in rows], [("release.published", "project")])
+        self.assertEqual(rows[0]["payload"], {
+            "buildId": "build-1", "commit": "a" * 40, "tag": "v1.0.0",
+            "url": "https://github.com/org/board/releases/tag/v1.0.0",
+        })
+
+    def test_a_publish_taken_back_appends_no_event(self) -> None:
+        with (
+            patch.object(self.records, "record_publish", side_effect=RuntimeError("no database")),
+            self.assertRaises(RuntimeError),
+        ):
+            self.publish()
+        self.assertEqual(self.recorded(), [])
+
+
 UNREADABLE = "hardware/board.kicad_pcb::${KICAD10_3DMODEL_DIR}/R_0603.step"
 
 

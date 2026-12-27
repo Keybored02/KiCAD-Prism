@@ -36,6 +36,7 @@ A webhook posts one signed JSON request to your service for each event you choos
 | `comparison.done` | a design comparison finished |
 | `comment.changed` | a comment or reply was added, edited or resolved |
 | `release.candidate_built`, `release.approved` | a Release Studio candidate built, or a person approved it |
+| `release.published` | a Release Studio build was published to GitHub or GitLab |
 
 ## What Prism sends
 
@@ -46,7 +47,7 @@ Each delivery is a `POST` with a compact JSON body:
 ```
 
 - `id` is the event's id in the event log, and increases with every event.
-- `data` depends on the event. For example, `comment.changed` carries `commentId` and `changeKind`.
+- `data` depends on the event. For example, `comment.changed` carries `commentId` and `changeKind`, and `release.published` carries `buildId`, `commit`, `tag` and the release's `url`.
 - The `ping` from **Test** has `"type": "ping"`, `"projectId": null` and empty `data`.
 
 Answer with any 2xx status to accept the delivery. Prism waits up to 10 seconds for an answer.

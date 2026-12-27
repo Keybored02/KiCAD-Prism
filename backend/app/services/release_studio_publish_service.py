@@ -540,6 +540,16 @@ class ReleasePublisher:
             except forge_publish.ForgePublishError:
                 logger.warning("Could not remove the unrecorded %s Release", tag)
             raise
+        event_log.record_quietly(
+            "release.published",
+            project_id=project_id,
+            payload={
+                "buildId": build_id,
+                "commit": commit_sha,
+                "tag": tag,
+                "url": str(released.get("url") or ""),
+            },
+        )
         if after is not None:
             after(tag, commit_sha)
         self._invalidate_releases_cache(str(project.get("repo_url") or ""))
