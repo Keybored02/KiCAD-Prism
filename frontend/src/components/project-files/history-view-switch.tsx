@@ -18,15 +18,6 @@ export function projectFilesSearch(search: string): string {
     return `?${params}`;
 }
 
-/** The same page with the files that changed since a revision. */
-export function changedSinceSearch(params: URLSearchParams, since: string): URLSearchParams {
-    const next = new URLSearchParams(params);
-    for (const name of FILES_PARAMS) if (name !== "root") next.delete(name);
-    next.set("show", "files");
-    next.set("since", since);
-    return next;
-}
-
 /** The two views of History: every commit, or the files with the commits that changed them. */
 export function HistoryViewSwitch({ onFilesSoon }: {
     /** The pointer or the focus is on Files: what it shows can be read already. */

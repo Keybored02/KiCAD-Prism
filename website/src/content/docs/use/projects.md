@@ -153,9 +153,8 @@ admins see the folder of a project that is not in Prism.
 The menu above the list chooses which files to show:
 
 - **Changed since** a release lists the files that are different now, and what
-  happened to each: added, modified, renamed or deleted. To start from another
-  commit, select **Base** on it, then **Changed files** at the bottom of the page.
-  A file that changed and went back is not listed.
+  happened to each: added, modified, renamed or deleted. A file that changed and
+  went back is not listed.
 - **Deleted files** lists what is not in the project any more. Select one, then
   **Download** for its last version. The commits below hold the older ones.
 

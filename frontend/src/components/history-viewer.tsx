@@ -53,7 +53,7 @@ import { CommitFileList, EarlierNameNote, type CommitSummary } from "./history-c
 import { OpenFileAtCommit } from "./open-file-at-commit";
 import { byCommit, revisionLabel } from "./project-files/file-filter";
 import { HistoryFiles } from "./project-files/history-files";
-import { FILES_PARAMS, HistoryViewSwitch, changedSinceSearch, showsFiles } from "./project-files/history-view-switch";
+import { FILES_PARAMS, HistoryViewSwitch, showsFiles } from "./project-files/history-view-switch";
 import { inProject, listedFile, projectFileOf, type ProjectFiles } from "./project-files/file-tree";
 import type { OpenVisualizer } from "./project-files/selected-file";
 import { FileHistoryHeading, FileHistoryNote, fileHistoryContentUrl, type FileHistory, type FileHistoryEntry } from "./file-history";
@@ -1087,19 +1087,6 @@ export function HistoryViewer({
                             </p>
                         )}
                     </div>
-                    {baseRevision && (
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            title="List the files that changed since Base"
-                            onClick={() => {
-                                setSearchParams((current) => changedSinceSearch(current, baseRevision.sha));
-                                listSectionRef.current?.scrollIntoView({ block: "start" });
-                            }}
-                        >
-                            Changed files
-                        </Button>
-                    )}
                     <Button
                         variant="outline"
                         size="sm"

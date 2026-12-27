@@ -282,13 +282,9 @@ describe("the files of History", () => {
         expect(Object.fromEntries(new URL(url, "http://x").searchParams)).toEqual({ path: gone.path, commit: OLD });
     });
 
-    it("lists the files that changed since the Base of a comparison", async () => {
-        show("/?section=history");
-        await screen.findByText("every commit");
-        fireEvent.click(screen.getAllByRole("button", { name: "Base" })[2]);
-        fireEvent.click(await screen.findByRole("button", { name: "Changed files" }));
+    it("names a release with every tag on its commit", async () => {
+        show(`/?section=history&show=files&since=${HEAD}`);
         await files();
-        expect(Object.fromEntries(new URLSearchParams(search))).toMatchObject({ show: "files", since: HEAD });
         expect(screen.getByRole("combobox", { name: "Files to show" }).textContent).toBe("Changed since v1.0, fab-1");
         await switchTo("Commits");
         expect(search).toBe("?section=history");
