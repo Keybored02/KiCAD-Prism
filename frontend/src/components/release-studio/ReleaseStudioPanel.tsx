@@ -804,6 +804,7 @@ export function ReleaseStudioPanel({
                                             detail={selectedDetail}
                                             profiles={profiles}
                                             busy={busy}
+                                            active={active}
                                             onContinue={() => setStage("publish")}
                                             onRun={run}
                                             onRefresh={() => selectedBuildId ? refreshDetail(selectedBuildId) : undefined}
@@ -816,6 +817,7 @@ export function ReleaseStudioPanel({
                                             detail={selectedDetail}
                                             canMutate={canSignOff}
                                             busy={busy}
+                                            active={active}
                                             onRun={run}
                                         />
                                     )}

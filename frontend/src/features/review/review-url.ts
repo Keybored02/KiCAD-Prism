@@ -29,6 +29,11 @@ export function isNarrowed(filters: ReviewFilters): boolean {
     return Boolean(filters.scope || filters.commentClass || filters.severity || filters.author);
 }
 
+/** Every open thread, what the list shows at first. */
+export function openReviewFilters(): ReviewFilters {
+    return { ...NO_REVIEW_FILTERS };
+}
+
 /** Every filter off but the status. */
 export function clearedReviewFilters(filters: ReviewFilters): ReviewFilters {
     return { ...NO_REVIEW_FILTERS, status: filters.status };

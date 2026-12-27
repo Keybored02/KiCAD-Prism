@@ -128,8 +128,8 @@ evidence** to download the reports, logs and timings.
 
 The **Release checks** panel on the right has three parts:
 
-- **Checks**: the DRC and ERC error and warning counts, and any 3D models the
-  build could not pin.
+- **Checks**: the DRC and ERC error and warning counts, the open comments, and
+  any 3D models the build could not pin.
 - **Approvals**: the Designer and QA sign-off.
 - **Manufacturer**: the state of each selected manufacturer pack, with a
   download for each ready pack. A pack is ready only when every file it
@@ -139,6 +139,12 @@ The **Release checks** panel on the right has three parts:
 Above the outputs, people who read supply see the supply health of the BOM
 the build exported. It never blocks the release; see
 [Supply in Release Studio](/KiCAD-Prism/use/supply/#supply-in-release-studio).
+
+**Open comments** counts the threads of the project that are not resolved, on
+the design and on comparisons. Select it to open them in **Review**. It is a
+warning: it blocks neither the approvals nor the release. **Publish** shows it
+again while threads are open. A published release does not show it, because the
+count is today's.
 
 ## Sign off a release
 

@@ -59,6 +59,7 @@ export function InspectOutputsStep({
     detail,
     profiles,
     busy,
+    active,
     onContinue,
     onRun,
     onRefresh,
@@ -67,6 +68,8 @@ export function InspectOutputsStep({
     detail: BuildDetail;
     profiles: VendorProfile[];
     busy: string;
+    /** Release Studio is the section on screen. */
+    active: boolean;
     onContinue: () => void;
     onRun: RunFn;
     onRefresh?: () => Promise<unknown> | void;
@@ -307,6 +310,7 @@ export function InspectOutputsStep({
                 detail={detail}
                 profiles={profiles}
                 busy={busy}
+                active={active}
                 onContinue={onContinue}
                 onRun={onRun}
                 onRefresh={onRefresh}
