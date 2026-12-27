@@ -12,6 +12,7 @@ export type ProjectSection =
     | "overview"
     | "history"
     | "visualizers"
+    | "review"
     | "assets"
     | "documentation"
     | "workflows"

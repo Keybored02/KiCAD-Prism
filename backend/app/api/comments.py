@@ -40,7 +40,7 @@ from app.services.comment_anchor_service import (
     resolve_displayed_bindings,
     validate_displayed_revision,
 )
-from app.services.comment_permissions import ActorIdentity, CommentAction, CommentPermissionError
+from app.services.comment_permissions import ActorIdentity, CommentAction
 from app.services.comments_store_service import (
     COMMENT_CLASSES,
     COMMENT_SEVERITIES,
@@ -227,10 +227,7 @@ def _actor(user: AuthenticatedUser) -> ActorIdentity:
 
 
 def _read_actor(user: AuthenticatedUser) -> Optional[ActorIdentity]:
-    try:
-        return _actor(user)
-    except CommentPermissionError:
-        return None
+    return comment_permissions.resolve_reader(user)
 
 
 async def _run_mutation(write: Callable[[], T]) -> T:

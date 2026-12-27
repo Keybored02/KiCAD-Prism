@@ -1,0 +1,164 @@
+import { useRef } from "react";
+import { CircleAlert, FilterX, Loader2, MessagesSquare, RefreshCw } from "lucide-react";
+
+import { CommentAuthorKindBadge } from "@/components/comment-author-kind-badge";
+import { CommentSeverityBadge } from "@/components/comment-severity-badge";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { fetchJson } from "@/lib/api";
+import { formatDate } from "@/lib/format-date";
+import { useServerState } from "@/lib/server-state";
+import { useScrollBelowHead } from "@/lib/use-scroll-below-head";
+import { cn } from "@/lib/utils";
+import { commentClassLabel, type Comment } from "@/types/comments";
+
+import { ReviewFilterBar } from "./review-filter-bar";
+import { useReviewRun, type ReviewRun } from "./review-run-context";
+import { clearedReviewFilters, isNarrowed } from "./review-url";
+import { threadExcerpt } from "./thread-excerpt";
+
+interface TagList {
+    releases: { tag: string; full_hash: string }[];
+}
+
+const NO_TAGS: ReadonlyMap<string, string> = new Map();
+
+/** The tag of each tagged commit, read only when a comparison is in the list. */
+function useCommitTags(projectId: string, wanted: boolean): ReadonlyMap<string, string> {
+    const { data } = useServerState(
+        wanted ? ["project", projectId, "release-tags"] : null,
+        async (signal) => {
+            const list = await fetchJson<TagList>(
+                `/api/projects/${encodeURIComponent(projectId)}/releases?limit=500&include_total=false`, { signal },
+            );
+            return new Map(list.releases.map((release) => [release.full_hash, release.tag]));
+        },
+        { retainMs: 5 * 60_000 },
+    );
+    return data ?? NO_TAGS;
+}
+
+// The columns, rows and head of the component catalog, the project's model for a list.
+const COLUMNS = "grid grid-cols-[minmax(16rem,1fr)_minmax(9rem,16rem)_7rem_6rem_7rem] items-center gap-3 px-3";
+const HEADINGS = ["Comment", "Where", "Class", "Severity", "Created"];
+
+function ThreadRow({ thread, tags, onOpen }: {
+    thread: Comment;
+    tags: ReadonlyMap<string, string>;
+    onOpen: (thread: Comment) => void;
+}) {
+    const replies = thread.replies.length;
+    const resolved = thread.status === "RESOLVED";
+    const commitName = (sha: string | undefined) => (sha ? tags.get(sha) ?? sha.slice(0, 7) : "");
+    // Where the row goes: a thread opens on the page it was written on.
+    const written = thread.scope === "comparison"
+        ? `Comparison ${commitName(thread.baseCommit)} → ${commitName(thread.compareCommit)}` : "Visualizers";
+    return (
+        <li>
+            <button
+                type="button"
+                onClick={() => onOpen(thread)}
+                className={cn(COLUMNS, "h-16 w-full border-b text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")}
+            >
+                <span className="min-w-0">
+                    <span className={cn("block truncate text-sm font-medium", resolved && "text-muted-foreground")}>{threadExcerpt(thread)}</span>
+                    <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                        <span className="truncate">{thread.author}</span>
+                        <CommentAuthorKindBadge
+                            authorKind={thread.authorKind}
+                            authorClientId={thread.authorClientId}
+                            authorClientName={thread.authorClientName}
+                        />
+                        {replies > 0 && <span className="shrink-0">· {replies === 1 ? "1 reply" : `${replies} replies`}</span>}
+                        {resolved && <span className="shrink-0">· Resolved</span>}
+                    </span>
+                </span>
+                <span className="min-w-0">
+                    <span className="block truncate text-xs">
+                        {(thread.comparisonDomain ?? thread.context) === "PCB" ? "PCB" : "Schematic"}
+                        {thread.elementRef ? ` · ${thread.elementRef}` : ""}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground" title={written}>{written}</span>
+                </span>
+                <span><Badge variant="secondary">{commentClassLabel(thread.commentClass ?? "general")}</Badge></span>
+                <span><CommentSeverityBadge severity={thread.severity ?? "info"} className="h-6 text-xs" /></span>
+                <span className="truncate text-xs text-muted-foreground">{formatDate(thread.timestamp)}</span>
+            </button>
+        </li>
+    );
+}
+
+function ThreadList({ projectId, run }: { projectId: string; run: ReviewRun }) {
+    const { threads, total } = run;
+    const scroller = useRef<HTMLDivElement>(null);
+    const head = useRef<HTMLDivElement>(null);
+    useScrollBelowHead(scroller, head);
+    const tags = useCommitTags(projectId, threads.some((thread) => thread.scope === "comparison"));
+    return (
+        <div className="flex min-h-0 flex-1 flex-col border">
+            <div ref={scroller} className="themed-scrollbar scroll-below-head min-h-0 flex-1 overflow-auto">
+                <div className="min-w-[760px]">
+                    <div ref={head} className={cn(COLUMNS, "sticky top-0 z-10 border-b bg-muted py-2 text-xs font-medium text-muted-foreground")}>
+                        {HEADINGS.map((heading) => <span key={heading}>{heading}</span>)}
+                    </div>
+                    <ul aria-label="Threads">
+                        {threads.map((thread) => <ThreadRow key={thread.id} thread={thread} tags={tags} onOpen={run.open} />)}
+                    </ul>
+                </div>
+            </div>
+            <div className="flex min-h-10 shrink-0 items-center justify-between gap-2 border-t bg-muted/20 px-3 py-1.5">
+                <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">
+                    1–{threads.length.toLocaleString()} of {total.toLocaleString()}
+                </span>
+                {run.hasMore && (
+                    <Button variant="ghost" size="sm" disabled={run.loadingMore} onClick={() => void run.loadMore()}>
+                        {run.loadingMore && <Loader2 className="animate-spin" />}
+                        Load more
+                    </Button>
+                )}
+            </div>
+        </div>
+    );
+}
+
+/** Every thread of the project, on the design and on comparisons. Selecting one opens it where it was written. */
+export function ReviewSection({ projectId }: { projectId: string }) {
+    const run = useReviewRun();
+    if (!run) return null;
+    const { filters, loading, error, threads } = run;
+    return (
+        <div className="flex h-full min-h-0 flex-col bg-background">
+            <ReviewFilterBar run={run} />
+            <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+                {error && (
+                    <Alert variant="destructive" className="w-full max-w-xl self-center">
+                        <CircleAlert />
+                        <AlertTitle>Review not loaded</AlertTitle>
+                        <AlertDescription className="flex items-center justify-between gap-3">
+                            <span className="truncate" title={error}>{error}</span>
+                            <Button size="sm" variant="outline" onClick={run.refresh}><RefreshCw /> Retry</Button>
+                        </AlertDescription>
+                    </Alert>
+                )}
+                {loading ? (
+                    <div className="flex min-h-64 flex-1 items-center justify-center text-muted-foreground" role="status" aria-label="Loading the review">
+                        <Loader2 className="size-4 animate-spin" />
+                    </div>
+                ) : threads.length > 0 ? (
+                    <ThreadList projectId={projectId} run={run} />
+                ) : !error && (
+                    <div className="flex min-h-64 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+                        <MessagesSquare className="size-6" aria-hidden />
+                        {isNarrowed(filters) ? "No matches" : filters.status === "all" ? "No threads" : `No ${filters.status} threads`}
+                        {isNarrowed(filters) && (
+                            <Button size="sm" variant="outline" onClick={() => run.setFilters(clearedReviewFilters(filters))}>
+                                <FilterX /> Clear filters
+                            </Button>
+                        )}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}

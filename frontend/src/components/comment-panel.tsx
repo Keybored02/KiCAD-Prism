@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { useWindowedRows } from "@/lib/use-windowed-rows";
 import type { EcadCommentAnchorResolution } from "@/types/ecad-viewer";
 import { SnipGallery } from "@/features/rich-comments/snip-gallery";
+import { isCardClick } from "@/features/review/card-click";
 import { ThreadMessage } from "@/features/rich-comments/thread-message";
 import { useUnreadThreads } from "@/features/rich-comments/unread";
 import {
@@ -184,6 +185,7 @@ export function CommentPanel({
                     ) : (
                         <WindowedThreadRows
                             rows={rows}
+                            highlightedId={highlightedId}
                             renderThread={(comment) => (
                                 <PanelCommentCard
                                     projectId={projectId}
@@ -216,13 +218,24 @@ export function CommentPanel({
 /** The panel's headings and threads, rendering only those near the viewport once the list is long. */
 function WindowedThreadRows({
     rows,
+    highlightedId,
     renderThread,
 }: {
     rows: PanelRow[];
+    /** The open thread: rendered and scrolled to wherever it is in the list. */
+    highlightedId: string | null;
     renderThread: (comment: Comment) => ReactNode;
 }) {
     const listRef = useRef<HTMLDivElement>(null);
-    const shown = useWindowedRows(rows.length, listRef);
+    const highlighted = highlightedId
+        ? rows.findIndex((row) => row.kind === "thread" && row.comment.id === highlightedId) : -1;
+    const shown = useWindowedRows(rows.length, listRef, highlighted);
+    const rendered = highlighted >= 0;
+    useEffect(() => {
+        if (highlightedId && rendered) {
+            listRef.current?.querySelector(`[data-thread="${CSS.escape(highlightedId)}"]`)?.scrollIntoView({ block: "nearest" });
+        }
+    }, [highlightedId, rendered]);
     return (
         <div ref={listRef}>
             {shown.before > 0 ? (
@@ -244,7 +257,7 @@ function WindowedThreadRows({
                 }
                 const last = shown.start + offset === rows.length - 1;
                 return (
-                    <div key={row.comment.id} data-row className={last ? undefined : "pb-3"}>
+                    <div key={row.comment.id} data-row data-thread={row.comment.id} className={last ? undefined : "pb-3"}>
                         {renderThread(row.comment)}
                     </div>
                 );
@@ -254,6 +267,18 @@ function WindowedThreadRows({
             ) : null}
         </div>
     );
+}
+
+/** Why the comment cannot be shown where it was placed, if it cannot. */
+function anchorProblem(comment: Comment, anchorStatus?: EcadCommentAnchorResolution): string | null {
+    return comment.anchorResolution?.state === "unresolved"
+        ? ({
+            unpinned: "Not pinned to a commit",
+            outside_history: "Outside this revision's history",
+            ambiguous_merge: "Two branch attachments conflict",
+            coordinate_review: "Area needs review on this revision",
+        } as Record<string, string>)[comment.anchorResolution.reason] ?? "Anchor needs review"
+        : anchorStatus?.state === "missing" ? "Object is missing on this revision" : null;
 }
 
 const PanelCommentCard = memo(function PanelCommentCard({
@@ -320,14 +345,7 @@ const PanelCommentCard = memo(function PanelCommentCard({
     }, [toggleBox]);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const isResolved = comment.status === "RESOLVED";
-    const anchorIssue = comment.anchorResolution?.state === "unresolved"
-        ? ({
-            unpinned: "Not pinned to a commit",
-            outside_history: "Outside this revision's history",
-            ambiguous_merge: "Two branch attachments conflict",
-            coordinate_review: "Area needs review on this revision",
-        } as Record<string, string>)[comment.anchorResolution.reason] ?? "Anchor needs review"
-        : anchorStatus?.state === "missing" ? "Object is missing on this revision" : null;
+    const anchorIssue = anchorProblem(comment, anchorStatus);
     const creationCommit = comment.anchor?.commit;
     const creationUrl = creationCommit ? new URL(window.location.href) : null;
     creationUrl?.searchParams.set("commit", creationCommit ?? "");
@@ -341,8 +359,12 @@ const PanelCommentCard = memo(function PanelCommentCard({
     }, [quoteInReply]);
 
     return (
+        // react-doctor-disable-next-line no-static-element-interactions - a larger target for the button in its header, which the keyboard uses
         <div
-            className={`rounded-lg border bg-card text-card-foreground shadow-sm transition-all ${
+            onClick={(event) => {
+                if (isCardClick(event)) onClick(comment);
+            }}
+            className={`cursor-pointer rounded-lg border bg-card text-card-foreground shadow-sm transition-all ${
                 isResolved ? "opacity-70" : ""
             } ${highlighted ? "ring-2 ring-primary" : ""}`}
         >

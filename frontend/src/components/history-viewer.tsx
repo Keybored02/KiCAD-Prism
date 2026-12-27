@@ -38,6 +38,7 @@ import {
     comparisonIsOpen,
     readComparisonUrlState,
 } from "./design-comparison/comparison-url";
+import { readReviewFilters, reviewListParams } from "@/features/review/review-url";
 import { fetchJson } from "@/lib/api";
 import { useCachedFetch } from "@/hooks/use-cached-fetch";
 import { useWindowedRows } from "@/lib/use-windowed-rows";
@@ -600,7 +601,10 @@ export function HistoryViewer({
     }, [comparisonUrl]);
 
     const closeComparison = useCallback(() => {
-        setSearchParams((current) => clearComparisonParams(current), {
+        // A comparison opened from the review list closes back to the list.
+        setSearchParams((current) => (current.has("comment") && current.has("review")
+            ? reviewListParams(current, readReviewFilters(current))
+            : clearComparisonParams(current)), {
             replace: true,
         });
     }, [setSearchParams]);

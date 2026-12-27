@@ -12,6 +12,7 @@ import { EcadViewerHost } from "./ecad-viewer-host";
 import { EcadViewerPair, useEcadViewer, type EcadSource, type EcadViewer, type EcadViewerState } from "@/lib/ecad-viewer";
 import { MeasureReadout } from "./pcb-measure";
 import { EcadViewerControls } from "./ecad-viewer-controls";
+import { ReviewStepper } from "@/features/review/review-stepper";
 import { VisualizerToolbar } from "./visualizer-toolbar";
 import type { DesignFileHistory } from "./file-history";
 import { visualizerFile } from "./history-file-open";
@@ -1289,6 +1290,35 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
         focusPendingComment(commentMarkerResolutions, activeTab, activeSchematicPage);
     }, [activeSchematicPage, activeTab, commentMarkerResolutions, focusPendingComment, setActiveTab, viewers]);
 
+    // The thread a link or the review list asked for (`?comment=`), opened once its comment is here.
+    // One on a comparison (`base`) is opened there.
+    const requestedCommentId = searchParams.has("base") ? null : searchParams.get("comment");
+    const openedCommentId = useRef<string | null>(null);
+    useEffect(() => {
+        if (!viewerActive || !commentsLoaded || openedCommentId.current === requestedCommentId) return;
+        openedCommentId.current = requestedCommentId;
+        if (!requestedCommentId) return;
+        const comment = comments.find((entry) => entry.id === requestedCommentId);
+        if (!comment) {
+            toast.message("This comment was deleted.");
+            return;
+        }
+        // react-doctor-disable-next-line no-adjust-state-on-prop-change - the URL asks once for a thread that arrives later
+        dispatchMode({ type: "rail", tab: "comments" });
+        handleCommentClick(comment);
+    }, [comments, commentsLoaded, handleCommentClick, requestedCommentId, viewerActive]);
+    // While a requested thread is open, another one picked in the panel takes its place, so the review list follows.
+    const openPanelComment = useCallback((comment: Comment) => {
+        handleCommentClick(comment);
+        if (!requestedCommentId || comment.id === requestedCommentId) return;
+        openedCommentId.current = comment.id;
+        setSearchParams((params) => {
+            const next = new URLSearchParams(params);
+            next.set("comment", comment.id);
+            return next;
+        }, { replace: true });
+    }, [handleCommentClick, requestedCommentId, setSearchParams]);
+
     const selectedComment = useMemo(
         () => comments.find((entry) => entry.id === selectedCommentId) ?? null,
         [comments, selectedCommentId],
@@ -1401,6 +1431,7 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                 activeTab={activeTab}
                 onTab={setActiveTab}
                 onTabIntent={handleTabIntent}
+                leading={<ReviewStepper />}
                 trailing={activeTab !== "assembly" ? (
                     <DesignVariantSelector
                         resolution={variantSelection}
@@ -1662,7 +1693,7 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                                 onResolve={(commentId, resolved) => void commentActions.resolve(commentId, resolved)}
                                 onReply={commentActions.reply}
                                 onDelete={commentActions.remove}
-                                onCommentClick={handleCommentClick}
+                                onCommentClick={openPanelComment}
                                 canModify={canModifyComments}
                                 highlightedId={selectedCommentId}
                                 anchorStatuses={commentMarkerResolutions}
@@ -1725,7 +1756,8 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                 </Suspense>
             )}
 
-            {selectedComment && (
+            {/* A thread opened by a link is read in the panel, not twice. */}
+            {selectedComment && !(rightRailTab === "comments" && selectedComment.id === requestedCommentId) && (
                 <ThreadUpdateContext.Provider value={commentActions.applyThread}>
                 <Suspense fallback={null}>
                     <CommentCard
