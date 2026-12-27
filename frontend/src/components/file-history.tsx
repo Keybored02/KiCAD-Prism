@@ -28,13 +28,15 @@ export interface FileHistory {
 
 const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
-/** The address of a file's history, in the page the reader is on. */
+/** The address of a file's history: the Files view of History, with the file selected. */
 function useFileHistorySearch(path: string): string {
     const { search } = useLocation();
     const params = new URLSearchParams(search);
     params.set("section", "history");
+    params.set("show", "files");
+    // A filter of the list could hide the file.
+    for (const name of ["folder", "since", "deleted"]) params.delete(name);
     params.set("file", path);
-    params.delete("folder");
     return `?${params}`;
 }
 

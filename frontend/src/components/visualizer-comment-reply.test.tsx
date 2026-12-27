@@ -192,6 +192,6 @@ describe("visualizer comment replies", () => {
         const links = screen.getAllByRole("link", { name: /since this comment/ });
         expect(links.map((link) => link.textContent)).toEqual(["3 changes since this comment", "1 change since this comment"]);
         const query = new URLSearchParams(links[0].getAttribute("href")!.split("?")[1]);
-        expect(Object.fromEntries(query)).toEqual({ section: "history", commit: "abc", file: "hw/main.kicad_pcb" });
+        expect(Object.fromEntries(query)).toEqual({ section: "history", show: "files", commit: "abc", file: "hw/main.kicad_pcb" });
     });
 });
