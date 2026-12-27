@@ -31,7 +31,7 @@ export function OverviewChecks({ projectId, commit }: { projectId: string; commi
                             <DialogTitle>Design checks</DialogTitle>
                             <DialogDescription>A violation opens in Visualizers, marked where it is.</DialogDescription>
                         </DialogHeader>
-                        <div className="themed-scrollbar min-h-0 overflow-y-auto">
+                        <div className="flex min-h-0 flex-col border">
                             <ChecksBrowser projectId={projectId} checks={checks} kind={opened} onKind={setOpened} onShow={() => setOpened(null)} />
                         </div>
                     </DialogContent>

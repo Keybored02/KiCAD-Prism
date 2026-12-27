@@ -136,7 +136,9 @@ describe("the design checks of Overview", () => {
         // Errors first, whatever their number; excluded violations wait to be asked for.
         const rules = () => dialog.getAllByRole("button", { expanded: false }).map((button) => button.textContent);
         expect(rules()).toEqual(["Unconnected items2 errors", "Courtyards overlap1 error", "Lib footprint mismatch198 warnings"]);
+        expect(dialog.getByText("201 of 502 violations")).toBeTruthy();
         fireEvent.click(dialog.getByRole("button", { name: "Excluded 301" }));
+        expect(dialog.getByText("502 of 502 violations")).toBeTruthy();
         expect(rules()).toEqual([
             "Unconnected items2 errors", "Courtyards overlap1 error", "Lib footprint mismatch198 warnings1 excluded",
             "Npth inside courtyard300 excluded",
