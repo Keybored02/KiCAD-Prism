@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+    designHitByName,
     searchDesignEntities,
     selectionFromDesignSearchHit,
 } from "./design-search";
@@ -106,6 +107,16 @@ describe("searchDesignEntities", () => {
         expect(onPower.subtitle).toBe("10k · R_0402");
         const elsewhere = searchDesignEntities(board, "R12", { currentPage: "io.kicad_sch" })[0];
         expect(elsewhere.subtitle).toContain("power.kicad_sch");
+    });
+});
+
+describe("designHitByName", () => {
+    it("takes the component before a net of the same name, and nothing for another name", () => {
+        const design = index([component({ reference: "U1" })], [{ netUid: "n1", name: "U1" }, { netUid: "n2", name: "VBUS" }]);
+        expect(designHitByName(design, "U1")).toMatchObject({ kind: "component", title: "U1" });
+        expect(designHitByName(design, "VBUS")).toMatchObject({ kind: "net", title: "VBUS" });
+        expect(designHitByName(design, "vbus")).toBeNull();
+        expect(designHitByName(null, "U1")).toBeNull();
     });
 });
 

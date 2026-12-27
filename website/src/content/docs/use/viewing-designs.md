@@ -117,7 +117,10 @@ value, footprint or net name.
 3. Pick a result to select it, in this view and the others.
 
 `⌘K` (`Ctrl+K`) opens the command palette instead, which searches projects,
-parts, views and actions across Prism. `?` lists every keyboard shortcut.
+parts, views and actions across Prism. On a project page it starts with the
+project's sections, and finds its components, nets and releases too. Pick one
+from any section to open it here. A release opens in **History**;
+`⌘Enter` (`Ctrl+Enter`) opens its design. `?` lists every keyboard shortcut.
 
 ## Inspect a selection and cross-probe
 

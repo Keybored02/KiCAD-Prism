@@ -44,7 +44,7 @@ import {
 } from "@/lib/net-highlights";
 import { schematicNetClasses } from "@/lib/schematic-netclasses";
 import { NetHighlightBar } from "./net-highlight-bar";
-import { selectionFromDesignSearchHit, type DesignSearchHit } from "@/lib/design-search";
+import { designHitByName, selectionFromDesignSearchHit, type DesignSearchHit } from "@/lib/design-search";
 import {
     commentIdFromOverlayHit,
     commentCurrentLocation,
@@ -418,16 +418,6 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
         clearGlobalSelection();
         clearHighlightedNets();
     }, [clearGlobalSelection, clearHighlightedNets]);
-    // `window.prism.getState` reads the live viewer through this: the elements
-    // for their own net/inset API, and the visualizer's selection for the part
-    // the element API cannot report.
-    useEffect(() => registerProjectViewerState(() => ({
-        tab: activeTab,
-        selection: globalSelection,
-        highlightedNets,
-        sch: viewers.sch.element,
-        pcb: viewers.pcb.element,
-    })), [activeTab, globalSelection, highlightedNets, pcb.element, sch.element, viewers]);
     // The index supplies the catalog and overlays atomically; there is no
     // independent catalog fetch or revision-reconciliation state.
     const requestedVariant = requestedVariantFromSearchParams(searchParams);
@@ -1067,9 +1057,22 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
         );
     }, [activeSchematicPage, activeTab, crossProbeGlobal, semanticIndex, viewers]);
 
+    // `window.prism.getState` and the command palette reach the live viewer through this: the elements
+    // for their own net/inset API, and the visualizer's selection for the part
+    // the element API cannot report.
+    useEffect(() => registerProjectViewerState(() => ({
+        tab: activeTab,
+        selection: globalSelection,
+        highlightedNets,
+        sch: viewers.sch.element,
+        pcb: viewers.pcb.element,
+        pick: handleDesignSearchPick,
+        openTab: setActiveTab,
+    })), [activeTab, globalSelection, handleDesignSearchPick, highlightedNets, pcb.element, sch.element, setActiveTab, viewers]);
+
     // Apply the URL's view state once the active view has loaded its document
     // and the semantic index is in, and again whenever the URL changes. A
-    // reference in `sel` selects the way a design-search pick does, so the
+    // name in `sel` selects the way a design-search pick does, so the
     // selection panel, the other views and window.prism all see it; uuids,
     // the sheet, insets and the framed region go to the element directly,
     // with bbox last so it wins the camera.
@@ -1102,26 +1105,16 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
         appliedViewState.current = signature;
 
         const selected = requestedViewState.sel ?? [];
-        const firstComponent = selected
-            .map((reference) => semanticIndex.components.find((entry) => entry.reference === reference))
-            .find((component) => component !== undefined);
+        const named = selected.map((name) => designHitByName(semanticIndex, name));
+        const firstNamed = named.find((hit) => hit !== null);
         const direct = {
             ...requestedViewState,
             // A sheet path belongs to the schematic; the board ignores it.
             page: view === "sch" ? requestedViewState.page : undefined,
-            sel: selected.filter((item) => !semanticIndex.components.some((entry) => entry.reference === item)),
+            sel: selected.filter((_, index) => named[index] === null),
         };
         void (async () => {
-            if (firstComponent) {
-                handleDesignSearchPick({
-                    kind: "component",
-                    id: firstComponent.reference,
-                    title: firstComponent.reference,
-                    subtitle: "",
-                    score: 0,
-                    component: firstComponent,
-                });
-            }
+            if (firstNamed) handleDesignSearchPick(firstNamed);
             await applyViewState(element, direct);
         })();
         if (requestedViewState.nets?.length) {

@@ -34,6 +34,7 @@ import { KicadVersions } from "./project-detail/kicad-versions";
 import { ProjectActionsMenu } from "./project-detail/project-actions-menu";
 import { ProjectMobileNav, ProjectSidebar, projectNavItems } from "./project-detail/project-nav";
 import { RevisionBanner } from "./project-detail/revision-banner";
+import { usePaletteProject } from "./project-detail/use-palette-project";
 
 const WorkflowsPanel = lazy(() =>
     import("./project-detail/workflows-panel").then((module) => ({ default: module.WorkflowsPanel }))
@@ -225,6 +226,11 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
         next.set("section", section);
         setSearchParams(next);
     };
+
+    usePaletteProject({
+        projectId, commit: viewerCommit, branch: activeBranchRef, sections: navItems, active: activeSection, search: searchParams,
+        onSection: handleSectionChange,
+    });
 
     const handleViewCommit = (commitHash: string) => {
         const next = new URLSearchParams(searchParams);
