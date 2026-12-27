@@ -1,9 +1,10 @@
-import { memo, useCallback, useRef, useState, type RefObject } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { CheckCircle2, Download, MessageSquare, Reply, Send, X } from "lucide-react";
 import { CommentAuthorKindBadge } from "@/components/comment-author-kind-badge";
 import { Button } from "@/components/ui/button";
 import { ReplyTrackerState } from "@/features/tracker-integration/reply-tracker-state";
 import { TrackerIssueAction } from "@/features/tracker-integration/tracker-issue-action";
+import { isCardClick } from "@/features/review/card-click";
 import { useCommittedRef } from "@/hooks/use-committed-ref";
 import { fetchApi, readApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -37,6 +38,10 @@ interface ComparisonDiscussionRailProps {
     domain: CommentContext;
     anchor: DiscussionAnchor | null;
     comments: Comment[];
+    /** The thread a link or the review list opened. */
+    highlightedId?: string | null;
+    /** Shows the change a thread is about. */
+    onOpenThread: (thread: Comment) => void;
     canComment: boolean;
     onCommentsChange: (comments: Comment[]) => void;
     onClose: () => void;
@@ -50,6 +55,8 @@ export function ComparisonDiscussionRail({
     domain,
     anchor,
     comments,
+    highlightedId = null,
+    onOpenThread,
     canComment,
     onCommentsChange,
     onClose,
@@ -150,6 +157,8 @@ export function ComparisonDiscussionRail({
                         key={comment.id}
                         projectId={projectId}
                         comment={comment}
+                        highlighted={comment.id === highlightedId}
+                        onOpen={onOpenThread}
                         canComment={canComment}
                         onThreadChange={applyThread}
                         onResolve={resolveThread}
@@ -263,6 +272,8 @@ function NewThreadComposer({
 interface RailThreadProps {
     projectId: string;
     comment: Comment;
+    highlighted: boolean;
+    onOpen: (thread: Comment) => void;
     canComment: boolean;
     onThreadChange: (updated: Comment) => void;
     onResolve: (comment: Comment) => Promise<void>;
@@ -272,31 +283,46 @@ interface RailThreadProps {
 
 /** One discussion thread with its own reply box. */
 const RailThread = memo(function RailThread({
-    projectId, comment, canComment, onThreadChange, onResolve, onTrackerAction, onError,
+    projectId, comment, highlighted, onOpen, canComment, onThreadChange, onResolve, onTrackerAction, onError,
 }: RailThreadProps) {
     const replyBox = useReplyBox();
+    const thread = useRef<HTMLElement>(null);
+    useEffect(() => {
+        if (highlighted) thread.current?.scrollIntoView({ block: "nearest" });
+    }, [highlighted]);
 
     return (
+            // react-doctor-disable-next-line no-noninteractive-element-interactions - a larger target for the button in its header, which the keyboard uses
             <article
                 key={comment.id}
-                className={`rounded-md border p-3 text-xs ${
+                ref={thread}
+                onClick={(event) => {
+                    if (isCardClick(event)) onOpen(comment);
+                }}
+                className={`cursor-pointer rounded-md border p-3 text-xs transition-colors hover:bg-muted/30 ${
                     comment.status === "RESOLVED" ? "opacity-60" : ""
-                }`}
+                } ${highlighted ? "ring-2 ring-primary" : ""}`}
             >
                 <div className="flex items-start justify-between gap-2">
-                    <div>
-                        <div className="flex items-center gap-1 font-medium">
+                    <button
+                        type="button"
+                        className="min-w-0 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        onClick={() => onOpen(comment)}
+                        aria-label={`Open comment from ${comment.author}`}
+                        aria-current={highlighted ? "true" : undefined}
+                    >
+                        <span className="flex items-center gap-1 font-medium">
                             <span className="truncate">{comment.author}</span>
                             <CommentAuthorKindBadge
                                 authorKind={comment.authorKind}
                                 authorClientId={comment.authorClientId}
                                 authorClientName={comment.authorClientName}
                             />
-                        </div>
-                        <div className="mt-0.5 text-[10px] text-muted-foreground">
+                        </span>
+                        <span className="mt-0.5 block text-[10px] text-muted-foreground">
                             {comment.elementRef || "Whole comparison"}
-                        </div>
-                    </div>
+                        </span>
+                    </button>
                     {canComment && comment.permissions?.canResolve !== false && (
                         <Button
                             variant="ghost"

@@ -16,13 +16,14 @@ const TAB_LABELS: Record<VisualizerTab, { label: string; icon: LucideIcon }> = {
 };
 
 /**
- * The view tabs, then on the right whatever the visualizer adds (`trailing`),
+ * What comes before the tabs (`leading`), the view tabs, then on the right whatever the visualizer adds (`trailing`),
  * commenting mode (when it applies) and the comments rail toggle.
  */
 export function VisualizerToolbar({
     activeTab,
     onTab,
     onTabIntent,
+    leading,
     trailing,
     commentMode,
     onToggleCommentMode,
@@ -33,6 +34,7 @@ export function VisualizerToolbar({
     activeTab: VisualizerTab;
     onTab: (tab: VisualizerTab) => void;
     onTabIntent?: (tab: VisualizerTab) => void;
+    leading?: ReactNode;
     trailing?: ReactNode;
     /** Null when commenting mode does not apply to this tab or this user. */
     commentMode: boolean | null;
@@ -43,6 +45,7 @@ export function VisualizerToolbar({
 }) {
     return (
         <div className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b bg-muted/20 px-1.5 py-1">
+            {leading}
             {VIEWER_TABS.map((tab, index) => {
                 const { label, icon: Icon } = TAB_LABELS[tab];
                 return (

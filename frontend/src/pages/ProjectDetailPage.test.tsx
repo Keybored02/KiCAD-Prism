@@ -120,6 +120,11 @@ describe("ProjectDetailPage branch polling", () => {
         expect(branchRequests()).toBe(1);
     });
 
+    it("opens the design for a link that names a comment and no section", async () => {
+        renderPage("/project/p1?commit=a1&view=pcb&comment=c1");
+        expect(await screen.findByText("viewer at a1")).toBeInTheDocument();
+    });
+
     it("opens the imported branch and keeps the shared checkout branch selectable", async () => {
         BRANCHES = {
             branches: [MAIN, { ...MAIN, name: "board-b", ref: "origin/board-b", is_current: false, commit: "b2" }],

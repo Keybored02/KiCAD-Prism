@@ -27,6 +27,8 @@ import { canAdministerWorkspace, canCommentOnProjects, canManageProjects } from 
 import { projectLastUpdated } from "@/lib/project-dates";
 import { getDisplayName } from "@/lib/project-display-name";
 import { HelpMenu } from "@/features/bug-report/help-menu";
+import { ReviewRunProvider } from "@/features/review/review-run";
+import { ReviewSection } from "@/features/review/review-section";
 import { LibraryUsageButton } from "@/features/library-usage/library-usage-button";
 import { canOpenSupply } from "@/lib/roles";
 import { BranchSelect, type ProjectBranch } from "./project-detail/branch-select";
@@ -100,6 +102,7 @@ function sectionFromSearchParams(searchParams: URLSearchParams): ProjectSection 
     if (
         section === "history"
         || section === "visualizers"
+        || section === "review"
         || section === "assets"
         || section === "documentation"
         || section === "workflows"
@@ -109,7 +112,8 @@ function sectionFromSearchParams(searchParams: URLSearchParams): ProjectSection 
     ) {
         return section;
     }
-    return "overview";
+    // A link to a comment on the design names no section.
+    return !section && searchParams.get("comment") ? "visualizers" : "overview";
 }
 
 // react-doctor-disable-next-line no-giant-component - page aggregating tabs, builds, and branch state for one project
@@ -223,6 +227,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
         setActiveSection(section);
         const next = new URLSearchParams(searchParams);
         next.set("section", section);
+        next.delete("comment");
         setSearchParams(next);
     };
 
@@ -525,6 +530,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                 />
 
                 <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
+                    <ReviewRunProvider key={projectId} projectId={project.id} listOpen={activeSection === "review"}>
                     {visitedSections.has("overview") && (
                         <ProjectSectionPanel
                             key={`${projectId}:overview`}
@@ -690,6 +696,18 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                         </ProjectSectionPanel>
                     )}
 
+                    {visitedSections.has("review") && projectId && (
+                        <ProjectSectionPanel
+                            key={`${projectId}:review`}
+                            active={activeSection === "review"}
+                            fill
+                        >
+                            <ErrorBoundary label="the review" resetKeys={[projectId]}>
+                                <ReviewSection projectId={projectId} />
+                            </ErrorBoundary>
+                        </ProjectSectionPanel>
+                    )}
+
                     {visitedSections.has("workflows") && (
                         <ProjectSectionPanel
                             key={`${projectId}:workflows`}
@@ -702,6 +720,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                             </ErrorBoundary>
                         </ProjectSectionPanel>
                     )}
+                    </ReviewRunProvider>
                 </main>
             </div>
         </div>

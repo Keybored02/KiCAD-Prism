@@ -39,6 +39,8 @@ const COMPARISON_KEYS = [
     "document",
     "secondary",
     "layers",
+    // The thread open in the comparison's discussion.
+    "comment",
 ] as const;
 
 /**
