@@ -15,7 +15,7 @@ export interface ViewState {
     section?: string;
     tab?: string;
     commit?: string;
-    /** Component references or element uuids; the first is the focused one. */
+    /** Component references, net names or element uuids; the first is the focused one. */
     sel?: string[];
     /** Board net names. */
     nets?: string[];

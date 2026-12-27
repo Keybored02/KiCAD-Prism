@@ -40,6 +40,7 @@ import { documentationLinkPath, projectFileUrl, readmeLinkUrl } from "@/componen
 import { opensInDialog } from "@/components/history-file-open";
 import { FileDialog } from "@/components/file-dialog";
 import { projectFilesSearch } from "@/components/project-files/history-view-switch";
+import { usePaletteProject } from "./project-detail/use-palette-project";
 
 const WorkflowsPanel = lazy(() =>
     import("./project-detail/workflows-panel").then((module) => ({ default: module.WorkflowsPanel }))
@@ -236,6 +237,11 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
         next.delete("comment");
         setSearchParams(next);
     };
+
+    usePaletteProject({
+        projectId, commit: viewerCommit, branch: activeBranchRef, sections: navItems, active: activeSection, search: searchParams,
+        onSection: handleSectionChange,
+    });
 
     const handleViewCommit = (commitHash: string) => {
         const next = new URLSearchParams(searchParams);

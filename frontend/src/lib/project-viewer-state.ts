@@ -1,10 +1,12 @@
 import type { ECadViewerElement } from "@/types/ecad-viewer";
+import type { VisualizerTab } from "@/components/viewer-modes";
 import type { PrismSelection } from "@/types/prism-selection";
 
+import type { DesignSearchHit } from "./design-search";
 import type { HighlightedNet } from "./net-highlights";
 
 /**
- * What `window.prism` can read from the project visualizer. The visualizer
+ * What `window.prism` and the command palette can read from the project visualizer. The visualizer
  * registers one reader while it is mounted; the script API asks it at call
  * time, so a state read after a tab switch or a net highlight is current.
  *
@@ -18,6 +20,9 @@ export interface ProjectViewerSnapshot {
     highlightedNets: readonly HighlightedNet[];
     sch: ECadViewerElement | null;
     pcb: ECadViewerElement | null;
+    /** Selects a search result, like the visualizer's own search. */
+    pick: (hit: DesignSearchHit) => void;
+    openTab: (tab: VisualizerTab) => void;
 }
 
 type Reader = () => ProjectViewerSnapshot;

@@ -33,6 +33,8 @@ describe("window.prism", () => {
             highlightedNets: [],
             sch: element({ insetMode: true }),
             pcb: element({ getHighlightedNets: () => [{ name: "GND", netCode: 1 }] }),
+            pick: vi.fn(),
+            openTab: vi.fn(),
         }));
 
         const api = createPrismScriptApi("p1", {
@@ -59,6 +61,8 @@ describe("window.prism", () => {
             highlightedNets: [],
             sch: element({ insetMode: true }),
             pcb: element({ insetMode: false, getHighlightedNets: () => [] }),
+            pick: vi.fn(),
+            openTab: vi.fn(),
         }));
 
         const api = createPrismScriptApi("p1", {
