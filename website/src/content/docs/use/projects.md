@@ -169,6 +169,7 @@ A workflow job commits what it changed in the project's folder, including the
 generated files, and pushes the commit to the remote. The **Assets Portal**
 lists those files. In a repository that holds several projects, the commit
 contains only the project's own folder.
+Select the name of a Gerber or drill file to open it in the Gerber viewer.
 
 In **History**, expand a commit to see its changed files. Selecting a file
 does one of three things:
@@ -254,9 +255,9 @@ without it, nothing happens.
 In Assets Portal, **3D Models** lists every `.step`, `.stp` and `.glb` file
 committed anywhere in the project's repository, including mechanical folders
 next to its KiCad subfolder. Each entry shows its folder and size, and the list
-can be filtered by name or folder. Select the eye icon to rotate, zoom and fit
-a model in the existing 3D viewer. STEP and GLB files in **Design Outputs** and
-**Manufacturing Outputs** have the same eye icon. The preview names the exact
+can be filtered by name or folder. Select the name of a model to rotate, zoom
+and fit it in the existing 3D viewer. STEP and GLB files in **Design Outputs**
+and **Manufacturing Outputs** open the same way. The preview names the exact
 commit it reads. To share that revision, open the commit first, then copy the
 preview's URL.
 

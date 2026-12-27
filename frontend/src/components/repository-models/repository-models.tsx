@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Box, Eye, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Box, Search } from "lucide-react";
+import { FileName } from "@/components/file-name";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
@@ -118,19 +118,13 @@ export function RepositoryModels({ projectId, commit }: { projectId: string; com
                     {shown.map((file) => {
                         const folder = folderOf(file.path);
                         return (
-                            <div key={file.path} className="flex items-center gap-2 p-2 rounded-md hover:bg-muted/50 transition-colors">
+                            <div key={file.path} className="relative flex items-center gap-2 p-2 rounded-md hover:bg-muted/60 transition-colors">
                                 <Box className="h-4 w-4 text-primary flex-shrink-0" />
-                                <div className="flex-1 min-w-0 flex items-center justify-between gap-4">
-                                    <div className="min-w-0">
-                                        <p className="text-sm font-medium truncate" title={file.path}>{file.name}</p>
-                                        <p className="text-xs text-muted-foreground truncate">
-                                            {folder && `${folder}/ · `}{formatBytes(file.sizeBytes)}
-                                        </p>
-                                    </div>
-                                    <Button size="sm" variant="ghost" className="flex-shrink-0" title="Preview"
-                                        aria-label={`Preview ${file.path}`} onClick={() => select(file.path)}>
-                                        <Eye className="h-4 w-4" />
-                                    </Button>
+                                <div className="min-w-0 flex-1" title={file.path}>
+                                    <FileName name={file.name} onOpen={() => select(file.path)} />
+                                    <p className="text-xs text-muted-foreground truncate">
+                                        {folder && `${folder}/ · `}{formatBytes(file.sizeBytes)}
+                                    </p>
                                 </div>
                             </div>
                         );

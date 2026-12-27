@@ -19,7 +19,7 @@ describe("3D models", () => {
         api.fetchJson.mockResolvedValue({ commit: sha, items: [{ path: "core/body.STP", name: "body.STP", sizeBytes: 123 }] });
         api.fetchApi.mockResolvedValue({ ok: true, blob: async () => new Blob(["glTF"]) });
         show("?section=assets&branch=feature", null);
-        fireEvent.click(await screen.findByRole("button", { name: "Preview core/body.STP" }));
+        fireEvent.click(await screen.findByRole("button", { name: "body.STP" }));
         expect(await screen.findByTestId("model")).toHaveTextContent("body.STP");
         expect(api.fetchApi.mock.calls[0][0]).toContain(`commit=${sha}&path=core%2Fbody.STP`);
         expect(screen.getByTestId("location").textContent).toContain("branch=feature");
@@ -49,18 +49,18 @@ describe("3D models", () => {
         const paths = ["z/last.step", "Design-Outputs/3DModel/board.step", "packages3D/a.stp", "packages3D/b.step", "lib/c.step", "lib/d.step"];
         api.fetchJson.mockResolvedValue({ commit: "a".repeat(40), items: paths.map((path) => ({ path, name: path.split("/").pop(), sizeBytes: 1 })) });
         show();
-        const rows = await screen.findAllByRole("button", { name: /^Preview / });
-        expect(rows[0]).toHaveAccessibleName("Preview Design-Outputs/3DModel/board.step");
-        expect(rows.at(-1)).toHaveAccessibleName("Preview z/last.step");
+        const rows = await screen.findAllByRole("button");
+        expect(rows[0]).toHaveAccessibleName("board.step");
+        expect(rows.at(-1)).toHaveAccessibleName("last.step");
         fireEvent.change(screen.getByRole("textbox", { name: "Filter 3D models" }), { target: { value: "PACKAGES3d" } });
-        expect(screen.getAllByRole("button", { name: /^Preview / })).toHaveLength(2);
+        expect(screen.getAllByRole("button")).toHaveLength(2);
         fireEvent.change(screen.getByRole("textbox", { name: "Filter 3D models" }), { target: { value: "nothing" } });
         expect(screen.getByText("No matches")).toBeTruthy();
     });
     it("hides the filter for short lists", async () => {
         api.fetchJson.mockResolvedValue({ commit: "a".repeat(40), items: [{ path: "a.step", name: "a.step", sizeBytes: 1 }] });
         show();
-        await screen.findByRole("button", { name: "Preview a.step" });
+        await screen.findByRole("button", { name: "a.step" });
         expect(screen.queryByRole("textbox", { name: "Filter 3D models" })).toBeNull();
     });
 });
