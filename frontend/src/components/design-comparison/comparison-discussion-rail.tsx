@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { Download, MessageSquare, Send, X } from "lucide-react";
+import { MessageSquare, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCommittedRef } from "@/hooks/use-committed-ref";
 import { fetchApi, readApiError } from "@/lib/api";
@@ -15,11 +15,6 @@ import {
 } from "@/features/rich-comments/rich-composer";
 
 const EMPTY_DRAFT: RichComposerState = { markdown: "", uploading: false };
-
-export function discussionReportUrl(projectId: string, base: string, compare: string, domain: CommentContext): string {
-    const query = new URLSearchParams({ base, compare, domain });
-    return `/api/projects/${encodeURIComponent(projectId)}/comparison-comments/report?${query}`;
-}
 
 interface DiscussionAnchor {
     id: string;
@@ -161,16 +156,6 @@ export function ComparisonDiscussionRail({
             )}
 
             <div className="themed-scrollbar min-h-0 flex-1 overflow-auto">
-                {comments.length > 0 && (
-                    <a
-                        href={discussionReportUrl(projectId, base, compare, domain)}
-                        download
-                        className="flex items-center justify-end gap-1 border-b px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
-                    >
-                        <Download className="h-3 w-3" />
-                        Download discussion (Markdown + snips)
-                    </a>
-                )}
                 {!comments.length && (
                     <p className="py-8 text-center text-xs text-muted-foreground">
                         No discussion threads for this comparison yet.

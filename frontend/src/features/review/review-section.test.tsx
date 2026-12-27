@@ -210,6 +210,16 @@ describe("Review", () => {
         await waitFor(() => expect(reads().length).toBeGreaterThan(before));
     });
 
+    it("downloads the list under its filters", async () => {
+        mount("section=review&review=status%3Dall%26severity%3Dmajor");
+        await screen.findByRole("list", { name: "Threads" });
+        expect(screen.getByRole("link", { name: "Download these threads" }))
+            .toHaveAttribute("href", "/api/projects/p1/review-threads/report?status=all&severity=major");
+        answer = () => ({ threads: [], total: 0, authors: [] });
+        await press("Refresh the review");
+        expect(await screen.findByRole("button", { name: "Download these threads" })).toBeDisabled();
+    });
+
     it("says when the list cannot be read, and reads it again", async () => {
         const good = answer;
         answer = () => { throw new Error("Database is down"); };

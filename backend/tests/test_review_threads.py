@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import io
 import sys
 import tempfile
 import unittest
+import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -19,6 +21,7 @@ from app.api import review_threads  # noqa: E402
 from app.api.pagination import encode_cursor  # noqa: E402
 from app.core.errors import install_error_handlers  # noqa: E402
 from app.core.security import AuthenticatedUser, require_viewer  # noqa: E402
+from app.services import comment_attachments  # noqa: E402
 from support.postgres import (  # noqa: E402
     comments_store_on,
     requires_scratch_postgres,
@@ -38,7 +41,7 @@ class ReviewThreadsTests(unittest.TestCase):
         self.store.initialize()
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.project = SimpleNamespace(id="prj", path=folder.name)
+        self.project = SimpleNamespace(id="prj", path=folder.name, name="board", display_name="Board / One")
 
         def find(project_id: str, role: str):
             if project_id != "prj":
@@ -181,6 +184,60 @@ class ReviewThreadsTests(unittest.TestCase):
         )
         cursor = self.ask(limit=1, issue="linked")["nextCursor"]
         self.assertEqual(self.ask(400, limit=1, issue="none", cursor=cursor)["code"], "invalid-cursor")
+
+    def report(self, **params) -> zipfile.ZipFile:
+        response = self.client.get("/api/projects/prj/review-threads/report", params=params)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.headers["content-type"], "application/zip")
+        self.assertRegex(
+            response.headers["content-disposition"], r'^attachment; filename="Board-One-review-\d{4}-\d\d-\d\d\.zip"$')
+        self.assertEqual(int(response.headers["content-length"]), len(response.content))
+        return zipfile.ZipFile(io.BytesIO(response.content))
+
+    def test_downloads_the_filtered_list_from_the_design_and_from_comparisons(self) -> None:
+        folder = Path(self.project.path) / "blobs"
+        patcher = patch.object(comment_attachments, "attachment_root", lambda: folder)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        digest, image = "ab" * 32, "c" * 32
+        comment_attachments.blob_path(digest).parent.mkdir(parents=True)
+        comment_attachments.blob_path(digest).write_bytes(b"picture")
+        self.add("design", 0, element_ref="U1", severity="major", content=f"See ![pad](attachment:{image})", content_format="md")
+        self.add("compared", 1, scope="comparison", severity="major", content="Why?")
+        self.add("small", 2, severity="minor")
+        self.add("done", 3, status="RESOLVED", severity="major")
+        with self.store._connect() as conn:
+            conn.execute(
+                "INSERT INTO comment_replies (id, comment_id, project_id, author, timestamp, content)"
+                " VALUES ('r', 'compared', 'prj', 'Bo', %s, 'Agreed')", (START,)
+            )
+            conn.execute(
+                "INSERT INTO comment_attachments (id, project_id, comment_id, sha256, filename, media_type, size_bytes, state)"
+                " VALUES (%s, 'prj', 'design', %s, 'pad.png', 'image/png', 7, 'linked')", (image, digest),
+            )
+
+        report = self.report(severity="major")
+        self.assertEqual(sorted(report.namelist()), [f"attachments/{digest}.png", "discussion.md"])
+        self.assertEqual(report.read(f"attachments/{digest}.png"), b"picture")
+        text = report.read("discussion.md").decode("utf-8")
+        self.assertTrue(text.startswith("# Board / One: open review threads\n\n2 threads. Only those severity major.\n"), text)
+        self.assertLess(text.index("`compared`"), text.index("`design`"))
+        compared, design = text.split("`design`")
+        self.assertIn(f"- **Comparison:** {BASE[:10]} → {COMPARE[:10]}", compared)
+        self.assertIn("Agreed", compared)
+        # It is about the whole comparison, so it has no place.
+        self.assertNotIn("**Where:**", compared)
+        self.assertIn("- **Where:** U1", design)
+        self.assertNotIn("**Comparison:**", design)
+        self.assertIn(f"![pad](attachments/{digest}.png)", design)
+
+        everything = self.report(status="all").read("discussion.md").decode("utf-8")
+        self.assertTrue(everything.startswith("# Board / One: review threads\n\n4 threads.\n"), everything)
+        self.assertEqual(self.report(status="open", commentClass="task").namelist(), ["discussion.md"])
+
+    def test_the_report_follows_the_access_to_the_project_and_checks_its_filters(self) -> None:
+        self.assertEqual(self.client.get("/api/projects/other/review-threads/report").status_code, 404)
+        self.assertEqual(self.client.get("/api/projects/prj/review-threads/report", params={"severity": "huge"}).status_code, 422)
 
     def test_a_project_with_a_destination_publishes_issues(self) -> None:
         with self.store._connect() as conn:

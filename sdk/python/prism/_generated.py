@@ -11061,6 +11061,15 @@ class GeneratedClient:
             "/api/v1/supply/review",
         )
 
+    def get_review_report(self, project_id: str, *, status: str = 'open', scope: str | None = None, commentClass: list[str] = [], severity: list[str] = [], author: list[str] = [], issue: str | None = None) -> Any:
+        """Download a project's review threads"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/review-threads/report",
+            path_params={"project_id": project_id},
+            query={"status": status, "scope": scope, "commentClass": commentClass, "severity": severity, "author": author, "issue": issue},
+        )
+
     def get_route_latency(self, *, window_minutes: int = 60, route_prefix: str | None = None, limit: int = 50) -> RouteLatencyOut:
         """Route latency over a window"""
         return self._request(
@@ -11732,13 +11741,13 @@ class GeneratedClient:
             query={"commit": commit},
         )
 
-    def list_review_threads(self, project_id: str, *, status: str = 'open', scope: str | None = None, commentClass: list[str] = [], severity: list[str] = [], author: list[str] = [], issue: str | None = None, limit: int = 50, cursor: str | None = None) -> ReviewThreads:
+    def list_review_threads(self, project_id: str, *, limit: int = 50, cursor: str | None = None, status: str = 'open', scope: str | None = None, commentClass: list[str] = [], severity: list[str] = [], author: list[str] = [], issue: str | None = None) -> ReviewThreads:
         """List a project's review threads"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/review-threads",
             path_params={"project_id": project_id},
-            query={"status": status, "scope": scope, "commentClass": commentClass, "severity": severity, "author": author, "issue": issue, "limit": limit, "cursor": cursor},
+            query={"limit": limit, "cursor": cursor, "status": status, "scope": scope, "commentClass": commentClass, "severity": severity, "author": author, "issue": issue},
         )
 
     def list_run_children(self, project_id: str, run_id: str) -> list[dict[str, Any]]:

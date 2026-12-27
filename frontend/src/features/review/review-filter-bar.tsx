@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState } from "react";
-import { FilterX, Link2, RefreshCw } from "lucide-react";
+import { Download, FilterX, Link2, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { COMMENT_CLASSES, COMMENT_SEVERITIES, commentClassLabel, commentSeverityLabel } from "@/types/comments";
 
 import type { ReviewRun } from "./review-run-context";
-import { clearedReviewFilters, isNarrowed, type ReviewFilters, type ReviewStatus } from "./review-url";
+import { clearedReviewFilters, isNarrowed, reviewReportUrl, type ReviewFilters, type ReviewStatus } from "./review-url";
 
 const TrackerSettingsDialog = lazy(() =>
     import("@/features/tracker-integration/tracker-settings-dialog")
@@ -77,6 +77,22 @@ function IssueSettings({ projectId, isAdmin, onClose }: { projectId: string; isA
     );
 }
 
+/** The listed threads as Markdown with their snips, also the ones not loaded yet. */
+function DownloadThreads({ projectId, run }: { projectId: string; run: ReviewRun }) {
+    const label = "Download these threads";
+    return run.total ? (
+        <Button asChild size="icon-sm" variant="outline">
+            <a href={reviewReportUrl(projectId, run.filters)} download aria-label={label} title={`${label}, as Markdown with their snips`}>
+                <Download />
+            </a>
+        </Button>
+    ) : (
+        <Button size="icon-sm" variant="outline" aria-label={label} title="No threads to download" disabled>
+            <Download />
+        </Button>
+    );
+}
+
 export function ReviewFilterBar({ projectId, isAdmin, run }: { projectId: string; isAdmin: boolean; run: ReviewRun }) {
     const { filters, authors } = run;
     const change = (part: Partial<ReviewFilters>) => run.setFilters({ ...filters, ...part });
@@ -117,6 +133,7 @@ export function ReviewFilterBar({ projectId, isAdmin, run }: { projectId: string
                 </Button>
             )}
             <IssueSettings projectId={projectId} isAdmin={isAdmin} onClose={run.refresh} />
+            <DownloadThreads projectId={projectId} run={run} />
             <Button size="icon-sm" variant="outline" aria-label="Refresh the review" title="Refresh" disabled={run.loading} onClick={run.refresh}>
                 <RefreshCw />
             </Button>

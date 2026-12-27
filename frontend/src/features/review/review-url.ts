@@ -56,6 +56,11 @@ export function reviewQuery(filters: ReviewFilters): string {
     return query.toString();
 }
 
+/** The threads under the filters as a ZIP, to read outside Prism. */
+export function reviewReportUrl(projectId: string, filters: ReviewFilters): string {
+    return `/api/projects/${encodeURIComponent(projectId)}/review-threads/report?${reviewQuery(filters)}`;
+}
+
 export function readReviewFilters(params: URLSearchParams): ReviewFilters {
     const query = new URLSearchParams(params.get("review") ?? "");
     return {

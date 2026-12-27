@@ -10,9 +10,9 @@ import hashlib
 import json
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Dict, List, Optional, Tuple
+from typing import BinaryIO, Dict, List, Optional, Tuple
 
-from app.services import comment_live_events
+from app.services import comment_bundle, comment_live_events
 from app.services.comments_store_codec import _COMMENT_COLUMNS
 from app.services.trackers.projections import issue_filter_sql, publishes_issues
 
@@ -39,6 +39,20 @@ class ReviewFilters:
         """The same for the same filters, whatever the order they were given in."""
         parts = [self.status, self.scope, self.issue, *(sorted(set(v)) for v in (self.classes, self.severities, self.authors))]
         return hashlib.sha256(json.dumps(parts).encode("utf-8")).hexdigest()[:16]
+
+    def describe(self) -> str:
+        """The filters in words, for a report that is read outside Prism. Empty when only the status is set."""
+        parts = []
+        if self.scope:
+            parts.append("on comparisons" if self.scope == "comparison" else "on the design")
+        for name, values in (("class", self.classes), ("severity", self.severities)):
+            if values:
+                parts.append(f"{name} {' or '.join(values)}")
+        if self.authors:
+            parts.append("by the chosen authors")
+        if self.issue:
+            parts.append({"linked": "with an issue", "none": "without an issue"}.get(self.issue, "with an issue not synced"))
+        return ", ".join(parts)
 
     def where(self, project_id: str, *, by_author: bool = True) -> Tuple[str, List[object]]:
         clauses = ["project_id = %s", "deleted_at IS NULL"]
@@ -114,3 +128,20 @@ class CommentsStoreReviewMixin:
                 "cursor": cursor,
             }
         return listing, (page[-1]["timestamp"], page[-1]["id"]) if len(rows) > limit else None
+
+    def write_review_report(
+        self, project_id: str, project_path: str, filters: ReviewFilters, title: str, target: BinaryIO,
+    ) -> None:
+        """Every thread under the filters, newest first, as Markdown with its attachments in a ZIP."""
+        self.initialize()
+        where, params = filters.where(project_id)
+        with self._connect() as conn:
+            self._bootstrap_project_if_needed(conn, project_id, project_path)
+            rows = conn.execute(
+                f"SELECT {_COMMENT_COLUMNS} FROM comments WHERE {where} ORDER BY timestamp DESC, id DESC", params,
+            ).fetchall()
+            threads = self._rows_to_threads(conn, project_id, rows)
+            count = "1 thread" if len(threads) == 1 else f"{len(threads)} threads"
+            narrowed = filters.describe()
+            note = f"{count}. Only those {narrowed}." if narrowed else f"{count}."
+            comment_bundle.write_discussion_zip(conn, project_id, threads, title, target, note)

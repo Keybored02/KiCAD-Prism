@@ -134,6 +134,9 @@ is first. It opens on the threads that are still open.
   below it also mean that the two are out of step; **Not synced** in the menu
   lists only those.
 - The filters are part of the page's address, so you can share a filtered list.
+- The download icon saves the filtered list, with every page of it, as Markdown
+  with its images in a ZIP file. It is for a reader outside Prism, such as in a
+  change order or an email to the manufacturer.
 
 Select a thread to open it where it was written, with its place in the design
 and the thread highlighted in its panel. Reply or resolve there. In the toolbar,
