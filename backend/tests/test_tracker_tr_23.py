@@ -8,14 +8,18 @@ import sys
 import unittest
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.config import Settings  # noqa: E402
-from app.core.security import AuthenticatedUser  # noqa: E402
+from app.core.errors import install_error_handlers  # noqa: E402
+from app.core.security import AuthenticatedUser, require_viewer  # noqa: E402
 from app.api import project_trackers as trackers_api  # noqa: E402
 from app.services.trackers.connector_service import ConnectorService  # noqa: E402
 from app.services.trackers.migrations import (  # noqa: E402
@@ -279,6 +283,18 @@ class PublicationPolicyPostgresTests(unittest.TestCase):
         with self.assertRaises(PublicationDenied) as caught:
             self.service.evaluate_dispatch("prj_a", actor_role="viewer")
         self.assertEqual(caught.exception.code, "publication_required")
+
+    def test_a_project_with_no_host_to_publish_to_has_no_settings(self) -> None:
+        app = FastAPI()
+        install_error_handlers(app)
+        app.include_router(trackers_api.router)
+        app.dependency_overrides[require_viewer] = lambda: self.viewer
+        project = SimpleNamespace(id="prj_new", repo_url="https://github.com/acme/openswitch.git")
+        self.conn.execute("DELETE FROM tracker_connectors")
+        self.conn.commit()
+        with patch.object(trackers_api, "get_project_for_role_or_404", return_value=project):
+            response = TestClient(app, raise_server_exceptions=False).get("/api/projects/prj_new/tracker")
+        self.assertEqual(response.status_code, 404, response.text)
 
     def test_designer_cannot_update_destination_via_api(self) -> None:
         from app.core.security import require_admin
