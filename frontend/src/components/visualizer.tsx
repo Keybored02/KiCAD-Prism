@@ -1584,6 +1584,7 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                                 ambiguousComponents={dnpPlan.ambiguous}
                                 showDnp={showDnp}
                                 onShowDnpChange={setShowDnp}
+                                rightInset={rightRailInset}
                                 insetScene={insetScene3d}
                             />
                         </div>

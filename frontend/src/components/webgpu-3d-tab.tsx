@@ -144,6 +144,8 @@ interface WebGpu3dTabProps {
     /** Local Show DNP override; never changes the variant. */
     showDnp?: boolean;
     onShowDnpChange?: (showDnp: boolean) => void;
+    /** Width of the panel over the right side, which the axes stay clear of. */
+    rightInset?: number;
     /** IN-61: the 3D view of PCB insets, fed this tab's board. */
     insetScene?: PrismInsetScene3D;
 }
@@ -185,6 +187,7 @@ export function WebGpu3dTab({
     ambiguousComponents = NO_COMPONENTS,
     showDnp = false,
     onShowDnpChange,
+    rightInset = 0,
     insetScene,
 }: WebGpu3dTabProps) {
     const viewerRef = useRef<PrismSemanticViewerElement | null>(null);
@@ -603,6 +606,7 @@ export function WebGpu3dTab({
                 "--prism-primary": "hsl(var(--primary))",
                 "--prism-primary-foreground": "hsl(var(--primary-foreground))",
                 "--prism-viewport-inset-left": `${isStackup ? 0 : leftInset}px`,
+                "--prism-viewport-inset-right": `${rightInset}px`,
             } as CSSProperties}
         >
             <prism-semantic-viewer
@@ -652,8 +656,8 @@ export function WebGpu3dTab({
             </DropdownMenu>
             <div className={cn(
                 "pointer-events-none absolute flex items-center gap-2",
-                isStackup ? "right-5 top-5" : "top-3",
-            )} style={isStackup ? undefined : { left: leftInset + 12 }}>
+                isStackup ? "top-5" : "top-3",
+            )} style={isStackup ? { right: rightInset + 20 } : { left: leftInset + 12 }}>
                 {readinessStage !== "semantic-ready" && (
                     <Badge variant="secondary" className="pointer-events-auto gap-1 shadow-sm">
                         <Loader2 className="h-3 w-3 animate-spin" />

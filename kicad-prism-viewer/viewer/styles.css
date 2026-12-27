@@ -103,7 +103,9 @@ input {
 #nav-gizmo {
   position: absolute;
   top: 52px;
-  right: 14px;
+  /* Clear of a panel that the page lays over the right side. */
+  right: calc(var(--prism-viewport-inset-right, 0px) + 14px);
+  transition: right 200ms;
   z-index: 4;
   display: flex;
   flex-direction: column;
