@@ -80,23 +80,37 @@ Select **Comments** in the toolbar to open the comments panel.
   per browser.
 - **Snips** shows every pasted image in the review as one gallery. Click an
   image to open its thread.
-- Click a thread to jump to its place in the design.
-- **+2 on SCH** or **+1 on PCB** on a thread: the open threads about the same
-  component in the other view. Select it to open the first. A thread on a pin or
-  a pad counts for its component. Threads on nets, areas and free points do not
-  show it.
+- Each thread is a short row: its first lines, its severity with the icon of
+  its class, the object, the author and the number of replies. A row also says
+  when its object is missing or its issue is out of step.
+- Click a thread to open it and jump to its place in the design. One thread is
+  open at a time. Click its author to close it.
 
 ![The Comments panel with a thread open: its class and severity, a formatted message, reactions, and the Reply, Delete and Resolve actions](../../../assets/screenshots/comments-panel.jpg)
 
-In a thread:
+In an open thread:
 
-- **Reply** opens the reply box.
+- **Reply** opens the reply box. If you open another thread, the text you were
+  writing is still there when you come back.
+- The circle resolves the thread. On a resolved thread it is a green check,
+  which reopens it.
 - The smiley icon adds a reaction.
-- The quote icon (**Quote in reply**) quotes the message into your reply.
-- The pencil (**Edit message**) edits your own message. An edited message
-  shows **(edited)**.
-- **Resolve** closes the thread; **Resolved** reopens it.
-- **Delete** removes the thread and its replies. This cannot be undone.
+- **+2 on SCH** or **+1 on PCB**: the open threads about the same component
+  in the other view. Select it to open the first. A thread on a pin or a pad
+  counts for its component. Threads on nets, areas and free points do not show
+  it.
+- A long thread shows its last three replies. The arrow above them, with the
+  number of earlier replies, shows the others.
+- The **⋯** menu has the rest:
+  - **Quote in reply** quotes the message into your reply.
+  - **Edit message** edits your own message. An edited message shows
+    **(edited)**.
+  - **Delete comment** removes the thread and its replies. This cannot be
+    undone.
+- To quote, edit or delete a reply, move the pointer over it.
+
+The menu lists only what you can do in the project. The discussion in Design
+Comparison works the same way.
 
 Comments update live for everyone who has the project open. If the
 connection drops, the panel says **Live comments reconnecting; updates may be
@@ -154,8 +168,8 @@ at. When you view a later revision:
   attachments conflict** after a merge, and **Not pinned to a commit**, for
   comments from before Prism recorded the commit.
 
-Each thread has a **Creation revision** link that opens the design as it was
-when the comment was written. To point a thread at the right object on the
+**Creation revision**, in the **⋯** menu of a thread, opens the design as it
+was when the comment was written. To point a thread at the right object on the
 current revision, select the object and then **Reattach to selected object**.
 Reattaching applies from that commit onwards; the thread's original position
 is kept.
@@ -168,9 +182,10 @@ publish comment threads as issues in a repository. The project's rules are in
 publish automatically (for example **Minor and above**), whether tasks always
 publish, and **Who can publish**.
 
-To publish a thread yourself, select **Create … issue** on the thread (the
-button names the tracker). Once linked, the thread shows **Open … issue** and
-the issue's sync state.
+To publish a thread yourself, select **Create … issue** in its **⋯** menu (the
+entry names the tracker). Once linked, the thread shows the issue's number,
+which opens it, and says when the two are out of step. **Retry issue sync** is
+in the same menu.
 
 - Replies, edits and resolving are mirrored to the issue, and replies made on
   the issue appear in the thread marked **on github**, **on gitlab** or

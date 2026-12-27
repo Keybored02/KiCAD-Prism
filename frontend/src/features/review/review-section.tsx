@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { CircleAlert, FilterX, Loader2, MessagesSquare, RefreshCw } from "lucide-react";
 
 import { CommentAuthorKindBadge } from "@/components/comment-author-kind-badge";
+import { CommentClassIcon } from "@/components/comment-class-icon";
 import { CommentSeverityBadge } from "@/components/comment-severity-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -93,8 +94,8 @@ function ThreadRow({ thread, issues, tags, onOpen }: {
                 <span className="block truncate text-xs text-muted-foreground" title={written}>{written}</span>
             </span>
             {issues && <span className="min-w-0"><ThreadIssue tracker={thread.tracker} /></span>}
-            <span><Badge variant="secondary">{commentClassLabel(thread.commentClass ?? "general")}</Badge></span>
-            <span><CommentSeverityBadge severity={thread.severity ?? "info"} className="h-6 text-xs" /></span>
+            <span><Badge variant="secondary"><CommentClassIcon value={thread.commentClass ?? "general"} />{commentClassLabel(thread.commentClass ?? "general")}</Badge></span>
+            <span><CommentSeverityBadge severity={thread.severity ?? "info"} /></span>
             <span className="truncate text-xs text-muted-foreground">{formatDate(thread.timestamp)}</span>
         </li>
     );

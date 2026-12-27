@@ -22,6 +22,14 @@ interface ThreadMessageProps {
     canInteract: boolean;
     /** Put a quote of this message into the thread's reply box. */
     onQuote?: (markdown: string) => void;
+    /**
+     * Where its actions are: in a row under it, over its header while the reader is on it, or nowhere, because the
+     * thread shows them (and the reactions) itself.
+     */
+    tools?: "row" | "hover" | "none";
+    /** Whether its author is editing it, when the thread has the button for that. */
+    editing?: boolean;
+    onEditingChange?: (editing: boolean) => void;
     bodyClassName?: string;
     className?: string;
 }
@@ -32,11 +40,13 @@ interface ThreadMessageProps {
  * reply, and for its author, edit in place or delete a reply.
  */
 export function ThreadMessage({
-    projectId, thread, reply, canInteract, onQuote, bodyClassName, className,
+    projectId, thread, reply, canInteract, onQuote, tools = "row", editing: editingFromThread, onEditingChange, bodyClassName, className,
 }: ThreadMessageProps) {
     const applyThread = useApplyThread();
     const message = reply ?? thread;
-    const [editing, setEditing] = useState(false);
+    const [ownEditing, setOwnEditing] = useState(false);
+    const editing = editingFromThread ?? ownEditing;
+    const setEditing = onEditingChange ?? setOwnEditing;
     const [confirmDelete, setConfirmDelete] = useState(false);
     const canEdit = Boolean(message.permissions?.canEdit) && (!reply || Boolean(reply.id));
     const canDeleteReply = Boolean(reply?.id && reply.permissions?.canDelete);
@@ -56,8 +66,25 @@ export function ThreadMessage({
         }
     };
 
+    const reactions = {
+        projectId, commentId: thread.id, replyId: reply?.id, reactions: message.reactions, canReact: canInteract && (!reply || Boolean(reply.id)),
+    };
+    const actions = (
+        <>
+            {canInteract && onQuote && (
+                <MessageAction
+                    label="Quote in reply"
+                    icon={Quote}
+                    onClick={() => onQuote(quoteMarkdown(message.author, message.content, message.contentFormat))}
+                />
+            )}
+            {canEdit && <MessageAction label="Edit message" icon={Pencil} onClick={() => setEditing(true)} />}
+            {canDeleteReply && <MessageAction label="Delete reply" icon={Trash2} onClick={() => setConfirmDelete(true)} destructive />}
+        </>
+    );
+
     return (
-        <div className={cn("group/message", className)}>
+        <div className={cn(tools !== "none" && "group/message", tools === "hover" && "relative", className)}>
             {editing ? (
                 <MessageEditor
                     projectId={projectId}
@@ -86,29 +113,20 @@ export function ThreadMessage({
                     (edited)
                 </span>
             )}
-            {!editing && (
+            {!editing && tools === "row" && (
                 <div className="mt-1 flex flex-wrap items-center gap-1">
-                    <ReactionBar
-                        projectId={projectId}
-                        commentId={thread.id}
-                        replyId={reply?.id}
-                        reactions={message.reactions}
-                        canReact={canInteract && (!reply || Boolean(reply.id))}
-                    />
-                    <div className="ml-auto flex items-center gap-0.5 opacity-70 group-hover/message:opacity-100 group-focus-within/message:opacity-100">
-                        {canInteract && onQuote && (
-                            <MessageAction
-                                label="Quote in reply"
-                                icon={Quote}
-                                onClick={() => onQuote(quoteMarkdown(message.author, message.content, message.contentFormat))}
-                            />
-                        )}
-                        {canEdit && <MessageAction label="Edit message" icon={Pencil} onClick={() => setEditing(true)} />}
-                        {canDeleteReply && (
-                            <MessageAction label="Delete reply" icon={Trash2} onClick={() => setConfirmDelete(true)} destructive />
-                        )}
-                    </div>
+                    <ReactionBar {...reactions} />
+                    <div className="ml-auto flex items-center gap-0.5 opacity-70 group-hover/message:opacity-100 group-focus-within/message:opacity-100">{actions}</div>
                 </div>
+            )}
+            {!editing && tools === "hover" && (
+                <>
+                    <ReactionBar {...reactions} only="given" />
+                    <div className="absolute -top-5 right-0 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100">
+                        <ReactionBar {...reactions} only="add" />
+                        {actions}
+                    </div>
+                </>
             )}
             {canDeleteReply && (
                 <ConfirmDialog

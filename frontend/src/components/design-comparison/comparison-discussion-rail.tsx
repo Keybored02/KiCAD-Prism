@@ -1,17 +1,13 @@
-import { memo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { CheckCircle2, Download, MessageSquare, Reply, Send, X } from "lucide-react";
-import { CommentAuthorKindBadge } from "@/components/comment-author-kind-badge";
+import { useCallback, useRef, useState } from "react";
+import { Download, MessageSquare, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ReplyTrackerState } from "@/features/tracker-integration/reply-tracker-state";
-import { TrackerIssueAction } from "@/features/tracker-integration/tracker-issue-action";
-import { isCardClick } from "@/features/review/card-click";
 import { useCommittedRef } from "@/hooks/use-committed-ref";
 import { fetchApi, readApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Comment, CommentContext } from "@/types/comments";
-import { ThreadMessage } from "@/features/rich-comments/thread-message";
+import { ThreadItem } from "@/features/rich-comments/thread-item";
 import { ThreadUpdateContext } from "@/features/rich-comments/thread-updates";
-import { useReplyBox } from "@/features/rich-comments/use-reply-box";
+import { useOpenThread } from "@/features/rich-comments/use-open-thread";
 import {
     RichComposer,
     type RichComposerHandle,
@@ -69,12 +65,12 @@ export function ComparisonDiscussionRail({
         onCommentsChange([...commentsRef.current, created]);
     }, [commentsRef, onCommentsChange]);
 
-    const resolveThread = useCallback(async (comment: Comment) => {
+    const resolveThread = useCallback(async (comment: Comment, resolved: boolean) => {
         try {
             const response = await fetchApi(`/api/projects/${projectId}/comments/${comment.id}`, {
                 method: "PATCH",
                 body: JSON.stringify({
-                    status: comment.status === "RESOLVED" ? "OPEN" : "RESOLVED",
+                    status: resolved ? "RESOLVED" : "OPEN",
                 }),
             });
             if (!response.ok) {
@@ -110,6 +106,34 @@ export function ComparisonDiscussionRail({
         onCommentsChange(commentsRef.current.map((item) => item.id === updated.id ? updated : item));
     }, [commentsRef, onCommentsChange]);
 
+    const promote = useCallback((id: string) => trackerAction(`${id}/promote`, "Failed to create issue"), [trackerAction]);
+    const retrySync = useCallback((id: string) => trackerAction(`${id}/tracker/retry`, "Failed to retry issue sync"), [trackerAction]);
+    const shareReply = useCallback((id: string, replyId: string) => trackerAction(
+        `${id}/replies/${replyId}/share`, "Failed to share reply",
+    ), [trackerAction]);
+
+    const reply = useCallback(async (comment: Comment, markdown: string) => {
+        try {
+            const response = await fetchApi(`/api/projects/${projectId}/comments/${comment.id}/replies`, {
+                method: "POST",
+                body: JSON.stringify({ content: markdown, contentFormat: "md" }),
+            });
+            if (!response.ok) throw new Error(await readApiError(response, "Failed to add reply"));
+            applyThread(((await response.json()) as { comment: Comment }).comment);
+            return true;
+        } catch (caught) {
+            setError(caught instanceof Error ? caught.message : "Failed to add reply");
+            return false;
+        }
+    }, [applyThread, projectId]);
+
+    const { openId, setOpenId, drafts } = useOpenThread(highlightedId);
+    const openThread = useCallback((thread: Comment) => {
+        setOpenId(thread.id);
+        onOpenThread(thread);
+    }, [onOpenThread, setOpenId]);
+    const closeThread = useCallback(() => setOpenId(null), [setOpenId]);
+
     return (
         <ThreadUpdateContext.Provider value={applyThread}>
         <aside
@@ -136,12 +160,12 @@ export function ComparisonDiscussionRail({
             </div>
             )}
 
-            <div className="min-h-0 flex-1 space-y-3 overflow-auto p-3">
+            <div className="themed-scrollbar min-h-0 flex-1 overflow-auto">
                 {comments.length > 0 && (
                     <a
                         href={discussionReportUrl(projectId, base, compare, domain)}
                         download
-                        className="flex items-center justify-end gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+                        className="flex items-center justify-end gap-1 border-b px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
                     >
                         <Download className="h-3 w-3" />
                         Download discussion (Markdown + snips)
@@ -153,18 +177,22 @@ export function ComparisonDiscussionRail({
                     </p>
                 )}
                 {comments.map((comment) => (
-                    <RailThread
-                        key={comment.id}
-                        projectId={projectId}
-                        comment={comment}
-                        highlighted={comment.id === highlightedId}
-                        onOpen={onOpenThread}
-                        canComment={canComment}
-                        onThreadChange={applyThread}
-                        onResolve={resolveThread}
-                        onTrackerAction={trackerAction}
-                        onError={setError}
-                    />
+                    <div key={comment.id} className="border-b">
+                        <ThreadItem
+                            projectId={projectId}
+                            thread={comment}
+                            open={openId === comment.id}
+                            canModify={canComment}
+                            drafts={drafts}
+                            onOpen={openThread}
+                            onClose={closeThread}
+                            onResolve={resolveThread}
+                            onReply={reply}
+                            onPromote={promote}
+                            onRetrySync={retrySync}
+                            onShareReply={shareReply}
+                        />
+                    </div>
                 ))}
             </div>
 
@@ -264,224 +292,6 @@ function NewThreadComposer({
             >
                 <Send className="mr-2 h-3.5 w-3.5" />
                 Add thread
-            </Button>
-        </div>
-    );
-}
-
-interface RailThreadProps {
-    projectId: string;
-    comment: Comment;
-    highlighted: boolean;
-    onOpen: (thread: Comment) => void;
-    canComment: boolean;
-    onThreadChange: (updated: Comment) => void;
-    onResolve: (comment: Comment) => Promise<void>;
-    onTrackerAction: (path: string, fallback: string) => Promise<void>;
-    onError: (message: string | null) => void;
-}
-
-/** One discussion thread with its own reply box. */
-const RailThread = memo(function RailThread({
-    projectId, comment, highlighted, onOpen, canComment, onThreadChange, onResolve, onTrackerAction, onError,
-}: RailThreadProps) {
-    const replyBox = useReplyBox();
-    const thread = useRef<HTMLElement>(null);
-    useEffect(() => {
-        if (highlighted) thread.current?.scrollIntoView({ block: "nearest" });
-    }, [highlighted]);
-
-    return (
-            // react-doctor-disable-next-line no-noninteractive-element-interactions - a larger target for the button in its header, which the keyboard uses
-            <article
-                key={comment.id}
-                ref={thread}
-                onClick={(event) => {
-                    if (isCardClick(event)) onOpen(comment);
-                }}
-                className={`cursor-pointer rounded-md border p-3 text-xs transition-colors hover:bg-muted/30 ${
-                    comment.status === "RESOLVED" ? "opacity-60" : ""
-                } ${highlighted ? "ring-2 ring-primary" : ""}`}
-            >
-                <div className="flex items-start justify-between gap-2">
-                    <button
-                        type="button"
-                        className="min-w-0 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        onClick={() => onOpen(comment)}
-                        aria-label={`Open comment from ${comment.author}`}
-                        aria-current={highlighted ? "true" : undefined}
-                    >
-                        <span className="flex items-center gap-1 font-medium">
-                            <span className="truncate">{comment.author}</span>
-                            <CommentAuthorKindBadge
-                                authorKind={comment.authorKind}
-                                authorClientId={comment.authorClientId}
-                                authorClientName={comment.authorClientName}
-                            />
-                        </span>
-                        <span className="mt-0.5 block text-[10px] text-muted-foreground">
-                            {comment.elementRef || "Whole comparison"}
-                        </span>
-                    </button>
-                    {canComment && comment.permissions?.canResolve !== false && (
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            onClick={() => void onResolve(comment)}
-                            aria-label={
-                                comment.status === "RESOLVED"
-                                    ? "Reopen discussion"
-                                    : "Resolve discussion"
-                            }
-                        >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                        </Button>
-                    )}
-                </div>
-                <ThreadMessage
-                    projectId={projectId}
-                    thread={comment}
-                    canInteract={canComment}
-                    onQuote={replyBox.quote}
-                    bodyClassName="text-xs leading-relaxed"
-                    className="mt-2"
-                />
-                <div className="mt-2">
-                    <TrackerIssueAction
-                        comment={comment}
-                        onPromote={(id) => onTrackerAction(`${id}/promote`, "Failed to create issue")}
-                        onRetry={(id) => onTrackerAction(`${id}/tracker/retry`, "Failed to retry issue sync")}
-                    />
-                </div>
-                {!!comment.replies.length && (
-                    <div className="mt-2 space-y-2 border-l pl-2">
-                        {comment.replies.map((item) => (
-                            <div key={item.id ?? `${item.timestamp}-${item.author}-${item.content}`}>
-                                <span className="flex items-center gap-1">
-                                    <span className="font-medium">{item.author}</span>
-                                    <CommentAuthorKindBadge
-                                        authorKind={item.authorKind}
-                                        authorClientId={item.authorClientId}
-                                        authorClientName={item.authorClientName}
-                                    />
-                                </span>
-                                <ThreadMessage
-                                    projectId={projectId}
-                                    thread={comment}
-                                    reply={item}
-                                    canInteract={canComment}
-                                    onQuote={replyBox.quote}
-                                    bodyClassName="text-xs"
-                                />
-                                <ReplyTrackerState
-                                    reply={item}
-                                    provider={comment.tracker?.provider}
-                                    onShare={(replyId) => onTrackerAction(
-                                        `${comment.id}/replies/${replyId}/share`, "Failed to share reply",
-                                    )}
-                                />
-                            </div>
-                        ))}
-                    </div>
-                )}
-                {canComment && (
-                    <div className="mt-2">
-                        {replyBox.open ? (
-                            <RailReplyComposer
-                                composerRef={replyBox.ref}
-                                projectId={projectId}
-                                commentId={comment.id}
-                                seed={replyBox.seed}
-                                onClose={replyBox.close}
-                                onThreadChange={onThreadChange}
-                                onError={onError}
-                            />
-                        ) : (
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 px-1.5"
-                                onClick={() => replyBox.openWith()}
-                            >
-                                <Reply className="mr-1.5 h-3 w-3" />
-                                Reply
-                            </Button>
-                        )}
-                    </div>
-                )}
-            </article>
-    );
-});
-
-/** Isolated reply composer so typing a reply never re-renders the thread body. */
-function RailReplyComposer({
-    composerRef,
-    projectId,
-    commentId,
-    seed,
-    onClose,
-    onThreadChange,
-    onError,
-}: {
-    composerRef: RefObject<RichComposerHandle>;
-    projectId: string;
-    commentId: string;
-    seed?: string;
-    onClose: () => void;
-    onThreadChange: (updated: Comment) => void;
-    onError: (message: string | null) => void;
-}) {
-    const [reply, setReply] = useState<RichComposerState>(EMPTY_DRAFT);
-    const [busy, setBusy] = useState(false);
-
-    const addReply = async () => {
-        if (!reply.markdown || reply.uploading) return;
-        setBusy(true);
-        try {
-            const response = await fetchApi(
-                `/api/projects/${projectId}/comments/${commentId}/replies`,
-                {
-                    method: "POST",
-                    body: JSON.stringify({ content: reply.markdown, contentFormat: "md" }),
-                },
-            );
-            if (!response.ok) {
-                throw new Error(await readApiError(response, "Failed to add reply"));
-            }
-            const payload = (await response.json()) as { comment: Comment };
-            onThreadChange(payload.comment);
-            onClose();
-        } catch (caught) {
-            onError(caught instanceof Error ? caught.message : "Failed to add reply");
-        } finally {
-            setBusy(false);
-        }
-    };
-
-    return (
-        <div className="space-y-2">
-            <RichComposer
-                ref={composerRef}
-                projectId={projectId}
-                ariaLabel="Reply"
-                autoFocus
-                initialMarkdown={seed}
-                placeholder="Reply…"
-                onChange={setReply}
-                onSubmit={() => void addReply()}
-                onCancel={onClose}
-                disabled={busy}
-                minHeightClassName="min-h-16"
-            />
-            <Button
-                size="sm"
-                className="h-7"
-                disabled={busy || !reply.markdown || reply.uploading}
-                onClick={() => void addReply()}
-            >
-                <Send className="mr-1.5 h-3 w-3" />
-                Reply
             </Button>
         </div>
     );

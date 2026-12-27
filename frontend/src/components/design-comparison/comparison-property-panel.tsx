@@ -199,16 +199,7 @@ export function ComparisonPropertyPanel({
     diagnosticsCount = 0,
     discussion,
 }: ComparisonPropertyPanelProps) {
-    if (!group) {
-        return (
-            <div className="flex h-full flex-col">
-                <p className="p-4 text-xs text-muted-foreground">
-                    Select a change to see what moved.
-                </p>
-                {discussion}
-            </div>
-        );
-    }
+    if (!group) return <div className="flex h-full flex-col">{discussion}</div>;
 
     const { before, after } = titleParts(group.label);
     const impact = reviewImpactForGroup(group);

@@ -5,16 +5,7 @@ import { safeUrl } from "@/features/tracker-integration/safe-url";
 import { cn } from "@/lib/utils";
 import type { Comment } from "@/types/comments";
 
-type ThreadTracker = NonNullable<Comment["tracker"]>;
-
-/** What keeps the issue and the thread apart, if anything does. */
-function syncNote({ linkState, syncState }: ThreadTracker): { text: string; failed: boolean; icon?: boolean } | null {
-    if (linkState === "deleted") return { text: "Issue deleted", failed: true };
-    if (linkState === "transferred") return { text: "Issue moved", failed: true };
-    if (linkState !== "linked") return { text: "No access", failed: true };
-    if (syncState === "failed" || syncState === "quarantine") return { text: "Sync failed", failed: true, icon: true };
-    return syncState === "pending" || syncState === "sent" ? { text: "Syncing", failed: false } : null;
-}
+import { syncNote } from "./thread-issue-state";
 
 /** The issue a thread was published as: its number, which opens it, and whether the two are in step. */
 export function ThreadIssue({ tracker }: { tracker: Comment["tracker"] }) {

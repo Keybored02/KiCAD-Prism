@@ -76,6 +76,8 @@ describe("the comment panel", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Resolved" }));
         expect(document.querySelector('[data-thread="first"]')).toBeNull();
+        fireEvent.click(card("done").getByRole("button", { name: "done" }));
+        onCommentClick.mockClear();
         const badge = card("done").getByRole("button", { name: "+2 on SCH" });
         expect(badge).toHaveAttribute("title", "2 open comments on U1 on the schematic");
         fireEvent.click(badge);
