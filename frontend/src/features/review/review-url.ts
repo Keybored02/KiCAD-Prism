@@ -10,6 +10,8 @@ import { COMMENT_CLASSES, COMMENT_SEVERITIES, type Comment, type CommentClass, t
 
 export type ReviewStatus = "open" | "resolved" | "all";
 export type ReviewScope = "canvas" | "comparison";
+/** Threads with an issue, without one, or whose issue is not synced. */
+export type ReviewIssue = "linked" | "none" | "failed";
 
 export interface ReviewFilters {
     status: ReviewStatus;
@@ -18,15 +20,16 @@ export interface ReviewFilters {
     severity: CommentSeverity | null;
     /** The `key` of one of the list's authors. */
     author: string | null;
+    issue: ReviewIssue | null;
 }
 
 const NO_REVIEW_FILTERS: ReviewFilters = {
-    status: "open", scope: null, commentClass: null, severity: null, author: null,
+    status: "open", scope: null, commentClass: null, severity: null, author: null, issue: null,
 };
 
 /** More than the status narrows the list. */
 export function isNarrowed(filters: ReviewFilters): boolean {
-    return Boolean(filters.scope || filters.commentClass || filters.severity || filters.author);
+    return Boolean(filters.scope || filters.commentClass || filters.severity || filters.author || filters.issue);
 }
 
 /** Every filter off but the status. */
@@ -36,6 +39,7 @@ export function clearedReviewFilters(filters: ReviewFilters): ReviewFilters {
 
 const STATUSES: readonly ReviewStatus[] = ["open", "resolved", "all"];
 const SCOPES: readonly ReviewScope[] = ["canvas", "comparison"];
+const ISSUES: readonly ReviewIssue[] = ["linked", "none", "failed"];
 
 function oneOf<T extends string>(values: readonly T[], raw: string | null): T | null {
     return values.find((value) => value === raw) ?? null;
@@ -48,6 +52,7 @@ export function reviewQuery(filters: ReviewFilters): string {
     if (filters.commentClass) query.set("commentClass", filters.commentClass);
     if (filters.severity) query.set("severity", filters.severity);
     if (filters.author) query.set("author", filters.author);
+    if (filters.issue) query.set("issue", filters.issue);
     return query.toString();
 }
 
@@ -59,6 +64,7 @@ export function readReviewFilters(params: URLSearchParams): ReviewFilters {
         commentClass: oneOf(COMMENT_CLASSES, query.get("commentClass")),
         severity: oneOf(COMMENT_SEVERITIES, query.get("severity")),
         author: query.get("author") || null,
+        issue: oneOf(ISSUES, query.get("issue")),
     };
 }
 

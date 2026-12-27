@@ -147,6 +147,8 @@ export interface Comment {
     tracker?: {
         linkState?: string | null;
         provider?: string | null;
+        /** The issue's number in its repository; `externalUrl` opens it. */
+        externalNumber?: string | null;
         externalUrl?: string | null;
         syncState?: string | null;
         lastError?: { message?: string; retryable?: boolean } | null;

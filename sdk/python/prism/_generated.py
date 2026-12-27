@@ -6647,6 +6647,7 @@ class ReviewGroupOut(TypedDict, total=False):
 class ReviewThreads(TypedDict, total=False):
     authors: list[ReviewAuthor]
     cursor: int
+    issues: bool
     nextCursor: str | None
     threads: list[CommentView]
     total: int
@@ -11731,13 +11732,13 @@ class GeneratedClient:
             query={"commit": commit},
         )
 
-    def list_review_threads(self, project_id: str, *, status: str = 'open', scope: str | None = None, commentClass: list[str] = [], severity: list[str] = [], author: list[str] = [], limit: int = 50, cursor: str | None = None) -> ReviewThreads:
+    def list_review_threads(self, project_id: str, *, status: str = 'open', scope: str | None = None, commentClass: list[str] = [], severity: list[str] = [], author: list[str] = [], issue: str | None = None, limit: int = 50, cursor: str | None = None) -> ReviewThreads:
         """List a project's review threads"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/review-threads",
             path_params={"project_id": project_id},
-            query={"status": status, "scope": scope, "commentClass": commentClass, "severity": severity, "author": author, "limit": limit, "cursor": cursor},
+            query={"status": status, "scope": scope, "commentClass": commentClass, "severity": severity, "author": author, "issue": issue, "limit": limit, "cursor": cursor},
         )
 
     def list_run_children(self, project_id: str, run_id: str) -> list[dict[str, Any]]:

@@ -9,6 +9,14 @@ import { ReviewRunProvider } from "./review-run";
 import { ReviewSection } from "./review-section";
 import { ReviewStepper } from "./review-stepper";
 
+vi.mock("@/features/tracker-integration/tracker-settings-dialog", () => ({
+    TrackerSettingsDialog: ({ isAdmin, onOpenChange }: { isAdmin: boolean; onOpenChange: (open: boolean) => void }) => (
+        <div role="dialog" aria-label={isAdmin ? "Settings to change" : "Settings to read"}>
+            <button type="button" onClick={() => onOpenChange(false)}>Close settings</button>
+        </div>
+    ),
+}));
+
 vi.mock("@/lib/api", async (importOriginal) => ({
     ...await importOriginal<typeof import("@/lib/api")>(),
     fetchJson: vi.fn(),
@@ -29,7 +37,7 @@ const reads = () => vi.mocked(fetchJson).mock.calls
     .filter((url) => url.pathname.endsWith("/review-threads"))
     .map((url) => url.searchParams);
 
-function Page() {
+function Page({ isAdmin }: { isAdmin: boolean }) {
     const params = new URLSearchParams(useLocation().search);
     const listOpen = params.get("section") === "review";
     const navigate = useNavigate();
@@ -37,16 +45,16 @@ function Page() {
         <ReviewRunProvider projectId="p1" listOpen={listOpen}>
             <output data-testid="url">{params.toString()}</output>
             <button type="button" onClick={() => navigate(-1)}>Browser back</button>
-            {listOpen ? <ReviewSection projectId="p1" /> : <ReviewStepper />}
+            {listOpen ? <ReviewSection projectId="p1" isAdmin={isAdmin} /> : <ReviewStepper />}
         </ReviewRunProvider>
     );
 }
 
-const mount = (search = "section=review") => render(
-    <MemoryRouter initialEntries={[`/project/p1?${search}`]}><Page /></MemoryRouter>,
+const mount = (search = "section=review", isAdmin = false) => render(
+    <MemoryRouter initialEntries={[`/project/p1?${search}`]}><Page isAdmin={isAdmin} /></MemoryRouter>,
 );
 const url = () => new URLSearchParams(screen.getByTestId("url").textContent ?? "");
-const row = (name: RegExp) => within(screen.getByRole("list", { name: "Threads" })).getByRole("button", { name });
+const row = (name: RegExp) => within(screen.getByRole("list", { name: "Threads" })).getByRole("button", { name }).closest("li")!;
 const press = async (name: string | RegExp) => {
     await act(async () => {
         fireEvent.click(screen.getByRole("button", { name }));
@@ -136,6 +144,70 @@ describe("Review", () => {
         mount("section=visualizers&comment=one");
         expect(screen.queryByRole("group", { name: "Review" })).toBeNull();
         expect(reads()).toHaveLength(0);
+    });
+
+    it("shows no issues for a project that publishes none", async () => {
+        mount();
+        await screen.findByRole("list", { name: "Threads" });
+        expect(screen.queryByText("Issue")).toBeNull();
+        expect(screen.queryByRole("combobox", { name: "Issue" })).toBeNull();
+    });
+
+    it("shows each thread's issue, as a link that does not open the thread, and when they are out of step", async () => {
+        const issue = (externalNumber: string, part = {}) => ({
+            tracker: {
+                linkState: "linked", provider: "github", syncState: "confirmed", externalNumber,
+                externalUrl: `https://github.test/issues/${externalNumber}`, ...part,
+            },
+        });
+        answer = () => ({
+            threads: [
+                thread("one", issue("12")),
+                thread("two", issue("13", { syncState: "failed", lastError: { message: "Not allowed" } })),
+                thread("three", issue("14", { linkState: "deleted" })),
+                thread("four", { tracker: { linkState: null, provider: "github" } }),
+                thread("five", { tracker: { linkState: "linked", provider: "gitlab", syncState: "pending" } }),
+            ],
+            total: 5, authors: [], issues: true,
+        });
+        mount();
+        const link = await screen.findByRole("link", { name: "GitHub #12" });
+        expect(link).toHaveAttribute("href", "https://github.test/issues/12");
+        expect(row(/Thread one/)).not.toHaveTextContent(/Sync/);
+        expect(within(row(/Thread two/)).getByRole("img", { name: "Sync failed" })).toHaveAttribute("title", "Sync failed: Not allowed");
+        expect(row(/Thread three/)).toHaveTextContent("GitHub #14Issue deleted");
+        expect(row(/Thread four/)).not.toHaveTextContent("GitHub");
+        expect(row(/Thread five/)).toHaveTextContent("GitLabSyncing");
+
+        fireEvent.click(link);
+        expect(url().get("section")).toBe("review");
+        await press("Thread one");
+        expect(url().get("comment")).toBe("one");
+    });
+
+    it("filters by issue, and keeps the column while the answer loads", async () => {
+        answer = () => ({ threads: [ONE], total: 1, authors: [], issues: true });
+        mount("section=review&review=status%3Dopen%26issue%3Dfailed");
+        await screen.findByRole("list", { name: "Threads" });
+        expect(reads()[0].toString()).toBe("status=open&issue=failed&limit=50");
+        expect(screen.getByRole("combobox", { name: "Issue" })).toHaveTextContent("Not synced");
+        answer = () => new Promise(() => undefined);
+        await act(async () => {
+            fireEvent.click(screen.getAllByRole("button", { name: "Clear filters" })[0]);
+        });
+        expect(url().get("review")).toBe("status=open");
+        expect(screen.getByRole("combobox", { name: "Issue" })).toHaveTextContent("With or without issue");
+    });
+
+    it.each([[false, "Settings to read"], [true, "Settings to change"]])("opens the issue settings and reads the list again after them (admin: %s)", async (isAdmin, name) => {
+        mount("section=review", isAdmin);
+        await screen.findByRole("list", { name: "Threads" });
+        const before = reads().length;
+        await press("Issue settings");
+        expect(await screen.findByRole("dialog", { name })).toBeInTheDocument();
+        await press("Close settings");
+        expect(screen.queryByRole("dialog")).toBeNull();
+        await waitFor(() => expect(reads().length).toBeGreaterThan(before));
     });
 
     it("says when the list cannot be read, and reads it again", async () => {

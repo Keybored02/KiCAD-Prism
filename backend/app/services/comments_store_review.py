@@ -14,6 +14,7 @@ from typing import Dict, List, Optional, Tuple
 
 from app.services import comment_live_events
 from app.services.comments_store_codec import _COMMENT_COLUMNS
+from app.services.trackers.projections import issue_filter_sql, publishes_issues
 
 #: Comments from before accounts were kept have no user, so their name stands for them.
 _AUTHOR_KEY = "COALESCE(author_user_id, author)"
@@ -31,10 +32,12 @@ class ReviewFilters:
     classes: Tuple[str, ...] = ()
     severities: Tuple[str, ...] = ()
     authors: Tuple[str, ...] = ()
+    #: "linked", "none" or "failed" (it has an issue, but they are out of step).
+    issue: Optional[str] = None
 
     def fingerprint(self) -> str:
         """The same for the same filters, whatever the order they were given in."""
-        parts = [self.status, self.scope, *(sorted(set(v)) for v in (self.classes, self.severities, self.authors))]
+        parts = [self.status, self.scope, self.issue, *(sorted(set(v)) for v in (self.classes, self.severities, self.authors))]
         return hashlib.sha256(json.dumps(parts).encode("utf-8")).hexdigest()[:16]
 
     def where(self, project_id: str, *, by_author: bool = True) -> Tuple[str, List[object]]:
@@ -45,6 +48,10 @@ class ReviewFilters:
             params.append(self.status.upper())
         if self.scope:
             clauses.append("scope = 'comparison'" if self.scope == "comparison" else "scope <> 'comparison'")
+        if self.issue:
+            clause, values = issue_filter_sql(self.issue)
+            clauses.append(clause)
+            params.extend(values)
         wanted = [("comment_class", self.classes), ("severity", self.severities)]
         if by_author:
             wanted.append((_AUTHOR_KEY, self.authors))
@@ -103,6 +110,7 @@ class CommentsStoreReviewMixin:
                 "threads": self._rows_to_threads(conn, project_id, page, trackers=True),
                 "total": total,
                 "authors": [dict(row) for row in authors],
+                "issues": publishes_issues(conn, project_id, workspace_schema=self.workspace_schema),
                 "cursor": cursor,
             }
         return listing, (page[-1]["timestamp"], page[-1]["id"]) if len(rows) > limit else None

@@ -34,6 +34,8 @@ class ReviewThreads(BaseModel):
     #: The threads under the filters, on every page.
     total: int
     authors: List[ReviewAuthor]
+    #: This project publishes threads as issues, or has some that were.
+    issues: bool
     #: The change-feed position this list is current to (not a page cursor).
     cursor: int
     #: Send it back as ``cursor`` for the next page; absent on the last one.
@@ -56,6 +58,9 @@ async def list_review_threads(
     commentClass: List[Literal["general", "observation", "question", "task"]] = Query(default=[]),
     severity: List[Literal["info", "minor", "major", "critical"]] = Query(default=[]),
     author: List[str] = Query(default=[], max_length=50, description="The `key` of one of the `authors`"),
+    issue: Optional[Literal["linked", "none", "failed"]] = Query(
+        default=None, description="Only threads with an issue, without one, or whose issue is not synced"
+    ),
     limit: int = Query(default=50, ge=1, le=200),
     page_cursor: Optional[str] = Query(default=None, alias="cursor", max_length=512),
     user: AuthenticatedUser = Depends(require_viewer),
@@ -64,7 +69,7 @@ async def list_review_threads(
     Threads on the design and on every comparison, with their replies. `commentClass`,
     `severity` and `author` can be repeated to accept more than one value.
     """
-    filters = ReviewFilters(status, scope, tuple(commentClass), tuple(severity), tuple(author))
+    filters = ReviewFilters(status, scope, tuple(commentClass), tuple(severity), tuple(author), issue)
 
     def read() -> dict[str, Any]:
         project = get_project_for_role_or_404(project_id, user.role)

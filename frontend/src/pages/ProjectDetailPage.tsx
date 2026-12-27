@@ -504,7 +504,6 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                     <ProjectActionsMenu
                         projectId={projectId}
                         canManage={canMutateProject}
-                        isAdmin={canAdministerWorkspace(user?.role)}
                     />
                 )}
 
@@ -703,7 +702,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                             fill
                         >
                             <ErrorBoundary label="the review" resetKeys={[projectId]}>
-                                <ReviewSection projectId={projectId} />
+                                <ReviewSection projectId={projectId} isAdmin={canAdministerWorkspace(user?.role)} />
                             </ErrorBoundary>
                         </ProjectSectionPanel>
                     )}

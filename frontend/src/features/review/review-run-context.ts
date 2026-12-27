@@ -21,6 +21,8 @@ export interface ReviewRun {
     /** Threads under the filters, loaded or not. */
     total: number;
     authors: ReviewAuthor[];
+    /** The project publishes threads as issues, or has some that were. */
+    issues: boolean;
     /** Nothing to show yet for these filters. */
     loading: boolean;
     error: string | null;
