@@ -134,11 +134,10 @@ also says who last changed each document, and when.
 
 In **History**, below the releases, switch from **Commits** to **Files** to see
 every file in the project's folder at the revision you are viewing, also those
-that no setting of the project names. **Browse files** in **Overview** opens the
-same view. Find a file by words of its name or folder. Select it to list only
-the commits that changed it, and to open or download it as it is in that
-revision. Select a folder to list the commits that changed anything in it, under
-the name it has now.
+that no setting of the project names. Find a file by words of its name or
+folder. Select it to list only the commits that changed it, and to open or
+download it as it is in that revision. Select a folder to list the commits that
+changed anything in it, under the name it has now.
 
 While one file is selected, the eye icon of a commit opens that file as it was
 then: a sheet or the board in the Visualizers, another file as in the rest of
