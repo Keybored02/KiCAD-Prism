@@ -23,6 +23,7 @@ import {
 import { Settings, RefreshCw, Check, AlertCircle, FileSearch } from "lucide-react";
 import { toast } from "sonner";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
+import { CheckSettings, type CheckSettingsProps } from "@/components/design-checks/check-settings";
 import { DesignDataSection } from "@/components/design-data-section";
 
 interface PathConfig {
@@ -48,6 +49,7 @@ interface PathConfigResponse {
 
 interface PathConfigDialogProps {
     projectId: string;
+    checks: CheckSettingsProps;
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }
@@ -93,7 +95,7 @@ const PATH_LABELS: Record<string, { label: string; description: string }> = {
 
 // react-doctor-disable-next-line no-giant-component - config form, workflow editor, and path resolution share one fetch/save flow
 // react-doctor-disable-next-line prefer-useReducer - the states belong to separate concerns: form draft, fetch results, busy flags
-export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDialogProps) {
+export function PathConfigDialog({ projectId, checks, open, onOpenChange }: PathConfigDialogProps) {
     const [config, setConfig] = useState<PathConfig>({});
     const [originalConfig, setOriginalConfig] = useState<PathConfig>({});
     const [workflowsText, setWorkflowsText] = useState<string>("[]");
@@ -365,7 +367,7 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
                     </div>
                 )}
 
-                <ScrollArea className="px-6 py-2 max-h-[50vh]">
+                <ScrollArea className="themed-scrollbar px-6 py-2 max-h-[50vh]">
                     <div className="space-y-4">
                         {/* Project Name Field */}
                         <div className="space-y-1.5">
@@ -488,6 +490,10 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
                                 )}
                             </div>
                         ))}
+
+                        <Separator />
+
+                        <CheckSettings {...checks} />
 
                         <Separator />
 

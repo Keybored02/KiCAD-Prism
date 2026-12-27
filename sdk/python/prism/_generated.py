@@ -1067,6 +1067,16 @@ class ChecksOut(TypedDict, total=False):
     violations: list[ViolationOut]
 
 
+class ChecksRulesOut(TypedDict, total=True):
+    commit: str
+    drc: DrcRulesOut
+    erc: ErcRulesOut
+
+
+class ChecksSettings(TypedDict, total=True):
+    enabled: bool
+
+
 class ChecksStartOut(TypedDict, total=False):
     cached: bool
     checksId: str
@@ -2524,6 +2534,15 @@ class DraftSummary(TypedDict, total=True):
     with_gaps: int
 
 
+class DrcRulesOut(TypedDict, total=False):
+    constraints: dict[str, bool | float]
+    customFile: str | None
+    customRules: str | None
+    file: str | None
+    netClasses: list[NetClassOut]
+    severities: dict[str, str]
+
+
 class DrillSummary(TypedDict, total=True):
     holes: int
     slots: int
@@ -2591,6 +2610,12 @@ class EndingReason(TypedDict, total=True):
     kind: str
     source: str
     text: str
+
+
+class ErcRulesOut(TypedDict, total=False):
+    file: str | None
+    pinConflicts: list[PinConflictOut]
+    severities: dict[str, str]
 
 
 class EventAndWebhookHealth(TypedDict, total=False):
@@ -4992,6 +5017,16 @@ class NeededFor(TypedDict, total=True):
     question: str
 
 
+class NetClassOut(TypedDict, total=False):
+    clearance: float | None
+    diff_pair_gap: float | None
+    diff_pair_width: float | None
+    name: str
+    track_width: float | None
+    via_diameter: float | None
+    via_drill: float | None
+
+
 class NewCheck(TypedDict, total=False):
     kind: str
     lines: list[CheckLine]
@@ -5413,6 +5448,11 @@ class PinCommentRequest(TypedDict, total=True):
     commit: str
 
 
+class PinConflictOut(TypedDict, total=True):
+    pins: list[str]
+    severity: str
+
+
 class PinRequest(TypedDict, total=False):
     add_number: bool
 
@@ -5620,6 +5660,7 @@ class ProfileStack(TypedDict, total=True):
 
 class Project(TypedDict, total=False):
     description: str
+    design_checks_enabled: bool
     display_name: str | None
     folder_id: str | None
     id: str
@@ -10482,6 +10523,15 @@ class GeneratedClient:
             path_params={"project_id": project_id},
         )
 
+    def get_design_check_rules(self, project_id: str, *, revision: str | None = None) -> ChecksRulesOut:
+        """The ERC and DRC rules of a revision, as the project's files give them"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/design/checks/rules",
+            path_params={"project_id": project_id},
+            query={"revision": revision},
+        )
+
     def get_design_checks(self, project_id: str, *, revision: str | None = None, id: str | None = None, kind: str | None = None, severity: str | None = None, rule: str | None = None, reference: str | None = None, net: str | None = None, limit: int = 50, cursor: str | None = None) -> ChecksOut:
         """ERC and DRC violations of a revision: counts, and the violations filtered and paged"""
         return self._request(
@@ -13377,6 +13427,15 @@ class GeneratedClient:
             "PATCH",
             "/api/v1/admin/trackers/connectors/{connector_id}",
             path_params={"connector_id": connector_id},
+            body=body,
+        )
+
+    def update_design_checks_settings(self, project_id: str, *, body: dict[str, Any] | None = None) -> ChecksSettings:
+        """Turn ERC and DRC on or off for a project"""
+        return self._request(
+            "PUT",
+            "/api/v1/projects/{project_id}/design/checks/settings",
+            path_params={"project_id": project_id},
             body=body,
         )
 

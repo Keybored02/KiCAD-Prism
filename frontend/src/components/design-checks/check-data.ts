@@ -78,6 +78,12 @@ export async function startChecks(projectId: string, commit: string | null): Pro
     );
 }
 
+/** KiCad's name of a rule or constraint, as words. */
+export function ruleName(name: string): string {
+    const words = name.replaceAll("_", " ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** The rules a kind's report broke: those with errors first, those with only excluded violations last. */
 export function rulesOf(checks: DesignChecksResult, kind: CheckKind): CheckRule[] {
     const weight = ({ bySeverity }: CheckRule) => (bySeverity.error ? 2 : bySeverity.warning ? 1 : 0);

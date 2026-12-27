@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from app.core.errors import Invalid, NotFound
+from app.core.errors import Conflict, Invalid, NotFound
 from app.release_studio import steps
 from app.release_studio.canonical import canonicalize_drc_erc_json
 from app.services import derived_assets, kicad_tools
@@ -37,6 +37,7 @@ from app.services.design_checks import evidence, report
 from app.services.design_query import revision as design_revision
 from app.services.job_kinds import JobKind, JobSubject, memory_units, repository_lock
 from app.services.job_runtime import JobContext, JobResult, JobWaiting, PermanentJobError, RetryableJobError
+from app.services.project_settings_service import design_checks_enabled
 from app.services.workspace_service import workspace
 
 logger = logging.getLogger(__name__)
@@ -58,6 +59,21 @@ class ChecksNotRun(NotFound):
     """No check of this revision has run, and no release holds its evidence."""
 
     code = "checks-not-run"
+
+
+class ChecksDisabled(Conflict):
+    """An admin turned ERC and DRC off for the project."""
+
+    code = "checks-disabled"
+
+
+def _enabled_row(project_id: str) -> Mapping[str, Any]:
+    """The project's row, or a refusal when its checks are off."""
+
+    row = workspace.get_project_by_id(project_id) or {}
+    if not design_checks_enabled(row.get("path_settings")):
+        raise ChecksDisabled("ERC and DRC are turned off for this project")
+    return row
 
 
 def _jobs() -> Any:
@@ -260,7 +276,7 @@ def start_checks(
     """
 
     project_id = str(project.id)
-    row = workspace.get_project_by_id(project_id) or {}
+    row = _enabled_row(project_id)
     anchor = _anchor(row)
     commit, sources = _resolve(project, revision, requested_by)
     wanted = normalize_kinds(kinds, sources)
@@ -330,7 +346,7 @@ def read_checks(project: Any, revision: str | None, *, requested_by: str = "") -
     """
 
     project_id = str(project.id)
-    row = workspace.get_project_by_id(project_id) or {}
+    row = _enabled_row(project_id)
     anchor = _anchor(row)
     commit, sources = _resolve(project, revision, requested_by)
     release = kicad_release()

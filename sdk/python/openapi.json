@@ -6139,6 +6139,41 @@
         "title": "ChecksOut",
         "type": "object"
       },
+      "ChecksRulesOut": {
+        "properties": {
+          "commit": {
+            "title": "Commit",
+            "type": "string"
+          },
+          "drc": {
+            "$ref": "#/components/schemas/DrcRulesOut"
+          },
+          "erc": {
+            "$ref": "#/components/schemas/ErcRulesOut"
+          }
+        },
+        "required": [
+          "commit",
+          "erc",
+          "drc"
+        ],
+        "title": "ChecksRulesOut",
+        "type": "object"
+      },
+      "ChecksSettings": {
+        "properties": {
+          "enabled": {
+            "description": "Whether ERC and DRC run for the project.",
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "ChecksSettings",
+        "type": "object"
+      },
       "ChecksStartOut": {
         "properties": {
           "cached": {
@@ -14079,6 +14114,80 @@
         "title": "DraftSummary",
         "type": "object"
       },
+      "DrcRulesOut": {
+        "properties": {
+          "constraints": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "description": "Board constraints by KiCad's names: mm, a count, or on and off.",
+            "title": "Constraints",
+            "type": "object"
+          },
+          "customFile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customfile"
+          },
+          "customRules": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The text of the `.kicad_dru` file.",
+            "title": "Customrules"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "netClasses": {
+            "items": {
+              "$ref": "#/components/schemas/NetClassOut"
+            },
+            "title": "Netclasses",
+            "type": "array"
+          },
+          "severities": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Severities",
+            "type": "object"
+          }
+        },
+        "required": [
+          "severities",
+          "constraints",
+          "netClasses"
+        ],
+        "title": "DrcRulesOut",
+        "type": "object"
+      },
       "DrillSummary": {
         "additionalProperties": true,
         "properties": {
@@ -14445,6 +14554,43 @@
           "source"
         ],
         "title": "EndingReason",
+        "type": "object"
+      },
+      "ErcRulesOut": {
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project file these come from, from the top of the repository.",
+            "title": "File"
+          },
+          "pinConflicts": {
+            "items": {
+              "$ref": "#/components/schemas/PinConflictOut"
+            },
+            "title": "Pinconflicts",
+            "type": "array"
+          },
+          "severities": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Per rule: `error`, `warning` or `ignore`.",
+            "title": "Severities",
+            "type": "object"
+          }
+        },
+        "required": [
+          "severities",
+          "pinConflicts"
+        ],
+        "title": "ErcRulesOut",
         "type": "object"
       },
       "EventAndWebhookHealth": {
@@ -28592,6 +28738,86 @@
         "title": "NeededFor",
         "type": "object"
       },
+      "NetClassOut": {
+        "properties": {
+          "clearance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Every size is in mm.",
+            "title": "Clearance"
+          },
+          "diff_pair_gap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff Pair Gap"
+          },
+          "diff_pair_width": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff Pair Width"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "track_width": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Width"
+          },
+          "via_diameter": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Via Diameter"
+          },
+          "via_drill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Via Drill"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "NetClassOut",
+        "type": "object"
+      },
       "NewCheck": {
         "additionalProperties": false,
         "properties": {
@@ -30998,6 +31224,32 @@
         "title": "PinCommentRequest",
         "type": "object"
       },
+      "PinConflictOut": {
+        "properties": {
+          "pins": {
+            "description": "The two pin types that meet.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Pins",
+            "type": "array"
+          },
+          "severity": {
+            "enum": [
+              "warning",
+              "error"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pins",
+          "severity"
+        ],
+        "title": "PinConflictOut",
+        "type": "object"
+      },
       "PinRequest": {
         "additionalProperties": false,
         "properties": {
@@ -31933,6 +32185,11 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "design_checks_enabled": {
+            "default": true,
+            "title": "Design Checks Enabled",
+            "type": "boolean"
           },
           "display_name": {
             "anyOf": [
@@ -63396,6 +63653,118 @@
           }
         },
         "summary": "Start ERC and DRC of a revision, or answer from the stored checks",
+        "tags": [
+          "design-checks"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/design/checks/rules": {
+      "get": {
+        "operationId": "get_design_check_rules",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A full commit sha, branch or tag; omitted reads HEAD.",
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A full commit sha, branch or tag; omitted reads HEAD.",
+              "title": "Revision"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecksRulesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The ERC and DRC rules of a revision, as the project's files give them",
+        "tags": [
+          "design-checks"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/design/checks/settings": {
+      "put": {
+        "operationId": "update_design_checks_settings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChecksSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecksSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Turn ERC and DRC on or off for a project",
         "tags": [
           "design-checks"
         ]

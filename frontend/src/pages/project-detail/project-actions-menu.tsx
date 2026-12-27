@@ -9,6 +9,8 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+import type { CheckSettingsProps } from "@/components/design-checks/check-settings";
+
 const PathConfigDialog = lazy(() =>
     import("@/components/path-config-dialog").then((module) => ({ default: module.PathConfigDialog }))
 );
@@ -21,10 +23,11 @@ const TrackerSettingsDialog = lazy(() =>
  * The header's less frequent project actions behind one button: open in
  * KiCad, the issue tracker and project settings, with the dialogs they open.
  */
-export function ProjectActionsMenu({ projectId, canManage, isAdmin }: {
+export function ProjectActionsMenu({ projectId, canManage, checks }: {
     projectId: string;
     canManage: boolean;
-    isAdmin: boolean;
+    /** ERC and DRC of the project, for its settings. */
+    checks: CheckSettingsProps;
 }) {
     const [dialog, setDialog] = useState<"settings" | "tracker" | null>(null);
     const close = (open: boolean) => { if (!open) setDialog(null); };
@@ -61,12 +64,12 @@ export function ProjectActionsMenu({ projectId, canManage, isAdmin }: {
 
             {dialog === "settings" ? (
                 <Suspense fallback={null}>
-                    <PathConfigDialog projectId={projectId} open onOpenChange={close} />
+                    <PathConfigDialog projectId={projectId} checks={checks} open onOpenChange={close} />
                 </Suspense>
             ) : null}
             {dialog === "tracker" ? (
                 <Suspense fallback={null}>
-                    <TrackerSettingsDialog projectId={projectId} isAdmin={isAdmin} open onOpenChange={close} />
+                    <TrackerSettingsDialog projectId={projectId} isAdmin={checks.isAdmin} open onOpenChange={close} />
                 </Suspense>
             ) : null}
         </>

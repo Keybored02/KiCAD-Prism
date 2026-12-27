@@ -6,6 +6,7 @@ import type { EcadViewerPair } from "@/lib/ecad-viewer";
 import { forgetServerState } from "@/lib/server-state";
 
 import type { ViewerRightRailTab } from "../viewer-modes";
+import { VisualizerToolbar } from "../visualizer-toolbar";
 import type { CheckKind, Violation } from "./check-data";
 import { ChecksPanel } from "./checks-panel";
 import { OverviewChecks } from "./overview-checks";
@@ -278,7 +279,7 @@ describe("showing a violation", () => {
 });
 
 describe("the violation in the URL", () => {
-    const setup = () => {
+    const setup = (enabled = true) => {
         const clear = vi.fn();
         const viewer = { element: { clearIssue: clear } };
         const viewers = { sch: viewer, pcb: viewer } as unknown as EcadViewerPair;
@@ -287,7 +288,7 @@ describe("the violation in the URL", () => {
             ({ rail }: { rail: ViewerRightRailTab | null }) => {
                 const go = useNavigate();
                 search = useLocation().search;
-                return { go, ...useShownViolation({ projectId: "p1", commit: "new", rail, dispatch, viewers }) };
+                return { go, ...useShownViolation({ enabled, projectId: "p1", commit: "new", rail, dispatch, viewers }) };
             },
             {
                 initialProps: { rail: null as ViewerRightRailTab | null },
@@ -296,6 +297,24 @@ describe("the violation in the URL", () => {
         );
         return { clear, dispatch, hook };
     };
+
+    it("shows nothing when the project has its checks off", () => {
+        const { dispatch, hook } = setup(false);
+        act(() => hook.result.current.go("/?tab=pcb&check=drc:0"));
+        expect(dispatch).not.toHaveBeenCalled();
+        expect(hook.result.current.loading).toBe(false);
+        for (const checks of ["drc", null] as const) {
+            const view = render(
+                <VisualizerToolbar
+                    activeTab="pcb" onTab={vi.fn()} commentMode={null} onToggleCommentMode={vi.fn()}
+                    rail={null} onToggleRail={vi.fn()} commentCount={0} checks={checks}
+                />,
+            );
+            expect(view.queryByRole("button", { name: "Checks" }) !== null).toBe(checks !== null);
+            expect(view.getByRole("button", { name: "Comments" })).toBeTruthy();
+            view.unmount();
+        }
+    });
 
     it("opens the checks, and leaves the URL and the design when they close", async () => {
         const asked: string[] = [];

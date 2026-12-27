@@ -8,7 +8,7 @@ import { withViewState } from "@/lib/prism-script-api";
 import { useServerState } from "@/lib/server-state";
 import { cn } from "@/lib/utils";
 
-import { readChecks, type CheckRule, type DesignChecksResult, type Violation } from "./check-data";
+import { readChecks, ruleName, type CheckRule, type DesignChecksResult, type Violation } from "./check-data";
 import { SeverityCounts } from "./severity-counts";
 import { drawnOn, itemColor, violationTab, violationView } from "./violation-view";
 
@@ -41,12 +41,11 @@ function Rule(props: RuleProps) {
         setLast(holds);
         if (holds) setOpen(true);
     }
-    const name = rule.rule.replaceAll("_", " ");
     return (
         <Collapsible open={open} onOpenChange={setOpen}>
             <CollapsibleTrigger className="flex w-full items-center gap-2 rounded-md p-2 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                 <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} aria-hidden="true" />
-                <span className="min-w-0 flex-1 break-words">{name.charAt(0).toUpperCase() + name.slice(1)}</span>
+                <span className="min-w-0 flex-1 break-words">{ruleName(rule.rule)}</span>
                 <SeverityCounts rules={[rule]} severities={props.severities} />
             </CollapsibleTrigger>
             <CollapsibleContent>

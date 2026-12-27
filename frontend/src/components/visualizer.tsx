@@ -105,6 +105,8 @@ interface VisualizerProps {
     active?: boolean;
     /** False when a commit was checked out from History; the BOM then shows no supply. */
     supplyAtHead?: boolean;
+    /** False when the project has ERC and DRC off. */
+    designChecks?: boolean;
 }
 
 function selectionContextForTab(tab: VisualizerTab): PrismSelectionContext {
@@ -282,7 +284,7 @@ function designDataReadFailure(error: unknown, fallback: string): DesignDataRead
 }
 
 // react-doctor-disable-next-line no-giant-component - viewer event orchestration and the comment system share the viewer refs
-export function Visualizer({ projectId, user, commit, active: viewerActive = true, supplyAtHead = true }: VisualizerProps) {
+export function Visualizer({ projectId, user, commit, active: viewerActive = true, supplyAtHead = true, designChecks = true }: VisualizerProps) {
     // Open on the tab a caller asked for (e.g. clicking a changed .kicad_pcb in
     // the history file list), read once on mount; defaults to the schematic.
     const [searchParams, setSearchParams] = useSearchParams();
@@ -344,11 +346,11 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
     const [semanticIndexPending, setSemanticIndexPending] = useState(false);
     const [semanticIndexError, setSemanticIndexError] = useState<string | null>(null);
     const [semanticIndexRetryToken, setSemanticIndexRetryToken] = useState(0);
-    const checkKind = checkKindOf(activeTab);
+    const checkKind = designChecks ? checkKindOf(activeTab) : null;
     // The checks stay open behind a tab that has none, and come back with the next that has.
     const rightRailTab = modes.rightRail === "checks" && !checkKind ? null : modes.rightRail;
     const { violation, loading: violationLoading } = useShownViolation({
-        projectId, commit: commit ?? null, rail: modes.rightRail, dispatch: dispatchMode, viewers,
+        enabled: designChecks, projectId, commit: commit ?? null, rail: modes.rightRail, dispatch: dispatchMode, viewers,
     });
     // The reader may open again the violation that the URL already names: its
     // tab comes back, and it is framed again.

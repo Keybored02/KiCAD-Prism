@@ -11,7 +11,9 @@ import { readChecks } from "./check-data";
  * The violation that `?check=` names. It is on screen while the checks are:
  * opening one opens them, and closing them takes it off the design and the URL.
  */
-export function useShownViolation({ projectId, commit, rail, dispatch, viewers }: {
+export function useShownViolation({ enabled, projectId, commit, rail, dispatch, viewers }: {
+    /** False when the project has its checks off. */
+    enabled: boolean;
     projectId: string;
     commit: string | null;
     rail: ViewerRightRailTab | null;
@@ -19,7 +21,7 @@ export function useShownViolation({ projectId, commit, rail, dispatch, viewers }
     viewers: EcadViewerPair;
 }) {
     const [params, setParams] = useSearchParams();
-    const id = params.get("check");
+    const id = enabled ? params.get("check") : null;
     const read = useServerState(
         id ? ["project", projectId, "design-check", commit, id] : null,
         (signal) => readChecks(projectId, commit, { id: id ?? "", limit: "1" }, signal),

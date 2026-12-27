@@ -170,7 +170,12 @@ beside the PCB and the 3D view.
 
 The checks use the rules of the project: the severities and constraints in its
 `.kicad_pro` file and the custom rules in its `.kicad_dru` file, both as they
-are in that revision.
+are in that revision. Designers and admins can read those rules in **Project
+Settings**, under **ERC and DRC**. To change them, edit the project in KiCad.
+
+An admin can turn ERC and DRC off for a project in the same place. They are then
+hidden in **Overview** and **Visualizers**, and cannot be run through the API or
+MCP. **Release Studio** still runs its own checks for a build.
 
 A workflow job commits what it changed in the project's folder, including the
 generated files, and pushes the commit to the remote. The **Assets Portal**

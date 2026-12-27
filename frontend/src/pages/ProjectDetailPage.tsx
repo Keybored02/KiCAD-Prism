@@ -77,6 +77,8 @@ interface Project {
     folder_id?: string | null;
     last_modified: string;
     last_synced_at?: string | null;
+    /** False when an admin turned ERC and DRC off for the project. */
+    design_checks_enabled?: boolean;
 }
 
 interface CommitDistanceResponse {
@@ -500,7 +502,13 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                     <ProjectActionsMenu
                         projectId={projectId}
                         canManage={canMutateProject}
-                        isAdmin={canAdministerWorkspace(user?.role)}
+                        checks={{
+                            projectId,
+                            commit: activeCommit,
+                            enabled: project?.design_checks_enabled !== false,
+                            isAdmin: canAdministerWorkspace(user?.role),
+                            onEnabledChange: (enabled) => setProject((current) => current && { ...current, design_checks_enabled: enabled }),
+                        }}
                     />
                 )}
 
@@ -536,7 +544,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                                         <span>Last updated: {projectLastUpdated(project)}</span>
                                         {projectId && <KicadVersions projectId={projectId} commit={activeCommit} />}
-                                        {projectId && <OverviewChecks key={activeCommit} projectId={projectId} commit={activeCommit} />}
+                                        {projectId && project.design_checks_enabled !== false && <OverviewChecks key={activeCommit} projectId={projectId} commit={activeCommit} />}
                                     </div>
                                     {readme ? (
                                         <Suspense fallback={<div className="text-sm text-muted-foreground">Loading README...</div>}>
@@ -629,6 +637,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                             user={user}
                                             commit={viewerCommit}
                                             supplyAtHead={!currentCommit}
+                                            designChecks={project?.design_checks_enabled !== false}
                                             active={!comparisonVisible && activeSection === "visualizers"}
                                         />
                                     </Suspense>
