@@ -37822,6 +37822,10 @@
             "title": "Cursor",
             "type": "integer"
           },
+          "issues": {
+            "title": "Issues",
+            "type": "boolean"
+          },
           "nextCursor": {
             "anyOf": [
               {
@@ -37849,6 +37853,7 @@
           "threads",
           "total",
           "authors",
+          "issues",
           "cursor"
         ],
         "title": "ReviewThreads",
@@ -67243,6 +67248,29 @@
               "maxItems": 50,
               "title": "Author",
               "type": "array"
+            }
+          },
+          {
+            "description": "Only threads with an issue, without one, or whose issue is not synced",
+            "in": "query",
+            "name": "issue",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "linked",
+                    "none",
+                    "failed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only threads with an issue, without one, or whose issue is not synced",
+              "title": "Issue"
             }
           },
           {
