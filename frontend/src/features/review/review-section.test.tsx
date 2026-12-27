@@ -175,7 +175,7 @@ describe("Review", () => {
         const link = await screen.findByRole("link", { name: "GitHub #12" });
         expect(link).toHaveAttribute("href", "https://github.test/issues/12");
         expect(row(/Thread one/)).not.toHaveTextContent(/Sync/);
-        expect(within(row(/Thread two/)).getByText("Sync failed")).toHaveAttribute("title", "Not allowed");
+        expect(within(row(/Thread two/)).getByRole("img", { name: "Sync failed" })).toHaveAttribute("title", "Sync failed: Not allowed");
         expect(row(/Thread three/)).toHaveTextContent("GitHub #14Issue deleted");
         expect(row(/Thread four/)).not.toHaveTextContent("GitHub");
         expect(row(/Thread five/)).toHaveTextContent("GitLabSyncing");

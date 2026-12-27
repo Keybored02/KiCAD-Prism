@@ -111,9 +111,10 @@ is first. It opens on the threads that are still open.
   **Visualizers**, or **Comparison** with its two revisions, by tag when they
   have one.
 - **Issue** appears when the project publishes threads as issues. The number
-  opens the issue. **Sync failed**, **Issue deleted**, **Issue moved** or **No
-  access** below it means that the two are out of step; **Not synced** in the
-  menu lists only those.
+  opens the issue. A red icon beside it means that the last sync failed: point
+  at it for the reason. **Issue deleted**, **Issue moved** or **No access**
+  below it also mean that the two are out of step; **Not synced** in the menu
+  lists only those.
 - The filters are part of the page's address, so you can share a filtered list.
 
 Select a thread to open it where it was written, with its place in the design
