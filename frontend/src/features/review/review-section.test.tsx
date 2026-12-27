@@ -95,15 +95,15 @@ describe("Review", () => {
         fireEvent.click(row(/Thread one/));
         expect(Object.fromEntries(url())).toMatchObject({ section: "visualizers", tab: "pcb", comment: "one" });
         expect(screen.getByText("1 of 3")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Previous comment" })).toBeDisabled();
 
-        await press("Next");
+        await press("Next comment");
         expect(Object.fromEntries(url())).toMatchObject({ section: "history", base: "a".repeat(40), diff: "sch", comment: "two" });
-        await press("Next");
+        await press("Next comment");
         expect(Object.fromEntries(url())).toMatchObject({ section: "visualizers", tab: "sch", comment: "three" });
         expect(url().has("base")).toBe(false);
         expect(screen.getByText("3 of 3")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Next comment" })).toBeDisabled();
         expect(reads()).toHaveLength(before);
 
         await press("Browser back");
@@ -119,7 +119,7 @@ describe("Review", () => {
         await screen.findByRole("list", { name: "Threads" });
         expect(screen.getByRole("button", { name: "Load more" })).toBeInTheDocument();
         fireEvent.click(row(/Thread two/));
-        await press("Next");
+        await press("Next comment");
         await waitFor(() => expect(url().get("comment")).toBe("three"));
         expect(reads().at(-1)?.get("cursor")).toBe("after-two");
         expect(screen.getByText("3 of 3")).toBeInTheDocument();
@@ -128,9 +128,8 @@ describe("Review", () => {
     it("finds its place again when the page is reloaded on an open thread", async () => {
         mount("section=visualizers&tab=sch&comment=three&review=status%3Dopen");
         expect(await screen.findByText("3 of 3")).toBeInTheDocument();
-        await press("Review");
-        expect(url().get("section")).toBe("review");
-        expect(url().has("comment")).toBe(false);
+        await press("Previous comment");
+        expect(url().get("comment")).toBe("two");
     });
 
     it("shows no steps for a comment that a plain link opened", () => {

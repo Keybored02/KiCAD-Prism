@@ -37,7 +37,6 @@ export interface ReviewRun {
     open: (thread: Comment) => void;
     /** Moves to the thread before (-1) or after (1). */
     step: (by: -1 | 1) => Promise<void>;
-    backToList: () => void;
 }
 
 export const ReviewRunContext = createContext<ReviewRun | null>(null);

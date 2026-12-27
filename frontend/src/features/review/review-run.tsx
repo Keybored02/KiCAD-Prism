@@ -136,7 +136,6 @@ export function ReviewRunProvider({ projectId, listOpen, children }: {
                 const target = threads[index + by] ?? (by === 1 ? (await readMore())[0] : undefined);
                 if (target) show(target, true);
             },
-            backToList: () => setSearchParams((params) => reviewListParams(params, filters)),
         };
     }, [current, error, filters, index, key, loadingMore, nextCursor, readMore, reviewing, setSearchParams, threads]);
 

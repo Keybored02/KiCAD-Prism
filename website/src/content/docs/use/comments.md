@@ -113,14 +113,13 @@ is first. It opens on the threads that are still open.
 - The filters are part of the page's address, so you can share a filtered list.
 
 Select a thread to open it where it was written, with its place in the design
-and the thread highlighted in its panel. Reply or resolve there. In the toolbar:
+and the thread highlighted in its panel. Reply or resolve there. In the toolbar,
+the arrows on the two sides of the counter, such as **2 of 6**, open the threads
+before and after it in the list, in the same order and with the same filters. A
+thread that you resolve keeps its place until you go back.
 
-- **Previous** and **Next** open the other threads of the list, in the same
-  order and with the same filters. A thread that you resolve keeps its place
-  until you go back.
-- **Review** goes back to the list.
-
-You can also click another thread in the panel to go to it.
+You can also click another thread in the panel to go to it. **Review** in the
+sidebar, or closing the comparison, goes back to the list.
 
 A thread opens on the page it was written on. One written in the Visualizers
 is about the design; one written in Design Comparison is about what changed
