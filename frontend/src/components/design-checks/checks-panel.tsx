@@ -18,9 +18,9 @@ export function ChecksPanel({ projectId, commit, kind, selected, onShow }: {
     if (!state.kinds.includes(kind)) return <p className="p-4 text-sm text-muted-foreground">{kind.toUpperCase()} unavailable</p>;
     const reported = state.checks?.kinds.includes(kind);
     return (
-        <div className="themed-scrollbar h-full overflow-y-auto p-2 text-sm">
+        <div className="flex h-full min-h-0 flex-col text-sm">
             {state.checks && <ChecksBrowser projectId={projectId} checks={state.checks} kind={kind} selected={selected} onShow={onShow} />}
-            {!reported && <div className="flex flex-wrap items-center gap-2 p-2"><CheckRun state={state} /></div>}
+            {!reported && <div className="flex flex-wrap items-center gap-2 px-3 py-2"><CheckRun state={state} /></div>}
         </div>
     );
 }
