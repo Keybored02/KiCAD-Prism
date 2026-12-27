@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { fetchDesignJson } from "@/lib/api";
 import { useServerState } from "@/lib/server-state";
 
 import { ruleName } from "./check-data";
+import { CheckGroup } from "./check-group";
 
 interface NetClass {
     name: string;
@@ -35,7 +34,7 @@ interface Rules {
 }
 
 const SEVERITY_ORDER = ["error", "warning", "ignore"];
-const BADGES: Record<string, "destructive" | "warning" | "outline"> = { error: "destructive", warning: "warning" };
+const BADGES: Record<string, "destructive" | "warning"> = { error: "destructive", warning: "warning" };
 const CLASS_COLUMNS = [
     ["clearance", "Clearance"], ["track_width", "Track"], ["via_diameter", "Via"],
     ["via_drill", "Via hole"], ["diff_pair_width", "Pair width"], ["diff_pair_gap", "Pair gap"],
@@ -70,9 +69,10 @@ export function ProjectRules({ projectId, commit }: { projectId: string; commit:
     const constraints = Object.entries(drc.constraints);
     return (
         <div>
-            <p className="pb-1 text-xs text-muted-foreground">
+            <p className="pb-2 text-xs text-muted-foreground">
                 Rules in {files.map(fileName).join(" and ")}. To change them, edit the project in KiCad.
             </p>
+            <div className="border">
             <Group title="ERC severities" count={Object.keys(erc.severities).length}>
                 <Severities rows={Object.entries(erc.severities)} />
             </Group>
@@ -102,6 +102,7 @@ export function ProjectRules({ projectId, commit }: { projectId: string; commit:
                     </pre>
                 </Group>
             )}
+            </div>
         </div>
     );
 }
@@ -110,14 +111,9 @@ export function ProjectRules({ projectId, commit }: { projectId: string; commit:
 function Group({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
     if (count === 0) return null;
     return (
-        <Collapsible>
-            <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-md py-1.5 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" aria-hidden="true" />
-                <span className="min-w-0 flex-1 break-words">{title}</span>
-                {count !== undefined && <span className="pr-2 text-xs tabular-nums text-muted-foreground">{count}</span>}
-            </CollapsibleTrigger>
-            <CollapsibleContent className="pb-2 pl-6 pr-2">{children}</CollapsibleContent>
-        </Collapsible>
+        <CheckGroup title={title} aside={count !== undefined && <span className="text-xs font-normal tabular-nums text-muted-foreground">{count}</span>}>
+            <div className="border-t py-3 pl-9 pr-3">{children}</div>
+        </CheckGroup>
     );
 }
 
@@ -128,7 +124,7 @@ function Severities({ rows }: { rows: [name: string, severity: string][] }) {
             {ordered.map(([name, severity]) => (
                 <li key={name} className="flex items-center justify-between gap-3">
                     <span className="min-w-0 break-words">{ruleName(name)}</span>
-                    <Badge variant={BADGES[severity] ?? "outline"}>{severity}</Badge>
+                    <Badge variant={BADGES[severity] ?? "secondary"} className="border-transparent">{severity}</Badge>
                 </li>
             ))}
         </ul>
