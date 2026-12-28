@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { CircleAlert, FilterX, Loader2, MessagesSquare, RefreshCw } from "lucide-react";
 
 import { CommentAuthorKindBadge } from "@/components/comment-author-kind-badge";
@@ -14,11 +14,13 @@ import { useScrollBelowHead } from "@/lib/use-scroll-below-head";
 import { cn } from "@/lib/utils";
 import { commentClassLabel, type Comment } from "@/types/comments";
 
+import { RepositoryIssueRow, RepositoryIssuesNote } from "./repository-issue-row";
 import { ReviewFilterBar } from "./review-filter-bar";
 import { useReviewRun, type ReviewRun } from "./review-run-context";
 import { clearedReviewFilters, isNarrowed } from "./review-url";
 import { threadExcerpt } from "./thread-excerpt";
 import { ThreadIssue } from "./thread-issue";
+import { issuesUnder, useRepositoryIssues, type RepositoryIssue, type RepositoryIssues } from "./use-repository-issues";
 
 interface TagList {
     releases: { tag: string; full_hash: string }[];
@@ -101,8 +103,33 @@ function ThreadRow({ thread, issues, tags, onOpen }: {
     );
 }
 
-function ThreadList({ projectId, run }: { projectId: string; run: ReviewRun }) {
-    const { threads, total, issues } = run;
+type Row = { thread: Comment } | { issue: RepositoryIssue };
+
+/** Threads and issues, newest first. With threads still to load, only the issues newer than the last one. */
+function rowsOf(threads: Comment[], repositoryIssues: RepositoryIssue[], more: boolean): Row[] {
+    const time = (row: Row) => Date.parse("thread" in row ? row.thread.timestamp : row.issue.createdAt ?? "") || 0;
+    const rows: Row[] = threads.map((thread) => ({ thread }));
+    const oldest = more && rows.length > 0 ? time(rows[rows.length - 1]) : 0;
+    for (const issue of repositoryIssues) {
+        if (time({ issue }) >= oldest) rows.push({ issue });
+    }
+    // The sort is stable, so threads keep the order the server gave them.
+    return rows.length > threads.length ? rows.sort((a, b) => time(b) - time(a)) : rows;
+}
+
+function ReviewList({ projectId, run, listing, repositoryIssues }: {
+    projectId: string;
+    run: ReviewRun;
+    listing: RepositoryIssues | null;
+    /** Those that the filters leave. */
+    repositoryIssues: RepositoryIssue[];
+}) {
+    const { threads, hasMore } = run;
+    const issues = run.issues || listing !== null;
+    const onlyIssues = run.filters.source === "host";
+    const more = hasMore && !onlyIssues;
+    const rows = useMemo(() => rowsOf(onlyIssues ? [] : threads, repositoryIssues, more), [more, onlyIssues, repositoryIssues, threads]);
+    const total = (onlyIssues ? 0 : run.total) + repositoryIssues.length;
     const headings = issues ? HEADINGS_WITH_ISSUE : HEADINGS;
     const scroller = useRef<HTMLDivElement>(null);
     const head = useRef<HTMLDivElement>(null);
@@ -116,15 +143,18 @@ function ThreadList({ projectId, run }: { projectId: string; run: ReviewRun }) {
                         {headings.map((heading) => <span key={heading}>{heading}</span>)}
                     </div>
                     <ul aria-label="Threads">
-                        {threads.map((thread) => <ThreadRow key={thread.id} thread={thread} issues={issues} tags={tags} onOpen={run.open} />)}
+                        {rows.map((row) => ("thread" in row
+                            ? <ThreadRow key={row.thread.id} thread={row.thread} issues={issues} tags={tags} onOpen={run.open} />
+                            : <RepositoryIssueRow key={row.issue.url} issue={row.issue} provider={listing?.provider ?? null} className={COLUMNS_WITH_ISSUE} />))}
                     </ul>
                 </div>
             </div>
             <div className="flex min-h-10 shrink-0 items-center justify-between gap-2 border-t bg-muted/20 px-3 py-1.5">
                 <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">
-                    1–{threads.length.toLocaleString()} of {total.toLocaleString()}
+                    1–{rows.length.toLocaleString()} of {total.toLocaleString()}
                 </span>
-                {run.hasMore && (
+                {listing && <RepositoryIssuesNote listing={listing} />}
+                {more && (
                     <Button variant="ghost" size="sm" disabled={run.loadingMore} onClick={() => void run.loadMore()}>
                         {run.loadingMore && <Loader2 className="animate-spin" />}
                         Load more
@@ -138,11 +168,18 @@ function ThreadList({ projectId, run }: { projectId: string; run: ReviewRun }) {
 /** Every thread of the project, on the design and on comparisons. Selecting one opens it where it was written. */
 export function ReviewSection({ projectId, isAdmin }: { projectId: string; isAdmin: boolean }) {
     const run = useReviewRun();
+    const { listing, refresh: refreshIssues } = useRepositoryIssues(projectId);
     if (!run) return null;
     const { filters, loading, error, threads } = run;
+    const repositoryIssues = issuesUnder(filters, listing);
+    const empty = repositoryIssues.length === 0 && (filters.source === "host" || threads.length === 0);
+    const refresh = () => {
+        run.refresh();
+        void refreshIssues();
+    };
     return (
         <div className="flex h-full min-h-0 flex-col bg-background">
-            <ReviewFilterBar projectId={projectId} isAdmin={isAdmin} run={run} />
+            <ReviewFilterBar projectId={projectId} isAdmin={isAdmin} run={run} listing={listing} onRefresh={refresh} />
             <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
                 {error && (
                     <Alert variant="destructive" className="w-full max-w-xl self-center">
@@ -158,8 +195,8 @@ export function ReviewSection({ projectId, isAdmin }: { projectId: string; isAdm
                     <div className="flex min-h-64 flex-1 items-center justify-center text-muted-foreground" role="status" aria-label="Loading the review">
                         <Loader2 className="size-4 animate-spin" />
                     </div>
-                ) : threads.length > 0 ? (
-                    <ThreadList projectId={projectId} run={run} />
+                ) : !empty ? (
+                    <ReviewList projectId={projectId} run={run} listing={listing} repositoryIssues={repositoryIssues} />
                 ) : !error && (
                     <div className="flex min-h-64 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
                         <MessagesSquare className="size-6" aria-hidden />
@@ -169,6 +206,7 @@ export function ReviewSection({ projectId, isAdmin }: { projectId: string; isAdm
                                 <FilterX /> Clear filters
                             </Button>
                         )}
+                        {listing && <RepositoryIssuesNote listing={listing} />}
                     </div>
                 )}
             </div>

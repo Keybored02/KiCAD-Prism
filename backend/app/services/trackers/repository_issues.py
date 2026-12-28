@@ -12,9 +12,11 @@ from __future__ import annotations
 import json
 from typing import Any, Mapping, Optional
 
+from app.services.trackers._shared import qual_checked
 from app.services.trackers.contracts import Destination, RemoteIssue
 from app.services.trackers.errors import ProviderError
 from app.services.trackers.poller import retry_seconds
+from app.services.trackers.providers import effective_provider
 
 MODES = ("off", "all", "label")
 #: The newest are kept. A longer list is marked ``truncated``.
@@ -200,10 +202,59 @@ def refresh_list(conn: Any, dest: Destination, adapter: Any, *, due_only: bool =
     return len(issues)
 
 
+
+def issues_for_project(conn: Any, project_id: str, *, comments_schema: str = "comments") -> dict[str, Any]:
+    """What Review lists: the kept issues this project asks for, without those of its own threads."""
+
+    project = conn.execute(
+        """
+        SELECT p.connector_id, p.remote_container_id, p.review_issues, p.review_issues_label,
+               c.provider, c.instance_kind, l.read_at, l.truncated, l.last_error
+        FROM project_trackers p
+        JOIN tracker_connectors c ON c.id = p.connector_id
+        LEFT JOIN repository_issue_lists l
+            ON l.connector_id = p.connector_id AND l.remote_container_id = p.remote_container_id
+        WHERE p.project_id = %s AND p.review_issues <> 'off'
+        """,
+        (project_id,),
+    ).fetchone()
+    if project is None:
+        return {"mode": "off", "provider": None, "issues": [], "readAt": None, "truncated": False, "error": None}
+    label = str(project["review_issues_label"]).lower()
+    rows = conn.execute(
+        f"""
+        SELECT number, url, title, labels, assignees, author, created_at AS "createdAt"
+        FROM repository_issues i
+        WHERE connector_id = %s AND remote_container_id = %s
+          AND (%s = '' OR EXISTS (
+              SELECT 1 FROM jsonb_array_elements_text(i.labels) AS name WHERE LOWER(name) = %s
+          ))
+          AND NOT EXISTS (
+              SELECT 1 FROM {qual_checked(comments_schema, 'tracked_threads')} t
+              JOIN {qual_checked(comments_schema, 'comments')} c ON c.id = t.comment_id
+              WHERE t.connector_id = i.connector_id AND t.remote_container_id = i.remote_container_id
+                AND t.external_id = i.external_id AND t.unlinked_at IS NULL
+                AND c.project_id = %s AND c.deleted_at IS NULL
+          )
+        ORDER BY created_at DESC NULLS LAST, number DESC
+        """,
+        (project["connector_id"], project["remote_container_id"], label, label, project_id),
+    ).fetchall()
+    return {
+        "mode": project["review_issues"],
+        "provider": effective_provider(project["provider"], project["instance_kind"]),
+        "issues": [dict(row) for row in rows],
+        "readAt": project["read_at"],
+        "truncated": bool(project["truncated"]),
+        "error": (project["last_error"] or {}).get("message"),
+    }
+
+
 __all__ = [
     "MAX_ISSUES",
     "MODES",
     "forget_project",
+    "issues_for_project",
     "normalize_option",
     "note_pending_changes",
     "reconcile_lists",

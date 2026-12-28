@@ -1654,6 +1654,11 @@
     "path": "/api/v1/ops/requests",
     "typed": true
   },
+  "list_repository_issues": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/tracker/issues",
+    "typed": true
+  },
   "list_repository_models": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/repository-models",

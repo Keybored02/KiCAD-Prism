@@ -4,11 +4,13 @@ import { Download, FilterX, Link2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SEGMENT_GROUP, segmentItem } from "@/components/ui/studio-tabs";
+import { providerName } from "@/features/code-hosts/code-host-meta";
 import { cn } from "@/lib/utils";
 import { COMMENT_CLASSES, COMMENT_SEVERITIES, commentClassLabel, commentSeverityLabel } from "@/types/comments";
 
 import type { ReviewRun } from "./review-run-context";
 import { clearedReviewFilters, isNarrowed, reviewReportUrl, type ReviewFilters, type ReviewStatus } from "./review-url";
+import type { RepositoryIssues } from "./use-repository-issues";
 
 const TrackerSettingsDialog = lazy(() =>
     import("@/features/tracker-integration/tracker-settings-dialog")
@@ -80,7 +82,7 @@ function IssueSettings({ projectId, isAdmin, onClose }: { projectId: string; isA
 /** The listed threads as Markdown with their snips, also the ones not loaded yet. */
 function DownloadThreads({ projectId, run }: { projectId: string; run: ReviewRun }) {
     const label = "Download these threads";
-    return run.total ? (
+    return run.total && run.filters.source !== "host" ? (
         <Button asChild size="icon-sm" variant="outline">
             <a href={reviewReportUrl(projectId, run.filters)} download aria-label={label} title={`${label}, as Markdown with their snips`}>
                 <Download />
@@ -93,7 +95,14 @@ function DownloadThreads({ projectId, run }: { projectId: string; run: ReviewRun
     );
 }
 
-export function ReviewFilterBar({ projectId, isAdmin, run }: { projectId: string; isAdmin: boolean; run: ReviewRun }) {
+export function ReviewFilterBar({ projectId, isAdmin, run, listing, onRefresh }: {
+    projectId: string;
+    isAdmin: boolean;
+    run: ReviewRun;
+    /** The repository's issues, when the project shows them. */
+    listing: RepositoryIssues | null;
+    onRefresh: () => void;
+}) {
     const { filters, authors } = run;
     const change = (part: Partial<ReviewFilters>) => run.setFilters({ ...filters, ...part });
     const authorOptions = authors.map((author) => ({ value: author.key, label: `${author.name} (${author.count})` }));
@@ -120,6 +129,18 @@ export function ReviewFilterBar({ projectId, isAdmin, run }: { projectId: string
                     </button>
                 ))}
             </div>
+            {(listing || filters.source) && (
+                <FilterSelect
+                    name="Source"
+                    anyLabel="Any source"
+                    value={filters.source}
+                    options={[
+                        { value: "prism", label: "From Prism" },
+                        { value: "host", label: `From ${listing?.provider ? providerName(listing.provider) : "the repository"}` },
+                    ]}
+                    onChange={(source) => change({ source })}
+                />
+            )}
             <FilterSelect name="Where" anyLabel="Anywhere" value={filters.scope} options={SCOPES} onChange={(scope) => change({ scope })} />
             <FilterSelect name="Class" anyLabel="Any class" value={filters.commentClass} options={CLASSES} onChange={(commentClass) => change({ commentClass })} />
             <FilterSelect name="Severity" anyLabel="Any severity" value={filters.severity} options={SEVERITIES} onChange={(severity) => change({ severity })} />
@@ -132,9 +153,9 @@ export function ReviewFilterBar({ projectId, isAdmin, run }: { projectId: string
                     <FilterX />
                 </Button>
             )}
-            <IssueSettings projectId={projectId} isAdmin={isAdmin} onClose={run.refresh} />
+            <IssueSettings projectId={projectId} isAdmin={isAdmin} onClose={onRefresh} />
             <DownloadThreads projectId={projectId} run={run} />
-            <Button size="icon-sm" variant="outline" aria-label="Refresh the review" title="Refresh" disabled={run.loading} onClick={run.refresh}>
+            <Button size="icon-sm" variant="outline" aria-label="Refresh the review" title="Refresh" disabled={run.loading} onClick={onRefresh}>
                 <RefreshCw />
             </Button>
         </header>

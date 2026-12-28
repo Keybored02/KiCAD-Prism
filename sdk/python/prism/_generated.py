@@ -6484,6 +6484,25 @@ class ReplyCreatedView(TypedDict, total=True):
     reply: CommentReplyView
 
 
+class RepositoryIssue(TypedDict, total=True):
+    assignees: list[str]
+    author: str
+    createdAt: str | None
+    labels: list[str]
+    number: int | None
+    title: str
+    url: str
+
+
+class RepositoryIssues(TypedDict, total=True):
+    error: str | None
+    issues: list[RepositoryIssue]
+    mode: str
+    provider: str | None
+    readAt: str | None
+    truncated: bool
+
+
 class RepositoryModel(TypedDict, total=True):
     name: str
     path: str
@@ -6642,6 +6661,11 @@ class ReviewGroupOut(TypedDict, total=False):
     section: str
     summary: str
     title: str
+
+
+class ReviewIssuesBody(TypedDict, total=False):
+    label: str | None
+    mode: str
 
 
 class ReviewThreads(TypedDict, total=False):
@@ -8524,6 +8548,7 @@ class UpdateProjectTrackerRequest(TypedDict, total=False):
     destination: DestinationBody
     labels: LabelsBody | None
     promoteMinRole: str | None
+    reviewIssues: ReviewIssuesBody | None
 
 
 class UpdateReplyRequest(TypedDict, total=False):
@@ -11730,6 +11755,14 @@ class GeneratedClient:
             "GET",
             "/api/v1/ops/requests",
             query={"limit": limit, "min_duration_ms": min_duration_ms, "status_min": status_min, "route_prefix": route_prefix},
+        )
+
+    def list_repository_issues(self, project_id: str) -> RepositoryIssues:
+        """List Repository Issues"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/tracker/issues",
+            path_params={"project_id": project_id},
         )
 
     def list_repository_models(self, project_id: str, *, commit: str | None = None) -> RepositoryModels:

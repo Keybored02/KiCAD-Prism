@@ -1,4 +1,4 @@
-import type { ProjectTrackerSettings, UpdateProjectTrackerRequest } from "@/types/trackers";
+import type { ProjectTrackerSettings, ReviewIssuesOption, UpdateProjectTrackerRequest } from "@/types/trackers";
 
 import { isImportedDefaultDestination, sameRepoPath } from "./destination-disclosure";
 
@@ -12,6 +12,7 @@ export type TrackerSettingsDraft = {
     autoTaskClass: boolean;
     promoteMinRole: string;
     labels: ProjectTrackerSettings["labels"];
+    reviewIssues: ReviewIssuesOption;
 };
 
 export function destinationIsProjectRepo(
@@ -32,6 +33,7 @@ export function draftFromSettings(settings: ProjectTrackerSettings): TrackerSett
         autoTaskClass: settings.autoTaskClass,
         promoteMinRole: settings.promoteMinRole,
         labels: { ...settings.labels },
+        reviewIssues: { mode: "off", label: null, ...settings.reviewIssues },
     };
 }
 
@@ -85,5 +87,6 @@ export function buildUpdatePayload(
         autoTaskClass: draft.autoTaskClass,
         promoteMinRole: draft.promoteMinRole,
         labels: draft.labels,
+        reviewIssues: draft.reviewIssues,
     };
 }

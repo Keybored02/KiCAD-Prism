@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.api.project_trackers import UpdateProjectTrackerRequest  # noqa: E402
+from app.api.project_trackers import RepositoryIssues, UpdateProjectTrackerRequest  # noqa: E402
 from app.services.trackers import repository_issues  # noqa: E402
 from app.services.trackers.composition import get_tracker_runtime  # noqa: E402
 from app.services.trackers.connector_service import ConnectorService  # noqa: E402
@@ -23,10 +23,12 @@ from tracker_fault_harness import (  # noqa: E402
     CONNECTOR,
     CONTAINER,
     PROJECT_ID,
+    PT_ID,
     REPO,
     FakeJobs,
     StatefulFakeForge,
     install_fake_provider,
+    seed_comment_row,
     seed_destination,
 )
 
@@ -227,6 +229,38 @@ class RepositoryIssuesTests(unittest.TestCase):
         scans = self._scans()
         self.assertIsNone(repository_issues.refresh_list(self.conn, dest, self.forge))
         self.assertEqual(self._scans(), scans)
+
+    def _listed(self, project: str = PROJECT_ID) -> dict:
+        return self.policy.repository_issues(project, comments_schema=self.scratch.name)
+
+    def test_a_project_lists_its_issues_but_not_those_of_its_threads(self) -> None:
+        self._issue(1)
+        linked = self._issue(2)
+        self.assertEqual((self._listed()["mode"], self._listed()["issues"]), ("off", []))
+        self._save({"mode": "all"})
+        self._save({"mode": "all"}, project="prj_b")
+        self.assertIsNone(self._listed()["readAt"])
+        self._poll()
+        seed_comment_row(self.conn, comment_id="c_1")
+        TrackerStore(self.conn).insert_thread(
+            thread_id="tt_1", comment_id="c_1", project_tracker_id=PT_ID, destination_generation=2,
+            connector_id=CONNECTOR, remote_container_id=CONTAINER, external_id=linked.externalId, link_state="linked",
+        )
+        self.conn.commit()
+        listed = self._listed()
+        self.assertEqual((listed["mode"], listed["provider"], listed["error"]), ("all", "github", None))
+        self.assertEqual([issue["number"] for issue in listed["issues"]], [1])
+        self.assertIsNotNone(RepositoryIssues.model_validate(listed).readAt)
+        # For the other project it is an issue like the rest.
+        self.assertEqual(len(self._listed("prj_b")["issues"]), 2)
+
+    def test_a_project_lists_only_the_issues_with_its_label(self) -> None:
+        self._issue(1, labels=["Board:Power"])
+        self._issue(2, labels=["firmware"])
+        self._save({"mode": "label", "label": "board:power"})
+        self._save({"mode": "all"}, project="prj_b")
+        self._poll()
+        self.assertEqual([issue["number"] for issue in self._listed()["issues"]], [1])
 
     def test_a_long_list_is_cut_and_says_so(self) -> None:
         for number in range(1, 5):

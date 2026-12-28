@@ -36958,6 +36958,138 @@
         "title": "ReplyCreatedView",
         "type": "object"
       },
+      "RepositoryIssue": {
+        "properties": {
+          "assignees": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assignees",
+            "type": "array"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "createdAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Createdat"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "url",
+          "title",
+          "labels",
+          "assignees",
+          "author",
+          "createdAt"
+        ],
+        "title": "RepositoryIssue",
+        "type": "object"
+      },
+      "RepositoryIssues": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/RepositoryIssue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "mode": {
+            "enum": [
+              "off",
+              "all",
+              "label"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "readAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Readat"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "provider",
+          "issues",
+          "readAt",
+          "truncated",
+          "error"
+        ],
+        "title": "RepositoryIssues",
+        "type": "object"
+      },
       "RepositoryModel": {
         "properties": {
           "name": {
@@ -37807,6 +37939,37 @@
           "changeIds"
         ],
         "title": "ReviewGroupOut",
+        "type": "object"
+      },
+      "ReviewIssuesBody": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "mode": {
+            "enum": [
+              "off",
+              "all",
+              "label"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "ReviewIssuesBody",
         "type": "object"
       },
       "ReviewThreads": {
@@ -49118,6 +49281,16 @@
               }
             ],
             "title": "Promoteminrole"
+          },
+          "reviewIssues": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewIssuesBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -70082,6 +70255,49 @@
         "summary": "Project Tracker Health",
         "tags": [
           "tracker-sync"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/tracker/issues": {
+      "get": {
+        "description": "The repository's open issues that this project shows in Review. Answered from Prism's own copy.",
+        "operationId": "list_repository_issues",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryIssues"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Repository Issues",
+        "tags": [
+          "project-trackers"
         ]
       }
     },

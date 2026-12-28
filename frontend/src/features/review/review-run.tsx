@@ -6,7 +6,7 @@ import { usePoll } from "@/lib/server-state";
 import type { Comment } from "@/types/comments";
 
 import { ReviewRunContext, type ReviewAuthor, type ReviewRun } from "./review-run-context";
-import { readReviewFilters, reviewListParams, reviewQuery, reviewThreadParams, type ReviewFilters } from "./review-url";
+import { readReviewFilters, reviewListParams, reviewThreadParams, threadsQuery, type ReviewFilters } from "./review-url";
 
 const PAGE_SIZE = 50;
 /** The most one request may ask for. */
@@ -40,7 +40,7 @@ export function ReviewRunProvider({ projectId, listOpen, children }: {
     const filters = useMemo(() => readReviewFilters(searchParams), [searchParams]);
     const openId = searchParams.get("comment");
     const reviewing = !listOpen && Boolean(openId) && searchParams.has("review");
-    const query = reviewQuery(filters);
+    const query = threadsQuery(filters);
     const key = `${projectId}?${query}`;
 
     const [list, setList] = useState<LoadedList>(NOTHING);

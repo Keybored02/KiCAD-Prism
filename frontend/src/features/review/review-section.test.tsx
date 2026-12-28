@@ -3,6 +3,7 @@ import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fetchJson } from "@/lib/api";
+import { forgetServerState } from "@/lib/server-state";
 import type { Comment } from "@/types/comments";
 
 import { ReviewRunProvider } from "./review-run";
@@ -32,6 +33,7 @@ const TWO = thread("two", { scope: "comparison", baseCommit: "a".repeat(40), com
 const THREE = thread("three", { context: "SCH", elementRef: "R12" });
 
 let answer: (query: URLSearchParams) => unknown;
+let repository: unknown;
 const reads = () => vi.mocked(fetchJson).mock.calls
     .map(([url]) => new URL(String(url), "http://prism.test"))
     .filter((url) => url.pathname.endsWith("/review-threads"))
@@ -63,11 +65,89 @@ const press = async (name: string | RegExp) => {
 
 beforeEach(() => {
     vi.mocked(fetchJson).mockReset();
+    forgetServerState(["project", "p1"]);
+    repository = { mode: "off", provider: null, issues: [], readAt: null, truncated: false, error: null };
     answer = () => ({ threads: [ONE, TWO, THREE], total: 3, authors: [{ key: "u1", name: "Ada", count: 3 }] });
     vi.mocked(fetchJson).mockImplementation(async (input) => {
         const target = new URL(String(input), "http://prism.test");
         if (target.pathname.endsWith("/releases")) return { releases: [{ tag: "v1.0", full_hash: "a".repeat(40) }] };
+        if (target.pathname.endsWith("/tracker/issues")) return repository;
         return answer(target.searchParams);
+    });
+});
+
+const issue = (number: number, createdAt: string, part = {}) => ({
+    number, createdAt, title: `Issue ${number}`, url: `https://github.com/acme/board/issues/${number}`,
+    labels: [], assignees: [], author: "ana", ...part,
+});
+const shownIn = (list: HTMLElement) => within(list).getAllByRole("listitem").map((item) => item.textContent ?? "");
+
+describe("Repository issues in Review", () => {
+    beforeEach(() => {
+        repository = {
+            mode: "all", provider: "github", readAt: "2026-12-26T12:00:00Z", truncated: false, error: null,
+            issues: [
+                issue(8, "2026-12-27T10:00:00Z", { labels: ["bug", "firmware"], assignees: ["luca"] }),
+                issue(7, "2026-12-20T10:00:00Z"),
+            ],
+        };
+    });
+
+    it("lists them among the threads by date, and each opens on its host", async () => {
+        mount();
+        const link = await screen.findByRole("link", { name: "Issue 8" });
+        expect(link).toHaveAttribute("href", "https://github.com/acme/board/issues/8");
+        expect(link).toHaveAttribute("target", "_blank");
+        const rows = shownIn(await screen.findByRole("list", { name: "Threads" }));
+        expect(rows.map((text) => /Issue \d|Thread (?:one|two|three)/.exec(text)?.[0])).toEqual(["Issue 8", "Thread one", "Thread two", "Thread three", "Issue 7"]);
+        expect(rows[0]).toContain("ana · Assigned to luca");
+        expect(rows[0]).toContain("GitHub #8");
+        expect(screen.getByText("1–5 of 5")).toBeInTheDocument();
+    });
+
+    it("holds back the issues older than the last thread loaded", async () => {
+        answer = () => ({ threads: [ONE], total: 90, authors: [], nextCursor: "next" });
+        mount();
+        expect(await screen.findByRole("link", { name: "Issue 8" })).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Issue 7" })).toBeNull();
+        expect(screen.getByText("1–2 of 92")).toBeInTheDocument();
+    });
+
+    it("tells threads from issues with a filter that the server is not asked for", async () => {
+        mount("section=review&review=status%3Dopen%26source%3Dhost");
+        expect(shownIn(await screen.findByRole("list", { name: "Threads" }))).toHaveLength(2);
+        expect(screen.getByRole("combobox", { name: "Source" })).toHaveTextContent("From GitHub");
+        expect(reads()[0].has("source")).toBe(false);
+    });
+
+    it("leaves them out of filters they have no answer for", async () => {
+        mount("section=review&review=status%3Dopen%26severity%3Dmajor");
+        await screen.findByRole("combobox", { name: "Source" });
+        expect(screen.queryByRole("link", { name: /Issue/ })).toBeNull();
+        await press("Resolved");
+        await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "Clear filters" })[0]));
+        expect(screen.queryByRole("link", { name: /Issue/ })).toBeNull();
+        await press("All");
+        expect(await screen.findByRole("link", { name: "Issue 8" })).toBeInTheDocument();
+    });
+
+    it("says when the list is being read, or could not be", async () => {
+        repository = { ...repository as object, issues: [], readAt: null };
+        answer = () => ({ threads: [], total: 0, authors: [] });
+        const { unmount } = mount();
+        expect(await screen.findByText("Reading the issues from GitHub…")).toBeInTheDocument();
+        unmount();
+        forgetServerState(["project", "p1"]);
+        repository = { ...repository as object, error: "installation revoked" };
+        mount();
+        expect(await screen.findByText("Issues from GitHub not up to date")).toHaveAttribute("title", "installation revoked");
+    });
+
+    it("has no filter for them while the project does not show them", async () => {
+        repository = { mode: "off", provider: null, issues: [], readAt: null, truncated: false, error: null };
+        mount();
+        await screen.findByRole("list", { name: "Threads" });
+        expect(screen.queryByRole("combobox", { name: "Source" })).toBeNull();
     });
 });
 

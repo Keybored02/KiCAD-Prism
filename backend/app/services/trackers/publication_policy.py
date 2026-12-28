@@ -168,6 +168,12 @@ class PublicationPolicyService:
                 raise ProjectTrackerNotFound(project_id)
             return self._public_settings(conn, row)
 
+    def repository_issues(self, project_id: str, **schemas: str) -> dict:
+        """The repository's issues that the project shows in Review."""
+
+        with self.connection() as conn:
+            return repository_issues.issues_for_project(conn, project_id, **schemas)
+
     def project_repo_path(self, repo_url: str | None, connector_id: str) -> str | None:
         with self.connection() as conn:
             return project_repo_path(conn, repo_url, connector_id)

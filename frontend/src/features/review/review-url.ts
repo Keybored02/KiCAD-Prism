@@ -12,6 +12,8 @@ export type ReviewStatus = "open" | "resolved" | "all";
 export type ReviewScope = "canvas" | "comparison";
 /** Threads with an issue, without one, or whose issue is not synced. */
 export type ReviewIssue = "linked" | "none" | "failed";
+/** Threads written in Prism, or issues written on the code host. */
+export type ReviewSource = "prism" | "host";
 
 export interface ReviewFilters {
     status: ReviewStatus;
@@ -21,15 +23,16 @@ export interface ReviewFilters {
     /** The `key` of one of the list's authors. */
     author: string | null;
     issue: ReviewIssue | null;
+    source: ReviewSource | null;
 }
 
 const NO_REVIEW_FILTERS: ReviewFilters = {
-    status: "open", scope: null, commentClass: null, severity: null, author: null, issue: null,
+    status: "open", scope: null, commentClass: null, severity: null, author: null, issue: null, source: null,
 };
 
 /** More than the status narrows the list. */
 export function isNarrowed(filters: ReviewFilters): boolean {
-    return Boolean(filters.scope || filters.commentClass || filters.severity || filters.author || filters.issue);
+    return Boolean(filters.scope || filters.commentClass || filters.severity || filters.author || filters.issue || filters.source);
 }
 
 /** Every filter off but the status. */
@@ -40,13 +43,14 @@ export function clearedReviewFilters(filters: ReviewFilters): ReviewFilters {
 const STATUSES: readonly ReviewStatus[] = ["open", "resolved", "all"];
 const SCOPES: readonly ReviewScope[] = ["canvas", "comparison"];
 const ISSUES: readonly ReviewIssue[] = ["linked", "none", "failed"];
+const SOURCES: readonly ReviewSource[] = ["prism", "host"];
 
 function oneOf<T extends string>(values: readonly T[], raw: string | null): T | null {
     return values.find((value) => value === raw) ?? null;
 }
 
-/** The filters as the query of `/review-threads`, which is also how `review` spells them. */
-export function reviewQuery(filters: ReviewFilters): string {
+/** The filters as the query of `/review-threads`. */
+export function threadsQuery(filters: ReviewFilters): string {
     const query = new URLSearchParams({ status: filters.status });
     if (filters.scope) query.set("scope", filters.scope);
     if (filters.commentClass) query.set("commentClass", filters.commentClass);
@@ -58,7 +62,12 @@ export function reviewQuery(filters: ReviewFilters): string {
 
 /** The threads under the filters as a ZIP, to read outside Prism. */
 export function reviewReportUrl(projectId: string, filters: ReviewFilters): string {
-    return `/api/projects/${encodeURIComponent(projectId)}/review-threads/report?${reviewQuery(filters)}`;
+    return `/api/projects/${encodeURIComponent(projectId)}/review-threads/report?${threadsQuery(filters)}`;
+}
+
+/** The filters as `review` spells them. */
+export function reviewQuery(filters: ReviewFilters): string {
+    return threadsQuery(filters) + (filters.source ? `&source=${filters.source}` : "");
 }
 
 export function readReviewFilters(params: URLSearchParams): ReviewFilters {
@@ -70,6 +79,7 @@ export function readReviewFilters(params: URLSearchParams): ReviewFilters {
         severity: oneOf(COMMENT_SEVERITIES, query.get("severity")),
         author: query.get("author") || null,
         issue: oneOf(ISSUES, query.get("issue")),
+        source: oneOf(SOURCES, query.get("source")),
     };
 }
 

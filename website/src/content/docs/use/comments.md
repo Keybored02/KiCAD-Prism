@@ -133,6 +133,11 @@ is first. It opens on the threads that are still open.
   at it for the reason. **Issue deleted**, **Issue moved** or **No access**
   below it also mean that the two are out of step; **Not synced** in the menu
   lists only those.
+- Issues written directly on GitHub, GitLab or Forgejo are in the list only if
+  an administrator turned on **Show repository issues in Review**. They show
+  their title, author, assignees and labels, and **Any source** tells them from
+  the threads. Only open ones are listed. Prism does not change them: selecting
+  one opens it on its host.
 - The filters are part of the page's address, so you can share a filtered list.
 - The download icon saves the filtered list, with every page of it, as Markdown
   with its images in a ZIP file. It is for a reader outside Prism, such as in a

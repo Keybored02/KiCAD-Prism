@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 from typing import Any, Callable, Literal, Optional, TypeVar
 
 from fastapi import APIRouter, Depends
@@ -55,6 +56,31 @@ class ReviewIssuesBody(BaseModel):
     mode: Literal["off", "all", "label"]
     #: The label they need, for the mode "label".
     label: Optional[str] = Field(default=None, max_length=255)
+
+
+class RepositoryIssue(BaseModel):
+    number: Optional[int]
+    url: str
+    title: str
+    labels: list[str]
+    #: Logins on the code host, as `author`.
+    assignees: list[str]
+    author: str
+    createdAt: Optional[datetime]
+
+
+class RepositoryIssues(BaseModel):
+    #: "off" when the project does not show them, which is the default.
+    mode: Literal["off", "all", "label"]
+    provider: Optional[str]
+    #: Open ones only, newest first, without the issues of this project's own threads.
+    issues: list[RepositoryIssue]
+    #: When the list was last read from the host; null before the first time.
+    readAt: Optional[datetime]
+    #: The repository has more; only the newest are kept.
+    truncated: bool
+    #: Why the last read failed. The list is the one before it.
+    error: Optional[str]
 
 
 class UpdateProjectTrackerRequest(BaseModel):
@@ -116,6 +142,17 @@ async def get_project_tracker(
             lambda: service.get_or_default(project_id, repo_url=project.repo_url)
         )
     return await _with_project_repo(payload, project.repo_url)
+
+
+@router.get("/{project_id}/tracker/issues", response_model=RepositoryIssues)
+async def list_repository_issues(
+    project_id: str,
+    user: AuthenticatedUser = Depends(require_viewer),
+) -> dict[str, Any]:
+    """The repository's open issues that this project shows in Review. Answered from Prism's own copy."""
+
+    await asyncio.to_thread(get_project_for_role_or_404, project_id, user.role)
+    return await _run_service(lambda: service.repository_issues(project_id))
 
 
 @router.put("/{project_id}/tracker")

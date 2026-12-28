@@ -388,6 +388,9 @@ F4 `two_projects_same_repo`.
   moved, deleted and unlabelled issues need no rule of their own. At most 1000
   issues are kept, the newest, and a longer list is marked `truncated`.
 - **A failed read keeps the last list** and is retried with the poll's backoff.
+- **Listed from the copy.** `GET /api/projects/{id}/tracker/issues` (viewer)
+  never calls the host. It leaves out the issues that the project's own threads
+  are linked to, so nothing is listed twice.
 - **Read only.** Nothing here writes to the host, and an issue never becomes a
   thread.
 
