@@ -38857,6 +38857,148 @@
         "title": "ScheduleSettings",
         "type": "object"
       },
+      "SchematicPlotOut": {
+        "properties": {
+          "commit": {
+            "title": "Commit",
+            "type": "string"
+          },
+          "jobId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jobid"
+          },
+          "plotId": {
+            "title": "Plotid",
+            "type": "string"
+          },
+          "status": {
+            "description": "`completed` when the file is ready; else the job's status.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plotId",
+          "commit",
+          "status"
+        ],
+        "title": "SchematicPlotOut",
+        "type": "object"
+      },
+      "SchematicPlotRequest": {
+        "properties": {
+          "background": {
+            "default": false,
+            "description": "Fill the page with the theme's background; not in DXF.",
+            "title": "Background",
+            "type": "boolean"
+          },
+          "blackAndWhite": {
+            "default": false,
+            "title": "Blackandwhite",
+            "type": "boolean"
+          },
+          "drawingSheet": {
+            "default": true,
+            "description": "Plot the frame and title block.",
+            "title": "Drawingsheet",
+            "type": "boolean"
+          },
+          "format": {
+            "default": "pdf",
+            "description": "PDF is one file. The others have one file per sheet, in a zip when there are more.",
+            "enum": [
+              "pdf",
+              "svg",
+              "dxf",
+              "ps"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "metadata": {
+            "default": true,
+            "description": "PDF: author and subject from the project's AUTHOR and SUBJECT.",
+            "title": "Metadata",
+            "type": "boolean"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Page numbers of the sheets to plot; omitted plots them all.",
+            "title": "Pages"
+          },
+          "propertyPopups": {
+            "default": true,
+            "description": "PDF: show a symbol's fields on a click.",
+            "title": "Propertypopups",
+            "type": "boolean"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A full commit sha, branch or tag; omitted reads the checkout's HEAD.",
+            "title": "Revision"
+          },
+          "sheetLinks": {
+            "default": true,
+            "description": "PDF: links between the sheets.",
+            "title": "Sheetlinks",
+            "type": "boolean"
+          },
+          "theme": {
+            "default": "default",
+            "description": "KiCad's own colour themes.",
+            "enum": [
+              "default",
+              "classic"
+            ],
+            "title": "Theme",
+            "type": "string"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omitted plots the default assembly.",
+            "title": "Variant"
+          }
+        },
+        "title": "SchematicPlotRequest",
+        "type": "object"
+      },
       "ScorecardRow": {
         "additionalProperties": true,
         "description": "One distributor's record on the parts two or more distributors list. A figure is null until it rests on min_events.",
@@ -67126,6 +67268,105 @@
         "summary": "The revision's root schematic",
         "tags": [
           "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/schematic-plots": {
+      "post": {
+        "operationId": "start_schematic_plot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchematicPlotRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchematicPlotOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plot the schematics of a revision, or reuse a stored plot",
+        "tags": [
+          "renders"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/schematic-plots/{plot_id}/file": {
+      "get": {
+        "operationId": "schematic_plot_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "plot_id",
+            "required": true,
+            "schema": {
+              "title": "Plot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "The PDF, or a file of another format"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read a schematic plot",
+        "tags": [
+          "renders"
         ]
       }
     },

@@ -2394,6 +2394,11 @@
     "path": "/api/v1/settings/git-access/host-keys/scan",
     "typed": true
   },
+  "schematic_plot_file": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/schematic-plots/{plot_id}/file",
+    "typed": true
+  },
   "search": {
     "method": "POST",
     "path": "/api/v1/supply/fill/search",
@@ -2502,6 +2507,11 @@
   "start_render": {
     "method": "POST",
     "path": "/api/v1/projects/{project_id}/renders",
+    "typed": true
+  },
+  "start_schematic_plot": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/schematic-plots",
     "typed": true
   },
   "start_signin": {

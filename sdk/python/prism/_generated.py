@@ -6850,6 +6850,27 @@ class ScheduleSettings(TypedDict, total=True):
     spare: SpareWork
 
 
+class SchematicPlotOut(TypedDict, total=False):
+    commit: str
+    jobId: str | None
+    plotId: str
+    status: str
+
+
+class SchematicPlotRequest(TypedDict, total=False):
+    background: bool
+    blackAndWhite: bool
+    drawingSheet: bool
+    format: str
+    metadata: bool
+    pages: list[str] | None
+    propertyPopups: bool
+    revision: str | None
+    sheetLinks: bool
+    theme: str
+    variant: str | None
+
+
 class ScorecardRow(TypedDict, total=True):
     """One distributor's record on the parts two or more distributors list. A figure is null until it rests on min_events."""
     connector_id: str
@@ -12914,6 +12935,14 @@ class GeneratedClient:
             body=body,
         )
 
+    def schematic_plot_file(self, project_id: str, plot_id: str) -> Any:
+        """Read a schematic plot"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/schematic-plots/{plot_id}/file",
+            path_params={"project_id": project_id, "plot_id": plot_id},
+        )
+
     def search(self, *, body: dict[str, Any] | None = None) -> FillSearchResult:
         """Search"""
         return self._request(
@@ -13097,6 +13126,15 @@ class GeneratedClient:
         return self._request(
             "POST",
             "/api/v1/projects/{project_id}/renders",
+            path_params={"project_id": project_id},
+            body=body,
+        )
+
+    def start_schematic_plot(self, project_id: str, *, body: dict[str, Any] | None = None) -> SchematicPlotOut:
+        """Plot the schematics of a revision, or reuse a stored plot"""
+        return self._request(
+            "POST",
+            "/api/v1/projects/{project_id}/schematic-plots",
             path_params={"project_id": project_id},
             body=body,
         )

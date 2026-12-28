@@ -54,6 +54,24 @@ class that sets it.
 - **Parent sheet**, or `Alt`+`Backspace`, goes up one level.
 - Drag the panel's edge to resize it; the arrow at its top collapses it.
 
+## Export the schematics
+
+1. On the **Schematic** tab, select the printer icon in the toolbar.
+2. Choose the options, which are those of KiCad's **Plot** window:
+   - **Format**: PDF, SVG, DXF or Postscript.
+   - **Sheets**: all of them or the open one.
+   - **Output** in colour or in black and white, and the KiCad **Theme**.
+   - **Frame and title block**, and **Background colour**.
+   - For PDF: **Property popups**, **Links between sheets** and **Metadata from
+     AUTHOR and SUBJECT**.
+3. Select **Export**. A PDF opens in a new browser tab, where you can save it
+   or print it. The other formats are downloaded, in a zip when there is more
+   than one sheet.
+
+KiCad draws the sheets, at the revision and with the design variant you are
+looking at. Prism adds nothing to them. For another paper size, use the print
+settings of the browser.
+
 ## Change what the board shows
 
 ![The PCB tab with the Board display panel open on Layers: a Layer preset menu above the list of copper, technical and user layers, each with a visibility toggle](../../../assets/screenshots/ts-pcb.jpg)

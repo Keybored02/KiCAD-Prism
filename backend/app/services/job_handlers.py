@@ -25,6 +25,7 @@ KIND_MODULES: dict[str, tuple[str, ...]] = {
     "app.services.design_bundle.jobs": ("design_bundle",),
     "app.services.design_render.service": ("render_view",),
     "app.services.design_checks.service": ("design_checks",),
+    "app.services.schematic_plot": ("schematic_plot",),
     "app.services.release_studio_build_service": ("release_studio_build",),
     "app.services.release_studio_config_service": ("release_studio_configuration_publish",),
     "app.services.project_import_service": (
