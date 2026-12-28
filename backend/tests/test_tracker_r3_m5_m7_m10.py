@@ -21,6 +21,7 @@ from app.services.trackers.publication_policy import PublicationPolicyService  #
 from app.services.trackers.reply_executor import _reply_attribution  # noqa: E402
 from app.services.trackers.migrations import migrate_workspace_tracker_tables  # noqa: E402
 from app.services.trackers.store import issue_number_for_api  # noqa: E402
+from app.services.workspace_migrations import m151_repository_issues  # noqa: E402
 from support.postgres import requires_scratch_postgres, scratch_schema  # noqa: E402
 
 
@@ -69,7 +70,7 @@ class ObserveBeforeWriteTxnTests(unittest.TestCase):
     """R3-M10: observe_container must run before the settings write transaction."""
 
     def setUp(self) -> None:
-        self.scratch = scratch_schema(self, "r3m10", then=(migrate_workspace_tracker_tables,))
+        self.scratch = scratch_schema(self, "r3m10", then=(migrate_workspace_tracker_tables, m151_repository_issues.migrate))
         self.schema, self.conn = self.scratch.name, self.scratch.conn
         self.conn.execute("INSERT INTO tracker_connectors (id, provider, instance_kind) VALUES ('cn_1', 'github', 'github.com')")
         self.conn.commit()

@@ -214,7 +214,7 @@ def poll_destination_updates(
             break
     except ProviderError as exc:
         error = exc.to_dto()
-        retry = _retry_seconds(exc)
+        retry = retry_seconds(exc)
         _save_poll_error(
             conn,
             kind=checkpoint_kind,
@@ -231,7 +231,7 @@ def poll_destination_updates(
     return outcome
 
 
-def _retry_seconds(exc: ProviderError) -> int:
+def retry_seconds(exc: ProviderError) -> int:
     if exc.class_ == "rate_limited":
         resume = exc.resume_at
         if resume:
@@ -260,5 +260,6 @@ __all__ = [
     "CHECKPOINT_KIND",
     "PollOutcome",
     "poll_destination_updates",
+    "retry_seconds",
     "scope_key",
 ]

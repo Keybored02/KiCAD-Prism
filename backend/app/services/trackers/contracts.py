@@ -13,7 +13,7 @@ must not import ``app.api`` or frontend modules.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, Optional, Protocol, Sequence, Union
+from typing import Callable, Literal, Optional, Protocol, Sequence, Union
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -113,6 +113,7 @@ class RemoteIssue(_FrozenDto):
     assignees: list[RemoteAssignee] = Field(default_factory=list)
     author: ForgeUser
     version: RemoteVersion
+    createdAt: Optional[str] = None
     container: IssueContainerRef
     actor: Optional[ForgeUser] = None
 
@@ -389,6 +390,11 @@ class IssueTracker(Protocol):
     def find_comment_by_marker(
         self, dest: Destination, issue: str, marker: str
     ) -> Optional[RemoteComment]:
+        ...
+
+    def open_issue_pages(
+        self, dest: Destination
+    ) -> Callable[[Optional[str]], tuple[list[RemoteIssue], Optional[str]]]:
         ...
 
     def list_updates(

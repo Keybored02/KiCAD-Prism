@@ -29,6 +29,7 @@ from app.services.trackers.publication_policy import (  # noqa: E402
     _github_repo_path,
 )
 from app.services.comments_schema_migrations import COMMENTS_LEDGER  # noqa: E402
+from app.services.workspace_migrations import m151_repository_issues  # noqa: E402
 from support.postgres import requires_scratch_postgres, scratch_schema, seed_comment  # noqa: E402
 
 try:
@@ -85,7 +86,7 @@ class RoutingContractTests(unittest.TestCase):
 @requires_scratch_postgres("tracker persistence tests")
 class PublicationPolicyPostgresTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.scratch = scratch_schema(self, "tr23", ledgers=(COMMENTS_LEDGER,), then=(migrate_workspace_tracker_tables, migrate_tracker_webhook_oauth_tables,))
+        self.scratch = scratch_schema(self, "tr23", ledgers=(COMMENTS_LEDGER,), then=(migrate_workspace_tracker_tables, migrate_tracker_webhook_oauth_tables, m151_repository_issues.migrate,))
         self.schema, self.conn = self.scratch.name, self.scratch.conn
         self.addCleanup(self._cleanup)
         self.conn.commit()

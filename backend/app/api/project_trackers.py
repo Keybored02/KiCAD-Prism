@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Callable, Optional, TypeVar
+from typing import Any, Callable, Literal, Optional, TypeVar
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api._helpers import get_project_for_role_or_404
 from app.core import errors
@@ -48,6 +48,15 @@ class LabelsBody(BaseModel):
     boardPrefix: str = "board:"
 
 
+class ReviewIssuesBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    #: Which open issues of the repository Prism keeps for Review.
+    mode: Literal["off", "all", "label"]
+    #: The label they need, for the mode "label".
+    label: Optional[str] = Field(default=None, max_length=255)
+
+
 class UpdateProjectTrackerRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -57,6 +66,8 @@ class UpdateProjectTrackerRequest(BaseModel):
     autoTaskClass: Optional[bool] = None
     promoteMinRole: Optional[str] = None
     labels: Optional[LabelsBody] = None
+    #: Kept as it is when absent, and turned off when the destination changes.
+    reviewIssues: Optional[ReviewIssuesBody] = None
 
 
 class AcknowledgeRequest(BaseModel):
@@ -125,6 +136,7 @@ async def update_project_tracker(
                 auto_task_class=body.autoTaskClass,
                 promote_min_role=body.promoteMinRole,
                 labels=body.labels.model_dump() if body.labels else None,
+                review_issues=body.reviewIssues.model_dump() if body.reviewIssues else None,
             )
         )
     except Exception as exc:
