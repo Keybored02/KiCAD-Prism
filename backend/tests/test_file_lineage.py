@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app.services import file_lineage
-from app.services.file_lineage import FileLink, read_file_lineage
+from app.services.file_lineage import FileLink, read_file_lineage, read_former_names
 from support.repo import commit_all, git, init_repo, write_files
 
 
@@ -43,6 +43,40 @@ class FileLineageTests(unittest.TestCase):
         found = read_file_lineage(self.repo, git(self.repo, "rev-parse", "HEAD"), path)
         self.assertEqual(list(found.commits), expected[::-1])
         self.assertEqual([link.reason for link in found.links], reasons[::-1])
+
+    # Every file at once, for the search.
+
+    def former(self) -> dict[str, list[str]]:
+        return read_former_names(self.repo, git(self.repo, "rev-parse", "HEAD"))
+
+    def test_the_former_names_of_all_files(self) -> None:
+        self.commit({"a.pdf": body(1), "notes": body(2)})
+        self.commit(move={"a.pdf": "b.pdf"})
+        self.commit(move={"b.pdf": "docs/c.pdf", "notes": "notes.md"})
+        self.assertEqual(self.former(), {"docs/c.pdf": ["b.pdf", "a.pdf"], "notes.md": ["notes"]})
+
+    def test_a_former_name_that_another_file_took(self) -> None:
+        self.commit({"a": body(1)})
+        self.commit(move={"a": "b"})
+        self.commit({"a": body(2)})
+        self.commit(move={"a": "c"})
+        self.assertEqual(self.former(), {"c": ["a"], "b": ["a"]})
+
+    def test_a_former_name_from_before_the_kicad_6_migration(self) -> None:
+        self.commit({"old.sch": body(1)})
+        self.commit(move={"old.sch": "top.sch"})
+        self.commit({"top.kicad_sch": body(2)}, delete=("top.sch",))
+        self.commit(move={"top.kicad_sch": "main.kicad_sch"})
+        self.assertEqual(self.former()["main.kicad_sch"], ["top.kicad_sch", "old.sch"])
+
+    def test_a_partial_clone_answers_with_the_files_moved_as_they_were(self) -> None:
+        self.commit({"a": body(1), "b": body(2)})
+        self.commit(move={"a": "a2"})
+        self.commit({"b2": body(2) + "more\n"}, move={"b": "b2"})
+        git(self.repo, "config", "uploadpack.allowFilter", "true")
+        clone = self.repo.parent / "partial"
+        git(self.repo, "clone", "-q", "--filter=blob:none", "--no-checkout", self.repo.as_uri(), str(clone))
+        self.assertEqual(read_former_names(clone, git(clone, "rev-parse", "HEAD")), {"a2": ["a"]})
 
     # Git finds the older name.
 

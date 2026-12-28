@@ -71,8 +71,11 @@ export function reviewListParams(params: URLSearchParams, filters: ReviewFilters
     return next;
 }
 
-/** One thread of the list, open where it was written. The revision on the page stays. */
-export function reviewThreadParams(params: URLSearchParams, thread: Comment, filters: ReviewFilters): URLSearchParams {
+/** What says where a thread was written. */
+export type ThreadPlace = Pick<Comment, "id" | "scope" | "context" | "baseCommit" | "compareCommit" | "comparisonDomain">;
+
+/** One thread, open where it was written. The revision on the page stays. */
+export function threadParams(params: URLSearchParams, thread: ThreadPlace): URLSearchParams {
     let next: URLSearchParams;
     if (thread.scope === "comparison" && thread.baseCommit && thread.compareCommit) {
         next = applyOpenComparisonParams(params, {
@@ -87,8 +90,14 @@ export function reviewThreadParams(params: URLSearchParams, thread: Comment, fil
         // What a link framed or selected would compete with the thread for the view.
         for (const key of ["sel", "nets", "page", "bbox"]) next.delete(key);
     }
-    next.set("review", reviewQuery(filters));
     next.set("comment", thread.id);
+    return next;
+}
+
+/** `threadParams` for a thread of the list, with the list to go back to. */
+export function reviewThreadParams(params: URLSearchParams, thread: Comment, filters: ReviewFilters): URLSearchParams {
+    const next = threadParams(params, thread);
+    next.set("review", reviewQuery(filters));
     return next;
 }
 

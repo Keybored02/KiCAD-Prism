@@ -1149,6 +1149,9 @@ async def get_project_commits(
     ref: Optional[str] = None,
     include_total: bool = Query(default=True),
     folder: Optional[str] = Query(default=None, description="A folder, from the top of the repository"),
+    containing: Optional[str] = Query(
+        default=None, description="Return the page with this commit (a full hash), whatever the offset"
+    ),
     user: AuthenticatedUser = Depends(require_viewer),
 ):
     """
@@ -1172,6 +1175,7 @@ async def get_project_commits(
             offset=offset,
             include_total=include_total,
             history=history,
+            containing=containing,
             etag_matches_fn=lambda tag: etag_matches(request, tag),
         )
 

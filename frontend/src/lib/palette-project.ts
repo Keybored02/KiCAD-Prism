@@ -1,6 +1,47 @@
 import type { ComponentType } from "react";
 
 import type { DesignSearchHit } from "@/lib/design-search";
+import type { Comment } from "@/types/comments";
+
+export interface FoundFile {
+  /** From the project's folder. */
+  path: string;
+  /** The name that matched, when the file had it before. */
+  earlier_name: string | null;
+  /** Whether the server can read it. */
+  available: boolean;
+  outside_design: boolean;
+}
+
+export interface FoundCommit {
+  hash: string;
+  author: string;
+  date: string;
+  message: string;
+  /** The project file's name in this commit, when it was another. */
+  earlier_project_file: string | null;
+}
+
+export type FoundThread = Pick<
+  Comment,
+  "id" | "author" | "timestamp" | "content" | "contentFormat" | "status" | "scope" | "context" | "baseCommit" | "compareCommit" | "comparisonDomain"
+>;
+
+/** Where the files of an answer are. */
+export interface FoundIn {
+  resolved_commit: string;
+  /** The project's folder in the repository. */
+  folder: string;
+  /** The project file, from the top of the repository. */
+  project_file: string | null;
+}
+
+/** The answer of the project's search. */
+export interface ProjectSearchAnswer extends FoundIn {
+  files: FoundFile[];
+  commits: FoundCommit[];
+  comments: FoundThread[];
+}
 
 /** The project on screen, for what the palette offers inside it. */
 export interface PaletteProject {
@@ -13,6 +54,10 @@ export interface PaletteProject {
   /** Selects a component or a net in Visualizers. */
   openInDesign: (hit: DesignSearchHit) => void;
   openCommit: (commit: string, section: "history" | "visualizers") => void;
+  /** Shows the file itself, or the commits that changed it. */
+  openFile: (file: FoundFile, found: FoundIn, place: "file" | "history") => void;
+  /** Opens a review thread where it was written. */
+  openThread: (thread: FoundThread) => void;
 }
 
 /**

@@ -2454,6 +2454,11 @@
     "path": "/api/v1/search/parts",
     "typed": true
   },
+  "search_project": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/search",
+    "typed": true
+  },
   "search_projects": {
     "method": "GET",
     "path": "/api/v1/projects/search",

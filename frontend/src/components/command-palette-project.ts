@@ -1,15 +1,20 @@
 import { useDeferredValue, useMemo, useState, useSyncExternalStore } from "react";
-import { Cpu, Tag, Waypoints } from "lucide-react";
+import { Cpu, GitCommitHorizontal, MessageSquare, Tag, Waypoints } from "lucide-react";
 
+import { threadExcerpt } from "@/features/review/thread-excerpt";
+import { MIN_QUERY_LENGTH, useTypedRead } from "@/hooks/use-typed-read";
 import { fetchDesignJson, fetchJson } from "@/lib/api";
 import type { PaletteCommand } from "@/lib/command-registry";
 import { searchDesignEntities, type DesignSearchHit } from "@/lib/design-search";
-import { getPaletteProject, subscribeToPaletteProject } from "@/lib/palette-project";
+import { getPaletteProject, subscribeToPaletteProject, type PaletteProject, type ProjectSearchAnswer } from "@/lib/palette-project";
 import { useServerState } from "@/lib/server-state";
 import type { PrismSemanticIndex } from "@/types/prism-selection";
+import { fileTypeIcon } from "./file-type-icon";
+import { opensUnderName } from "./history-file-open";
+import { baseName, folderOf } from "./project-files/file-tree";
 
-/** Rows for each of components and nets. A longer list is what the search in Visualizers is for. */
-const DESIGN_LIMIT = 8;
+/** Rows for each kind. A longer list is what the search in Visualizers, History and Review are for. */
+const KIND_LIMIT = 8;
 /** How many are ranked, so that an exact name is found among the ones that only contain it. */
 const DESIGN_RANKED = 50;
 const RELEASE_LIMIT = 100;
@@ -24,10 +29,72 @@ function isExact(hit: DesignSearchHit, query: string): boolean {
   return hit.title.toLowerCase() === query.toLowerCase();
 }
 
+const SHEET_FIELD = /^(sheetfile|sheetname|kicad_sheet_path_\w+)$/i;
+
+/** Whether only the sheet of a component has the text. Every other part of the sheet has it too, and the sheet is among the files. */
+function isOnlyItsSheet({ component }: DesignSearchHit, query: string): boolean {
+  if (!component) return false;
+  const text = query.toLowerCase();
+  const has = (value: unknown) => String(value ?? "").toLowerCase().includes(text);
+  const fields = Object.entries(component.fields ?? {});
+  return fields.some(([name, value]) => SHEET_FIELD.test(name) && has(value))
+    && !fields.some(([name, value]) => !SHEET_FIELD.test(name) && has(value))
+    && ![component.reference, component.value, component.footprint].some(has);
+}
+
 /** The best hits of one kind, the exact name first. */
 function best(hits: readonly DesignSearchHit[], kind: DesignSearchHit["kind"], query: string): DesignSearchHit[] {
-  const ofKind = hits.filter((hit) => hit.kind === kind);
-  return [...ofKind.filter((hit) => isExact(hit, query)), ...ofKind.filter((hit) => !isExact(hit, query))].slice(0, DESIGN_LIMIT);
+  const ofKind = hits.filter((hit) => hit.kind === kind && !isOnlyItsSheet(hit, query));
+  return [...ofKind.filter((hit) => isExact(hit, query)), ...ofKind.filter((hit) => !isExact(hit, query))].slice(0, KIND_LIMIT);
+}
+
+function shortDate(date: string): string {
+  return new Date(date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Whether the query is the file's name, its suffix whole, in part or left out. */
+function isFileName(name: string, query: string): boolean {
+  const text = query.toLowerCase();
+  const file = name.toLowerCase();
+  return file.startsWith(text) && (text.includes(".") || file[text.length] === "." || file === text);
+}
+
+/** The files, commits and comments the server found. */
+function foundCommands(answer: ProjectSearchAnswer, project: PaletteProject, close: () => void): PaletteCommand[] {
+  const then = (open: () => void) => () => {
+    close();
+    open();
+  };
+  return [
+    ...answer.files.map((file): PaletteCommand => ({
+      id: `project-file:${file.path}`,
+      label: baseName(file.path),
+      group: "Files",
+      icon: fileTypeIcon(file.path).Icon,
+      detail: file.earlier_name ? `was ${file.earlier_name}` : folderOf(file.path) || undefined,
+      run: then(() => project.openFile(file, answer, "file")),
+      alt: { label: "File history", run: then(() => project.openFile(file, answer, "history")) },
+    })),
+    ...answer.commits.map((commit): PaletteCommand => ({
+      id: `project-commit:${commit.hash}`,
+      label: commit.message,
+      group: "Commits",
+      icon: GitCommitHorizontal,
+      detail: `${commit.hash.slice(0, 7)} · ${shortDate(commit.date)}`,
+      run: then(() => project.openCommit(commit.hash, "history")),
+      alt: opensUnderName(commit.earlier_project_file)
+        ? { label: "Open in Visualizers", run: then(() => project.openCommit(commit.hash, "visualizers")) }
+        : undefined,
+    })),
+    ...answer.comments.map((thread): PaletteCommand => ({
+      id: `project-comment:${thread.id}`,
+      label: threadExcerpt(thread),
+      group: "Comments",
+      icon: MessageSquare,
+      detail: [thread.status === "RESOLVED" && "Resolved", thread.author, shortDate(thread.timestamp)].filter(Boolean).join(" · "),
+      run: then(() => project.openThread(thread)),
+    })),
+  ];
 }
 
 export interface ProjectCommands {
@@ -36,11 +103,13 @@ export interface ProjectCommands {
   sections: PaletteCommand[];
   /** Offered only to a search: a long list of versions is no menu. */
   releases: PaletteCommand[];
-  /** A component or a net with exactly the name in the query. */
+  /** What has exactly the name in the query: a component, a net or a file. */
   exact: PaletteCommand[];
   /** The other components and nets the query finds, already ranked. */
   design: PaletteCommand[];
-  /** The design data is being read. */
+  /** The other files, the commits and the comments the query finds. */
+  found: PaletteCommand[];
+  /** The design data or the server's answer is being read. */
   searching: boolean;
   /** The design data of this commit does not exist yet: it is being built. */
   preparing: boolean;
@@ -101,14 +170,27 @@ export function useProjectCommands(open: boolean, query: string, close: () => vo
       label: release.tag,
       group: "Releases",
       icon: Tag,
-      detail: new Date(release.date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }),
+      detail: shortDate(release.date),
       keywords: "release tag version",
       run: show("history"),
       alt: { label: "Open in Visualizers", run: show("visualizers") },
     };
   }), [close, project, releases.data]);
 
-  const found = useMemo(() => {
+  const typed = query.trim();
+  const searchParams = new URLSearchParams({ q: typed, limit: String(KIND_LIMIT) });
+  if (project?.commit) searchParams.set("commit", project.commit);
+  if (project?.branch) searchParams.set("ref", project.branch);
+  const answer = useTypedRead<ProjectSearchAnswer>(
+    project && typed.length >= MIN_QUERY_LENGTH ? `${base}/search?${searchParams}` : null,
+  );
+  const fromServer = useMemo(() => {
+    const commands = project && answer.data ? foundCommands(answer.data, project, close) : [];
+    const isNamed = (command: PaletteCommand) => command.group === "Files" && isFileName(command.label, search);
+    return { named: commands.filter(isNamed), found: commands.filter((command) => !isNamed(command)) };
+  }, [answer.data, close, project, search]);
+
+  const inDesign = useMemo(() => {
     const hits = project ? searchDesignEntities(design.data ?? null, search, { limit: DESIGN_RANKED }) : [];
     const command = (hit: DesignSearchHit): PaletteCommand => ({
       id: `project-${hit.id}`,
@@ -134,8 +216,10 @@ export function useProjectCommands(open: boolean, query: string, close: () => vo
     inProject: published !== null,
     sections,
     releases: releaseCommands,
-    ...found,
-    searching: design.loading,
+    exact: [...inDesign.exact, ...fromServer.named],
+    design: inDesign.design,
+    found: fromServer.found,
+    searching: design.loading || answer.searching,
     preparing: design.loading && pendingKey === designKey,
   };
 }

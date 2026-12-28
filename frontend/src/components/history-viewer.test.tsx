@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -59,4 +59,48 @@ it("marks the commit of the local clone beside its message", async () => {
     );
     const mark = await screen.findByText("Local HEAD");
     expect(mark.previousElementSibling).toBe(screen.getByRole("button", { name: "Checked out" }));
+});
+
+it("opens the page with the commit that the address names, and pages on from there", async () => {
+    const hash = (index: number) => index.toString(16).padStart(40, "0");
+    const asked: URLSearchParams[] = [];
+    api.fetchJson.mockImplementation(async (url: string) => {
+        if (url.includes("/releases")) return { releases: [] };
+        const query = new URL(url, "http://x").searchParams;
+        asked.push(query);
+        const sought = query.get("containing");
+        const offset = sought ? Math.floor(parseInt(sought, 16) / 50) * 50 : Number(query.get("offset"));
+        const commits = Array.from({ length: 50 }, (_, index) => ({
+            hash: "x", full_hash: hash(offset + index), author: "Ann", email: "", date: "2026-03-01T10:00:00Z", message: `Commit ${offset + index}`,
+        }));
+        return { commits, offset, limit: 50, has_more: true };
+    });
+    let go: (to: string) => void = () => undefined;
+    const Address = () => {
+        go = useNavigate();
+        return null;
+    };
+    render(
+        <MemoryRouter initialEntries={[`/?commit=${hash(120)}`]}>
+            <TooltipProvider>
+                <Address />
+                <HistoryViewer projectId="p1" onViewCommit={vi.fn()} onOpenVisualizer={vi.fn()} canCompareDiffs={false} canComment={false} />
+            </TooltipProvider>
+        </MemoryRouter>,
+    );
+    expect(await screen.findByText("Page 3")).toBeInTheDocument();
+    expect(screen.getByText("Commit 120")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Page 4")).toBeInTheDocument();
+    expect(asked.at(-1)?.get("offset")).toBe("150");
+
+    // One of this page stays here; one of another page is gone to.
+    const before = asked.length;
+    act(() => go(`/?commit=${hash(160)}`));
+    expect(screen.getByText("Page 4")).toBeInTheDocument();
+    expect(asked).toHaveLength(before);
+    act(() => go(`/?commit=${hash(10)}`));
+    expect(await screen.findByText("Page 1")).toBeInTheDocument();
+    act(() => go("/"));
+    expect(screen.getByText("Page 1")).toBeInTheDocument();
 });

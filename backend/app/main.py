@@ -36,6 +36,7 @@ from app.api.project_model_diagnostics import router as project_model_diagnostic
 from app.api.project_semantic_index import router as project_semantic_index_router
 from app.api.project_viewer_3d import router as project_viewer_3d_router
 from app.api.project_files import router as project_files_router
+from app.api.project_search import router as project_search_router
 from app.api.project_properties import router as project_properties_router
 from app.api.project_viewer_sources import router as project_viewer_sources_router
 from app.api.repository_models import router as repository_models_router
@@ -435,6 +436,7 @@ app.include_router(project_bom_router, prefix="/api/projects", tags=["projects"]
 app.include_router(project_semantic_index_router, prefix="/api/projects", tags=["projects"])
 app.include_router(project_viewer_3d_router, prefix="/api/projects", tags=["projects"])
 app.include_router(project_files_router, prefix="/api/projects", tags=["projects"])
+app.include_router(project_search_router, prefix="/api/projects", tags=["projects"])
 app.include_router(project_properties_router, prefix="/api/projects", tags=["projects"])
 app.include_router(project_viewer_sources_router, prefix="/api/projects", tags=["projects"])
 app.include_router(repository_models_router, prefix="/api/projects", tags=["projects"])

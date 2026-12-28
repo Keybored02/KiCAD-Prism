@@ -16793,6 +16793,173 @@
         "title": "ForgeSummary",
         "type": "object"
       },
+      "FoundComment": {
+        "description": "The thread that has the words, in its text or in a reply.",
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "baseCommit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basecommit"
+          },
+          "compareCommit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparecommit"
+          },
+          "comparisonDomain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparisondomain"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "contentFormat": {
+            "default": "plain",
+            "enum": [
+              "plain",
+              "md"
+            ],
+            "title": "Contentformat",
+            "type": "string"
+          },
+          "context": {
+            "title": "Context",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "author",
+          "timestamp",
+          "content",
+          "status",
+          "context"
+        ],
+        "title": "FoundComment",
+        "type": "object"
+      },
+      "FoundCommit": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "earlier_project_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earlier Project File"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hash",
+          "author",
+          "date",
+          "message",
+          "earlier_project_file"
+        ],
+        "title": "FoundCommit",
+        "type": "object"
+      },
+      "FoundFile": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "earlier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earlier Name"
+          },
+          "outside_design": {
+            "title": "Outside Design",
+            "type": "boolean"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "earlier_name",
+          "available",
+          "outside_design"
+        ],
+        "title": "FoundFile",
+        "type": "object"
+      },
       "FreeNow": {
         "additionalProperties": true,
         "description": "What scheduled work still needs before the reset, what is kept for people, and what is free to spend now.",
@@ -34345,6 +34512,60 @@
           "formats"
         ],
         "title": "ProjectSavedWith",
+        "type": "object"
+      },
+      "ProjectSearch": {
+        "properties": {
+          "comments": {
+            "items": {
+              "$ref": "#/components/schemas/FoundComment"
+            },
+            "title": "Comments",
+            "type": "array"
+          },
+          "commits": {
+            "items": {
+              "$ref": "#/components/schemas/FoundCommit"
+            },
+            "title": "Commits",
+            "type": "array"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FoundFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "project_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project File"
+          },
+          "resolved_commit": {
+            "title": "Resolved Commit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resolved_commit",
+          "folder",
+          "project_file",
+          "files",
+          "commits",
+          "comments"
+        ],
+        "title": "ProjectSearch",
         "type": "object"
       },
       "ProjectSearchHit": {
@@ -62445,6 +62666,24 @@
               "description": "A folder, from the top of the repository",
               "title": "Folder"
             }
+          },
+          {
+            "description": "Return the page with this commit (a full hash), whatever the offset",
+            "in": "query",
+            "name": "containing",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Return the page with this commit (a full hash), whatever the offset",
+              "title": "Containing"
+            }
           }
         ],
         "responses": {
@@ -68381,6 +68620,111 @@
           }
         },
         "summary": "The schematics below the root, optionally with their text",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/search": {
+      "get": {
+        "description": "A result has every word: a file in its path or in a name it had before, a\ncommit in its message, author or hash, a comment in its thread.",
+        "operationId": "search_project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Words to find, in any order. At least two characters",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "Words to find, in any order. At least two characters",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Where to look for files. The checkout's HEAD by default",
+            "in": "query",
+            "name": "commit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where to look for files. The checkout's HEAD by default",
+              "title": "Commit"
+            }
+          },
+          {
+            "description": "The branch whose commits to search. The checkout's by default",
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The branch whose commits to search. The checkout's by default",
+              "title": "Ref"
+            }
+          },
+          {
+            "description": "The most results of each kind",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 8,
+              "description": "The most results of each kind",
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSearch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search the files, commits and comments of a project",
         "tags": [
           "projects"
         ]

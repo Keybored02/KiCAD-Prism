@@ -95,8 +95,11 @@ export function projectFileOf(listing: ProjectFiles): string | null {
     return projects.length === 1 ? inRepository(listing.folder, projects[0].path) : null;
 }
 
+/** What names a listing: the revision, and the folder it starts from. */
+export type ProjectFilesPlace = Pick<ProjectFiles, "folder" | "project_folder" | "resolved_commit">;
+
 /** The address of a file. `path` starts from the folder that is listed, or from the repository when it begins with `/`. */
-export function projectFileContentUrl(projectId: string, listing: ProjectFiles, path: string): string {
+export function projectFileContentUrl(projectId: string, listing: ProjectFilesPlace, path: string): string {
     const own = path.startsWith("/") ? inProject(listing.folder, path.slice(1)) ?? path : path;
     const query = new URLSearchParams({ path: own, commit: listing.resolved_commit });
     if (listing.folder !== listing.project_folder) query.set("folder", listing.folder);

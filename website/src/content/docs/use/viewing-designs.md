@@ -118,9 +118,17 @@ value, footprint or net name.
 
 `⌘K` (`Ctrl+K`) opens the command palette instead, which searches projects,
 parts, views and actions across Prism. On a project page it starts with the
-project's sections, and finds its components, nets and releases too. Pick one
-from any section to open it here. A release opens in **History**;
-`⌘Enter` (`Ctrl+Enter`) opens its design. `?` lists every keyboard shortcut.
+project's sections, and finds what is in the project too, from any section:
+
+- **Components** and **Nets** open here.
+- **Releases** and **Commits** open in **History**, and with `⌘Enter`
+  (`Ctrl+Enter`) here. A commit is found by its message, its author or the
+  start of its hash.
+- **Files** open as they do in **History > Files**, and with `⌘Enter` show
+  their history. A file is also found by a name it had before.
+- **Comments** open where they were written, on the design or on a comparison.
+
+`?` lists every keyboard shortcut.
 
 ## Inspect a selection and cross-probe
 

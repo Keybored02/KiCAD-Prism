@@ -20,7 +20,23 @@ const INDEX = {
 };
 const RELEASES = { releases: [{ tag: "r1.4.0", full_hash: "c".repeat(40), date: "2026-01-02T00:00:00Z" }], has_more: false };
 
+const ANSWER = {
+    resolved_commit: "abc", folder: "hw", project_file: "hw/main.kicad_pro",
+    files: [
+        { path: "docs/Ripple.md", earlier_name: null, available: true, outside_design: false },
+        { path: "sheets/buck.kicad_sch", earlier_name: "ripple.kicad_sch", available: true, outside_design: false },
+    ],
+    commits: [
+        { hash: "d".repeat(40), author: "Ann", date: "2026-02-03T00:00:00Z", message: "Fix the ripple", earlier_project_file: null },
+        { hash: "e".repeat(40), author: "Ann", date: "2020-02-03T00:00:00Z", message: "Ripple", earlier_project_file: "hw/old.pro" },
+    ],
+    comments: [
+        { id: "c1", author: "Ada", timestamp: "2026-03-04T00:00:00Z", content: "**Ripple** here?", contentFormat: "md", status: "RESOLVED", context: "PCB" },
+    ],
+};
+
 let design: () => Response;
+let search: () => Response;
 let requests: string[];
 const openHistory = vi.fn();
 let project: PaletteProject;
@@ -33,16 +49,18 @@ beforeAll(() => {
 beforeEach(() => {
     requests = [];
     design = () => Response.json(INDEX);
+    search = () => Response.json({ ...ANSWER, files: [], commits: [], comments: [] });
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
         requests.push(url);
         if (url.includes("/semantic-index/identity")) return design();
+        if (url.includes("/projects/p1/search?")) return search();
         if (url.includes("/releases")) return Response.json(RELEASES);
         return Response.json({ items: [] });
     }));
     project = {
         projectId: "p1", commit: "abc", branch: "main",
         sections: [{ id: "overview", label: "Overview", icon: FileText, open: vi.fn() }, { id: "history", label: "History", icon: History, open: openHistory }],
-        openInDesign: vi.fn(), openCommit: vi.fn(),
+        openInDesign: vi.fn(), openCommit: vi.fn(), openFile: vi.fn(), openThread: vi.fn(),
     };
     withdraw = registerPaletteProject(project);
 });
@@ -106,6 +124,68 @@ describe("the palette on a project page", () => {
         await waitFor(() => expect(rows()[0]).toMatch(/^r1\.4\.0/));
         enter({ ctrlKey: true });
         expect(project.openCommit).toHaveBeenLastCalledWith("c".repeat(40), "visualizers");
+    });
+
+    it("finds files, commits and comments, and opens each", async () => {
+        search = () => Response.json(ANSWER);
+        mount();
+        type("ripple");
+        await screen.findByText("Files");
+        const url = requests.find((each) => each.includes("/search?"));
+        expect(Object.fromEntries(new URL(url!, "http://x").searchParams)).toEqual({ q: "ripple", limit: "8", commit: "abc", ref: "main" });
+        const found = rows();
+        expect(found.slice(0, 5)).toEqual([
+            "Ripple.mddocs", "buck.kicad_schwas ripple.kicad_sch",
+            expect.stringMatching(/^Fix the rippleddddddd · /), expect.stringMatching(/^Rippleeeeeeee · /),
+            expect.stringMatching(/^Ripple here\?Resolved · Ada · /),
+        ]);
+        const pick = (row: number, init = {}) => {
+            for (let step = 0; step < row; step += 1) fireEvent.keyDown(box(), { key: "ArrowDown" });
+            enter(init);
+        };
+        const again = async () => {
+            type("ripple");
+            await screen.findByText("Files");
+        };
+        pick(1);
+        expect(project.openFile).toHaveBeenLastCalledWith(ANSWER.files[1], ANSWER, "file");
+        await again();
+        pick(0, { ctrlKey: true });
+        expect(project.openFile).toHaveBeenLastCalledWith(ANSWER.files[0], ANSWER, "history");
+        await again();
+        pick(2);
+        expect(project.openCommit).toHaveBeenLastCalledWith("d".repeat(40), "history");
+        // A KiCad 5 project does not open in Visualizers.
+        await again();
+        pick(3, { ctrlKey: true });
+        expect(project.openCommit).toHaveBeenCalledOnce();
+        type("");
+        await again();
+        pick(4);
+        expect(project.openThread).toHaveBeenLastCalledWith(ANSWER.comments[0]);
+    });
+
+    it("finds a sheet as a file, not as every component on it", async () => {
+        const fields = { Sheetfile: "power.kicad_sch", Sheetname: "Power", Note: "" };
+        design = () => Response.json({ ...INDEX, components: [
+            { ...component("R7", "10k"), fields }, { ...component("Q7", "PMOS"), fields: { ...fields, Note: "Power MOSFET" } },
+        ] });
+        search = () => Response.json({ ...ANSWER, files: [{ ...ANSWER.files[0], path: "power.kicad_sch" }], commits: [], comments: [] });
+        mount();
+        type("power");
+        await screen.findByText("Files");
+        expect(rows().slice(0, 2)).toEqual(["power.kicad_sch", "Q7PMOS"]);
+        type("power.kicad");
+        await waitFor(() => expect(rows()[0]).toBe("power.kicad_sch"));
+    });
+
+    it("works without the server's answer", async () => {
+        search = () => Response.json({ detail: "Commit not found" }, { status: 404 });
+        mount();
+        type("vbus");
+        await waitFor(() => expect(requests.some((url) => url.includes("/search?"))).toBe(true));
+        expect(await screen.findByText("Nets")).toBeInTheDocument();
+        expect(screen.queryByText("Files")).toBeNull();
     });
 
     it("works without the design data, and says that it is being prepared", async () => {

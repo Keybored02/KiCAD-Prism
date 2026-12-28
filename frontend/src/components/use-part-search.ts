@@ -1,6 +1,4 @@
-import { useEffect, useState } from "react";
-
-import { fetchJson } from "@/lib/api";
+import { MIN_QUERY_LENGTH, useTypedRead } from "@/hooks/use-typed-read";
 
 /** One row for a part, found in the library, in supply, or both. */
 export interface PartSearchRow {
@@ -11,49 +9,15 @@ export interface PartSearchRow {
   supply: { part_id: string; status?: string; stock?: number | null; lifecycle?: string; tracked?: boolean } | null;
 }
 
-/** Shortest query worth sending. "R" would match everything. */
-const MIN_LENGTH = 2;
-const DEBOUNCE_MS = 180;
 const LIMIT = 8;
+const NO_ROWS: PartSearchRow[] = [];
 
-/**
- * Parts matching the query, library components and supply parts merged on the server so a part is found once.
- * Requests are debounced and superseded, so typing a part number issues one search. A failure, like an aborted
- * request, leaves the palette working without part results.
- */
+/** Parts matching the query, library components and supply parts merged on the server so a part is found once. */
 export function usePartSearch(open: boolean, enabled: boolean, query: string): { rows: PartSearchRow[]; searching: boolean } {
-  const [rows, setRows] = useState<PartSearchRow[]>([]);
-  const [searching, setSearching] = useState(false);
   const trimmed = query.trim();
-  const active = open && enabled && trimmed.length >= MIN_LENGTH;
-
-  useEffect(() => {
-    if (!active) {
-      setRows([]);
-      setSearching(false);
-      return;
-    }
-    const controller = new AbortController();
-    setSearching(true);
-    const timer = window.setTimeout(() => {
-      const params = new URLSearchParams({ q: trimmed, limit: String(LIMIT) });
-      void fetchJson<{ items: PartSearchRow[] }>(`/api/search/parts?${params.toString()}`, { signal: controller.signal })
-        .then((response) => {
-          setRows(response.items ?? []);
-          setSearching(false);
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) {
-            setRows([]);
-            setSearching(false);
-          }
-        });
-    }, DEBOUNCE_MS);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [active, trimmed]);
-
-  return { rows, searching };
+  const active = open && enabled && trimmed.length >= MIN_QUERY_LENGTH;
+  const { data, searching } = useTypedRead<{ items: PartSearchRow[] }>(
+    active ? `/api/search/parts?${new URLSearchParams({ q: trimmed, limit: String(LIMIT) })}` : null,
+  );
+  return { rows: data?.items ?? NO_ROWS, searching };
 }

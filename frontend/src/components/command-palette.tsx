@@ -88,7 +88,7 @@ export const PALETTE_SEARCH_OPTIONS = {
  * workspace already loaded, and nothing at all for users who never press ⌘K),
  * live component search against the catalog, whatever the mounted screen
  * has published to the command registry, and, on a project page, the sections,
- * releases, components and nets of that project.
+ * releases, components, nets, files, commits and comments of that project.
  */
 // Rows carry their group heading with them so grouping survives ranked search
 // results, where a group's entries are no longer contiguous by construction.
@@ -259,9 +259,10 @@ export function CommandPalette({ open, onOpenChange, user, onShowShortcuts, onLo
     // of the open project beats them. Its other hits and parts follow, each in
     // its own rank.
     return [
-      ...inProject.exact, ...fuse.search(trimmed).map((match) => match.item), ...inProject.design, ...componentCommands, ...trackCommands,
+      ...inProject.exact, ...fuse.search(trimmed).map((match) => match.item), ...inProject.design, ...inProject.found,
+      ...componentCommands, ...trackCommands,
     ];
-  }, [commands, componentCommands, fuse, inProject.design, inProject.exact, inProject.sections, query, trackCommands]);
+  }, [commands, componentCommands, fuse, inProject.design, inProject.exact, inProject.found, inProject.sections, query, trackCommands]);
 
   // A result list that has shrunk past the highlight takes it back to the top
   // during render, not after a commit that showed the wrong row.
@@ -325,7 +326,7 @@ export function CommandPalette({ open, onOpenChange, user, onShowShortcuts, onLo
       >
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <DialogDescription className="sr-only">
-          Search for a project, a part, a library view, or an action, and on a project page for its sections, components, nets and releases. Ctrl or Command and Enter opens a part's other place. Use the arrow keys to choose and
+          Search for a project, a part, a library view, or an action, and on a project page for what is in the project. Ctrl or Command and Enter opens the other place of a row that has one. Use the arrow keys to choose and
           Enter to run.
         </DialogDescription>
         <div className="flex items-center gap-2 border-b px-3">

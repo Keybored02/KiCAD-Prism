@@ -14,7 +14,7 @@ from typing import Callable, Dict, Any, Sequence
 import datetime
 
 from app.services.git_read_cache_service import git_read_cache
-from app.services.design_bundle.revision_key import RevisionKeyError
+from app.services.design_bundle.revision_key import RevisionKeyError, git
 from app.services.project_history_scope import (
     HistoryScope,
     ProjectHistory,
@@ -116,6 +116,54 @@ def read_commits(repo_path: str, shas: Sequence[str], project_file: str) -> list
     ]
 
 
+def search_commits(
+    repo_path: str, ref: str | None, history: ProjectHistory, words: Sequence[str], limit: int
+) -> list[dict[str, Any]]:
+    """The newest commits of a project's history that have every word: in the message, the author or the start of the hash.
+
+    ``words`` are in lower case.
+    """
+
+    sha, scope = project_history_at(repo_path, ref, history)
+
+    def has(commit: dict[str, Any], word: str) -> bool:
+        return word in commit["text"].lower() or word in commit["author"].lower() or (
+            len(word) >= 4 and commit["hash"].startswith(word)
+        )
+
+    found = []
+    for commit in _commit_texts(repo_path, sha, history, scope):
+        if all(has(commit, word) for word in words):
+            text = commit["text"].strip()
+            found.append({**commit, "message": text.splitlines()[0] if text else ""})
+            if len(found) == limit:
+                break
+    return found
+
+
+def _commit_texts(repo_path: str, sha: str, history: ProjectHistory, scope: HistoryScope) -> list[dict[str, Any]]:
+    """Every commit of the history, newest first, with its whole message."""
+
+    repo_key = os.path.realpath(repo_path)
+    parameters = _project_history_key(history)
+    cached = git_read_cache.unwrap(git_read_cache.get("commit_texts", repo_key, sha, parameters))
+    if isinstance(cached, list):
+        return cached
+    # A project that had other names has its commits listed already.
+    names = dict(scope.commits)
+    revs = [sha, "--"] if names else [*scope.revs(sha), "--", *scope.pathspecs]
+    fields = git(
+        Path(repo_path), "-c", "log.showSignature=false", "log", "-s", "-z", "--format=%H%x00%an%x00%cI%x00%B", *revs
+    ).decode("utf-8", "replace").split("\0")
+    commits = [
+        {"hash": commit, "author": author, "date": date, "text": text, "earlier_project_file": names.get(commit) or None}
+        for commit, author, date, text in zip(*[iter(fields)] * 4)
+        if not names or commit in names
+    ]
+    git_read_cache.put("commit_texts", repo_key, sha, parameters, commits)
+    return commits
+
+
 def last_changes(repo_path: str, commit: str | None, folder: str) -> dict[str, dict[str, str]]:
     """The newest commit that changed each file of ``folder``, by the file's path from the top of the repository.
 
@@ -158,6 +206,15 @@ def _open_repo(repo_path: str) -> Repo:
         return Repo(repo_path)
     except Exception as error:
         raise HTTPException(status_code=500, detail=f"Git error: {str(error)}") from error
+
+
+def _position(repo_path: str, sha: str, scope: HistoryScope, commit: str) -> int:
+    """How many commits of the history are newer than ``commit``; 0 when it is not one of them."""
+
+    listed = [each for each, _name in scope.commits] or git(
+        Path(repo_path), "rev-list", *scope.revs(sha), "--", *scope.pathspecs
+    ).decode("ascii").split()
+    return listed.index(commit) if commit in listed else 0
 
 
 def _serialize_commit(commit) -> Dict[str, str]:
@@ -338,9 +395,12 @@ def get_commits_page_with_head(
     offset: int = 0,
     include_total: bool = True,
     history: ProjectHistory | None = None,
+    containing: str | None = None,
     etag_matches_fn: Callable[[str], bool] | None = None,
 ) -> tuple[str, dict[str, Any] | None]:
     """Resolve HEAD and ``ref`` on one ``Repo`` handle, compute an ETag, and return commits.
+
+    ``containing`` is a commit to page to, in place of ``offset``: the first page when it is not in the history.
 
     When ``etag_matches_fn(etag)`` is true, returns ``(etag, None)`` without
     hitting ``ws_git_read_cache`` or running git history queries.
@@ -354,6 +414,9 @@ def get_commits_page_with_head(
     effective_history = history or ProjectHistory("")
     normalized_limit = max(1, int(limit))
     normalized_offset = max(0, int(offset))
+    if containing:
+        _sha, scope = project_history_at(repo_path, resolved_ref_sha, effective_history)
+        normalized_offset = _position(repo_path, resolved_ref_sha, scope, containing) // normalized_limit * normalized_limit
     etag_material = hashlib.sha256(
         (
             f"follow-renames|{os.path.realpath(repo_path)}|{resolved_ref_sha}|{head or ''}|"
