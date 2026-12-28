@@ -16,9 +16,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
+import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
 
 /** Every event kind a webhook may subscribe to; keep in step with event_log.EVENT_KINDS. */
@@ -265,7 +267,7 @@ export function WebhookSettings() {
     return (
         <div className="space-y-4">
             <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium">Webhooks</h3>
+                <Heading level="section">Webhooks</Heading>
                 <Button size="sm" onClick={() => setFormId("new")} disabled={formId === "new"}>
                     <Plus aria-hidden="true" />
                     Add webhook
@@ -505,16 +507,14 @@ function WebhookTable({
                     <col className="w-36" />
                     <col className="w-32" />
                 </colgroup>
-                <thead className="border-b bg-muted/30 text-left text-muted-foreground">
-                    <tr>
-                        <th scope="col" className="px-2 py-1.5 font-medium">URL</th>
-                        <th scope="col" className="px-2 py-1.5 font-medium">Events</th>
-                        <th scope="col" className="px-2 py-1.5 font-medium">Projects</th>
-                        <th scope="col" className="px-2 py-1.5 font-medium">Status</th>
-                        <th scope="col" className="px-2 py-1.5 font-medium">Last delivery</th>
-                        <th scope="col" className="px-2 py-1.5"><span className="sr-only">Actions</span></th>
-                    </tr>
-                </thead>
+                <TableHeader variant="framed">
+                    <TableHead className="px-2 py-1.5">URL</TableHead>
+                    <TableHead className="px-2 py-1.5">Events</TableHead>
+                    <TableHead className="px-2 py-1.5">Projects</TableHead>
+                    <TableHead className="px-2 py-1.5">Status</TableHead>
+                    <TableHead className="px-2 py-1.5">Last delivery</TableHead>
+                    <TableHead className="px-2 py-1.5"><span className="sr-only">Actions</span></TableHead>
+                </TableHeader>
                 <tbody className="divide-y">
                     {loading ? (
                         <tr>
@@ -682,14 +682,12 @@ function DeliveriesPanel({ rows, loading }: { rows: WebhookDelivery[]; loading: 
                     <col className="w-28" />
                     <col className="w-20" />
                 </colgroup>
-                <thead className="border-b bg-muted/30 text-left text-muted-foreground">
-                    <tr>
-                        <th scope="col" className="px-2 py-1 font-medium">Time</th>
-                        <th scope="col" className="px-2 py-1 font-medium">Event</th>
-                        <th scope="col" className="px-2 py-1 font-medium">Status</th>
-                        <th scope="col" className="px-2 py-1 font-medium">Duration</th>
-                    </tr>
-                </thead>
+                <TableHeader variant="framed">
+                    <TableHead className="px-2 py-1">Time</TableHead>
+                    <TableHead className="px-2 py-1">Event</TableHead>
+                    <TableHead className="px-2 py-1">Status</TableHead>
+                    <TableHead className="px-2 py-1">Duration</TableHead>
+                </TableHeader>
                 <tbody className="divide-y">
                     {loading ? (
                         <tr>

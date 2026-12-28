@@ -1,7 +1,9 @@
 import { useCallback } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import type { LocalStock } from "@/types/supply";
 import { getLocalStock } from "./component-supply-api";
 import { StoresCell } from "./stores-cell";
@@ -22,7 +24,7 @@ export function LocalStockSection({ componentId }: { componentId: string }) {
   if (stock.rows.length === 0) {
     return (
       <section className="flex items-baseline gap-3" aria-label="Stores">
-        <h3 className="text-sm font-semibold">Stores</h3>
+        <Heading level="group">Stores</Heading>
         <StoresCell stores={stock.stores} className="text-sm" />
       </section>
     );
@@ -34,7 +36,7 @@ export function LocalStockSection({ componentId }: { componentId: string }) {
   ];
   return (
     <section className="space-y-2" aria-label="Stores">
-      <h3 className="flex items-baseline gap-3 text-sm font-semibold">Stores{stock.stores?.state === "down" ? <StoresCell stores={stock.stores} className="text-sm font-normal" /> : null}</h3>
+      <Heading level="group" className="flex items-baseline gap-3">Stores{stock.stores?.state === "down" ? <StoresCell stores={stock.stores} className="text-sm font-normal" /> : null}</Heading>
       {stock.mixed_units ? <p className="text-xs text-warning">Mixed units: not totalled</p> : null}
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
         {totals.map((total) => (
@@ -46,9 +48,7 @@ export function LocalStockSection({ componentId }: { componentId: string }) {
       </dl>
       <div className="themed-scrollbar overflow-x-auto border">
         <table className="w-full text-sm">
-          <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
-            <tr><th className="px-3 py-1.5 font-normal">Location</th><th className="px-3 py-1.5 font-normal">Status</th><th className="px-3 py-1.5 text-right font-normal">Quantity</th><th className="px-3 py-1.5 text-right font-normal">Allocated</th><th className="px-3 py-1.5 font-normal">Batch</th><th className="px-3 py-1.5 font-normal">Source</th></tr>
-          </thead>
+          <TableHeader variant="framed"><TableHead className="px-3 py-1.5">Location</TableHead><TableHead className="px-3 py-1.5">Status</TableHead><TableHead numeric className="px-3 py-1.5">Quantity</TableHead><TableHead numeric className="px-3 py-1.5">Allocated</TableHead><TableHead className="px-3 py-1.5">Batch</TableHead><TableHead className="px-3 py-1.5">Source</TableHead></TableHeader>
           <tbody className="divide-y">
             {stock.rows.map((row) => (
               <tr key={row.key}>

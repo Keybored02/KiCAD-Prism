@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Heading } from "@/components/ui/heading";
 import { cn } from "@/lib/utils";
 import type { TrackingPreview } from "@/types/supply";
 import { previewTrackComponents, type TrackChoice } from "./catalog-supply-api";
@@ -55,7 +56,7 @@ export function TrackPicksDialog({
         {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
         {preview ? (
           <section aria-label="Cost" className="space-y-1">
-            <h3 className="text-xs font-medium text-muted-foreground">Daily call limit</h3>
+            <Heading level="block">Daily call limit</Heading>
             <TrackCostBars connectors={preview.connectors} />
           </section>
         ) : null}

@@ -4,8 +4,10 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { headingVariants } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import type { SupplyNotice, SupplyNoticeKind } from "@/types/supply";
 import { addNotice, checkPartNotices, listPartNotices } from "./supply-api";
 import { useConnectorSubmit } from "./use-connector-submit";
@@ -61,7 +63,7 @@ export function NoticesSection({ part, canEdit }: NoticesSectionProps) {
 
   return (
     <details aria-label="Notices" className="group space-y-2">
-      <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <summary className={cn(headingVariants({ level: "block" }), "flex cursor-pointer list-none items-center gap-2")}>
         <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
         Product change notices
         {items.length > 0 ? <span className="font-normal normal-case tracking-normal">({items.length})</span> : null}

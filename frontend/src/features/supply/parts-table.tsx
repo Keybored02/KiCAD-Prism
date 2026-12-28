@@ -1,5 +1,6 @@
 import { useRef } from "react";
 
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { useWindowedRows } from "@/lib/use-windowed-rows";
 import { cn } from "@/lib/utils";
 import type { ForecastState, ProjectSupplyPart, SupplyPartRow } from "@/types/supply";
@@ -49,36 +50,30 @@ export function PartsTable({ items, selectedId, onOpen, forecastState, stickyHea
   const span = lines ? 10 : 7;
   const header = (column: SortColumn | ProjectColumn, label: string, right = true) => {
     // Where stock, price and vendors move to the rows below each part, their column names have nothing under them.
-    if (columnsBelow && (column === "stock" || column === "price")) return <th className="px-3 py-2"><span className="sr-only">{label}</span></th>;
+    if (columnsBelow && (column === "stock" || column === "price")) return <TableHead className="px-3 py-2"><span className="sr-only">{label}</span></TableHead>;
     const direction = on?.column === column ? on.direction : null;
     const aria = onSort ? { "aria-sort": ariaSort(direction) } : {};
     return (
-      <th className={cn("whitespace-nowrap px-3 py-2", right && "text-right")} {...aria}>
+      <TableHead numeric={right} className="whitespace-nowrap px-3 py-2" {...aria}>
         {onSort ? <SortHeader label={label} direction={direction} align={right ? "right" : "left"} onSort={() => onSort(clickColumn(sort, column))} /> : label}
-      </th>
+      </TableHead>
     );
   };
   return (
     <div className={cn("border", !stickyHead && "themed-scrollbar overflow-x-auto overflow-y-hidden")}>
       <table ref={tableRef} className="w-full text-sm">
-        {/* The cells stick, not the thead: WebKit lets rows show above a sticky thead in a table of many tbodies. */}
-        <thead className={cn(
-          "border-b bg-muted/30 text-left text-xs font-medium text-muted-foreground",
-          stickyHead && "[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-muted [&_th]:shadow-[inset_0_-1px_0_var(--border)]",
-        )}>
-          <tr>
-            <th className="w-8 px-3 py-2"><span className="sr-only">Status</span></th>
-            {header("part", "Part", false)}
-            {lines ? header("per_board", "Per board") : null}
-            {lines ? header("need", "Need") : null}
-            {header("stock", "In stock")}
-            {header("price", "Price")}
-            {lines ? header("cost", "Line cost") : null}
-            <th className="px-3 py-2 text-right">{columnsBelow ? <span className="sr-only">Vendors</span> : "Vendors"}</th>
-            <th className="w-10 px-3 py-2"><span className="sr-only">Lifecycle</span></th>
-            <th className="w-10 px-3 py-2"><span className="sr-only">Tracked and flags</span></th>
-          </tr>
-        </thead>
+        <TableHeader variant={stickyHead ? "sticky" : "framed"}>
+          <TableHead className="w-8 px-3 py-2"><span className="sr-only">Status</span></TableHead>
+          {header("part", "Part", false)}
+          {lines ? header("per_board", "Per board") : null}
+          {lines ? header("need", "Need") : null}
+          {header("stock", "In stock")}
+          {header("price", "Price")}
+          {lines ? header("cost", "Line cost") : null}
+          <TableHead numeric className="px-3 py-2">{columnsBelow ? <span className="sr-only">Vendors</span> : "Vendors"}</TableHead>
+          <TableHead className="w-10 px-3 py-2"><span className="sr-only">Lifecycle</span></TableHead>
+          <TableHead className="w-10 px-3 py-2"><span className="sr-only">Tracked and flags</span></TableHead>
+        </TableHeader>
         {shown.before > 0 ? <tbody aria-hidden="true"><tr><td colSpan={span} style={{ height: shown.before }} /></tr></tbody> : null}
         {items.slice(shown.start, shown.end).map((part) => {
           const line = lines?.byPart.get(part.id);

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Ban, Check, Circle, Loader2, Square, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { cn } from "@/lib/utils";
 
 import * as api from "../api";
@@ -76,7 +77,7 @@ export function ObserveBuildStep({
     if (jobs.length === 0 && projectId && buildId && !live) {
         return (
             <div className="space-y-4">
-                <h3 className="text-lg font-semibold">Build</h3>
+                <Heading level="section">Build</Heading>
                 <BuildFailure code={errorCode} message={errorMessage} />
                 <ArchivedStepLogs key={`${projectId}:${buildId}`} projectId={projectId} buildId={buildId} />
             </div>
@@ -88,7 +89,7 @@ export function ObserveBuildStep({
             <BuildFailure code={errorCode} message={errorMessage} />
             <div className="flex flex-wrap items-start gap-3">
                 <div className="min-w-0 flex-1 space-y-2">
-                    <h3 className="text-lg font-semibold">Build</h3>
+                    <Heading level="section">Build</Heading>
                     <p className="text-sm text-muted-foreground">
                         {jobStatus ? `Run ${jobStatus}` : "Queued"}
                         {message ? ` — ${message}` : ""}
@@ -253,7 +254,7 @@ function ArchivedStepLogs({ projectId, buildId }: { projectId: string; buildId: 
 
     return (
         <div className="space-y-1">
-            <h4 className="text-sm font-semibold">Archived step logs</h4>
+            <Heading as="h4" level="group">Archived step logs</Heading>
             <ol className="space-y-1">
                 {steps.map((step) => (
                     <li key={step.step_id} className="border">

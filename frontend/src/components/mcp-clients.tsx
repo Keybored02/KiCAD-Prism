@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
+import { Heading } from "@/components/ui/heading";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format-date";
 
@@ -58,7 +59,7 @@ export function ConnectedMcpClients() {
 
     return (
         <div className="space-y-4">
-            <h3 className="text-lg font-medium">Connected MCP clients</h3>
+            <Heading level="section">Connected MCP clients</Heading>
 
             <div className="divide-y rounded-md border">
                 {loading ? (

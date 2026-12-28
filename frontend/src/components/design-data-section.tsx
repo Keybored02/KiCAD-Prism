@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Heading } from "@/components/ui/heading";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
 import { usePoll } from "@/lib/server-state";
 
@@ -161,7 +162,7 @@ export function DesignDataSection({ projectId, canEdit }: DesignDataSectionProps
 
     return (
         <section className="space-y-2">
-            <h3 className="text-sm font-medium">Design data</h3>
+            <Heading level="group">Design data</Heading>
             <p className="text-xs text-muted-foreground">
                 Prism keeps parsed design data for each branch's recent commits and every tag, and
                 reuses it across commits that leave the design unchanged.

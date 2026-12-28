@@ -1,5 +1,7 @@
 import { Lock } from "lucide-react";
 
+import { Heading } from "@/components/ui/heading";
+
 import type { BuildDetail, ReleaseConfiguration } from "./types";
 
 export function LockedStage() {
@@ -65,7 +67,7 @@ export function ManufacturingDetails({ configuration }: { configuration: Release
 function SnapshotDetails({ title, rows }: { title: string; rows: [string, string][] }) {
     return (
         <div className="space-y-4">
-            <h3 className="text-lg font-semibold">{title}</h3>
+            <Heading level="section">{title}</Heading>
             <dl className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2">
                 {rows.map(([label, value]) => (
                     <div key={label} className="min-w-0 space-y-1">

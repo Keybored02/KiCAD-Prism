@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Box, Eye, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
@@ -96,7 +97,7 @@ export function RepositoryModels({ projectId, commit }: { projectId: string; com
     return (
         <section className="space-y-4 lg:col-span-2" aria-label="3D models">
             <div className="flex items-center justify-between gap-4">
-                <h3 className="text-lg font-semibold">3D Models</h3>
+                <Heading level="section">3D Models</Heading>
                 <div className="flex items-center gap-2">
                     {items.length >= FILTER_FROM && (
                         <div className="relative">

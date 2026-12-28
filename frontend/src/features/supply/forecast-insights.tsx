@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import type { ForecastInsights, TrackRecordModel } from "@/types/supply";
 import { ChartCard } from "./chart-card";
 import { ComingUpCard } from "./dashboard-forecast";
@@ -88,9 +89,7 @@ function TrackRecord({ page }: { page: ForecastInsights }) {
     >
       <div className="themed-scrollbar overflow-x-auto overflow-y-hidden">
         <table className="w-full text-sm">
-          <thead className="text-left text-xs text-muted-foreground">
-            <tr><th className="py-1 font-normal">Forecast</th><th className="py-1 text-right font-normal">Checks</th><th className="py-1 text-right font-normal">Held</th><th className="py-1 text-right font-normal">State</th></tr>
-          </thead>
+          <TableHeader><TableHead className="py-1">Forecast</TableHead><TableHead numeric className="py-1">Checks</TableHead><TableHead numeric className="py-1">Held</TableHead><TableHead numeric className="py-1">State</TableHead></TableHeader>
           <tbody>
             {record.models.map((model) => (
               <tr key={model.target} className="border-t">

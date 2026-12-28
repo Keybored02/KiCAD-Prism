@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { cn } from "@/lib/utils";
 import type { PartsFilter, SupplyDashboard } from "@/types/supply";
 import { ChartCard } from "./chart-card";
@@ -39,12 +40,10 @@ export function RiskGridCard({ grid, onOpen }: { grid: SupplyDashboard["risk_gri
       answer={total === 0 ? "No parts tracked yet" : worst === 0 ? "No ending part is low on stock" : `${worst.toLocaleString()} ending ${worst === 1 ? "part is" : "parts are"} out or held by one distributor`}
     >
       <table className="w-full table-fixed border-separate border-spacing-0.5 text-xs">
-        <thead>
-          <tr>
-            <th className="w-1/3" />
-            {COLUMNS.map((column) => <th key={column.key} scope="col" className="px-1 pb-1 text-center font-normal text-muted-foreground">{column.label}</th>)}
-          </tr>
-        </thead>
+        <TableHeader>
+          <TableHead className="w-1/3"><span className="sr-only">Lifecycle</span></TableHead>
+          {COLUMNS.map((column) => <TableHead key={column.key} className="px-1 pb-1 text-center">{column.label}</TableHead>)}
+        </TableHeader>
         <tbody>
           {grid.map((row) => (
             <tr key={row.lifecycle}>
@@ -119,14 +118,12 @@ export function ProjectsTableCard({ projects }: { projects: SupplyDashboard["pro
       {projects.length === 0 ? null : (
         <div className="themed-scrollbar overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="py-1 font-normal">Project</th>
-                <th className="py-1 text-right font-normal">At risk</th>
-                <th className="py-1 text-right font-normal">Boards covered</th>
-                <th className="py-1 text-right font-normal">Cost per board</th>
-              </tr>
-            </thead>
+            <TableHeader>
+              <TableHead className="py-1">Project</TableHead>
+              <TableHead numeric className="py-1">At risk</TableHead>
+              <TableHead numeric className="py-1">Boards covered</TableHead>
+              <TableHead numeric className="py-1">Cost per board</TableHead>
+            </TableHeader>
             <tbody>
               {projects.map((project) => {
                 const stats = project.stats;

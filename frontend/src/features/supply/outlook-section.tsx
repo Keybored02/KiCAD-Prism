@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { Heading } from "@/components/ui/heading";
 import type { UserRole } from "@/types/auth";
 import type { SupplyOutlook } from "@/types/supply";
 import { HealthBody } from "./health-body";
@@ -28,7 +29,7 @@ export function OutlookSection({ outlook, partId = null, role, me, below = null 
   return (
     <section aria-label="Outlook" className="space-y-1">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Outlook</h3>
+        <Heading level="block">Outlook</Heading>
         <Badge variant={TONE[outlook.band]}>{outlook.label}</Badge>
         {data ? (
           <span className="flex items-center gap-2">

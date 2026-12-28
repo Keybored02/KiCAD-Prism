@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
+import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
     BOM_PRESETS_KEY,
@@ -71,7 +72,7 @@ export function BomPresetsSettings() {
                 <Button variant="ghost" size="sm" className="self-start" onClick={() => setView({ kind: "list" })}>
                     <ArrowLeft className="mr-1 h-4 w-4" /> BOM presets
                 </Button>
-                <h3 className="text-lg font-semibold">{view.kind === "edit" ? `Edit ${view.preset.name}` : "Add a BOM preset"}</h3>
+                <Heading level="section">{view.kind === "edit" ? `Edit ${view.preset.name}` : "Add a BOM preset"}</Heading>
                 <BomPresetForm
                     preset={view.kind === "edit" ? view.preset : undefined}
                     busy={busy}
@@ -86,7 +87,7 @@ export function BomPresetsSettings() {
         <section className="flex flex-col gap-4">
             <div className="flex flex-col items-start gap-3">
                 <div>
-                    <h3 className="text-lg font-semibold">BOM presets</h3>
+                    <Heading level="section">BOM presets</Heading>
                     <p className="text-sm text-muted-foreground max-w-xl">
                         BOM layouts for every project. Release Studio lists them first and picks the first one unless a project chose
                         another. A release keeps the layout it was built with, even if the preset changes later.
