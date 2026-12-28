@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState } from "react";
-import { ExternalLink, Link2, MoreHorizontal, Settings } from "lucide-react";
+import { Download, ExternalLink, Link2, MoreHorizontal, Settings } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +12,9 @@ import {
 const PathConfigDialog = lazy(() =>
     import("@/components/path-config-dialog").then((module) => ({ default: module.PathConfigDialog }))
 );
+const DownloadProjectDialog = lazy(() =>
+    import("./download-project-dialog").then((module) => ({ default: module.DownloadProjectDialog }))
+);
 const TrackerSettingsDialog = lazy(() =>
     import("@/features/tracker-integration/tracker-settings-dialog")
         .then((module) => ({ default: module.TrackerSettingsDialog }))
@@ -19,14 +22,17 @@ const TrackerSettingsDialog = lazy(() =>
 
 /**
  * The header's less frequent project actions behind one button: open in
- * KiCad, the issue tracker and project settings, with the dialogs they open.
+ * KiCad, download, the issue tracker and project settings, with the dialogs they open.
  */
-export function ProjectActionsMenu({ projectId, canManage, isAdmin }: {
+export function ProjectActionsMenu({ projectId, commit, canDownload, canManage, isAdmin }: {
     projectId: string;
+    /** The commit the page shows. */
+    commit: string | null;
+    canDownload: boolean;
     canManage: boolean;
     isAdmin: boolean;
 }) {
-    const [dialog, setDialog] = useState<"settings" | "tracker" | null>(null);
+    const [dialog, setDialog] = useState<"download" | "settings" | "tracker" | null>(null);
     const close = (open: boolean) => { if (!open) setDialog(null); };
 
     return (
@@ -46,6 +52,12 @@ export function ProjectActionsMenu({ projectId, canManage, isAdmin }: {
                         <ExternalLink />
                         Open in KiCad
                     </DropdownMenuItem>
+                    {canDownload ? (
+                        <DropdownMenuItem onSelect={() => setDialog("download")}>
+                            <Download />
+                            Download Project
+                        </DropdownMenuItem>
+                    ) : null}
                     <DropdownMenuItem onSelect={() => setDialog("tracker")}>
                         <Link2 />
                         Issue Tracker
@@ -59,6 +71,11 @@ export function ProjectActionsMenu({ projectId, canManage, isAdmin }: {
                 </DropdownMenuContent>
             </DropdownMenu>
 
+            {dialog === "download" ? (
+                <Suspense fallback={null}>
+                    <DownloadProjectDialog projectId={projectId} commit={commit} open onOpenChange={close} />
+                </Suspense>
+            ) : null}
             {dialog === "settings" ? (
                 <Suspense fallback={null}>
                     <PathConfigDialog projectId={projectId} open onOpenChange={close} />

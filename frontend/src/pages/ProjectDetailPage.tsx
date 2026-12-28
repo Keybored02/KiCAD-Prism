@@ -23,7 +23,7 @@ import {
 
 import { VISUALIZER_DESIGN_SEARCH_SLOT_ID } from "@/lib/design-search";
 import { installPrismScriptApi } from "@/lib/prism-script-api";
-import { canAdministerWorkspace, canCommentOnProjects, canManageProjects } from "@/lib/roles";
+import { canAdministerWorkspace, canCommentOnProjects, canDownloadProjects, canManageProjects } from "@/lib/roles";
 import { projectLastUpdated } from "@/lib/project-dates";
 import { getDisplayName } from "@/lib/project-display-name";
 import { HelpMenu } from "@/features/bug-report/help-menu";
@@ -498,6 +498,8 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                 {projectId && (
                     <ProjectActionsMenu
                         projectId={projectId}
+                        commit={activeCommit}
+                        canDownload={canDownloadProjects(user?.role)}
                         canManage={canMutateProject}
                         isAdmin={canAdministerWorkspace(user?.role)}
                     />

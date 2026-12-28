@@ -179,6 +179,10 @@ export function canManageProjects(role?: UserRole | null): boolean {
   return roleHasAuthority(role, "manage_projects");
 }
 
+export function canDownloadProjects(role?: UserRole | null): boolean {
+  return roleHasAuthority(role, "download_projects");
+}
+
 export function canCommentOnProjects(role?: UserRole | null): boolean {
   return roleHasAuthority(role, "comment_on_projects");
 }
