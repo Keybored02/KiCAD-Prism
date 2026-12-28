@@ -22,6 +22,7 @@ from git import Repo
 from app.core.errors import NotFound
 from app.core.roles import Role
 from app.services import file_service, git_service, project_outputs, project_service
+from app.services.design_bundle.revision_key import git
 from app.services.file_lineage import FileLineage, FileLink, file_lineage
 from app.services.project_history_scope import (
     OWNED_SUFFIXES,
@@ -85,17 +86,21 @@ def file_history(
 def read_file(
     project: project_service.Project, path: str, commit: str, ref: Optional[str], can_see: CanSee, role: Role
 ) -> file_service.CommitFile:
-    """The file ``path`` as it was in ``commit``, one of its history, under the name it had there."""
+    """The file ``path`` as it was in ``commit``, under the name it had there."""
 
     history = file_history(project, path, ref, can_see, role)
     repo_path, _sub_path = project_outputs.repo_context(project)
     sha = git_service.resolve_commit_sha(repo_path, commit)
     name = dict(history.commits).get(sha)
     if name is None:
-        raise NotFound("The file did not change in this commit")
+        # The commit did not change the file: it had the name of the last change before.
+        before = frozenset(git(Path(repo_path), "rev-list", sha).decode("ascii").split())
+        name = next((name for changed, name in history.commits if changed in before), None)
+    if name is None:
+        raise NotFound("The file is not in this commit")
     if history.outside and RepositoryAccess(project, role).hidden_at(sha)(name):
         raise NotFound("File not found")
-    return file_service.read_file_from_commit(repo_path, sha, name, not_found_detail="File not found")
+    return file_service.read_file_from_commit(repo_path, sha, name, not_found_detail="The file is not in this commit")
 
 
 def _visible(

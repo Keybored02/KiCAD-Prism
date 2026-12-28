@@ -17,6 +17,10 @@ export const isTable = (name: string) => /\.(csv|tsv)$/i.test(name);
 export const opensInDialog = (name: string) =>
   isMarkdown(name) || isTable(name) || isSchematic(name) || TEXT_FILE.test(name);
 
+/** Whether two versions of the file are compared as text or side by side. A sheet and a board have Design Comparison. */
+export const comparesAsDocument = (name: string) =>
+  (opensInDialog(name) && !isSchematic(name)) || isPdf(name) || isImage(name);
+
 export type HistoryFileOpenAction = "visualizer" | "dialog" | "browser" | "none";
 
 /** `outsideDesign`: a schematic the project's design does not use, which the Visualizers cannot show. */

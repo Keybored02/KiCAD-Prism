@@ -254,7 +254,12 @@ describe("the files of History", () => {
 
         fireEvent.click(tree.getByRole("button", { name: /notes.txt/ }));
         await screen.findByText("of hw/notes.txt");
-        expect(screen.queryByTitle("Compare with bbbbbbb")).toBeNull();
+        fireEvent.click(await screen.findByTitle("Compare with bbbbbbb"));
+        expect(Object.fromEntries(new URLSearchParams(search)))
+            .toMatchObject({ file: "hw/notes.txt", versions: `${OLD}..${HEAD}`, since: OLD });
+        const comparison = within(await screen.findByRole("dialog", { name: "notes.txt" }));
+        fireEvent.click(comparison.getByRole("button", { name: "Close" }));
+        expect(new URLSearchParams(search).has("versions")).toBe(false);
         fireEvent.click(tree.getByRole("button", { name: /power.kicad_sch/ }));
         fireEvent.click(await screen.findByTitle("Compare with bbbbbbb"));
         expect(Object.fromEntries(new URLSearchParams(search)))

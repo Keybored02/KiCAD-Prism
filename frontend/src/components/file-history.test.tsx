@@ -113,8 +113,9 @@ it("opens the file as it was, by today's name, in place of the project", async (
     ));
 });
 
-it("does not offer to open the project where it did not exist", async () => {
-    show(viewer, "?section=history&file=docs%2Fnew.pdf");
+it("does not offer to open or compare the project where it did not exist", async () => {
+    page.path = "docs/new.zip";
+    show(viewer, "?section=history&file=docs%2Fnew.zip");
     expect(within(await row("commit a")).getByRole("button", { name: "Base" })).toBeTruthy();
     const older = within(await row("commit b"));
     expect(older.queryByRole("button", { name: "Base" })).toBeNull();

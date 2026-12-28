@@ -3,16 +3,13 @@ import { Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { fetchApi, readApiError } from "@/lib/api";
-import { useServerState } from "@/lib/server-state";
+import { useFileText } from "@/hooks/use-file-text";
 import { parseTable } from "@/lib/delimited-text";
-import { decodeText } from "@/lib/text-file";
 import { isTable } from "./history-file-open";
 
 /** More lines than this would make the page slow. */
 const MAX_LINES = 20_000;
 const MAX_ROWS = 2_000;
-const MAX_BYTES = 20 * 1024 * 1024;
 
 function Shortened({ shown, total, unit }: { shown: number; total: number; unit: "lines" | "rows" }) {
     if (shown >= total) return null;
@@ -86,15 +83,7 @@ function FileText({ name, text }: { name: string; text: string }) {
 
 /** Shows a text file, or the table in it, read only, over the page it was opened from. */
 export function TextFileDialog({ name, url, onDownload, onClose }: TextFileDialogProps) {
-    const { data: text, error } = useServerState(["text-file", url], async (signal) => {
-        const response = await fetchApi(url, { signal });
-        if (!response.ok) throw new Error(await readApiError(response, "Failed to open the file"));
-        const bytes = await response.arrayBuffer();
-        if (bytes.byteLength > MAX_BYTES) throw new Error("This file is too large to show. Download it to open it.");
-        const decoded = decodeText(new Uint8Array(bytes));
-        if (decoded === null) throw new Error("This file is not text. Download it to open it.");
-        return decoded;
-    }, { retainMs: 0 });
+    const { data: text, error } = useFileText(url);
 
     return (
         <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>

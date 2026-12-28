@@ -97,8 +97,8 @@ function linkText({ old, reason }: FileHistoryLink): string {
     }
 }
 
-/** The address of the file as it was in one commit of its history. `revision` is the one the history is of. */
-export function fileHistoryContentUrl(projectId: string, revision: string | null, entry: FileHistoryEntry, history: FileHistory): string {
+/** The address of the file as it was in a commit, by its name in `history`. `revision` is the one the history is of. */
+export function fileHistoryContentUrl(projectId: string, revision: string | null, entry: FileHistoryEntry, history: Pick<FileHistory, "path">): string {
     const query = new URLSearchParams({ path: history.path, commit: entry.full_hash });
     if (revision) query.set("ref", revision);
     return `/api/projects/${projectId}/file-history/content?${query}`;

@@ -84,12 +84,18 @@ class FileHistoryApiTests(unittest.TestCase):
         self.assertEqual(content.text.split(), ["one", "two", "three"])
         self.assertIn("old.md", content.headers["content-disposition"])
 
-    def test_only_a_commit_of_the_history_can_be_read(self) -> None:
+    def test_a_commit_that_did_not_change_the_file_has_the_version_of_then(self) -> None:
         self.register("a", "", "a.kicad_pro")
-        self.commit({"a.kicad_pro": PRO, "a.md": "a\n"})
-        other = self.commit({"b.md": "b\n"})
-        self.get("file-history/content", path="a.md", commit=other, status=404)
-        self.get("file-history/content", path="a.md", commit="f" * 40, status=404)
+        before = self.commit({"a.kicad_pro": PRO})
+        self.commit({"docs/old.md": "one\ntwo\nthree\n"})
+        release = self.commit({"b.md": "b\n"})
+        self.commit({"docs/old.md": "one\ntwo\nthree\nfour\n"})
+        self.commit(move={"docs/old.md": "new.md"})
+        content = self.get("file-history/content", path="new.md", commit=release)
+        self.assertEqual(content.text.split(), ["one", "two", "three"])
+        self.assertIn("old.md", content.headers["content-disposition"])
+        self.get("file-history/content", path="new.md", commit=before, status=404)
+        self.get("file-history/content", path="new.md", commit="f" * 40, status=404)
 
     def test_a_deleted_file_has_a_history_and_no_content_at_its_deletion(self) -> None:
         self.register("a", "", "a.kicad_pro")
@@ -99,6 +105,8 @@ class FileHistoryApiTests(unittest.TestCase):
         commits = self.get("file-history", path="a.md").json()["commits"]
         self.assertEqual([(c["full_hash"], c["removed"]) for c in commits], [(last, True), (first, False)])
         self.get("file-history/content", path="a.md", commit=last, status=404)
+        later = self.commit({"b.md": "b\n"})
+        self.get("file-history/content", path="a.md", commit=later, status=404)
 
     def test_what_is_not_a_file_the_caller_sees_is_not_found(self) -> None:
         self.register("a", "hw/a", "a.kicad_pro")

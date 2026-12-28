@@ -3,7 +3,7 @@ import { ArrowLeftRight, Download, ExternalLink, File, Folder, X } from "lucide-
 
 import { projectFileUrl } from "@/components/documentation-links";
 import { FileDialog } from "@/components/file-dialog";
-import { isWebPage, wayToOpen, type VisualizerPlace } from "@/components/history-file-open";
+import { comparesAsDocument, isWebPage, wayToOpen, type VisualizerPlace } from "@/components/history-file-open";
 import { Button } from "@/components/ui/button";
 import { startBrowserDownload } from "@/lib/browser-download";
 import { formatBytes } from "@/lib/file-utils";
@@ -95,8 +95,8 @@ export function SelectedFile({ projectId, listing, path, name, lastVersion, sinc
     const isFolder = path !== null && !file && listing.files.some((item) => item.path.startsWith(`${path}/`));
     const Icon = isFolder ? Folder : File;
     const gone = !file && !isFolder;
-    const compares = onCompare && file
-        && wayToOpen(inRepository(listing.folder, file.path), projectFileOf(listing), file.outside_design).action === "visualizer";
+    const compares = onCompare && file && (comparesAsDocument(file.path)
+        || wayToOpen(inRepository(listing.folder, file.path), projectFileOf(listing), file.outside_design).action === "visualizer");
     let detail = "Not in this revision";
     if (gone && lastVersion) detail = "Not in this revision. Its last version can be downloaded";
     if (file) detail = detailOf(file);

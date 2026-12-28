@@ -45,10 +45,12 @@ import { cn } from "@/lib/utils";
 import {
     comparisonPlace,
     movedBetween,
+    readVersions,
     selectRevisionSlot,
     type RevisionRef,
 } from "./history-comparison-selection";
 import { isLocalHeadCommit, localHeadNote } from "./history-head-label";
+import { DocumentComparison } from "./document-comparison";
 import { CommitFileList, EarlierNameNote, type CommitSummary } from "./history-commit-files";
 import { OpenFileAtCommit } from "./open-file-at-commit";
 import { byCommit, revisionLabel } from "./project-files/file-filter";
@@ -57,7 +59,7 @@ import { FILES_PARAMS, HistoryViewSwitch, showsFiles } from "./project-files/his
 import { inProject, listedFile, projectFileOf, type ProjectFiles } from "./project-files/file-tree";
 import type { OpenVisualizer } from "./project-files/selected-file";
 import { FileHistoryHeading, FileHistoryNote, fileHistoryContentUrl, type FileHistory, type FileHistoryEntry } from "./file-history";
-import { opensUnderName } from "./history-file-open";
+import { comparesAsDocument, opensUnderName } from "./history-file-open";
 
 interface Release {
     tag: string;
@@ -266,6 +268,8 @@ function CommitItem({
     const mountedRef = useRef(true);
     const earlierName = commit.earlier_project_file;
     const historyRef = earlierName ? historySha : null;
+    // A document needs only its own content, whether or not the project can be opened.
+    const comparesDocument = fileHistory !== null && comparesAsDocument(fileHistory.path);
     const canOpenProject = earlierName ? opensUnderName(earlierName) : commit.project_present !== false;
 
     const handleCopy = async () => {
@@ -436,7 +440,7 @@ function CommitItem({
                                 </TooltipTrigger>
                                 <TooltipContent>View this commit in history</TooltipContent>
                             </Tooltip>
-                            {selectable && canOpenProject && (
+                            {selectable && (comparesDocument ? !commit.removed : canOpenProject) && (
                                 <>
                                     <Button
                                         variant={isBase ? "secondary" : "ghost"}
@@ -572,6 +576,7 @@ export function HistoryViewer({
         const sha = comparisonUrl.compare;
         return sha ? { sha, label: sha.slice(0, 10), kind: "commit" } : null;
     });
+    const cannotCompare = !(file && comparesAsDocument(file)) && movedBetween(baseRevision, compareRevision);
     // URL is the single open/close signal. Do not flip a local showDiff flag
     // before base/compare land — that raced the workspace URL watcher and
     // immediately closed the review.
@@ -616,9 +621,21 @@ export function HistoryViewer({
         });
     }, [setSearchParams]);
 
+    // Selected on its own, a document is compared by itself and not with the design.
+    const comparedDocument = file !== null && comparesAsDocument(file) ? file : null;
+    const versions = comparedDocument ? readVersions(searchParams) : null;
+
     const openComparison = useCallback((base: RevisionRef, compare: RevisionRef) => {
         setBaseRevision(base);
         setCompareRevision(compare);
+        if (comparedDocument) {
+            setSearchParams((current) => {
+                const next = new URLSearchParams(current);
+                next.set("versions", `${base.sha}..${compare.sha}`);
+                return next;
+            }, { replace: true });
+            return;
+        }
         setSearchParams(
             (current) =>
                 applyOpenComparisonParams(current, {
@@ -629,7 +646,7 @@ export function HistoryViewer({
                 }),
             { replace: true },
         );
-    }, [setSearchParams]);
+    }, [comparedDocument, setSearchParams]);
 
     const setRevision = (slot: "base" | "compare", revision: RevisionRef) => {
         if (!canCompareDiffs) return;
@@ -754,6 +771,15 @@ export function HistoryViewer({
         );
     }
 
+    const versionOf = (path: string, sha: string) => {
+        const chosen = [baseRevision, compareRevision].find((revision) => revision?.sha === sha);
+        const message = commits.find((commit) => commit.full_hash === sha)?.message.split("\n")[0];
+        return {
+            label: chosen?.label ?? (message || revisionLabel(releaseRevisions, sha)),
+            url: fileHistoryContentUrl(projectId, historySha, { full_hash: sha }, { path }),
+        };
+    };
+
     const headNotice = selectedPath ? null : localHeadNote(
         branchTipSha,
         localHeadSha,
@@ -788,6 +814,19 @@ export function HistoryViewer({
                         />
                     </Suspense>
                 </ErrorBoundary>
+            )}
+
+            {active && comparedDocument && versions && (
+                <DocumentComparison
+                    name={comparedDocument.slice(comparedDocument.lastIndexOf("/") + 1)}
+                    base={versionOf(comparedDocument, versions[0])}
+                    compare={versionOf(comparedDocument, versions[1])}
+                    onClose={() => setSearchParams((current) => {
+                        const next = new URLSearchParams(current);
+                        next.delete("versions");
+                        return next;
+                    }, { replace: true })}
+                />
             )}
 
             {/* Releases Section */}
@@ -1081,7 +1120,7 @@ export function HistoryViewer({
                         <span className="mx-2 text-muted-foreground">→</span>
                         <span className="text-muted-foreground">Compare: </span>
                         <span className="font-medium">{compareRevision?.label ?? "Choose Compare below"}</span>
-                        {movedBetween(baseRevision, compareRevision) && (
+                        {cannotCompare && (
                             <p className="mt-1 text-warning">
                                 The project was in another folder in one of these commits, so they can&apos;t be compared.
                             </p>
@@ -1102,7 +1141,7 @@ export function HistoryViewer({
                     <Button
                         size="sm"
                         disabled={!baseRevision || !compareRevision || baseRevision.sha === compareRevision.sha
-                            || movedBetween(baseRevision, compareRevision)}
+                            || cannotCompare}
                         onClick={() => {
                             if (baseRevision && compareRevision) {
                                 openComparison(baseRevision, compareRevision);

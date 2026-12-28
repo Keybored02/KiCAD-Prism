@@ -65287,7 +65287,7 @@
     },
     "/api/v1/projects/{project_id}/file-history/content": {
       "get": {
-        "description": "The file under the name it had then. A commit outside its history is a 404.",
+        "description": "The file under the name it had then. A commit that does not have it is a 404.",
         "operationId": "get_project_file_history_content",
         "parameters": [
           {
@@ -65358,7 +65358,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Serve a file as it was in one commit of its history",
+        "summary": "Serve a file as it was in a commit",
         "tags": [
           "projects"
         ]

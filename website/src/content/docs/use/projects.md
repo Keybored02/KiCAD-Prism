@@ -131,6 +131,20 @@ before, and Prism took the best match among the files deleted in the same commit
 The address of the page opens the same history for others. **Documentation**
 also says who last changed each document, and when.
 
+### Compare two versions of a document
+
+In the history of a document, choose **Base** on one commit and **Compare** on
+another, then **Open comparison**:
+
+- **Text, Markdown and tables** (CSV, TSV) are compared line by line. The words
+  that changed in a line are marked, and stretches without changes are folded.
+- **PDFs and images** open side by side. Prism does not mark what changed in them.
+
+It works through renames and moves, and also on a commit that did not change the
+document, such as a release: you get the version it had then. With **Changed
+since** in **Files**, the **Compare** button of a document compares it with that
+release. The address of the comparison opens it for others.
+
 ### Find any file of the project
 
 In **History**, below the releases, switch from **Commits** to **Files** to see

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { Skeleton } from "@/components/ui/skeleton";
+import { comparesAsDocument } from "@/components/history-file-open";
 import { useCachedFetch, type CachedFetch } from "@/hooks/use-cached-fetch";
 import { cn } from "@/lib/utils";
 import { FileFilter, revisionLabel, type NamedRevision } from "./file-filter";
@@ -51,10 +52,10 @@ export function HistoryFiles({ projectId, files, shown, revisions, lastVersion, 
     else if (filter) emptyNote = "No file was deleted";
     const error = files.error ?? (filter ? answer.error : undefined);
 
-    // The Visualizers compare two revisions of the project only when it was in the same folder.
+    // The Visualizers compare two revisions of the project only when it was in the same folder. A document can move.
     const change = chosen ? changes?.files.find((file) => file.path === chosen)?.change : undefined;
     const comparable = onCompare && since && listing && chosen && (change === "modified" || change === "renamed")
-        && changes?.since_project_folder === listing.project_folder;
+        && (comparesAsDocument(chosen) || changes?.since_project_folder === listing.project_folder);
 
     const select = (path: string | null, kind: "file" | "folder" = "file") => setParams((current) => {
         const next = new URLSearchParams(current);

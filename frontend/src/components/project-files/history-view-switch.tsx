@@ -3,8 +3,8 @@ import { useSearchParams } from "react-router-dom";
 
 import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 
-/** What the address says about the files: the selected one, the folder that the list starts from, and which to list. */
-export const FILES_PARAMS = ["file", "folder", "root", "since", "deleted"];
+/** What the address says about the files: the selected one and its versions to compare, the folder that the list starts from, and which to list. */
+export const FILES_PARAMS = ["file", "versions", "folder", "root", "since", "deleted"];
 
 /** Whether History shows the project's files beside the commits. */
 export const showsFiles = (params: URLSearchParams) => params.get("show") === "files";

@@ -2,7 +2,7 @@
 
 ``GET /api/projects/{project_id}/file-history?path=`` lists the commits that
 changed the file, with the name it had in each. ``.../file-history/content``
-serves the file as it was in one of them: the caller names today's file and the
+serves the file as it was in a commit: the caller names today's file and the
 server finds the old name, so nothing outside that history can be read.
 ``.../file-history/design`` says which file the sheets and the board are, and
 how often they changed since each comment on them.
@@ -146,7 +146,7 @@ async def get_project_file_history(
 @router.get(
     "/{project_id}/file-history/content",
     responses={200: {"description": "The file's bytes at that commit.", "content": {"*/*": {}}}},
-    summary="Serve a file as it was in one commit of its history",
+    summary="Serve a file as it was in a commit",
 )
 async def get_project_file_history_content(
     project_id: str,
@@ -155,7 +155,7 @@ async def get_project_file_history_content(
     ref: Optional[str] = None,
     user: AuthenticatedUser = Depends(require_viewer),
 ):
-    """The file under the name it had then. A commit outside its history is a 404."""
+    """The file under the name it had then. A commit that does not have it is a 404."""
 
     def _load():
         project = get_project_for_role_or_404(project_id, user.role)

@@ -23,6 +23,12 @@ export function comparisonPlace(path: string | undefined, folder: string | null 
     return { diff: "sch", documentPath: folder && path.startsWith(`${folder}/`) ? path.slice(folder.length + 1) : path };
 }
 
+/** The two versions of a document that the address compares, `?versions=<base>..<compare>`. */
+export function readVersions(params: URLSearchParams): [base: string, compare: string] | null {
+    const [base, compare] = (params.get("versions") ?? "").split("..");
+    return base && compare ? [base, compare] : null;
+}
+
 export function selectRevisionSlot(
     base: RevisionRef | null,
     compare: RevisionRef | null,

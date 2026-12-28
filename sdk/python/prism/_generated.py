@@ -11054,7 +11054,7 @@ class GeneratedClient:
         )
 
     def get_project_file_history_content(self, project_id: str, *, commit: str, path: str, ref: str | None = None) -> Any:
-        """Serve a file as it was in one commit of its history"""
+        """Serve a file as it was in a commit"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/file-history/content",
