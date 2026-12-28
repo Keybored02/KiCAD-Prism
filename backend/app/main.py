@@ -47,6 +47,7 @@ from app.api.design_bundles import router as design_bundles_router
 from app.api.comments import router as comments_router
 from app.api.comments_anchored import router as comments_anchored_router
 from app.api.comment_attachment_links import router as comment_attachment_links_router
+from app.api.project_package import router as project_package_router
 from app.api.project_reports import router as project_reports_router
 from app.api.comment_live import router as comment_live_router
 from app.api.design_compare import router as design_compare_router
@@ -445,6 +446,7 @@ app.include_router(project_layout_router, prefix="/api/projects", tags=["layout-
 app.include_router(project_renders_router, prefix="/api/projects", tags=["renders"])
 app.include_router(project_design_checks_router, prefix="/api/projects", tags=["design-checks"])
 app.include_router(project_model_diagnostics_router, prefix="/api/projects", tags=["design-query"])
+app.include_router(project_package_router, prefix="/api/projects", tags=["projects"])
 app.include_router(project_catalog_usage_router, prefix="/api/projects", tags=["catalog-usage"])
 app.include_router(design_bundles_router)
 app.include_router(design_compare_router, prefix="/api/projects", tags=["design-compare"])

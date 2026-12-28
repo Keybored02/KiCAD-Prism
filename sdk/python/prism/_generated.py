@@ -10945,6 +10945,15 @@ class GeneratedClient:
             query={"commit": commit},
         )
 
+    def get_project_package(self, project_id: str, *, commit: str | None = None, contents: str = 'libraries') -> Any:
+        """Download a project as a zip"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/package.zip",
+            path_params={"project_id": project_id},
+            query={"commit": commit, "contents": contents},
+        )
+
     def get_project_pcb(self, project_id: str, *, commit: str | None = None) -> Any:
         """The revision's board file"""
         return self._request(

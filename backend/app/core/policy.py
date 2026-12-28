@@ -49,6 +49,7 @@ Action = Literal[
     "read",
     "comment",
     "design",
+    "project_download",
     "release",
     "admin",
     "catalog_browse",
@@ -113,6 +114,8 @@ RULES: dict[Action, Rule] = {
         ("design:write",),
         _PROVIDER_MODIFY,
     ),
+    # Take the KiCad files away as one zip. It limits an easy download, not what a viewer can see: the viewers show the same files.
+    "project_download": Rule(frozenset({"designer", "admin"}), "Designer role required", ("api:read",)),
     # Approve or publish a project release. QA ranks below designer, so this is a set, not a minimum.
     "release": Rule(
         PROJECT_RELEASE_ACTOR_ROLES,
@@ -340,6 +343,7 @@ def folder_visibility_params(role: Role) -> dict[str, Any]:
 ROLE_AUTHORITIES: dict[str, Action] = {
     "view_projects": "read",
     "manage_projects": "design",
+    "download_projects": "project_download",
     "comment_on_projects": "comment",
     "inspect_release_studio": "read",
     "start_release_builds": "design",

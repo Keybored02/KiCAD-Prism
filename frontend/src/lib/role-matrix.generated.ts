@@ -23,6 +23,10 @@ export const ROLE_MATRIX = {
       "designer",
       "admin"
     ],
+    "download_projects": [
+      "designer",
+      "admin"
+    ],
     "comment_on_projects": [
       "viewer",
       "designer",

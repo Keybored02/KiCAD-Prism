@@ -32,6 +32,7 @@ const EVENT_KINDS = [
     "comment.changed",
     "release.candidate_built",
     "release.approved",
+    "project.downloaded",
 ] as const;
 
 type WebhookStatus = "active" | "failing" | "disabled";

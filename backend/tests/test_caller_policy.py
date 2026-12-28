@@ -57,6 +57,7 @@ EXPECTED: dict[str, tuple[set[str], frozenset[str]]] = {
     "read": (READERS, ALL),
     "comment": (WRITERS, ALL),
     "design": (WRITERS, frozenset({"designer", "admin"})),
+    "project_download": (READERS, frozenset({"designer", "admin"})),
     "release": (WRITERS, frozenset({"designer", "qa", "admin"})),
     "admin": (WRITERS, frozenset({"admin"})),
     "catalog_browse": (READERS, ALL),
@@ -313,6 +314,7 @@ class RoleMatrixContractTests(unittest.TestCase):
     EXPECTED_MATRIX = {
         "view_projects": ["viewer", "designer", "qa", "admin"],
         "manage_projects": ["designer", "admin"],
+        "download_projects": ["designer", "admin"],
         # The server lets every role comment (require_comment_writer); resolving
         # and publishing stay with designer+ through the per-thread permissions.
         "comment_on_projects": ["viewer", "designer", "qa", "admin"],

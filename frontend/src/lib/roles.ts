@@ -45,6 +45,13 @@ export const ROLE_AUTHORITIES: readonly RoleAuthority[] = [
     roles: AUTHORITY_ROLES.manage_projects,
   },
   {
+    key: "download_projects",
+    category: "Projects",
+    label: "Download projects",
+    description: "Download a project's KiCad files, libraries, and 3D models as a zip. Each download is recorded.",
+    roles: AUTHORITY_ROLES.download_projects,
+  },
+  {
     key: "comment_on_projects",
     category: "Projects",
     label: "Write project comments",
