@@ -37786,6 +37786,37 @@
         "title": "ReviewGroupOut",
         "type": "object"
       },
+      "ReviewIssuesBody": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "mode": {
+            "enum": [
+              "off",
+              "all",
+              "label"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "ReviewIssuesBody",
+        "type": "object"
+      },
       "RevisionComparison": {
         "additionalProperties": true,
         "properties": {
@@ -49045,6 +49076,16 @@
               }
             ],
             "title": "Promoteminrole"
+          },
+          "reviewIssues": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewIssuesBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [

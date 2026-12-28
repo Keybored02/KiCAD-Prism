@@ -243,6 +243,19 @@ class GitLabAdapterTests(unittest.TestCase):
         self.assertEqual(cursor.page, next_url)
         self.assertEqual(cursor.since, "2026-09-25T10:02:00Z")
 
+    def test_open_issue_pages_leave_confidential_issues_out(self) -> None:
+        next_url = f"{PROJECT}/issues?page=2"
+        self.forge.on("GET", f"{PROJECT}/issues", 200, [_issue(1), {**_issue(2), "confidential": True}],
+                      headers={"link": f'<{next_url}>; rel="next"'})
+        self.forge.on("GET", next_url, 200, [_issue(3)])
+        fetch = self.issues.open_issue_pages(DEST)
+        issues, following = fetch(None)
+        self.assertEqual([issue.number for issue in issues], [1])
+        params = self.forge.calls[-1]["params"]
+        self.assertEqual((params["state"], params["scope"], params["confidential"]), ("opened", "all", "false"))
+        issues, following = fetch(following)
+        self.assertEqual(([issue.number for issue in issues], following), ([3], None))
+
     def test_state_events_use_close_and_reopen_names(self) -> None:
         self.forge.on("GET", f"{PROJECT}/issues/5/resource_state_events", 200, [
             {"id": 1, "state": "closed", "created_at": "2026-09-25T10:00:00Z", "user": HUMAN},

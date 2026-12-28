@@ -14,6 +14,7 @@ from typing import List, Optional
 
 from app.services import derived_assets, project_service
 from app.services.comments_store_service import comments_store
+from app.services.trackers import repository_issues
 from app.services.workspace_service import workspace
 
 
@@ -51,6 +52,13 @@ def delete_project(project_id: str, *, force: bool) -> Optional[ProjectDeletion]
     except Exception as exc:
         result.warnings.append(
             f"Project was removed from the workspace, but comments could not be deleted: {exc}"
+        )
+
+    try:
+        repository_issues.forget_project(project_id)
+    except Exception as exc:
+        result.warnings.append(
+            f"Project was removed from the workspace, but the issues kept for its review could not be deleted: {exc}"
         )
 
     try:

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any, Callable, Mapping, Optional, Sequence
 from urllib.parse import quote
 
 from app.services.trackers.capabilities import ProviderCapabilities
@@ -161,6 +161,23 @@ class GitLabIssueAdapter:
         event = "close" if state == "closed" else "reopen"
         response = self.client.request("PUT", self._issue_url(dest, ext_id), json_body={"state_event": event})
         return self._issue_from(self.client.json_object(response), dest)
+
+    def open_issue_pages(self, dest: Destination) -> Callable[[Optional[str]], tuple[list[RemoteIssue], Optional[str]]]:
+        """Pages of the repository's open issues, newest first; confidential ones are dropped, as not every member may read them."""
+
+        first_url = self._project_url(dest, "/issues")
+        params: dict[str, Any] = {"state": "opened", "scope": "all", "confidential": "false", "per_page": 100}
+
+        def fetch(cursor: Optional[str]) -> tuple[list[RemoteIssue], Optional[str]]:
+            response = self.client.request("GET", cursor or first_url, params=None if cursor else params)
+            issues = [
+                self._issue_from(item, dest)
+                for item in self.client.json_list(response)
+                if isinstance(item, dict) and not item.get("confidential")
+            ]
+            return issues, response.next_page()
+
+        return fetch
 
     def list_updates(
         self, dest: Destination, since_cursor: UpdateCursor
@@ -328,6 +345,7 @@ class GitLabIssueAdapter:
             labels=labels,
             assignees=assignees,
             author=_forge_user(author),
+            createdAt=str(payload.get("created_at") or "") or None,
             version=RemoteVersion(updatedAt=str(payload.get("updated_at") or "") or None, etag=None),
             container={
                 "remoteContainerId": str(payload.get("project_id") or dest.remoteContainerId),

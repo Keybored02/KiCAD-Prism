@@ -167,8 +167,10 @@ def tracker_tables(conn: Any) -> None:
     from app.services.trackers.inbox_store import apply_schema as apply_inbox_schema
     from app.services.trackers.migrations import migrate_workspace_tracker_tables
     from app.services.trackers.op_store import apply_schema as apply_op_schema
+    from app.services.workspace_migrations import m151_repository_issues
 
     migrate_workspace_tracker_tables(conn)
+    m151_repository_issues.migrate(conn)
     apply_op_schema(conn)
     apply_inbox_schema(conn)
 

@@ -6638,6 +6638,11 @@ class ReviewGroupOut(TypedDict, total=False):
     title: str
 
 
+class ReviewIssuesBody(TypedDict, total=False):
+    label: str | None
+    mode: str
+
+
 class RevisionComparison(TypedDict, total=True):
     after: ComparedRevision
     assetChanges: list[AssetChange]
@@ -8509,6 +8514,7 @@ class UpdateProjectTrackerRequest(TypedDict, total=False):
     destination: DestinationBody
     labels: LabelsBody | None
     promoteMinRole: str | None
+    reviewIssues: ReviewIssuesBody | None
 
 
 class UpdateReplyRequest(TypedDict, total=False):

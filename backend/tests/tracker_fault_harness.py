@@ -476,6 +476,21 @@ class StatefulFakeForge:
                 return comment
         return None
 
+    def open_issue_pages(
+        self, dest: Destination
+    ) -> Callable[[Optional[str]], tuple[list[RemoteIssue], Optional[str]]]:
+        def fetch(cursor: Optional[str]) -> tuple[list[RemoteIssue], Optional[str]]:
+            self.trace("open_issue_page", cursor=cursor)
+            if self.auth_lost:
+                raise ProviderError("auth_lost", "installation revoked", status=401)
+            return [
+                issue
+                for issue in self._unique_issues()
+                if issue.state == "open" and issue.container.remoteContainerId == dest.remoteContainerId
+            ], None
+
+        return fetch
+
     def list_updates(
         self, dest: Destination, since_cursor: UpdateCursor
     ) -> tuple[list[RemoteChange], UpdateCursor]:

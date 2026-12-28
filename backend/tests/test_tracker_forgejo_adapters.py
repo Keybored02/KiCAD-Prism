@@ -414,6 +414,13 @@ class ForgejoAdapterTests(unittest.TestCase):
         self.assertEqual([(c.externalId, c.externalNumber) for c in changes], [("8001", 1)])
         self.assertEqual(cursor.since, "2026-09-25T10:01:00Z")
 
+    def test_open_issue_pages_leave_pull_requests_out(self) -> None:
+        self.forge.on("GET", f"{REPO}/issues", 200, [_issue(1), _issue(2, pull_request={"merged": False})])
+        issues, following = self.issues.open_issue_pages(DEST)(None)
+        self.assertEqual([issue.number for issue in issues], [1])
+        self.assertIsNone(following)
+        self.assertEqual(self.forge.calls[-1]["params"]["state"], "open")
+
     def test_timeline_maps_close_reopen_events_for_postflight_conflict_detection(self) -> None:
         self.forge.on(
             "GET",
@@ -652,6 +659,7 @@ from app.services.trackers.migrations import (  # noqa: E402
 )
 from app.services.trackers.publication_policy import DispatchPause, PublicationPolicyService  # noqa: E402
 from app.services.comments_schema_migrations import COMMENTS_LEDGER  # noqa: E402
+from app.services.workspace_migrations import m151_repository_issues  # noqa: E402
 from support.postgres import requires_scratch_postgres, scratch_schema  # noqa: E402
 from test_tracker_tr_19 import _settings as _tr19_settings  # noqa: E402
 
@@ -663,7 +671,10 @@ class ForgejoPersistenceAcceptanceTests(unittest.TestCase):
             self,
             "forgejo",
             ledgers=(COMMENTS_LEDGER,),
-            then=(migrate_workspace_tracker_tables, migrate_tracker_webhook_oauth_tables, apply_inbox_schema),
+            then=(
+                migrate_workspace_tracker_tables, migrate_tracker_webhook_oauth_tables, apply_inbox_schema,
+                m151_repository_issues.migrate,
+            ),
         )
         self.schema = self.scratch.name
         self.settings = _tr19_settings()
