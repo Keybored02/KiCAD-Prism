@@ -18,7 +18,8 @@ can sign in to.
 
 Every path runs the same five containers: `postgres`, `backend` (the API),
 `prism-worker` (design jobs), `catalog-worker` (Library Manager jobs) and
-`frontend` (the web app and the proxy to the API). PostgreSQL starts with the
+`frontend` (the web app and the proxy to the API). A sixth one runs
+[commands in workflows](#commands-in-workflows), if you turn it on. PostgreSQL starts with the
 `pg_stat_statements` extension preloaded, which the slow-query diagnostic
 reads.
 
@@ -307,6 +308,36 @@ Also keep, where you have them: the Caddy data volume (certificate authority
 account and issued certificates), `generated/` and `sites/`, and `data/secrets`
 on a source deployment. None of these may sit on temporary container storage.
 [Operations](/KiCAD-Prism/admin/operations/#back-up) covers backing them up.
+
+## Commands in workflows
+
+A workflow can run commands that people write, such as a script that packs the
+files for a fab. They need a sixth container, `output-runner`, which is off by
+default. The workflows that come with Prism work without it.
+
+To turn it on, set the profile in the environment file and start Prism again:
+
+```env
+COMPOSE_PROFILES=workflows
+```
+
+```bash
+docker compose up -d --wait
+```
+
+A deployment that already uses a profile lists both:
+`COMPOSE_PROFILES=proxy,workflows`.
+
+The container has KiCad and Python, and nothing of yours: no network, no
+environment file, no credentials, no project folder, and a user that is not
+root. The general worker hands it a copy of one project at a time, in memory,
+and takes back plain files only. After each workflow the container ends and
+Docker starts a new one.
+
+It still shares the host's kernel, as every container does. If you can't accept
+that for commands written by your designers, leave it off.
+
+Its limits are in [Workflow commands](/KiCAD-Prism/admin/configuration/#workflow-commands).
 
 ## Private Git repositories
 
