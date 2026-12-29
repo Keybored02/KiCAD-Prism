@@ -48,6 +48,14 @@ def chosen(definition, **fields: object) -> dict:
     }
 
 
+class VariantTests(unittest.TestCase):
+    def test_a_release_without_a_variant_gives_the_commands_no_name(self) -> None:
+        config = {"workflows": {"chosen": [chosen(workflow(step("one", "make a=1")))]}}
+        for variant, expected in (("default", ""), ("", ""), ("Lite", "Lite")):
+            with self.subTest(variant):
+                self.assertEqual(release.included(config, variant)[0].variants, (expected,))
+
+
 def unpacked(archive: bytes) -> dict[str, bytes]:
     with tarfile.open(fileobj=io.BytesIO(archive)) as opened:
         return {entry.name: opened.extractfile(entry).read() for entry in opened.getmembers()}

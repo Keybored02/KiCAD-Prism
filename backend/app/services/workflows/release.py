@@ -23,6 +23,7 @@ from app.release_studio.bundle_design import BundleDesign
 from app.release_studio.canonical import AS_IS, canonicalize
 from app.release_studio.dossier import canonicalizer_for
 from app.release_studio.pipeline import PipelineJobSpec, PipelineStepSpec
+from app.release_studio.source import DEFAULT_VARIANT
 from app.release_studio.steps import StepOutput, StepSpec
 from app.services import project_service
 from app.services.job_runtime import JobCancelled, LostJobLease, PermanentJobError
@@ -108,6 +109,8 @@ class Included:
 def included(config: Mapping[str, Any], variant: str) -> tuple[Included, ...]:
     """The build's workflows. A step that runs for each variant uses the release's, unless others were chosen."""
 
+    # A release without a variant is called "default". For a command, it has no name.
+    variant = "" if variant.casefold() == DEFAULT_VARIANT else variant
     chosen = (config.get("workflows") or {}).get("chosen") or []
     definitions = [check(WorkflowDefinition.model_validate(choice["definition"])) for choice in chosen]
     folders = folder_names([str(number) for number in range(len(chosen))], [one.name for one in definitions])
