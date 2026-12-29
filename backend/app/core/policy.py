@@ -49,6 +49,7 @@ Action = Literal[
     "read",
     "comment",
     "design",
+    "workflow_edit",
     "release",
     "admin",
     "catalog_browse",
@@ -112,6 +113,14 @@ RULES: dict[Action, Rule] = {
         "Designer role required",
         ("design:write",),
         _PROVIDER_MODIFY,
+    ),
+    # Write the commands of a workflow. An agent may start one, not write it (ADR output-tools §3.3).
+    "workflow_edit": Rule(
+        frozenset({"designer", "admin"}),
+        "Designer role required",
+        ("design:write",),
+        _PROVIDER_MODIFY,
+        human_only=True,
     ),
     # Approve or publish a project release. QA ranks below designer, so this is a set, not a minimum.
     "release": Rule(

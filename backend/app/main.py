@@ -36,6 +36,7 @@ from app.api.project_semantic_index import router as project_semantic_index_rout
 from app.api.project_viewer_3d import router as project_viewer_3d_router
 from app.api.project_properties import router as project_properties_router
 from app.api.project_viewer_sources import router as project_viewer_sources_router
+from app.api.workflow_definitions import router as workflow_definitions_router, settings_router as workflow_settings_router
 from app.api.repository_models import router as repository_models_router
 from app.api.project_variants import router as project_variants_router
 from app.api.project_design_query import router as project_design_query_router
@@ -415,6 +416,7 @@ app.include_router(mcp_settings_router)
 app.include_router(webhook_settings_router)
 app.include_router(kicad_libraries_settings_router)
 app.include_router(bom_presets_settings_router)
+app.include_router(workflow_settings_router)
 app.include_router(ops_router)
 app.include_router(ops_jobs_router)
 app.include_router(ops_runtime_router)
@@ -432,6 +434,7 @@ app.include_router(project_semantic_index_router, prefix="/api/projects", tags=[
 app.include_router(project_viewer_3d_router, prefix="/api/projects", tags=["projects"])
 app.include_router(project_properties_router, prefix="/api/projects", tags=["projects"])
 app.include_router(project_viewer_sources_router, prefix="/api/projects", tags=["projects"])
+app.include_router(workflow_definitions_router, prefix="/api/projects", tags=["projects"])
 app.include_router(repository_models_router, prefix="/api/projects", tags=["projects"])
 app.include_router(
     project_import_followups_router, prefix="/api/projects", tags=["projects"]

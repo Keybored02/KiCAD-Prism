@@ -70,6 +70,7 @@ from app.services.workspace_migrations import m147_bom_presets
 from app.services.workspace_migrations import m148_perf_indexes
 from app.services.workspace_migrations import m149_project_search_trigram
 from app.services.workspace_migrations import m150_active_artifact_dedup_excludes_cancelling
+from app.services.workspace_migrations import m151_workflows
 
 
 Migration = Callable[[Any], None]
@@ -136,6 +137,7 @@ MIGRATIONS: tuple[tuple[int, str, Migration], ...] = (
     (148, "perf_indexes", m148_perf_indexes.migrate),
     (149, "project_search_trigram", m149_project_search_trigram.migrate),
     (150, "active_artifact_dedup_excludes_cancelling", m150_active_artifact_dedup_excludes_cancelling.migrate),
+    (151, "workflows", m151_workflows.migrate),
 )
 
 # Migrations that a long-lived branch database recorded under an earlier number.

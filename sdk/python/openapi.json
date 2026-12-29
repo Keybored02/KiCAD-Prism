@@ -2378,6 +2378,20 @@
         "title": "Body_upload_project_thumbnail",
         "type": "object"
       },
+      "Body_upload_workflow_file": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_workflow_file",
+        "type": "object"
+      },
       "BomLineOut": {
         "properties": {
           "fields": {
@@ -6270,6 +6284,45 @@
           "byRule"
         ],
         "title": "ChecksSummaryOut",
+        "type": "object"
+      },
+      "ChoiceOption": {
+        "additionalProperties": false,
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowChoice"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Choices",
+            "type": "array"
+          },
+          "default": {
+            "maxLength": 500,
+            "title": "Default",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Label",
+            "type": "string"
+          },
+          "type": {
+            "const": "choice",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "label",
+          "choices",
+          "default"
+        ],
+        "title": "ChoiceOption",
         "type": "object"
       },
       "ChoiceRequest": {
@@ -28848,6 +28901,69 @@
         "title": "NumberFollowed",
         "type": "object"
       },
+      "NumberOption": {
+        "additionalProperties": false,
+        "properties": {
+          "default": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Default"
+          },
+          "label": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Label",
+            "type": "string"
+          },
+          "maximum": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum"
+          },
+          "minimum": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum"
+          },
+          "type": {
+            "const": "number",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "label",
+          "default"
+        ],
+        "title": "NumberOption",
+        "type": "object"
+      },
       "NumbersCounted": {
         "additionalProperties": true,
         "properties": {
@@ -46754,6 +46870,41 @@
         "title": "SupplyWorkItem",
         "type": "object"
       },
+      "SwitchOption": {
+        "additionalProperties": false,
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "label": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Label",
+            "type": "string"
+          },
+          "type": {
+            "const": "switch",
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "label",
+          "value"
+        ],
+        "title": "SwitchOption",
+        "type": "object"
+      },
       "SymbolImportResult": {
         "additionalProperties": true,
         "description": "``selection_required`` stops before writing; ``imported`` carries the component.",
@@ -46942,6 +47093,35 @@
           "stuck"
         ],
         "title": "TaskRun",
+        "type": "object"
+      },
+      "TextOption": {
+        "additionalProperties": false,
+        "properties": {
+          "default": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Default",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Label",
+            "type": "string"
+          },
+          "type": {
+            "const": "text",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "label"
+        ],
+        "title": "TextOption",
         "type": "object"
       },
       "ThreadPoolMetrics": {
@@ -51467,6 +51647,294 @@
         "title": "WorkerInfo",
         "type": "object"
       },
+      "WorkflowChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 500,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "WorkflowChoice",
+        "type": "object"
+      },
+      "WorkflowDefinition": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowFile"
+            },
+            "maxItems": 50,
+            "title": "Files",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "maxProperties": 30,
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9_-]{0,63}$": {
+                "discriminator": {
+                  "mapping": {
+                    "choice": "#/components/schemas/ChoiceOption",
+                    "number": "#/components/schemas/NumberOption",
+                    "switch": "#/components/schemas/SwitchOption",
+                    "text": "#/components/schemas/TextOption"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/TextOption"
+                  },
+                  {
+                    "$ref": "#/components/schemas/NumberOption"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ChoiceOption"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SwitchOption"
+                  }
+                ]
+              }
+            },
+            "title": "Options",
+            "type": "object"
+          },
+          "save_to": {
+            "default": "manufacturing",
+            "enum": [
+              "design",
+              "manufacturing",
+              "renders"
+            ],
+            "title": "Save To",
+            "type": "string"
+          },
+          "schema": {
+            "const": "prism.workflow/1",
+            "default": "prism.workflow/1",
+            "title": "Schema",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowStep"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "steps"
+        ],
+        "title": "WorkflowDefinition",
+        "type": "object"
+      },
+      "WorkflowDestination": {
+        "properties": {
+          "files": {
+            "title": "Files",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "files"
+        ],
+        "title": "WorkflowDestination",
+        "type": "object"
+      },
+      "WorkflowEditors": {
+        "properties": {
+          "only_admins": {
+            "title": "Only Admins",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "only_admins"
+        ],
+        "title": "WorkflowEditors",
+        "type": "object"
+      },
+      "WorkflowExport": {
+        "additionalProperties": false,
+        "properties": {
+          "contents": {
+            "additionalProperties": {
+              "maxLength": 6990510,
+              "type": "string"
+            },
+            "description": "The workflow's files in base64, by sha256",
+            "maxProperties": 50,
+            "title": "Contents",
+            "type": "object"
+          },
+          "workflow": {
+            "$ref": "#/components/schemas/WorkflowDefinition"
+          }
+        },
+        "required": [
+          "workflow"
+        ],
+        "title": "WorkflowExport",
+        "type": "object"
+      },
+      "WorkflowFile": {
+        "additionalProperties": false,
+        "description": "A file uploaded with the workflow. ``{files}`` is the folder that holds them.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "sha256"
+        ],
+        "title": "WorkflowFile",
+        "type": "object"
+      },
+      "WorkflowJobset": {
+        "properties": {
+          "destinations": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowDestination"
+            },
+            "title": "Destinations",
+            "type": "array"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "destinations"
+        ],
+        "title": "WorkflowJobset",
+        "type": "object"
+      },
+      "WorkflowKeep": {
+        "additionalProperties": false,
+        "description": "Files to keep. ``*`` stays in one folder, ``**`` goes into the folders below.",
+        "properties": {
+          "domain": {
+            "default": "documentation",
+            "enum": [
+              "bare_board",
+              "assembly",
+              "documentation"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "files": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Files",
+            "type": "string"
+          },
+          "to": {
+            "default": "",
+            "maxLength": 300,
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "WorkflowKeep",
+        "type": "object"
+      },
+      "WorkflowList": {
+        "properties": {
+          "can_create": {
+            "title": "Can Create",
+            "type": "boolean"
+          },
+          "jobset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowJobset"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project's KiCad jobset and what it can write"
+          },
+          "separate_steps": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/WorkflowDefinition"
+            },
+            "description": "Prism's own workflows without a jobset",
+            "title": "Separate Steps",
+            "type": "object"
+          },
+          "workflows": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowView"
+            },
+            "title": "Workflows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "workflows",
+          "jobset",
+          "separate_steps",
+          "can_create"
+        ],
+        "title": "WorkflowList",
+        "type": "object"
+      },
       "WorkflowQueued": {
         "additionalProperties": true,
         "properties": {
@@ -51510,6 +51978,67 @@
         "title": "WorkflowRequest",
         "type": "object"
       },
+      "WorkflowSettings": {
+        "additionalProperties": false,
+        "description": "What one project chose for a workflow.",
+        "properties": {
+          "after_run": {
+            "default": "commit",
+            "enum": [
+              "commit",
+              "download"
+            ],
+            "title": "After Run",
+            "type": "string"
+          },
+          "hidden": {
+            "default": false,
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "include_in_releases": {
+            "default": false,
+            "title": "Include In Releases",
+            "type": "boolean"
+          },
+          "options": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "maxProperties": 30,
+            "title": "Options",
+            "type": "object"
+          }
+        },
+        "title": "WorkflowSettings",
+        "type": "object"
+      },
+      "WorkflowSharing": {
+        "properties": {
+          "shared": {
+            "title": "Shared",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "shared"
+        ],
+        "title": "WorkflowSharing",
+        "type": "object"
+      },
       "WorkflowStageCount": {
         "additionalProperties": true,
         "properties": {
@@ -51529,6 +52058,70 @@
         "title": "WorkflowStageCount",
         "type": "object"
       },
+      "WorkflowStep": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Command",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "in_project": {
+            "default": false,
+            "title": "In Project",
+            "type": "boolean"
+          },
+          "keep": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowKeep"
+            },
+            "maxItems": 20,
+            "title": "Keep",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Name",
+            "type": "string"
+          },
+          "optional": {
+            "default": false,
+            "title": "Optional",
+            "type": "boolean"
+          },
+          "runs": {
+            "default": "once",
+            "enum": [
+              "once",
+              "variant"
+            ],
+            "title": "Runs",
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "default": 120,
+            "maximum": 3600.0,
+            "minimum": 1.0,
+            "title": "Timeout Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "command"
+        ],
+        "title": "WorkflowStep",
+        "type": "object"
+      },
       "WorkflowSummary": {
         "additionalProperties": true,
         "properties": {
@@ -51544,6 +52137,145 @@
           "stages"
         ],
         "title": "WorkflowSummary",
+        "type": "object"
+      },
+      "WorkflowUpload": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "sha256",
+          "size"
+        ],
+        "title": "WorkflowUpload",
+        "type": "object"
+      },
+      "WorkflowVersion": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "default": {
+            "description": "One of Prism's own went back to Prism's version",
+            "title": "Default",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "created_at",
+          "created_by",
+          "default"
+        ],
+        "title": "WorkflowVersion",
+        "type": "object"
+      },
+      "WorkflowView": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "customized": {
+            "description": "False while one of Prism's own is as Prism ships it",
+            "title": "Customized",
+            "type": "boolean"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/WorkflowDefinition"
+          },
+          "etag": {
+            "title": "Etag",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "prism",
+              "project",
+              "shared"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "projects_using": {
+            "description": "Other projects with settings for this shared workflow",
+            "title": "Projects Using",
+            "type": "integer"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/WorkflowSettings"
+          },
+          "settings_etag": {
+            "title": "Settings Etag",
+            "type": "string"
+          },
+          "shared": {
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "title": "Updated By",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "origin",
+          "shared",
+          "projects_using",
+          "customized",
+          "can_edit",
+          "version",
+          "updated_at",
+          "updated_by",
+          "definition",
+          "settings",
+          "etag",
+          "settings_etag"
+        ],
+        "title": "WorkflowView",
         "type": "object"
       },
       "WorkspaceBootstrap": {
@@ -70026,6 +70758,709 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/workflow-definitions": {
+      "get": {
+        "operationId": "list_workflow_definitions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List a project's workflows",
+        "tags": [
+          "projects"
+        ]
+      },
+      "post": {
+        "operationId": "create_workflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowDefinition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write a new workflow",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflow-definitions/files": {
+      "post": {
+        "description": "Name it in a workflow's ``files`` within a day, or it is dropped.",
+        "operationId": "upload_workflow_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_workflow_file"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowUpload"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload a file for a workflow",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflow-definitions/import": {
+      "post": {
+        "operationId": "import_workflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowExport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import an exported workflow",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}": {
+      "delete": {
+        "operationId": "remove_workflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove a workflow",
+        "tags": [
+          "projects"
+        ]
+      },
+      "put": {
+        "operationId": "update_workflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowDefinition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save a workflow as a new version",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/export": {
+      "get": {
+        "operationId": "export_workflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowExport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export a workflow with its files",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/files/{sha256}": {
+      "get": {
+        "operationId": "download_workflow_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sha256",
+            "required": true,
+            "schema": {
+              "title": "Sha256",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download a workflow's file",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/reset": {
+      "post": {
+        "operationId": "reset_workflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Go back to Prism's version",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/settings": {
+      "put": {
+        "operationId": "save_workflow_settings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose how a project uses a workflow",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/sharing": {
+      "put": {
+        "operationId": "share_workflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowSharing"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Share a workflow with every project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/versions": {
+      "get": {
+        "operationId": "list_workflow_versions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowVersion"
+                  },
+                  "title": "Response List Workflow Versions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List a workflow's versions",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/versions/{version}": {
+      "get": {
+        "operationId": "read_workflow_version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowDefinition"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read one version",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/workflows": {
       "post": {
         "description": "Trigger a KiCAD workflow (jobset output).",
@@ -72303,6 +73738,66 @@
           }
         },
         "summary": "Send a test ping to an outbound webhook",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/workflows": {
+      "get": {
+        "operationId": "read_workflow_editors",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowEditors"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read who may write workflows",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "operationId": "save_workflow_editors",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowEditors"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowEditors"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose who may write workflows",
         "tags": [
           "settings"
         ]

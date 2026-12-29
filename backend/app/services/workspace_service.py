@@ -578,6 +578,8 @@ class WorkspaceService:
 
     def _purge_project_associated_rows(self, conn: Any, project_id: str) -> None:
         """Drop RESTRICT/immutable rows that would otherwise block DELETE."""
+        # A shared workflow stays for the other projects.
+        conn.execute("DELETE FROM ws_workflows WHERE project_id = %s AND NOT shared", (project_id,))
         for table, trigger in _RELEASE_IMMUTABLE_TRIGGERS:
             conn.execute(f"ALTER TABLE {table} DISABLE TRIGGER {trigger}")
         try:

@@ -427,6 +427,10 @@ class Body_upload_project_thumbnail(TypedDict, total=True):
     file: str
 
 
+class Body_upload_workflow_file(TypedDict, total=True):
+    file: str
+
+
 class BomLineOut(TypedDict, total=True):
     fields: dict[str, str]
     key: str
@@ -1087,6 +1091,13 @@ class ChecksSummaryOut(TypedDict, total=True):
     byRule: list[RuleCountOut]
     bySeverity: dict[str, int]
     total: int
+
+
+class ChoiceOption(TypedDict, total=True):
+    choices: list[WorkflowChoice]
+    default: str
+    label: str
+    type: str
 
 
 class ChoiceRequest(TypedDict, total=True):
@@ -5038,6 +5049,14 @@ class NumberFollowed(TypedDict, total=True):
     watch: SupplyWatch
 
 
+class NumberOption(TypedDict, total=False):
+    default: int | float
+    label: str
+    maximum: int | float | None
+    minimum: int | float | None
+    type: str
+
+
 class NumbersCounted(TypedDict, total=True):
     counted: int
 
@@ -8146,6 +8165,13 @@ class SupplyWorkItem(TypedDict, total=True):
     updated_at: str
 
 
+class SwitchOption(TypedDict, total=False):
+    default: bool
+    label: str
+    type: str
+    value: str
+
+
 class SymbolImportResult(TypedDict, total=False):
     """``selection_required`` stops before writing; ``imported`` carries the component."""
     component: CatalogComponent | None
@@ -8178,6 +8204,12 @@ class TaskRun(TypedDict, total=True):
     next_at: str | None
     started_at: str | None
     stuck: bool
+
+
+class TextOption(TypedDict, total=False):
+    default: str
+    label: str
+    type: str
 
 
 class ThreadPoolMetrics(TypedDict, total=True):
@@ -8937,6 +8969,61 @@ class WorkerInfo(TypedDict, total=False):
     worker_id: str
 
 
+class WorkflowChoice(TypedDict, total=True):
+    label: str
+    value: str
+
+
+class WorkflowDefinition(TypedDict, total=False):
+    description: str
+    files: list[WorkflowFile]
+    name: str
+    options: dict[str, Any]
+    save_to: str
+    schema: str
+    steps: list[WorkflowStep]
+
+
+class WorkflowDestination(TypedDict, total=True):
+    files: str
+    id: str
+    name: str
+
+
+class WorkflowEditors(TypedDict, total=True):
+    only_admins: bool
+
+
+class WorkflowExport(TypedDict, total=False):
+    contents: dict[str, str]
+    workflow: WorkflowDefinition
+
+
+class WorkflowFile(TypedDict, total=True):
+    """A file uploaded with the workflow. ``{files}`` is the folder that holds them."""
+    name: str
+    sha256: str
+
+
+class WorkflowJobset(TypedDict, total=True):
+    destinations: list[WorkflowDestination]
+    file: str
+
+
+class WorkflowKeep(TypedDict, total=False):
+    """Files to keep. ``*`` stays in one folder, ``**`` goes into the folders below."""
+    domain: str
+    files: str
+    to: str
+
+
+class WorkflowList(TypedDict, total=True):
+    can_create: bool
+    jobset: WorkflowJobset | None
+    separate_steps: dict[str, WorkflowDefinition]
+    workflows: list[WorkflowView]
+
+
 class WorkflowQueued(TypedDict, total=True):
     job_id: str
 
@@ -8947,13 +9034,65 @@ class WorkflowRequest(TypedDict, total=False):
     type: str
 
 
+class WorkflowSettings(TypedDict, total=False):
+    """What one project chose for a workflow."""
+    after_run: str
+    hidden: bool
+    include_in_releases: bool
+    options: dict[str, bool | int | float | str]
+
+
+class WorkflowSharing(TypedDict, total=True):
+    shared: bool
+
+
 class WorkflowStageCount(TypedDict, total=True):
     count: int
     workflow_stage: str
 
 
+class WorkflowStep(TypedDict, total=False):
+    command: str
+    id: str
+    in_project: bool
+    keep: list[WorkflowKeep]
+    name: str
+    optional: bool
+    runs: str
+    timeout_seconds: int
+
+
 class WorkflowSummary(TypedDict, total=True):
     stages: list[WorkflowStageCount]
+
+
+class WorkflowUpload(TypedDict, total=True):
+    name: str
+    sha256: str
+    size: int
+
+
+class WorkflowVersion(TypedDict, total=True):
+    created_at: str
+    created_by: str
+    default: bool
+    version: int
+
+
+class WorkflowView(TypedDict, total=True):
+    can_edit: bool
+    customized: bool
+    definition: WorkflowDefinition
+    etag: str
+    id: str
+    origin: str
+    projects_using: int
+    settings: WorkflowSettings
+    settings_etag: str
+    shared: bool
+    updated_at: str | None
+    updated_by: str
+    version: int
 
 
 class WorkspaceBootstrap(TypedDict, total=True):
@@ -9695,6 +9834,15 @@ class GeneratedClient:
             body=body,
         )
 
+    def create_workflow(self, project_id: str, *, body: dict[str, Any] | None = None) -> WorkflowView:
+        """Write a new workflow"""
+        return self._request(
+            "POST",
+            "/api/v1/projects/{project_id}/workflow-definitions",
+            path_params={"project_id": project_id},
+            body=body,
+        )
+
     def cross_reference_of(self, part_id: str) -> CrossReference:
         """Cross Reference Of"""
         return self._request(
@@ -10037,6 +10185,14 @@ class GeneratedClient:
             path_params={"preview_id": preview_id},
         )
 
+    def download_workflow_file(self, project_id: str, workflow_id: str, sha256: str) -> None:
+        """Download a workflow's file"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/files/{sha256}",
+            path_params={"project_id": project_id, "workflow_id": workflow_id, "sha256": sha256},
+        )
+
     def draft_setup(self, project_id: str, *, body: dict[str, Any] | None = None) -> dict[str, Any]:
         """Draft Setup"""
         return self._request(
@@ -10107,6 +10263,14 @@ class GeneratedClient:
             "GET",
             "/api/v1/catalog/metadata/export.csv",
             query={"field": field},
+        )
+
+    def export_workflow(self, project_id: str, workflow_id: str) -> WorkflowExport:
+        """Export a workflow with its files"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/export",
+            path_params={"project_id": project_id, "workflow_id": workflow_id},
         )
 
     def fetch_library(self, name: str) -> LibraryView:
@@ -11241,6 +11405,16 @@ class GeneratedClient:
             path_params={"component_id": component_id},
         )
 
+    def import_workflow(self, project_id: str, *, name: str = '', body: dict[str, Any] | None = None) -> WorkflowView:
+        """Import an exported workflow"""
+        return self._request(
+            "POST",
+            "/api/v1/projects/{project_id}/workflow-definitions/import",
+            path_params={"project_id": project_id},
+            query={"name": name},
+            body=body,
+        )
+
     def infer_power_tree(self, project_id: str, *, commit: str | None = None) -> dict[str, Any]:
         """Infer Power Tree"""
         return self._request(
@@ -11809,6 +11983,22 @@ class GeneratedClient:
             "GET",
             "/api/v1/supply/work-items",
             query={"state": state, "subject_kind": subject_kind, "subject_id": subject_id},
+        )
+
+    def list_workflow_definitions(self, project_id: str) -> WorkflowList:
+        """List a project's workflows"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/workflow-definitions",
+            path_params={"project_id": project_id},
+        )
+
+    def list_workflow_versions(self, project_id: str, workflow_id: str) -> list[WorkflowVersion]:
+        """List a workflow's versions"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/versions",
+            path_params={"project_id": project_id, "workflow_id": workflow_id},
         )
 
     def live(self) -> dict[str, Any]:
@@ -12470,6 +12660,21 @@ class GeneratedClient:
             path_params={"project_id": project_id, "setup_id": setup_id},
         )
 
+    def read_workflow_editors(self) -> WorkflowEditors:
+        """Read who may write workflows"""
+        return self._request(
+            "GET",
+            "/api/v1/settings/workflows",
+        )
+
+    def read_workflow_version(self, project_id: str, workflow_id: str, version: int) -> WorkflowDefinition:
+        """Read one version"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/versions/{version}",
+            path_params={"project_id": project_id, "workflow_id": workflow_id, "version": version},
+        )
+
     def ready(self) -> dict[str, Any]:
         """Ready"""
         return self._request(
@@ -12687,6 +12892,14 @@ class GeneratedClient:
             path_params={"key": key},
         )
 
+    def remove_workflow(self, project_id: str, workflow_id: str) -> None:
+        """Remove a workflow"""
+        return self._request(
+            "DELETE",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}",
+            path_params={"project_id": project_id, "workflow_id": workflow_id},
+        )
+
     def render_png(self, project_id: str, render_id: str) -> Any:
         """Download a rendered PNG"""
         return self._request(
@@ -12718,6 +12931,14 @@ class GeneratedClient:
             "POST",
             "/api/v1/projects/{project_id}/comments/{comment_id}/tracker/repromote",
             path_params={"project_id": project_id, "comment_id": comment_id},
+        )
+
+    def reset_workflow(self, project_id: str, workflow_id: str) -> WorkflowView:
+        """Go back to Prism's version"""
+        return self._request(
+            "POST",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/reset",
+            path_params={"project_id": project_id, "workflow_id": workflow_id},
         )
 
     def restore_metadata_field(self, field_id: str) -> MetadataField:
@@ -12897,6 +13118,23 @@ class GeneratedClient:
             body=body,
         )
 
+    def save_workflow_editors(self, *, body: dict[str, Any] | None = None) -> WorkflowEditors:
+        """Choose who may write workflows"""
+        return self._request(
+            "PUT",
+            "/api/v1/settings/workflows",
+            body=body,
+        )
+
+    def save_workflow_settings(self, project_id: str, workflow_id: str, *, body: dict[str, Any] | None = None) -> WorkflowView:
+        """Choose how a project uses a workflow"""
+        return self._request(
+            "PUT",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/settings",
+            path_params={"project_id": project_id, "workflow_id": workflow_id},
+            body=body,
+        )
+
     def scan_catalog_usage(self, project_id: str, *, body: dict[str, Any] | None = None) -> dict[str, Any]:
         """Scan Catalog Usage"""
         return self._request(
@@ -13048,6 +13286,15 @@ class GeneratedClient:
             "POST",
             "/api/v1/projects/{project_id}/comments/{comment_id}/replies/{reply_id}/share",
             path_params={"project_id": project_id, "comment_id": comment_id, "reply_id": reply_id},
+        )
+
+    def share_workflow(self, project_id: str, workflow_id: str, *, body: dict[str, Any] | None = None) -> WorkflowView:
+        """Share a workflow with every project"""
+        return self._request(
+            "PUT",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/sharing",
+            path_params={"project_id": project_id, "workflow_id": workflow_id},
+            body=body,
         )
 
     def snooze_alert(self, alert_id: int, *, body: dict[str, Any] | None = None) -> None:
@@ -13504,6 +13751,15 @@ class GeneratedClient:
             body=body,
         )
 
+    def update_workflow(self, project_id: str, workflow_id: str, *, body: dict[str, Any] | None = None) -> WorkflowView:
+        """Save a workflow as a new version"""
+        return self._request(
+            "PUT",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}",
+            path_params={"project_id": project_id, "workflow_id": workflow_id},
+            body=body,
+        )
+
     def upload_comment_attachment(self, project_id: str) -> CommentAttachmentUploadView:
         """Upload a file for a comment that will reference it"""
         return self._request(
@@ -13542,6 +13798,14 @@ class GeneratedClient:
         return self._request(
             "PUT",
             "/api/v1/projects/{project_id}/thumbnail",
+            path_params={"project_id": project_id},
+        )
+
+    def upload_workflow_file(self, project_id: str) -> WorkflowUpload:
+        """Upload a file for a workflow"""
+        return self._request(
+            "POST",
+            "/api/v1/projects/{project_id}/workflow-definitions/files",
             path_params={"project_id": project_id},
         )
 
