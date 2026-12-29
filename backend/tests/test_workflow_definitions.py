@@ -409,6 +409,8 @@ class ApiTests(unittest.TestCase):
         mine = self.create()
         path = f"/{mine['id']}"
         self.assertEqual((mine["origin"], mine["version"], mine["can_edit"]), ("project", 1, True))
+        # The database must not sort the options: a form shows them in the order they were written.
+        self.assertEqual(list(mine["definition"]["options"]), list(PANEL["options"]))
         self.assertEqual(self.call("PUT", path, PANEL).status, 428)
         saved = self.call("PUT", path, {**PANEL, "name": "Panel v2"}, etag=mine["etag"])
         self.assertEqual((saved.status, saved.json["version"]), (200, 2))
