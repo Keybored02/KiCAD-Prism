@@ -155,7 +155,7 @@ export function LibraryReleaseQueue({ onOpenComponent }: { onOpenComponent: (com
                 onClick={() => updateQueueParams({ releaseQueueStage: stage === "all" ? null : stage, releaseQueuePage: null })}
               >
                 {stage === "all" ? "All" : STAGE_LABELS[stage]}
-                <span className="tabular-nums opacity-70">{stage === "all" ? allCount : summary[stage]}</span>
+                <span className="tabular-nums">{stage === "all" ? allCount : summary[stage]}</span>
               </StudioTabsTrigger>
             ))}
           </StudioTabsList>
