@@ -66,8 +66,8 @@ it("clears stale commit files and shows an error state instead of 'No files foun
     const alerts = await screen.findAllByRole("alert");
     expect(alerts).toHaveLength(2);
     expect(alerts.map((node) => node.textContent)).toEqual([
-        "Failed to load design outputs: server error",
-        "Failed to load manufacturing outputs: server error",
+        "Failed to load design outputs: server errorRetry",
+        "Failed to load manufacturing outputs: server errorRetry",
     ]);
     expect(screen.queryByText("rev-a.pdf")).toBeNull();
     expect(screen.queryByText("gerbers-a.zip")).toBeNull();

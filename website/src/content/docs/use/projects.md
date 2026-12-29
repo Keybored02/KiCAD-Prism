@@ -205,16 +205,16 @@ description and the file paths.
 1. Open the project.
 2. Select **⋯ → Project Settings** in the project header.
 3. Change the fields you need:
-   - **Project Name** and **Project Description**, shown in the workspace and
+   - **Project name** and **Project description**, shown in the workspace and
      used by search.
    - **Workflows (JSON Array)**, the definitions behind the Workflows section.
    - **Schematic**, **PCB**, **Subsheets Folder**, **Design Outputs**,
      **Manufacturing Outputs**, **Documentation**, **Thumbnail**, **README**
      and **Jobset File**. Each field shows the path Prism resolved under
      **Resolved:**.
-4. Select **Save Configuration**.
+4. Select **Save**.
 
-**Auto-Detect** runs detection again and fills in what it finds, without
+**Detect paths** runs detection again and fills in what it finds, without
 saving. The badge under the title says whether the project uses
 **auto-detected** paths or **explicit** settings.
 
