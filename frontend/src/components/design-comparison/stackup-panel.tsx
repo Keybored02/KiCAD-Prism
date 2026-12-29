@@ -90,7 +90,7 @@ function StackupTable({
                             const other = otherLayers[idx];
                             if (!layer) {
                                 return (
-                                    <tr key={idx} className="italic text-muted-foreground opacity-50">
+                                    <tr key={idx} className="italic text-muted-foreground">
                                         <td className="border-b px-3 py-2">{idx + 1}</td>
                                         <td className="border-b px-3 py-2" colSpan={7}>—</td>
                                     </tr>
@@ -181,7 +181,7 @@ export function StackupPanel({ stackup }: StackupPanelProps) {
                 className={cn(
                     "shrink-0 border-b px-4 py-1.5 text-xs",
                     stackup.changed
-                        ? "bg-warning/10 text-warning-foreground"
+                        ? "bg-warning/10 text-warning"
                         : "bg-muted/40 text-muted-foreground",
                 )}
             >

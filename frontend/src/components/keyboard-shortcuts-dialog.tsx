@@ -42,7 +42,7 @@ export function KeyboardShortcutsDialog({
             <section key={group.title} className="space-y-2">
               <div>
                 <Heading level="block">{group.title}</Heading>
-                {group.hint ? <p className="text-xs text-muted-foreground/80">{group.hint}</p> : null}
+                {group.hint ? <p className="text-xs text-muted-foreground">{group.hint}</p> : null}
               </div>
               <dl className="space-y-1.5">
                 {group.shortcuts.map((shortcut) => {

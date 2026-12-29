@@ -80,7 +80,7 @@ export function BomAssemblyFilterControl({
                     onClick={() => onChange(option.value)}
                 >
                     {option.label}
-                    <span className="ml-1 text-[10px] opacity-70">
+                    <span className="ml-1 text-[10px]">
                         {option.count}
                     </span>
                 </Button>
