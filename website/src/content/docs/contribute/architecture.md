@@ -30,6 +30,12 @@ points at the frontend, never at the backend.
 The release bundle adds an optional Caddy proxy for HTTPS, started with the
 `proxy` Compose profile.
 
+The `workflows` profile adds `output-runner`, which runs the commands people
+write in a workflow. Only `prism-worker` talks to it, through two volumes in
+memory: `backend/app/services/output_runner/client.py` hands out one step at a
+time, and `supervisor.py` runs it in the container. The worker treats everything
+that comes back as untrusted.
+
 ## Storage
 
 | Store | Holds | Code |

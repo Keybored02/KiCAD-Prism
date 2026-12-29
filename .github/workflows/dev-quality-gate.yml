@@ -880,6 +880,21 @@ jobs:
             release-studio-live-kicad:ci \
             -m unittest -v tests.test_kicad_footprint_normalizer_kicad
 
+      - name: Try to get out of the output runner
+        # Both sides run as docker-compose.yml defines them, so this checks the
+        # isolation that deployments get.
+        env:
+          COMPOSE_PROJECT_NAME: kicad-prism
+          COMPOSE_PROFILES: workflows
+        run: |
+          docker tag release-studio-live-kicad:ci kicad-prism-backend:local
+          docker compose up -d --no-deps --no-build --wait output-runner
+          docker compose run --rm --no-deps \
+            --env PRISM_OUTPUT_RUNNER_LIVE=1 \
+            --volume "${GITHUB_WORKSPACE}/backend/tests:/app/tests:ro" \
+            prism-worker \
+            /app/venv/bin/python -m unittest -v tests.test_output_runner_live
+
   quality-gate:
     name: Quality gate
     if: ${{ always() }}

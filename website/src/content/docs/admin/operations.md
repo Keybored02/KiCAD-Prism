@@ -269,6 +269,13 @@ Check the OIDC redirect URIs, `PUBLIC_BASE_URL`, `CORS_ORIGINS_STR`, the proxy's
 Check that both workers are healthy and reach the same database. Read the worker
 logs before you restart anything.
 
+### The output runner isn't running
+
+Workflows that run commands need the `output-runner` container. Check that
+`COMPOSE_PROFILES` holds `workflows`, and that `docker compose ps` lists the
+container as healthy. It starts again after each workflow, so a short uptime is
+normal.
+
 ### Issue publishing has stopped
 
 See [Troubleshooting](/KiCAD-Prism/admin/issue-trackers/#troubleshooting) for
