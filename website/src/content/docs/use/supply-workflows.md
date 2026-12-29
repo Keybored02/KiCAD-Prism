@@ -92,7 +92,7 @@ The first read of a large board can take a few minutes while its design index
 is built. A project with a board and no schematic shows **No schematic**
 instead: Prism reads the BOM from the schematic, so there is nothing to read.
 
-### 3. Watch parts that aren't on a tracked project
+### 3. Track parts that aren't on a tracked project
 
 Some parts matter before any board uses them, like a new standard part or a
 single source you're worried about.
@@ -102,7 +102,7 @@ single source you're worried about.
   component whose part Prism doesn't read yet offers **Watch this part**.
 - In **Supply → Tracking**, choose **Track a part**, enter the part number
   (and the maker if you know it), optionally a level under **Warn when stock is
-  at or below**, and choose **Watch part**. The number has to belong to a library component.
+  at or below**, and choose **Track part**. The number has to belong to a library component.
 - In **Library Manager → Catalog**, track many components at once with
   **Track these** (see
   [Find components by supply in the catalog](/KiCAD-Prism/use/supply-components/#find-components-by-supply-in-the-catalog)).
@@ -115,7 +115,7 @@ lets you change it (see
 ### 4. Start the day on the Dashboard
 
 Open **Supply → Dashboard** and work down it. Start with the ending components
-(step 6). In **Risk Distribution**, the cells that matter most are ending parts
+(step 6). In **Risk distribution**, the cells that matter most are ending parts
 held by one distributor or none. Then check **Deadlines**, **Projected stock** and the
 open alerts. The [Dashboard](/KiCAD-Prism/use/supply/#dashboard) section
 explains each part of it.

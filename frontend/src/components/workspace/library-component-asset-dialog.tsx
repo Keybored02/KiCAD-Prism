@@ -154,7 +154,7 @@ function StoredFilePicker({
       )}
       renderFooter={({ shown, total }) =>
         total > shown ? (
-          <p className="border-t px-2.5 py-1.5 text-[11px] text-muted-foreground">Showing {shown} of {total} stored files — refine the search to narrow.</p>
+          <p className="border-t px-2.5 py-1.5 text-xs text-muted-foreground">Showing {shown} of {total} stored files — refine the search to narrow.</p>
         ) : null
       }
     />

@@ -172,7 +172,7 @@ function RailSection({
 }) {
     return (
         <section className="border-b px-3 py-2.5">
-            <h4 className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <h4 className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <Icon className="h-3 w-3" aria-hidden />
                 {title}
                 {aside ? <span className="ml-auto font-medium normal-case tracking-normal">{aside}</span> : null}
@@ -201,7 +201,7 @@ function StripButton({
             {count ? (
                 <span
                     className={cn(
-                        "absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none",
+                        "absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none",
                         tone === "destructive" ? "bg-destructive text-destructive-foreground" : "bg-warning text-warning-foreground",
                     )}
                 >

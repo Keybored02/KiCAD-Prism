@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { MemoryRouter, useLocation, useSearchParams } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { chooseOption } from "@/test/select";
 import { ReleaseStudioPanel } from "./ReleaseStudioPanel";
 import type { BuildDetail, ReleaseCandidate, ReleaseSource } from "./types";
 
@@ -185,7 +186,7 @@ async function continueToIdentity() {
 async function continueToManufacturing() {
     await continueToIdentity();
     fireEvent.change(screen.getByLabelText("Tag"), { target: { value: "v1.0.0" } });
-    fireEvent.change(screen.getByLabelText("Document Name"), { target: { value: "USBPD-100" } });
+    fireEvent.change(screen.getByLabelText("Document name"), { target: { value: "USBPD-100" } });
     await waitFor(() => expect(screen.getByRole("button", { name: /^Continue$/i })).not.toBeDisabled());
     fireEvent.click(screen.getByRole("button", { name: /^Continue$/i }));
     await screen.findByRole("heading", { name: /Manufacturing and assembly/i });
@@ -193,7 +194,7 @@ async function continueToManufacturing() {
 
 async function startRun() {
     await continueToManufacturing();
-    fireEvent.click(await screen.findByRole("button", { name: /^Continue$/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start build" }));
 }
 
 async function selectHistoryRun() {
@@ -283,8 +284,8 @@ describe("ReleaseStudioPanel", () => {
     it("discovers KiCad files at the selected revision", async () => {
         renderPanel(<ReleaseStudioPanel projectId="p1" canMutate />);
         await waitFor(() => expect(api.getSource).toHaveBeenCalledWith("p1", "abcdef12abcdef12abcdef12abcdef12abcdef12"));
-        expect(await screen.findByDisplayValue("board.kicad_pcb")).toBeTruthy();
-        expect(screen.getByDisplayValue("board.kicad_sch")).toBeTruthy();
+        await waitFor(() => expect(screen.getByRole("combobox", { name: "Board" })).toHaveTextContent("board.kicad_pcb"));
+        expect(screen.getByRole("combobox", { name: "Schematic" })).toHaveTextContent("board.kicad_sch");
     });
 
     it("remembers source picks when continuing to identity", async () => {
@@ -313,8 +314,8 @@ describe("ReleaseStudioPanel", () => {
             { hash: historical.slice(0, 7), full_hash: historical, author: "designer", email: "d@example.com", date: "2026-08-10T00:00:00Z", message: "historical" },
         ]);
         renderPanel(<ReleaseStudioPanel projectId="p1" canMutate />);
-        const revision = await screen.findByLabelText("Revision");
-        fireEvent.change(revision, { target: { value: historical } });
+        await screen.findByLabelText("Revision");
+        await chooseOption("Revision", /historical/);
         await waitFor(() => expect(api.getSource).toHaveBeenCalledWith("p1", historical));
         expect(await screen.findByRole("button", { name: /^Continue$/i })).not.toBeDisabled();
     });
@@ -324,7 +325,7 @@ describe("ReleaseStudioPanel", () => {
         renderPanel(<ReleaseStudioPanel projectId="p1" canMutate />);
         await continueToIdentity();
         fireEvent.change(screen.getByLabelText("Tag"), { target: { value: "v1.0.0" } });
-        fireEvent.change(screen.getByLabelText("Document Name"), { target: { value: "USBPD-100" } });
+        fireEvent.change(screen.getByLabelText("Document name"), { target: { value: "USBPD-100" } });
         expect(await screen.findByText(/already exists/i)).toBeTruthy();
         expect(screen.getByRole("button", { name: /^Continue$/i })).toBeDisabled();
     });
@@ -334,7 +335,7 @@ describe("ReleaseStudioPanel", () => {
         renderPanel(<ReleaseStudioPanel projectId="p1" canMutate />);
         await continueToIdentity();
         fireEvent.change(screen.getByLabelText("Tag"), { target: { value: "v1.0.0" } });
-        fireEvent.change(screen.getByLabelText("Document Name"), { target: { value: "USBPD-100" } });
+        fireEvent.change(screen.getByLabelText("Document name"), { target: { value: "USBPD-100" } });
         expect(await screen.findByText(/Checking whether this tag exists/i)).toBeTruthy();
         expect(screen.getByRole("button", { name: /^Continue$/i })).toBeDisabled();
     });
@@ -450,7 +451,7 @@ describe("ReleaseStudioPanel", () => {
         vi.mocked(api.listDocumentSheets).mockRejectedValueOnce(new Error("sheets unavailable"));
         renderPanel(<ReleaseStudioPanel projectId="p1" canMutate />);
         await openOutputs();
-        expect(await screen.findByText("Documents not loaded")).toHaveAttribute("title", "sheets unavailable");
+        expect(await screen.findByText("Could not load the documents: sheets unavailable")).toBeTruthy();
         expect(screen.queryByText("No documents")).toBeNull();
         vi.mocked(api.listDocumentSheets).mockResolvedValueOnce([
             {

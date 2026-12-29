@@ -1,8 +1,6 @@
 import {
   ChevronRight,
-  CircleAlert,
   ExternalLink,
-  Loader2,
   Maximize2,
   PackageCheck,
   ShieldCheck,
@@ -14,6 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { LoadError } from "@/components/ui/load-error";
+import { LoadingState } from "@/components/ui/loading-state";
 import { VALIDATION_LABELS, WORKFLOW_LABELS } from "@/lib/catalog-badges";
 import { cn } from "@/lib/utils";
 import type { CatalogComponent } from "@/types/catalog";
@@ -58,13 +58,9 @@ export function LibraryComponentQuickView({
       </div>
 
       {loading && !component ? (
-        <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading quick view…</div>
+        <LoadingState label="Loading quick view" className="flex-1" />
       ) : error ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-          <CircleAlert className="h-6 w-6 text-destructive" />
-          <div><p className="text-sm font-medium">Could not load component</p><p className="mt-1 text-xs text-muted-foreground">{error}</p></div>
-          <Button size="sm" variant="outline" onClick={onRetry}>Retry</Button>
-        </div>
+        <LoadError error={error} onRetry={onRetry} className="m-4 w-auto" />
       ) : component ? (
         <>
           <ScrollArea className="min-h-0 flex-1">

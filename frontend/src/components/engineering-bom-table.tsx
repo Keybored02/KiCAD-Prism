@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Clock, ExternalLink, PackageSearch, RefreshCw, RotateCcw } from "lucide-react";
+import { Clock, ExternalLink, PackageSearch, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
 import { DesignDataPending } from "@/components/design-data-state";
 import {
     BomAssemblyFilterControl,
@@ -318,26 +321,18 @@ export function EngineeringBomTable({
 
     if (loading && !semanticIndex) {
         return (
-            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                Loading the lightweight semantic index…
-            </div>
+            <LoadingState label="Loading the BOM" className="h-full" />
         );
     }
 
     if (!semanticIndex) {
         return (
             <div className="flex h-full items-center justify-center p-8">
-                <div className="max-w-xl border bg-card p-6 text-center shadow-sm">
-                    <PackageSearch className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-                    <h3 className="text-base font-semibold">BOM metadata is not available</h3>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                        Schematic and PCB viewing still work. The BOM appears after the independent semantic index is generated.
-                    </p>
-                    {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
-                    <Button type="button" variant="outline" size="sm" className="mt-4" onClick={onRetry}>
-                        <RefreshCw className="h-3.5 w-3.5" />
-                        Retry semantic index
-                    </Button>
+                <div className="flex w-full max-w-xl flex-col gap-3">
+                    <EmptyState icon={PackageSearch} title="BOM not built yet">
+                        {!error && <Button type="button" variant="outline" size="sm" onClick={onRetry}>Retry</Button>}
+                    </EmptyState>
+                    {error && <LoadError error={error} onRetry={onRetry} />}
                 </div>
             </div>
         );

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/ui/load-error";
 import type { ComponentPart } from "@/types/supply";
 import { decideAlternate, getComponentParts, proposeAlternate, removeAlternate } from "./component-supply-api";
 import { invalidateSupply, useLoaded } from "./use-loaded";
@@ -56,7 +57,7 @@ export function ComponentPartsSection({ componentId, canPropose, canDecide }: { 
   return (
     <section className="space-y-2" aria-label="Parts">
       <Heading level="group">Parts</Heading>
-      {failed ? <p className="text-sm text-destructive">{failed}</p> : null}
+      {failed ? <LoadError error={failed} /> : null}
       {!parts && !failed ? <Skeleton className="h-16 w-full" aria-label="Loading the parts" /> : null}
       {parts ? (
         <ul className="divide-y border">

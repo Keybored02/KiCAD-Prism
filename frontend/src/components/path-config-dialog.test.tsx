@@ -32,10 +32,10 @@ describe("PathConfigDialog", () => {
         expect(toastMock.error).toHaveBeenCalledWith("Config endpoint unavailable");
 
         // Editing a field after a failed load must NOT enable Save (prevents clobbering workflows with []).
-        fireEvent.change(screen.getByLabelText("Project Description"), {
+        fireEvent.change(screen.getByLabelText("Project description"), {
             target: { value: "Edited description" },
         });
-        const saveButton = screen.getByRole("button", { name: /save configuration/i }) as HTMLButtonElement;
+        const saveButton = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
         expect(saveButton.disabled).toBe(true);
         expect(api.fetchApi).not.toHaveBeenCalled();
     });
@@ -54,16 +54,16 @@ describe("PathConfigDialog", () => {
         render(<PathConfigDialog projectId="p1" open onOpenChange={vi.fn()} />);
 
         await waitFor(() =>
-            expect((screen.getByLabelText("Project Name") as HTMLInputElement).value).toBe("Old Name"),
+            expect((screen.getByLabelText("Project name") as HTMLInputElement).value).toBe("Old Name"),
         );
 
-        fireEvent.change(screen.getByLabelText("Project Name"), { target: { value: "New Name" } });
-        fireEvent.change(screen.getByLabelText("Project Description"), { target: { value: "New desc" } });
+        fireEvent.change(screen.getByLabelText("Project name"), { target: { value: "New Name" } });
+        fireEvent.change(screen.getByLabelText("Project description"), { target: { value: "New desc" } });
 
         api.fetchApi.mockResolvedValueOnce({ ok: false, status: 500 } as Response);
         api.readApiError.mockResolvedValueOnce("Disk full");
 
-        fireEvent.click(screen.getByRole("button", { name: /save configuration/i }));
+        fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
         const alert = await screen.findByRole("alert");
         expect(alert.textContent).toContain("Disk full");
@@ -87,10 +87,10 @@ describe("PathConfigDialog", () => {
         render(<PathConfigDialog projectId="p1" open onOpenChange={vi.fn()} />);
 
         await waitFor(() =>
-            expect((screen.getByLabelText("Project Name") as HTMLInputElement).value).toBe("Old Name"),
+            expect((screen.getByLabelText("Project name") as HTMLInputElement).value).toBe("Old Name"),
         );
 
-        fireEvent.change(screen.getByLabelText("Project Name"), { target: { value: "New Name" } });
+        fireEvent.change(screen.getByLabelText("Project name"), { target: { value: "New Name" } });
 
         const callOrder: string[] = [];
         api.fetchApi
@@ -107,13 +107,13 @@ describe("PathConfigDialog", () => {
             });
         api.readApiError.mockResolvedValueOnce("Name already in use");
 
-        fireEvent.click(screen.getByRole("button", { name: /save configuration/i }));
+        fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
         const alert = await screen.findByRole("alert");
         expect(alert.textContent).toContain("Name already in use");
         expect(callOrder).toEqual(["/api/projects/p1/config", "/api/projects/p1/name"]);
         // Project name remains dirty so the user can fix or retry it.
-        const saveButton = screen.getByRole("button", { name: /save configuration/i }) as HTMLButtonElement;
+        const saveButton = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
         expect(saveButton.disabled).toBe(false);
     });
 
@@ -162,7 +162,7 @@ describe("PathConfigDialog", () => {
         expect(retrySignal?.aborted).toBe(true);
 
         await waitFor(() =>
-            expect((screen.getByLabelText("Project Name") as HTMLInputElement).value).toBe("Project Two"),
+            expect((screen.getByLabelText("Project name") as HTMLInputElement).value).toBe("Project Two"),
         );
 
         // Even if the stale Retry resolves late, it must not overwrite Project Two.
@@ -172,7 +172,7 @@ describe("PathConfigDialog", () => {
             source: "explicit",
         });
         await Promise.resolve();
-        expect((screen.getByLabelText("Project Name") as HTMLInputElement).value).toBe("Project Two");
+        expect((screen.getByLabelText("Project name") as HTMLInputElement).value).toBe("Project Two");
         expect(toastMock.error).toHaveBeenCalledTimes(1);
     });
 

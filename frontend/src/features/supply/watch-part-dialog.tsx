@@ -76,7 +76,7 @@ function WatchForm({ onClose, onWatched }: { onClose: () => void; onWatched: (wa
       }}
     >
       <DialogHeader>
-        <DialogTitle>Track a Part</DialogTitle>
+        <DialogTitle>Track a part</DialogTitle>
       </DialogHeader>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
@@ -112,7 +112,7 @@ function WatchForm({ onClose, onWatched }: { onClose: () => void; onWatched: (wa
       {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
       <DialogFooter>
         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={busy || !ready}>{busy ? "Watching…" : "Watch part"}</Button>
+        <Button type="submit" disabled={busy || !ready}>{busy ? "Tracking…" : "Track part"}</Button>
       </DialogFooter>
     </form>
   );

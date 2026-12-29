@@ -14,6 +14,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { LoadError } from "@/components/ui/load-error";
+import { LoadingState } from "@/components/ui/loading-state";
 import { FillFromDistributor } from "@/features/supply/fill-from-distributor";
 import { listMetadataFields, patchComponent } from "./catalog-client";
 import { isFieldRequired } from "@/lib/catalog-field-rules";
@@ -143,12 +145,9 @@ export function MetadataEditDialog({
           </p>
         ) : null}
         {!fields && !loadError ? (
-          <div className="text-muted-foreground flex items-center gap-2 text-sm">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Loading field definitions…
-          </div>
+          <LoadingState label="Loading field definitions" />
         ) : null}
-        {loadError ? <p className="text-destructive text-sm" role="alert">{loadError}</p> : null}
+        {loadError ? <LoadError error={loadError} /> : null}
         {fields ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">

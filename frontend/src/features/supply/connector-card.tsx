@@ -65,7 +65,7 @@ export function ConnectorCard({ connector, budget, isAdmin, onAction }: Connecto
         ? <CallBudget connector={connector} budget={budget} detail={budget ? <BudgetDetail item={budget} /> : undefined} />
         : <OffersFile connector={connector} />}
       {budget?.library && budget.library.total > 0 ? <LibraryBar library={budget.library} /> : null}
-      {providerNote(connector.provider, connector.catalogue) ? <p className="mt-2 text-[11px] text-muted-foreground">{providerNote(connector.provider, connector.catalogue)}</p> : null}
+      {providerNote(connector.provider, connector.catalogue) ? <p className="mt-2 text-xs text-muted-foreground">{providerNote(connector.provider, connector.catalogue)}</p> : null}
 
       <dl className="mt-3 grid gap-1.5 text-xs">
         {credentialNames.length > 0 ? (

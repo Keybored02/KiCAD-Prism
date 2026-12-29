@@ -1,5 +1,6 @@
 import { Loader2 } from "lucide-react";
 import { useCallback } from "react";
+import { ProgressBar } from "@/components/ui/progress-bar";
 
 import type { ProjectTrackingPreview } from "@/types/supply";
 import { getTrackProgress } from "./tracking-api";
@@ -32,9 +33,7 @@ export function TrackProgressStep({ projectId, result, onFinished }: { projectId
                 <span className="font-medium">{item.name}</span>
                 <span className="tabular-nums text-muted-foreground">{item.done} of {item.total}</span>
               </div>
-              <div role="progressbar" aria-label={`${item.name} searched`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={share} className="h-2 overflow-hidden bg-secondary">
-                <div className="h-full bg-primary transition-[width] duration-300" style={{ width: `${share}%` }} />
-              </div>
+              <ProgressBar value={share} label={`${item.name} searched`} />
             </li>
           );
         })}

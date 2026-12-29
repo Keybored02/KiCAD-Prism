@@ -17,7 +17,7 @@ export function HealthBody({ partId, data, canPropose, canApprove, me, act }: {
 }) {
   return (
     <div className="space-y-2">
-      <ul aria-label="Risk" className="grid grid-cols-5 gap-1 text-center text-[11px]">
+      <ul aria-label="Risk" className="grid grid-cols-5 gap-1 text-center text-xs">
         {data.sub_scores.map((item) => (
           <li key={item.name} title={item.reasons.join(" ") || "Nothing to flag"} className="border p-1">
             <div className="text-muted-foreground">{SCORE_LABEL[item.name]}</div>
@@ -43,7 +43,7 @@ export function HealthBody({ partId, data, canPropose, canApprove, me, act }: {
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-muted-foreground">No findings.</p>
+        <p className="text-xs text-muted-foreground">No findings</p>
       )}
     </div>
   );

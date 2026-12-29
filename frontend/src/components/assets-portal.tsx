@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, File, FileText, Package, Image as ImageIcon, Folder, ChevronRight, ChevronDown, Eye, CircuitBoard } from "lucide-react";
+import { WorkspaceSectionHeading } from "@/components/workspace/workspace-section-heading";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
 import { FileItem, TreeNode, formatBytes, buildFileTree, calculateTotalSize } from "@/lib/file-utils";
 import { fetchApi, readApiError } from "@/lib/api";
 import { FabricationDialog } from "@/components/fabrication-viewer/fabrication-dialog";
@@ -215,6 +218,8 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
     const [mfgFiles, setMfgFiles] = useState<FileItem[]>([]);
     const [designError, setDesignError] = useState<string | null>(null);
     const [mfgError, setMfgError] = useState<string | null>(null);
+    const [attempt, setAttempt] = useState(0);
+    const retry = () => setAttempt((count) => count + 1);
     const [loading, setLoading] = useState(true);
     const [viewing, setViewing] = useState<FabricationTarget | null>(null);
     const models = useRepositoryModels(projectId, commit);
@@ -290,7 +295,7 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
 
         void fetchFiles();
         return () => controller.abort();
-    }, [projectId, appendCommit]);
+    }, [projectId, appendCommit, attempt]);
 
     const handleDownload = (path: string, type: string) => {
         const url = appendCommit(`/api/projects/${projectId}/download?path=${encodeURIComponent(path)}&type=${type}`);
@@ -327,22 +332,16 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Design Outputs */}
             <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-semibold">Design Outputs</h3>
-                    <div className="flex items-center gap-2">
-                        {designHasLayers && (
-                            <OutputsViewerButton label="Design Outputs" onOpen={() => setViewing({ type: "design", folder: "" })} />
-                        )}
-                        <span className="text-xs text-muted-foreground">
-                            {formatBytes(designTotalSize)} total
-                        </span>
-                    </div>
-                </div>
-                <div className="border rounded-lg p-4 max-h-[600px] overflow-y-auto">
+                <WorkspaceSectionHeading as="h3" icon={FileText} title="Design Outputs" count={designFiles.length ? formatBytes(designTotalSize) : undefined}>
+                    {designHasLayers && (
+                        <OutputsViewerButton label="Design Outputs" onOpen={() => setViewing({ type: "design", folder: "" })} />
+                    )}
+                </WorkspaceSectionHeading>
+                <div className="themed-scrollbar border rounded-lg p-4 max-h-[600px] overflow-y-auto">
                     {designError ? (
-                        <p role="alert" className="text-sm text-destructive text-center py-8">{designError}</p>
+                        <LoadError error={designError} onRetry={retry} />
                     ) : designFiles.length === 0 ? (
-                        <p className="text-sm text-muted-foreground text-center py-8">No files found</p>
+                        <EmptyState icon={Folder} title="No files found" />
                     ) : (
                         <div className="space-y-1">
                             {designTree.map((node) => (
@@ -364,22 +363,16 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
 
             {/* Manufacturing Outputs */}
             <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-semibold">Manufacturing Outputs</h3>
-                    <div className="flex items-center gap-2">
-                        {mfgHasLayers && (
-                            <OutputsViewerButton label="Manufacturing Outputs" onOpen={() => setViewing({ type: "manufacturing", folder: "" })} />
-                        )}
-                        <span className="text-xs text-muted-foreground">
-                            {formatBytes(mfgTotalSize)} total
-                        </span>
-                    </div>
-                </div>
-                <div className="border rounded-lg p-4 max-h-[600px] overflow-y-auto">
+                <WorkspaceSectionHeading as="h3" icon={Package} title="Manufacturing Outputs" count={mfgFiles.length ? formatBytes(mfgTotalSize) : undefined}>
+                    {mfgHasLayers && (
+                        <OutputsViewerButton label="Manufacturing Outputs" onOpen={() => setViewing({ type: "manufacturing", folder: "" })} />
+                    )}
+                </WorkspaceSectionHeading>
+                <div className="themed-scrollbar border rounded-lg p-4 max-h-[600px] overflow-y-auto">
                     {mfgError ? (
-                        <p role="alert" className="text-sm text-destructive text-center py-8">{mfgError}</p>
+                        <LoadError error={mfgError} onRetry={retry} />
                     ) : mfgFiles.length === 0 ? (
-                        <p className="text-sm text-muted-foreground text-center py-8">No files found</p>
+                        <EmptyState icon={Folder} title="No files found" />
                     ) : (
                         <div className="space-y-1">
                             {mfgTree.map((node) => (

@@ -2,9 +2,12 @@ import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Box, Eye, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Heading } from "@/components/ui/heading";
+import { WorkspaceSectionHeading } from "@/components/workspace/workspace-section-heading";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
 import { formatBytes } from "@/lib/file-utils";
 import { useServerState } from "@/lib/server-state";
@@ -64,8 +67,8 @@ function Preview({ commit, source, onClose }: { commit: string; source: ModelSou
                     <DialogDescription className="truncate font-mono text-xs">{source.path} · {commit.slice(0, 10)}</DialogDescription>
                 </DialogHeader>
                 <div className="min-h-0 flex-1">
-                    {model.loading && <p role="status" className="p-4 text-sm">Preparing model…</p>}
-                    {model.error && <p role="alert" className="p-4 text-sm text-destructive">{model.error.message}</p>}
+                    {model.loading && <LoadingState label="Preparing model" className="h-full" />}
+                    {model.error && <LoadError error={model.error.message} className="m-4 w-auto" />}
                     {model.data && <ModelViewport blob={model.data} name={source.name} yUp={source.path.toLowerCase().endsWith(".glb")} />}
                 </div>
             </DialogContent>
@@ -96,24 +99,20 @@ export function RepositoryModels({ projectId, commit }: { projectId: string; com
     const selected = modelSource(projectId, models.data, search.get("model"));
     return (
         <section className="space-y-4 lg:col-span-2" aria-label="3D models">
-            <div className="flex items-center justify-between gap-4">
-                <Heading level="section">3D Models</Heading>
-                <div className="flex items-center gap-2">
-                    {items.length >= FILTER_FROM && (
-                        <div className="relative">
-                            <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                            <Input value={filter} onChange={(event) => setFilter(event.target.value)}
-                                placeholder="Filter" aria-label="Filter 3D models" className="h-8 w-48 pl-7 text-xs" />
-                        </div>
-                    )}
-                    {models.data && <span className="text-xs text-muted-foreground">{formatBytes(totalSize)} total</span>}
-                </div>
-            </div>
-            <div className="border rounded-lg p-4 max-h-[600px] overflow-y-auto">
-                {models.loading && <p role="status" className="text-sm text-muted-foreground text-center py-8">Finding 3D models…</p>}
-                {models.error && <p role="alert" className="text-sm text-destructive text-center py-8">{models.error.message}</p>}
+            <WorkspaceSectionHeading as="h3" icon={Box} title="3D Models" count={items.length ? formatBytes(totalSize) : undefined}>
+                {items.length >= FILTER_FROM && (
+                    <div className="relative">
+                        <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <Input value={filter} onChange={(event) => setFilter(event.target.value)}
+                            placeholder="Filter" aria-label="Filter 3D models" className="h-8 w-48 pl-7 text-xs" />
+                    </div>
+                )}
+            </WorkspaceSectionHeading>
+            <div className="themed-scrollbar border rounded-lg p-4 max-h-[600px] overflow-y-auto">
+                {models.loading && <LoadingState label="Finding 3D models" className="min-h-24" />}
+                {models.error && <LoadError error={models.error.message} />}
                 {models.data && shown.length === 0 && (
-                    <p className="text-sm text-muted-foreground text-center py-8">{items.length ? "No matches" : "No 3D models"}</p>
+                    <EmptyState icon={Box} title={items.length ? "No matches" : "No 3D models"} />
                 )}
                 <div className="space-y-1">
                     {shown.map((file) => {

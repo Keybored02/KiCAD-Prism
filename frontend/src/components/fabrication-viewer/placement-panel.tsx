@@ -3,6 +3,8 @@ import { memo, useMemo, useReducer, type KeyboardEvent, type ReactNode } from "r
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TableHead, TableHeader } from "@/components/ui/table-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { STATUS_COLOUR, STATUS_HINT, STATUS_LABEL } from "./part-status";
@@ -205,7 +207,7 @@ export const PlacementPanel = memo(function PlacementPanel({ view, selected, onS
                         })}
                     </tbody>
                 </table>
-                {rows.length === 0 && <p className="p-3 text-sm text-muted-foreground">No parts match.</p>}
+                {rows.length === 0 && <EmptyState icon={Search} title="No parts match" />}
                 {rows.length > ROW_LIMIT && (
                     <p className="border-t p-2 text-xs text-muted-foreground">
                         Showing {ROW_LIMIT} of {rows.length}. Search to narrow the list.

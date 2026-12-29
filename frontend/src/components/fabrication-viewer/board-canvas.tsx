@@ -96,7 +96,7 @@ export function BoardCanvas({
                     <p className="text-xs text-muted-foreground">No layers shown</p>
                 )}
                 {loading && (
-                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Loading layers</p>
+                    <p className="text-xs uppercase tracking-wider text-muted-foreground">Loading layers</p>
                 )}
                 {failed.length > 0 && (
                     <p role="alert" className="text-xs text-destructive">

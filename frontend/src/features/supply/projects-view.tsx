@@ -2,6 +2,7 @@ import { FolderOpen } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 import { canEditSupply } from "@/lib/roles";
 import type { User } from "@/types/auth";
 import { LoadError } from "./load-error";
@@ -43,9 +44,9 @@ export function ProjectsView({ user }: { user: User | null }) {
     <div className="relative flex h-full min-h-0 flex-col p-4">
       <div className="flex min-h-0 flex-1 flex-col gap-5">
         <div className="flex shrink-0 flex-wrap items-center gap-3">
+          <SearchBox key={query} initial={query} onSearch={(text) => setParams({ projQ: text })} label="Search projects" placeholder="Part number or manufacturer" />
           <LifecycleSelect only={only} onChange={(next) => setParams({ projOnly: next })} />
           <VendorSelect vendor={vendor} onChange={(next) => setParams({ projVendor: next })} />
-          <SearchBox key={query} initial={query} onSearch={(text) => setParams({ projQ: text })} label="Search projects" placeholder="Part number or manufacturer" />
           <ActiveFilterChip only={only} onClear={() => setParams({ projOnly: null })} />
           <div className="ml-auto"><LayoutToggle layout={layout} onChange={(next) => setParams({ projLayout: next === "compact" ? null : next })} /></div>
         </div>
@@ -57,11 +58,9 @@ export function ProjectsView({ user }: { user: User | null }) {
         ) : null}
         {loaded.status === "ready" ? (
           groups.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 border border-dashed p-10 text-center">
-              <FolderOpen className="h-8 w-8 text-muted-foreground" />
-              <p className="text-sm font-medium">{query || only || vendor ? "No project matches" : "No project uses a part Prism knows yet"}</p>
+            <EmptyState icon={FolderOpen} title={query || only || vendor ? "No project matches" : "No project uses a part Prism knows yet"} className="border border-dashed">
               {!query && !only && !vendor && canEditSupply(user?.role) ? <ReadProjectBomsButton /> : null}
-            </div>
+            </EmptyState>
           ) : (
             <PartGroups
               groups={groups}

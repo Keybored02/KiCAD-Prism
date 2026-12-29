@@ -25,6 +25,7 @@ vi.mock("@/lib/api", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), message: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
 
+import { chooseOption } from "@/test/select";
 import { ApiHttpError } from "@/lib/api";
 import { getComponent, importComponentAsset, listMetadataFields, patchComponent } from "./catalog-client";
 import type { CatalogComponent, CatalogMetadataField } from "@/types/catalog";
@@ -256,12 +257,12 @@ describe("metadata edit session", () => {
 
         expect(await screen.findByLabelText("Application note")).toHaveValue("bias");
         expect(screen.getByLabelText("Dielectric")).toHaveValue("2.2");
-        expect(screen.getByLabelText("Tolerance")).toHaveValue("5%");
+        expect(screen.getByLabelText("Tolerance")).toHaveTextContent("5%");
         expect(screen.getByLabelText("Additional extra fields (JSON object)")).toHaveValue(
             JSON.stringify({ leftover_note: "keep-me" }, null, 2),
         );
         fireEvent.change(screen.getByLabelText("Dielectric"), { target: { value: "not-a-number" } });
-        fireEvent.change(screen.getByLabelText("Tolerance"), { target: { value: "1%" } });
+        await chooseOption("Tolerance", "1%");
         fireEvent.click(screen.getByRole("button", { name: /save new revision/i }));
         await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
         expect(patchCallBody().extra_fields).toEqual({

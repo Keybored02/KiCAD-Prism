@@ -61,7 +61,7 @@ you pick. A remembered variant that the new commit no longer has falls back to
    revision and becomes the name of the GitHub or GitLab Release. Start it
    with a letter or digit and use only letters, digits, dots, underscores and
    hyphens.
-2. Enter the **Document Name**. It is printed as DOCUMENT in the cover title
+2. Enter the **Document name**. It is printed as DOCUMENT in the cover title
    block.
 3. Pick the **Date** printed on the cover.
 4. Optionally, add **Release notes**.
@@ -88,7 +88,7 @@ not remembered for the next release.
 5. Optionally, attach a **Controlled impedance CSV**. Select **Download blank
    CSV template** to get the columns (see
    [Controlled impedance CSV](#controlled-impedance-csv)).
-6. Select **Continue** to start the build.
+6. Select **Start build**.
 
 After the build starts, Identity and Manufacturing are read-only for that run.
 To change them, start a new release.
@@ -173,7 +173,7 @@ admin, can withdraw.
 
 1. When both slots are approved and every selected manufacturer pack is
    ready, select **Continue** in **Release checks** to open **Publish**.
-2. Check the **Tag**, **Document Name**, **Date** and **Notes**. You cannot
+2. Check the **Tag**, **Document name**, **Date** and **Notes**. You cannot
    edit them here.
 3. If the build lists unpinned 3D models, tick the acknowledgement again.
 4. Press and hold **Hold to publish to GitHub** (or **GitLab**) until it

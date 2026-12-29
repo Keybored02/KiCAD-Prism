@@ -7,11 +7,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import type { CatalogAsset, CatalogComponent, CatalogRepresentation } from "@/types/catalog";
 import { createRepresentation, deleteRepresentation, updateRepresentation } from "./catalog-client";
 import type { AssetType } from "./library-component-asset-dialog";
-import { EmptyState, PanelCard, formatBytes, shortHash } from "./library-component-chrome";
+import { PanelCard, formatBytes, shortHash } from "./library-component-chrome";
 import { LibraryPreviewPair } from "./library-preview-inspector";
 import { resolveLibraryPreviewPairAssetIds } from "./library-preview-pair";
 
@@ -229,7 +230,7 @@ function AssetRow({
   return (
     <div className="flex h-9 items-center gap-2 border-b px-3 text-xs last:border-b-0">
       <span className="min-w-0 flex-1 truncate font-medium" title={where}>{asset.name}</span>
-      <Badge variant={asset.required ? "default" : "secondary"} className="h-4 shrink-0 px-1 text-[10px]">{asset.required ? "Required" : "Optional"}</Badge>
+      <Badge variant={asset.required ? "default" : "secondary"} className="h-4 shrink-0 px-1 text-xs">{asset.required ? "Required" : "Optional"}</Badge>
       <span className="w-16 shrink-0 text-right tabular-nums text-muted-foreground" title={asset.content_type || undefined}>{formatBytes(asset.size_bytes)}</span>
       <span className="hidden w-24 shrink-0 font-mono text-muted-foreground sm:inline" title={asset.sha256 ? `SHA-256 ${asset.sha256}` : asset.id}>{shortHash(asset.sha256 || asset.id)}</span>
       <Button size="icon-sm" variant="ghost" aria-label={`Download ${asset.name}`} title="Download" onClick={onDownload}>
@@ -309,7 +310,7 @@ export function AssetsPanel({
                     {assets.length ? (
                       <span className="tabular-nums text-muted-foreground">{assets.length}</span>
                     ) : (
-                      <Badge variant={required ? "destructive" : "secondary"} className="h-4 px-1 text-[10px]">Missing</Badge>
+                      <Badge variant={required ? "destructive" : "secondary"} className="h-4 px-1 text-xs">Missing</Badge>
                     )}
                     {canMutate ? (
                       <Button size="icon-sm" variant="ghost" className="size-6" aria-label={`Add ${label}`} title={`Add ${label.toLowerCase()}`} disabled={Boolean(busyAction)} onClick={() => onAttach(type)}>

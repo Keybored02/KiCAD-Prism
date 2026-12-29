@@ -7,6 +7,7 @@
 import { useId } from "react";
 
 import { Button } from "@/components/ui/button";
+import { OptionSelect } from "@/components/ui/option-select";
 import type { AssemblyCatalogEntry } from "@/types/prism-selection";
 
 import {
@@ -52,31 +53,23 @@ export function DesignVariantSelector({
                     >
                         Variant
                     </label>
-                    <select
+                    <OptionSelect
                         id={selectId}
-                        className="h-8 max-w-56 rounded-md border border-input bg-background px-2 text-xs"
+                        size="sm"
+                        className="max-w-56"
                         value={resolution.effective ?? ""}
+                        options={[
+                            { value: "", label: "Default" },
+                            ...variants.map((variant) => ({
+                                value: variant.name,
+                                label: variant.name,
+                                title: variant.description ?? undefined,
+                            })),
+                        ]}
                         disabled={variantSelectorDisabled(resolution)}
-                        aria-describedby={notice ? noticeId : undefined}
-                        onChange={(event) =>
-                            onSelect(
-                                event.target.value === ""
-                                    ? null
-                                    : event.target.value,
-                            )
-                        }
-                    >
-                        <option value="">Default</option>
-                        {variants.map((variant) => (
-                            <option
-                                key={variant.name}
-                                value={variant.name}
-                                title={variant.description ?? undefined}
-                            >
-                                {variant.name}
-                            </option>
-                        ))}
-                    </select>
+                        describedBy={notice ? noticeId : undefined}
+                        onChange={(value) => onSelect(value === "" ? null : value)}
+                    />
                 </>
             )}
             {notice && (

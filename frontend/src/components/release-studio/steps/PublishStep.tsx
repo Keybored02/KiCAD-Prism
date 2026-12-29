@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { ExternalLink, Loader2, Upload } from "lucide-react";
+import { ExternalLink, Loader2, Upload, CircleAlert } from "lucide-react";
 
 import { Heading } from "@/components/ui/heading";
 import { HoldToConfirmButton } from "@/components/ui/hold-to-confirm-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { hasProjectUsage, readReleaseBom } from "@/features/supply/release-check-api";
 import { ReleaseSnapshotCard } from "@/features/supply/release-snapshot-card";
 import { ReleaseSupplySummary } from "@/features/supply/release-supply-check";
@@ -102,16 +103,16 @@ export function PublishStep({
                     <p className="font-mono text-xs text-muted-foreground">{forge.host}/{forge.owner_repo}</p>
                 )}
             </div>
-            {tokenHint && <p className="text-sm text-destructive">{tokenHint}</p>}
-            {blocked && <p className="text-sm text-destructive">{blocked}</p>}
+            {tokenHint && <Alert variant="destructive"><CircleAlert /><AlertDescription>{tokenHint}</AlertDescription></Alert>}
+            {blocked && <Alert variant="destructive"><CircleAlert /><AlertDescription>{blocked}</AlertDescription></Alert>}
             {supplyAvailable() ? <ReleaseSupplySummary projectId={projectId} buildId={detail.build.id} /> : null}
-            <dl className="grid gap-3 border p-3 text-sm sm:grid-cols-2">
+            <dl className="grid gap-3 rounded-md border p-3 text-sm sm:grid-cols-2">
                 <div>
                     <dt className="text-xs uppercase text-muted-foreground">Tag</dt>
                     <dd className="font-mono">{tag || "—"}</dd>
                 </div>
                 <div>
-                    <dt className="text-xs uppercase text-muted-foreground">Document Name</dt>
+                    <dt className="text-xs uppercase text-muted-foreground">Document name</dt>
                     <dd>{documentName || "—"}</dd>
                 </div>
                 <div>
@@ -186,7 +187,7 @@ function KeepBomOffer({ projectId, buildId }: { projectId: string; buildId: stri
     if (done) return <p className="text-sm text-muted-foreground">{done}</p>;
     if (!offer) return null;
     return (
-        <div className="space-y-1 border p-3 text-sm">
+        <div className="space-y-1 rounded-md border p-3 text-sm">
             <p className="text-muted-foreground">BOM not read</p>
             <Button
                 size="sm"
@@ -203,7 +204,7 @@ function KeepBomOffer({ projectId, buildId }: { projectId: string; buildId: stri
                 {keeping ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                 Keep this BOM in Prism
             </Button>
-            {failed ? <p className="text-destructive">{failed}</p> : null}
+            {failed ? <p className="text-xs text-destructive" role="alert">{failed}</p> : null}
         </div>
     );
 }

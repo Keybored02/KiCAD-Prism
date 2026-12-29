@@ -4,6 +4,7 @@ import { Database, DownloadCloud, PackageCheck, Table2, type LucideIcon } from "
 
 import { StudioTabsList, StudioTabsTrigger } from "@/components/ui/studio-tabs";
 import { Tabs } from "@/components/ui/tabs";
+import { LoadingState } from "@/components/ui/loading-state";
 import type { User } from "@/types/auth";
 import type { Project } from "@/types/project";
 import { LibraryCatalogWorkspace } from "./library-catalog-workspace";
@@ -118,7 +119,7 @@ export function LibraryManagerWorkspace({ user, projects }: { user: User | null;
           </StudioTabsList>
         </Tabs>
       </header>
-      <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading library workspace…</div>}>
+      <Suspense fallback={<LoadingState label="Loading library workspace" className="h-full" />}>
       <div className="min-h-0 flex-1 overflow-hidden">
         {view === "catalog" && <LibraryCatalogWorkspace user={user} onOpenComponent={(id) => openComponent(id, "overview", "catalog")} />}
         {view === "bulk-edit" && <LibraryBulkEditWorkspace user={user} />}

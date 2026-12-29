@@ -69,7 +69,7 @@ export function UnpinnedModelsAck({
         );
     }
     return (
-        <div className="space-y-1 border border-warning/40 bg-warning/10 px-2 py-1.5">
+        <div className="space-y-1 rounded-md border border-warning/40 bg-warning/10 px-3 py-2">
             <div className="flex items-center gap-2">
                 <Checkbox
                     id={id}

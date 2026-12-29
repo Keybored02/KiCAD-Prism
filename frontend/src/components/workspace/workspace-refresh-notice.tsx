@@ -2,6 +2,7 @@ import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { AlertStrip } from "@/components/ui/alert";
 
 interface WorkspaceRefreshNoticeProps {
   /** Why the latest refresh failed; the notice renders nothing when null. */
@@ -28,18 +29,15 @@ export function WorkspaceRefreshNotice({ refreshError, refresh }: WorkspaceRefre
   };
 
   return (
-    <div
-      role="status"
-      className="flex items-center gap-3 border-b border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm"
-    >
-      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+    <AlertStrip variant="warning" role="status">
+      <AlertTriangle aria-hidden className="text-warning" />
       <span className="min-w-0 flex-1 truncate">
         Could not refresh the workspace: {refreshError}. Showing the last loaded data.
       </span>
-      <Button variant="outline" size="sm" className="h-7 shrink-0" onClick={() => void retry()} disabled={retrying}>
+      <Button variant="outline" size="xs" className="shrink-0" onClick={() => void retry()} disabled={retrying}>
         <RefreshCw className={retrying ? "mr-1 h-3 w-3 animate-spin" : "mr-1 h-3 w-3"} aria-hidden />
         {retrying ? "Retrying…" : "Retry"}
       </Button>
-    </div>
+    </AlertStrip>
   );
 }

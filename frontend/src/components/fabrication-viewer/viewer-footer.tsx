@@ -17,7 +17,7 @@ export function ViewerFooter({ picked, note, zoomPercent, onClear }: {
     onClear: () => void;
 }) {
     return (
-        <div className="flex items-center justify-between gap-3 border-t px-3 py-1.5 text-[11px] text-muted-foreground">
+        <div className="flex items-center justify-between gap-3 border-t px-3 py-1.5 text-xs text-muted-foreground">
             {picked ? (
                 <span className="flex min-w-0 items-center gap-1.5">
                     <span className="truncate">

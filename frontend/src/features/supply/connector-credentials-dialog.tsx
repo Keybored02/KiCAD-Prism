@@ -62,7 +62,7 @@ function CredentialsForm({
       }}
     >
       <DialogHeader>
-        <DialogTitle>Replace Credentials</DialogTitle>
+        <DialogTitle>Replace credentials</DialogTitle>
       </DialogHeader>
       <CredentialInputs
         fields={fields}

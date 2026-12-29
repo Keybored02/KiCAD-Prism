@@ -20,7 +20,8 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Settings, RefreshCw, Check, AlertCircle, FileSearch } from "lucide-react";
+import { LoadError } from "@/components/ui/load-error";
+import { Settings, Check, AlertCircle, FileSearch, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
 import { DesignDataSection } from "@/components/design-data-section";
@@ -323,46 +324,16 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-4xl max-h-[90vh] p-0">
                 <DialogHeader className="p-6 pb-2">
-                    <DialogTitle className="flex items-center gap-2">
-                        <Settings className="h-5 w-5" />
-                        Project Settings
-                    </DialogTitle>
-                    <DialogDescription>
-                        Configure project metadata, workflows, and folder/file paths for this project.
-                        <div className="flex items-center gap-2 mt-2">
-                            <Badge variant={source === "explicit" ? "default" : "secondary"}>
-                                {source}
-                            </Badge>
-                            {hasChanges && (
-                                <Badge variant="destructive" className="text-xs">
-                                    Unsaved changes
-                                </Badge>
-                            )}
-                        </div>
-                    </DialogDescription>
+                    <DialogTitle>Project Settings</DialogTitle>
+                    <DialogDescription className="sr-only">Name, description, workflows and paths</DialogDescription>
+                    <div className="flex items-center gap-2">
+                        <Badge variant="secondary">{source}</Badge>
+                        {hasChanges && <Badge variant="warning">Unsaved changes</Badge>}
+                    </div>
                 </DialogHeader>
 
                 {(loadError || saveError) && (
-                    <div
-                        role="alert"
-                        className="mx-6 mt-2 flex items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                    >
-                        <div className="flex items-center gap-2 min-w-0">
-                            <AlertCircle className="h-4 w-4 shrink-0" />
-                            <span className="break-words">{loadError ?? saveError}</span>
-                        </div>
-                        {loadError && (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => void fetchConfig()}
-                                className="shrink-0"
-                            >
-                                Retry
-                            </Button>
-                        )}
-                    </div>
+                    <LoadError error={loadError ?? saveError} onRetry={loadError ? () => void fetchConfig() : undefined} className="mx-6 mt-2 w-auto" />
                 )}
 
                 <ScrollArea className="px-6 py-2 max-h-[50vh]">
@@ -371,7 +342,7 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
                         <div className="space-y-1.5">
                             <div className="flex items-center gap-2">
                                 <Label htmlFor="projectName" className="text-sm font-medium">
-                                    Project Name
+                                    Project name
                                 </Label>
                                 <TooltipProvider>
                                     <Tooltip>
@@ -400,7 +371,7 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
 
                         <div className="space-y-1.5">
                             <Label htmlFor="projectDescription" className="text-sm font-medium">
-                                Project Description
+                                Project description
                             </Label>
                             <Textarea
                                 id="projectDescription"
@@ -418,7 +389,7 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
 
                         <div className="space-y-1.5">
                             <Label htmlFor="workflowsJson" className="text-sm font-medium">
-                                Workflows (JSON Array)
+                                Workflows (JSON array)
                             </Label>
                             <Textarea
                                 id="workflowsJson"
@@ -508,7 +479,7 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
                         className="gap-2"
                     >
                         <FileSearch className="h-4 w-4" />
-                        {detecting ? "Detecting..." : "Auto-Detect"}
+                        {detecting ? "Detecting…" : "Detect paths"}
                     </Button>
                     <div className="flex-1" />
                     <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -519,8 +490,8 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
                         disabled={!loaded || saving || !hasChanges || Boolean(workflowsError)}
                         className="gap-2"
                     >
-                        <RefreshCw className={`h-4 w-4 ${saving ? "animate-spin" : ""}`} />
-                        {saving ? "Saving..." : "Save Configuration"}
+                        {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                        {saving ? "Saving…" : "Save"}
                     </Button>
                 </DialogFooter>
             </DialogContent>

@@ -21,7 +21,6 @@ import {
 } from "lucide-react";
 
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,6 +53,7 @@ import {
   WORKFLOW_LABELS,
 } from "@/lib/catalog-badges";
 import { PermissionHint } from "@/components/ui/permission-hint";
+import { LoadError } from "@/components/ui/load-error";
 import { canAdministerCatalog, canEditSupply, canOpenSupply, canWriteCatalog } from "@/lib/roles";
 import { useServerState } from "@/lib/server-state";
 import { cn } from "@/lib/utils";
@@ -396,11 +396,7 @@ export function LibraryCatalogWorkspace({
         <div className="flex min-w-0 flex-1 flex-col p-4">
 
         {error ? (
-          <Alert variant="destructive" className="max-w-xl self-center">
-            <CircleAlert />
-            <AlertTitle>Catalog not loaded</AlertTitle>
-            <AlertDescription className="flex items-center justify-between gap-3"><span className="truncate" title={error}>{error}</span><Button size="sm" variant="outline" onClick={refreshCatalog}><RefreshCw className="h-3.5 w-3.5" /> Retry</Button></AlertDescription>
-          </Alert>
+          <LoadError error={error} onRetry={refreshCatalog} />
         ) : loading && items.length === 0 ? (
           <div className="flex min-h-64 flex-1 items-center justify-center text-muted-foreground" aria-label="Loading"><Loader2 className="h-4 w-4 animate-spin" /></div>
         ) : items.length === 0 ? <CatalogEmpty filtered={isFiltered} onClear={clearFilters} /> : (

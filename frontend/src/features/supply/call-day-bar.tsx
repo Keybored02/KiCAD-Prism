@@ -35,7 +35,7 @@ export function DayBar({ item }: { item: BudgetConnector }) {
       <div role="img" aria-label={`Today's calls: ${summary || "nothing spent"} of ${item.daily_budget}`} className="flex h-1.5 overflow-hidden bg-muted">
         {segments.map((segment) => <div key={segment.id} title={`${segment.label}: ${segment.calls}`} className={`h-full ${segment.tone}`} style={{ width: `${(segment.calls / total) * 100}%` }} />)}
       </div>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         {item.free ? `${item.free.free.toLocaleString()} ${item.free.free === 1 ? "call" : "calls"} left today. ` : ""}Resets in {hoursMinutes(item.reset_in_seconds)}.
       </p>
     </>

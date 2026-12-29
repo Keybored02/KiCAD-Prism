@@ -1,8 +1,8 @@
-import type { ReactNode } from "react";
-import { PanelLeftClose } from "lucide-react";
+import { PanelLeftClose, History } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 
 import type { ReleaseCandidate } from "./types";
@@ -69,7 +69,7 @@ export function RunList({
                 )}
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
-                {attempts.length === 0 && <Empty>No runs yet.</Empty>}
+                {attempts.length === 0 && <EmptyState icon={History} title="No runs" />}
                 {attempts.map(({ candidate, build }) => {
                     const active = build.id === selectedBuildId;
                     const at = build.completed_at || build.started_at || candidate.created_at;
@@ -110,8 +110,4 @@ export function RunList({
             </div>
         </div>
     );
-}
-
-function Empty({ children }: { children: ReactNode }) {
-    return <p className="px-3 py-6 text-sm text-muted-foreground">{children}</p>;
 }
