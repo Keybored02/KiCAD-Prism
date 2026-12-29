@@ -253,7 +253,7 @@ def _result(
     }
     details["files"] = details["files"][:MAX_LISTED]
     failed = [step.name for step in report.steps if step.status not in ("done", "off")]
-    message = f"{len(report.files)} files made"
+    message = f"{len(report.files)} {'file' if len(report.files) == 1 else 'files'} made"
     if failed:
         message = f"{message}, but some steps didn't work: {', '.join(dict.fromkeys(failed))}"
     if payload["after_run"] == "commit" and report.files:

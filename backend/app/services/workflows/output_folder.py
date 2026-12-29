@@ -83,12 +83,13 @@ def commit_files(project: Any, save_to: str, archive: Path, message: str) -> Sav
             _undo(repo, list(paths.values()))
             raise CannotSave(f"The files couldn't be committed: {error}") from error
     saved.commit = _git(repo, "rev-parse", "HEAD").strip()
+    committed = f"{len(paths)} {'file' if len(paths) == 1 else 'files'} committed"
     try:
         _git(repo, "push", "--quiet", "origin", "HEAD")
         saved.pushed = True
-        saved.message = f"{len(paths)} files committed and pushed to {folder}"
+        saved.message = f"{committed} to {folder} and pushed"
     except CannotSave as error:
-        saved.message = f"{len(paths)} files committed to {folder}, but the push failed: {error}"
+        saved.message = f"{committed} to {folder}, but the push failed: {error}"
     return saved
 
 

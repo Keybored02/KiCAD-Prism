@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.errors import Conflict, Invalid, NotFound  # noqa: E402
 from app.core.security import AuthenticatedUser  # noqa: E402
-from app.services import kicad_libraries  # noqa: E402
+from app.services import kicad_libraries, path_config_service  # noqa: E402
 from app.services.job_runtime import JobWaiting, PermanentJobError  # noqa: E402
 from app.services.output_runner.client import (  # noqa: E402
     FILES_DIR,
@@ -356,6 +356,15 @@ class RepositoryTests(RepositoryCase):
         self.config.manufacturingOutputs = "./out/fab/"
         self.assertEqual(self.commit({"a": "1", ".gitlab-ci.yml": "x", "../b": "x"}).folder, "out/fab")
         self.assertEqual(self.committed(), ["boards/one/out/fab/a"])
+
+    def test_design_files_do_not_go_with_the_manufacturing_ones(self) -> None:
+        """A project whose only folder for files is the manufacturing one, with a CSV in it."""
+
+        self.repo.write("Manufacturing-Outputs/bom.csv", "1")
+        self.config = path_config_service.detect_paths(self.repo.project.path, "a.kicad_pro")
+        self.assertIsNone(self.config.designOutputs)
+        saved = self.commit({"outline.dxf": "x"}, "design")
+        self.assertEqual((saved.folder, saved.message), ("Design-Outputs", "1 file committed to Design-Outputs and pushed"))
 
     def test_a_link_in_the_repository_is_not_followed(self) -> None:
         (self.root / "away").mkdir()

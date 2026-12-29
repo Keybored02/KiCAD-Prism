@@ -10,7 +10,7 @@ Provides flexible folder mapping for KiCAD projects, supporting:
 import logging
 import json
 from pathlib import Path
-from typing import Optional, Dict, List, Any
+from typing import Optional, Dict, List, Any, Sequence
 from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
@@ -229,14 +229,25 @@ def _load_prism_config(
     return config_for_anchor(config, anchor)
 
 
-def _find_directory_by_keywords(directory: Path, keywords: List[str], required_content: Optional[List[str]] = None) -> Optional[str]:
-    """Find a directory matching any of the keywords."""
+#: What the folder for manufacturing is called. "Manufacturing-Outputs" also has the word that finds the design one.
+_MANUFACTURING_KEYWORDS = ["gerber", "fab", "mfg", "manufacturing", "production", "pcbfab"]
+
+
+def _find_directory_by_keywords(
+    directory: Path,
+    keywords: List[str],
+    required_content: Optional[List[str]] = None,
+    excluded: Sequence[str] = (),
+) -> Optional[str]:
+    """Find a directory matching any of the keywords and none of the excluded ones."""
     try:
         for item in directory.iterdir():
             if not item.is_dir() or item.name.startswith('.'):
                 continue
             
             item_lower = item.name.lower()
+            if any(word in item_lower for word in excluded):
+                continue
             for keyword in keywords:
                 keyword_clean = keyword.lower().strip('*')
                 if keyword_clean in item_lower:
@@ -373,14 +384,13 @@ def _detect_design_outputs_path(project_path: Path, anchor: Optional[str] = None
     """Detect design outputs directory."""
     keywords = ["output", "export", "build", "dist", "release", "artefact", "artifact"]
     required_content = ["*.pdf", "*.html", "*.step", "*.glb", "*.csv", "*.net"]
-    return _find_directory_by_keywords(project_path, keywords, required_content)
+    return _find_directory_by_keywords(project_path, keywords, required_content, _MANUFACTURING_KEYWORDS)
 
 
 def _detect_manufacturing_outputs_path(project_path: Path, anchor: Optional[str] = None) -> Optional[str]:
     """Detect manufacturing outputs directory."""
-    keywords = ["gerber", "fab", "mfg", "manufacturing", "production", "pcbfab"]
     required_content = ["*.gbr", "*.drl", "*.txt", "*.zip"]
-    return _find_directory_by_keywords(project_path, keywords, required_content)
+    return _find_directory_by_keywords(project_path, _MANUFACTURING_KEYWORDS, required_content)
 
 
 def _detect_documentation_path(project_path: Path, anchor: Optional[str] = None) -> Optional[str]:
