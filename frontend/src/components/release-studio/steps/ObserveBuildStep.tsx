@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Ban, Check, Circle, Loader2, Square, X } from "lucide-react";
+import { Loader2, Square } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
 import { cn } from "@/lib/utils";
 
 import * as api from "../api";
+import { PipelineSteps, StatusIcon } from "../pipeline-steps";
 import type {
     BuildLogStep,
     PipelineState,
     PipelineStep,
-    PipelineStepStatus,
 } from "../types";
 
 const NO_LIVE_LOGS: string[] = [];
@@ -140,34 +140,7 @@ export function ObserveBuildStep({
                 <div className="p-3">
                     {!selected && <p className="text-sm text-muted-foreground">Select a job.</p>}
                     {selected && (
-                        <ol className="space-y-1">
-                            {selected.steps.map((step) => {
-                                const open = openStep === step.id;
-                                return (
-                                    <li key={step.id} className="border">
-                                        <button
-                                            type="button"
-                                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm"
-                                            onClick={() => setOpenStep(open ? null : step.id)}
-                                        >
-                                            <StatusIcon status={step.status} />
-                                            <span className="flex-1">{step.name}</span>
-                                            {typeof step.elapsed_ms === "number" && (
-                                                <span className="text-xs text-muted-foreground">
-                                                    {(step.elapsed_ms / 1000).toFixed(1)}s
-                                                </span>
-                                            )}
-                                        </button>
-                                        {open && (step.log || step.message) && (
-                                            <pre className="max-h-64 overflow-auto border-t bg-muted/30 p-2 text-xs">
-                                                {step.message ? `${step.message}\n` : ""}
-                                                {step.log}
-                                            </pre>
-                                        )}
-                                    </li>
-                                );
-                            })}
-                        </ol>
+                        <PipelineSteps steps={selected.steps} openStep={openStep} onOpenStep={setOpenStep} />
                     )}
                 </div>
             </div>
@@ -288,22 +261,6 @@ function ArchivedStepLogs({ projectId, buildId }: { projectId: string; buildId: 
             </ol>
         </div>
     );
-}
-
-function StatusIcon({ status }: { status: PipelineStepStatus }) {
-    if (status === "in_progress") {
-        return <Loader2 className="h-4 w-4 animate-spin text-warning" aria-label="in progress" />;
-    }
-    if (status === "success") {
-        return <Check className="h-4 w-4 text-success" aria-label="success" />;
-    }
-    if (status === "failure") {
-        return <X className="h-4 w-4 text-destructive" aria-label="failure" />;
-    }
-    if (status === "cancelled") {
-        return <Ban className="h-4 w-4 text-warning" aria-label="cancelled" />;
-    }
-    return <Circle className="h-3 w-3 text-muted-foreground" aria-label={status} />;
 }
 
 function Duration({ steps }: { steps: PipelineStep[] }) {

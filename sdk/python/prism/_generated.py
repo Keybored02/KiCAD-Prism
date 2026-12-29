@@ -9017,6 +9017,14 @@ class WorkflowKeep(TypedDict, total=False):
     to: str
 
 
+class WorkflowLastRun(TypedDict, total=True):
+    created_at: str
+    job_id: str
+    requested_by: str
+    status: str
+    workflow: str
+
+
 class WorkflowList(TypedDict, total=True):
     can_create: bool
     jobset: WorkflowJobset | None
@@ -12012,6 +12020,14 @@ class GeneratedClient:
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/workflow-definitions",
+            path_params={"project_id": project_id},
+        )
+
+    def list_workflow_runs(self, project_id: str) -> list[WorkflowLastRun]:
+        """List the last run of each workflow"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/workflow-runs",
             path_params={"project_id": project_id},
         )
 

@@ -1744,6 +1744,11 @@
     "path": "/api/v1/projects/{project_id}/workflow-definitions",
     "typed": true
   },
+  "list_workflow_runs": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/workflow-runs",
+    "typed": true
+  },
   "list_workflow_versions": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/versions",

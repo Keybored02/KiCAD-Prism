@@ -156,6 +156,23 @@ def _queue_commit(project: Mapping[str, Any], run_id: str, *, by: str, author: s
     return str(WORKFLOW_COMMIT.enqueue(payload, subject=subject, artifact_key=run_id, requested_by=by)["job_id"])
 
 
+def last_runs(project_id: str) -> list[dict[str, Any]]:
+    """The newest run of each workflow while its files are kept, newest first. Trials aren't runs."""
+
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT DISTINCT ON (workflow) id AS job_id, workflow, status, created_at, requested_by
+              FROM (SELECT *, COALESCE(payload->>'workflow', payload->>'workflow_type') AS workflow FROM ws_jobs) AS runs
+             WHERE project_id = %s AND kind = ANY(%s) AND created_at > now() - make_interval(days => %s)
+               AND payload->>'trial' IS DISTINCT FROM 'true'
+             ORDER BY workflow, created_at DESC, id
+            """,
+            (project_id, [RUN, project_service.KICAD_WORKFLOW.name], KEEP_DAYS),
+        ).fetchall()
+    return sorted(rows, key=lambda row: row["created_at"], reverse=True)
+
+
 # -- run ----------------------------------------------------------------------
 
 
@@ -203,7 +220,7 @@ def run_workflow_job(context: JobContext) -> JobResult:
         out.mkdir()
         context.progress(stage="wait", message="Waiting for the output runner", percent=first, force=True)
         with OutputRunner().workflow(source.root, files=files, cancel=context.check_cancelled) as runner:
-            return WorkflowRun(
+            run = WorkflowRun(
                 definition,
                 source,
                 runner,
@@ -214,9 +231,14 @@ def run_workflow_job(context: JobContext) -> JobResult:
                 until=payload["until"],
                 say=lambda line: print(line, flush=True),
                 progress=lambda message, done: context.progress(
-                    stage="run", message=message, percent=first + (last - first) * done, force=True
+                    stage="run",
+                    message=message,
+                    percent=first + (last - first) * done,
+                    payload_updates={"pipeline": run.pipeline},
+                    force=True,
                 ),
-            )()
+            )
+            return run()
 
     twice = payload["twice"]
     try:

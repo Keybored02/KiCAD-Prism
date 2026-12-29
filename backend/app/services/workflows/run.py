@@ -41,6 +41,9 @@ _MISSING = {
 _UNSAFE = re.compile(r'[\x00-\x1f\x7f\\/:*?"<>|]')
 _COLOURS = re.compile(r"\x1b\[[0-9;]*m")
 _PRISM_FOLDER = "_prism"
+#: What the page shows of a step's log, and of all of them. The job's own log has every line.
+_STEP_LOG, _ALL_LOGS = 4000, 200_000
+_SHOWN: dict[str, str] = {"done": "success", "failed": "failure", "skipped": "skipped", "off": "skipped"}
 
 
 @dataclass(slots=True)
@@ -116,6 +119,18 @@ def _folders_of(path: str) -> list[str]:
     return ["/".join(parts[:end]) for end in range(1, len(parts))]
 
 
+def _shortened(log: str, size: int) -> str:
+    """The start of a long log, with the command and often the error, and its end."""
+
+    if len(log) <= size:
+        return log
+    return f"{log[: size // 4].rpartition('\n')[0]}\n…\n{log[-(size * 3 // 4) :].partition('\n')[2]}"
+
+
+def _title(step: WorkflowStep, variant: str) -> str:
+    return f"{step.name} ({variant})" if variant else step.name
+
+
 def variant_folders(variants: Sequence[str]) -> dict[str, str]:
     """A folder name for each variant. ``""`` is the board as drawn."""
 
@@ -150,10 +165,16 @@ class WorkflowRun:
         self.variants = tuple(dict.fromkeys(variants)) or ("",)
         self.folders = variant_folders(self.variants)
         self.turned_off, self.until = frozenset(turned_off), until
-        self.say, self.progress = say, progress
+        self._say, self.progress = say, progress
         self.texts = {**source.facts, **option_texts(definition, options)}
         self.report = Report()
         self._by_id = {step.id: step for step in definition.steps}
+        self._lines: list[str] = []
+        planned = [(step, variant) for step in self._planned() for variant in self._variants_of(step)]
+        self._shown = {
+            (step.id, variant): {"id": self._folder(step, variant), "name": _title(step, variant), "status": "queued"}
+            for step, variant in planned
+        }
         self._outcomes: dict[tuple[str, str], str] = {}
         self._prism: dict[str, StepResult] = {}
         self._taken: dict[str, str] = {}
@@ -161,15 +182,31 @@ class WorkflowRun:
         self._deadline = time.monotonic() + max([WORKFLOW_SECONDS, *(s.timeout_seconds for s in definition.steps)])
 
     def __call__(self) -> Report:
-        steps = self.definition.steps
-        if self.until:
-            steps = steps[: [step.id for step in steps].index(self.until) + 1]
-        for position, step in enumerate(steps):
-            self.progress(step.name, position / len(steps))
+        for step in self._planned():
             reports = [self._step(step, variant) for variant in self._variants_of(step)]
             self.report.steps += reports
             self._compare_variants(step, reports)
         return self.report
+
+    def _planned(self) -> list[WorkflowStep]:
+        steps = self.definition.steps
+        return steps[: [step.id for step in steps].index(self.until) + 1] if self.until else steps
+
+    @property
+    def pipeline(self) -> dict[str, Any]:
+        """The steps with their state and log, in the shape a release build reports its own."""
+
+        steps = [dict(step) for step in self._shown.values()]
+        return {"jobs": [{"id": "workflow", "name": self.definition.name, "status": "in_progress", "steps": steps}]}
+
+    def say(self, line: str) -> None:
+        self._lines.append(line)
+        self._say(line)
+
+    def _show(self, step: WorkflowStep, variant: str, **state: Any) -> None:
+        self._shown[step.id, variant].update(state)
+        ended = sum(shown["status"] not in ("queued", "in_progress") for shown in self._shown.values())
+        self.progress(_title(step, variant), ended / len(self._shown))
 
     def _variants_of(self, step: WorkflowStep) -> tuple[str, ...]:
         return self.variants if step.runs == "variant" else ("",)
@@ -178,7 +215,8 @@ class WorkflowRun:
 
     def _step(self, step: WorkflowStep, variant: str) -> StepReport:
         report = StepReport(step.id, step.name, variant, "skipped")
-        shown = f"{step.name} ({variant})" if variant else step.name
+        self._lines = []
+        self._show(step, variant, status="in_progress")
         if step.optional and step.id in self.turned_off:
             report.status, report.reason = "off", "turned off for this run"
         else:
@@ -186,9 +224,20 @@ class WorkflowRun:
             if not report.reason:
                 self._execute(step, variant, report)
         self._outcomes[step.id, variant] = report.status
-        self.say(f"== {shown}: {report.status}{f', {report.reason}' if report.reason else ''}")
+        self._say(f"== {_title(step, variant)}: {report.status}{f', {report.reason}' if report.reason else ''}")
+        for file in self.report.files:
+            if (file.step, file.variant) == (step.id, variant):
+                self.say(f"   {file.path}")
         for note in report.notes:
             self.say(f"   {note}")
+        self._show(
+            step,
+            variant,
+            status=_SHOWN[report.status],
+            elapsed_ms=report.elapsed_ms if report.status in ("done", "failed") else None,
+            message=report.reason,
+            log=_shortened("\n".join(self._lines), min(_STEP_LOG, _ALL_LOGS // len(self._shown))),
+        )
         return report
 
     def _not_ready(self, step: WorkflowStep, variant: str) -> str:
@@ -361,7 +410,9 @@ class WorkflowRun:
         }
         if any(made.values()) and all(files == made[reports[0].variant] for files in made.values()):
             reports[-1].notes.append("the files are the same for every variant")
-            self.say(f"   {reports[-1].notes[-1]}")
+            last = self._shown[step.id, reports[-1].variant]
+            last["log"] = f"{last['log']}\n   {reports[-1].notes[-1]}".lstrip("\n")
+            self._say(f"   {reports[-1].notes[-1]}")
 
 
 def changed_files(first: Report, second: Report) -> list[str]:

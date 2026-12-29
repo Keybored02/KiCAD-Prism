@@ -132,9 +132,9 @@ it over the page, or select the button at its foot to keep it open there.
 | **Overview** | The project's README, and the KiCad version that saved the PCB and the schematic at the selected revision, or their file format when the file is older than the KiCad Prism runs |
 | **History** | Releases (tags) and commits, with the files each commit changed, and the entry point to [Design Comparison](/KiCAD-Prism/use/design-comparison/) |
 | **Visualizers** | Schematic, PCB, 3D, BOM, Stackup and Assembly Assistant; see [View a design](/KiCAD-Prism/use/viewing-designs/) |
-| **Workflows** | The **Design Outputs**, **Manufacturing Outputs** and **3D Renders** jobs, run from the project's KiCad jobset, with their live log |
+| **Workflows** | What makes the project's files: **Design Outputs**, **Manufacturing Outputs**, **3D Renders** and the workflows added to the project; see [Run a workflow](#run-a-workflow) |
 | **Release Studio** | Builds and sign-off of a release; see [Release Studio](/KiCAD-Prism/use/release-studio/) |
-| **Assets Portal** | Files the workflow jobs produced and committed 3D models |
+| **Assets Portal** | Files the workflows produced and committed 3D models |
 | **Documentation** | Markdown and other documents from the project's documentation folder |
 
 <video autoplay loop muted playsinline poster="/KiCAD-Prism/media/project-tour-poster.jpg">
@@ -144,16 +144,11 @@ it over the page, or select the button at its foot to keep it open there.
 
 ![The Overview page: the project name, its description, the README text and a rendered board image](../../../assets/screenshots/project-overview.jpg)
 
-![The Workflows page: the Design Outputs, Manufacturing Outputs and 3D Renders jobs, each with a short description](../../../assets/screenshots/workflows.jpg)
+![The Workflows page: the Design Outputs, Manufacturing Outputs and 3D Renders workflows, each with a short description](../../../assets/screenshots/workflows.jpg)
 
 ![The Assets Portal: Design Outputs and Manufacturing Outputs listed with their files, sizes and download actions](../../../assets/screenshots/assets-portal.jpg)
 
 ![The Documentation page: the Markdown documents found in the project's documentation folder, each with a size, preview and download action](../../../assets/screenshots/documentation.jpg)
-
-A workflow job commits what it changed in the project's folder, including the
-generated files, and pushes the commit to the remote. The **Assets Portal**
-lists those files. In a repository that holds several projects, the commit
-contains only the project's own folder.
 
 In **History**, expand a commit to see its changed files. Selecting a file
 does one of three things:
@@ -163,6 +158,39 @@ does one of three things:
 - A PDF, CSV, text or Markdown file opens in a new browser tab, served from
   that commit.
 - Any other file, such as a Gerber, is listed only.
+
+## Run a workflow
+
+Designers and administrators run workflows. Everyone who sees the project can
+read their logs and download their files.
+
+1. Open **Workflows** and select a card.
+2. If the workflow has options, optional steps or steps that run per variant,
+   choose them and select **Run**.
+3. Follow the steps under the cards. Select a step to read its log.
+
+When every step succeeds, the files are committed to the project's folder and
+pushed to the remote, and the **Assets Portal** lists them. When a step fails,
+nothing is committed: **Download** and **Commit** act on the files the other
+steps made. The files of a run are kept for seven days; **⋯ → Last run** shows
+it again.
+
+**Design Outputs**, **Manufacturing Outputs** and **3D Renders** come with Prism
+and run the project's KiCad jobset. Until someone changes one of them, it shows
+one log, and its commit holds everything that changed in the project's folder.
+
+The **⋯** menu of a card has:
+
+- **Options**: what this project starts the workflow with, and whether a run
+  commits its files or only keeps them for download.
+- **Duplicate**: a copy in this project.
+- **Export**: the workflow as a file, for **Import** in another project or
+  another Prism.
+- **Hide**, for Prism's own and shared workflows. **Hidden**, above the cards,
+  shows them again.
+- **Reset to default**, for one of Prism's that was changed in this project.
+- **Share with all projects** and **Stop sharing**, for administrators.
+- **Remove**, for the project's own.
 
 ## Organize projects in folders
 
@@ -207,7 +235,6 @@ description and the file paths.
 3. Change the fields you need:
    - **Project name** and **Project description**, shown in the workspace and
      used by search.
-   - **Workflows (JSON Array)**, the definitions behind the Workflows section.
    - **Schematic**, **PCB**, **Subsheets Folder**, **Design Outputs**,
      **Manufacturing Outputs**, **Documentation**, **Thumbnail**, **README**
      and **Jobset File**. Each field shows the path Prism resolved under

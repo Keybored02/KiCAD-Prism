@@ -444,7 +444,7 @@ class ApiTests(unittest.TestCase):
 
     def test_names_are_unique_in_a_project(self) -> None:
         mine = self.create()
-        for name in ("panel FOR the fab", "Design"):
+        for name in ("panel FOR the fab", "Design Outputs"):
             with self.subTest(name=name):
                 response = self.call("POST", "", {**PANEL, "name": name})
                 self.assertEqual((response.status, response.json["code"]), (409, "name_taken"))

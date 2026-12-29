@@ -71,8 +71,8 @@ def _render(side: str, name: str) -> WorkflowStep:
 BUILTINS: Mapping[str, _Builtin] = MappingProxyType(
     {
         "design": _Builtin(
-            "Design",
-            "Schematic, layout, netlist, BOM and 3D model.",
+            "Design Outputs",
+            "Schematics, netlists and BOMs",
             "design",
             "documentation",
             (
@@ -120,8 +120,8 @@ BUILTINS: Mapping[str, _Builtin] = MappingProxyType(
             ),
         ),
         "manufacturing": _Builtin(
-            "Manufacturing",
-            "Gerbers, drill files, positions, BOM and DRC.",
+            "Manufacturing Outputs",
+            "Gerbers, drill files and part positions",
             "manufacturing",
             "bare_board",
             (
@@ -187,8 +187,8 @@ BUILTINS: Mapping[str, _Builtin] = MappingProxyType(
             ),
         ),
         "render": _Builtin(
-            "Render",
-            "Pictures of the top and bottom of the board.",
+            "3D Renders",
+            "Ray-traced images of the board",
             "renders",
             "documentation",
             (

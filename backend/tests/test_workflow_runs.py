@@ -212,6 +212,41 @@ class RunTests(unittest.TestCase):
         self.assertEqual([one.status for one in report.steps], ["off", "done"])
         self.assertTrue(report.ok)
 
+    def test_every_step_is_shown_while_it_runs_and_after(self) -> None:
+        seen: list[tuple[list[str], float]] = []
+        definition = workflow(
+            step("one", "make a=1 b=2", "a", runs="variant"), step("two", "fail"), step("three", "make c={steps.two}")
+        )
+        run = WorkflowRun(
+            definition,
+            self.source,
+            FakeWorkflow(Path(tempfile.mkdtemp(dir=self.folder))),
+            self.folder / "kept",
+            options={},
+            variants=("", "Lite"),
+            progress=lambda _message, done: seen.append(([shown["status"] for shown in run.pipeline["jobs"][0]["steps"]], done)),
+        )
+        run()
+        waiting = "queued"
+        self.assertEqual(seen[0], (["in_progress", waiting, waiting, waiting], 0))
+        self.assertEqual(seen[3], (["success", "success", waiting, waiting], 0.5))
+        self.assertEqual(seen[-1], (["success", "success", "failure", "skipped"], 1))
+        first, lite, failed, skipped = run.pipeline["jobs"][0]["steps"]
+        self.assertEqual((first["name"], lite["name"]), ("One", "One (Lite)"))
+        self.assertEqual(first["log"].splitlines()[:3], ["$ make a=1 b=2", "fine", "   a"])
+        self.assertEqual((failed["message"], failed["log"]), ("exit code 1", "$ fail\nit broke"))
+        self.assertEqual((first["elapsed_ms"], skipped["elapsed_ms"]), (5, None))
+
+    def test_a_long_log_is_shown_without_its_middle(self) -> None:
+        from app.services.workflows.run import _shortened
+
+        log = "\n".join(["$ command", "the error", *("usage" for _ in range(100)), "the end"])
+        shown = _shortened(log, 100)
+        self.assertLessEqual(len(shown), 100)
+        self.assertEqual(shown.splitlines()[:4], ["$ command", "the error", "…", "usage"])
+        self.assertTrue(shown.endswith("the end"))
+        self.assertEqual(_shortened(log, len(log)), log)
+
     def test_variants_have_a_folder_each(self) -> None:
         definition = workflow(
             step("bom", "make bom.csv={variant}", "*", runs="variant"),
@@ -657,6 +692,28 @@ class JobTests(RepositoryCase):
             jobs.commit_run({"id": "one"}, "x", by="a", author="a")
         with self.assertRaises(Invalid):
             jobs.start({"id": "one"}, workflow(step("one", "x")), turned_off=["one"], by="a", author="a")
+
+    def test_the_last_run_of_each_workflow_is_listed(self) -> None:
+        from datetime import datetime, timedelta, timezone
+
+        from psycopg.types.json import Jsonb
+
+        def seed(conn, job_id: str, days: float, payload: dict, kind: str = jobs.RUN, project: str = "one") -> None:
+            created = datetime.now(timezone.utc) - timedelta(days=days)
+            seed_job(conn, job_id, kind, "completed", project_id=project, payload=Jsonb(payload), created_at=created)
+
+        with self.db() as conn:
+            seed(conn, "w-old", 2, {"workflow": "w"})
+            seed(conn, "w-new", 1, {"workflow": "w"})
+            seed(conn, "w-trial", 0, {"workflow": "w", "trial": True})
+            seed(conn, "gone", 8, {"workflow": "x"})
+            seed(conn, "elsewhere", 0, {"workflow": "y"}, project="two")
+            seed(conn, "compare", 0, {"workflow": "z"}, "design_compare")
+            seed(conn, "first-three", 0.5, {"workflow_type": "design"}, "kicad_workflow")
+        listed = self.call("GET", "/workflow-runs", role="viewer")
+        self.assertEqual(
+            [(row["job_id"], row["workflow"]) for row in listed.json], [("first-three", "design"), ("w-new", "w")]
+        )
 
     def test_old_files_are_forgotten_after_a_week(self) -> None:
         with self.db() as conn:

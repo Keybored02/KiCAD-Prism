@@ -38,7 +38,6 @@ interface PathConfig {
     jobset?: string;
     project_name?: string;
     description?: string;
-    workflows?: unknown[];
 }
 
 interface PathConfigResponse {
@@ -92,13 +91,11 @@ const PATH_LABELS: Record<string, { label: string; description: string }> = {
     },
 };
 
-// react-doctor-disable-next-line no-giant-component - config form, workflow editor, and path resolution share one fetch/save flow
+// react-doctor-disable-next-line no-giant-component - config form and path resolution share one fetch/save flow
 // react-doctor-disable-next-line prefer-useReducer - the states belong to separate concerns: form draft, fetch results, busy flags
 export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDialogProps) {
     const [config, setConfig] = useState<PathConfig>({});
     const [originalConfig, setOriginalConfig] = useState<PathConfig>({});
-    const [workflowsText, setWorkflowsText] = useState<string>("[]");
-    const [workflowsError, setWorkflowsError] = useState<string | null>(null);
     const [resolvedPaths, setResolvedPaths] = useState<Record<string, string | null>>({});
     const [source, setSource] = useState<string>("auto-detected");
     const [loaded, setLoaded] = useState(false);
@@ -107,11 +104,6 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
     const [saving, setSaving] = useState(false);
     const [detecting, setDetecting] = useState(false);
     const fetchControllerRef = useRef<AbortController | null>(null);
-
-    const formatWorkflows = useCallback(
-        (workflows?: unknown[]) => JSON.stringify(Array.isArray(workflows) ? workflows : [], null, 2),
-        []
-    );
 
     const fetchConfig = useCallback(async () => {
         fetchControllerRef.current?.abort();
@@ -126,8 +118,6 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
         setOriginalConfig({});
         setResolvedPaths({});
         setSource("auto-detected");
-        setWorkflowsText("[]");
-        setWorkflowsError(null);
 
         try {
             const data = await fetchJson<PathConfigResponse>(`/api/projects/${projectId}/config`, { signal });
@@ -139,8 +129,6 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
             setOriginalConfig(nextConfig);
             setResolvedPaths(data.resolved || {});
             setSource(data.source || "auto-detected");
-            setWorkflowsText(formatWorkflows(nextConfig.workflows));
-            setWorkflowsError(null);
             setLoaded(true);
         } catch (err) {
             if (signal.aborted || (err instanceof DOMException && err.name === "AbortError")) {
@@ -156,7 +144,7 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
                 fetchControllerRef.current = null;
             }
         }
-    }, [formatWorkflows, projectId]);
+    }, [projectId]);
 
     const detectPaths = async () => {
         if (!loaded) {
@@ -182,20 +170,7 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
     };
 
     const saveConfig = async () => {
-        if (!loaded || workflowsError) {
-            return;
-        }
-
-        let parsedWorkflows: unknown[] = [];
-        try {
-            const parsed = JSON.parse(workflowsText || "[]");
-            if (!Array.isArray(parsed)) {
-                setWorkflowsError("Workflows must be a JSON array.");
-                return;
-            }
-            parsedWorkflows = parsed;
-        } catch {
-            setWorkflowsError("Invalid JSON in workflows configuration.");
+        if (!loaded) {
             return;
         }
 
@@ -208,7 +183,6 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
             const configPayload = {
                 ...config,
                 description: config.description ?? "",
-                workflows: parsedWorkflows,
             };
             delete configPayload.project_name;
 
@@ -251,7 +225,6 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
                 ...config,
                 project_name: shouldSaveName && nameSaved ? normalizedName : config.project_name,
                 description: normalizedDescription,
-                workflows: parsedWorkflows,
             };
             const nextOriginalConfig = {
                 ...nextConfig,
@@ -297,8 +270,7 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
     };
 
     const hasChanges =
-        JSON.stringify(config) !== JSON.stringify(originalConfig) ||
-        workflowsText !== formatWorkflows(originalConfig.workflows);
+        JSON.stringify(config) !== JSON.stringify(originalConfig);
 
     const getStatusIcon = (key: string) => {
         const resolved = resolvedPaths[key];
@@ -325,7 +297,7 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
             <DialogContent className="max-w-4xl max-h-[90vh] p-0">
                 <DialogHeader className="p-6 pb-2">
                     <DialogTitle>Project Settings</DialogTitle>
-                    <DialogDescription className="sr-only">Name, description, workflows and paths</DialogDescription>
+                    <DialogDescription className="sr-only">Name, description and paths</DialogDescription>
                     <div className="flex items-center gap-2">
                         <Badge variant="secondary">{source}</Badge>
                         {hasChanges && <Badge variant="warning">Unsaved changes</Badge>}
@@ -383,41 +355,6 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
                             <p className="text-xs text-muted-foreground">
                                 Used in workspace listings and project search metadata.
                             </p>
-                        </div>
-
-                        <Separator />
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="workflowsJson" className="text-sm font-medium">
-                                Workflows (JSON array)
-                            </Label>
-                            <Textarea
-                                id="workflowsJson"
-                                value={workflowsText}
-                                onChange={(e) => {
-                                    const nextText = e.target.value;
-                                    setWorkflowsText(nextText);
-                                    try {
-                                        const parsed = JSON.parse(nextText || "[]");
-                                        if (!Array.isArray(parsed)) {
-                                            setWorkflowsError("Workflows must be a JSON array.");
-                                        } else {
-                                            setWorkflowsError(null);
-                                        }
-                                    } catch {
-                                        setWorkflowsError("Invalid JSON in workflows configuration.");
-                                    }
-                                }}
-                                placeholder='[{"id":"design","name":"Design Outputs",...}]'
-                                className="min-h-40 font-mono text-xs"
-                            />
-                            {workflowsError ? (
-                                <p className="text-xs text-destructive">{workflowsError}</p>
-                            ) : (
-                                <p className="text-xs text-muted-foreground">
-                                    Configure project workflows directly in `.prism.json` from this dialog.
-                                </p>
-                            )}
                         </div>
 
                         <Separator />
@@ -487,7 +424,7 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
                     </Button>
                     <Button
                         onClick={saveConfig}
-                        disabled={!loaded || saving || !hasChanges || Boolean(workflowsError)}
+                        disabled={!loaded || saving || !hasChanges}
                         className="gap-2"
                     >
                         {saving && <Loader2 className="h-4 w-4 animate-spin" />}

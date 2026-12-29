@@ -129,6 +129,14 @@ class WorkflowTrial(RunRequest):
     twice: bool = Field(False, description="Run it again and say which files differ")
 
 
+class WorkflowLastRun(BaseModel):
+    job_id: str
+    workflow: str
+    status: str
+    created_at: datetime
+    requested_by: str
+
+
 class WorkflowEditors(BaseModel):
     only_admins: bool
 
@@ -302,6 +310,15 @@ def try_workflow(project_id: str, body: WorkflowTrial, user: Writer) -> dict[str
         author=user.name or user.email,
     )
     return {"job_id": job_id}
+
+
+@router.get(
+    "/{project_id}/workflow-runs", response_model=list[WorkflowLastRun], summary="List the last run of each workflow"
+)
+def list_workflow_runs(project_id: str, user: User) -> list[dict[str, Any]]:
+    """Of the last seven days, as long as the files of a run are kept."""
+
+    return jobs.last_runs(authorized_project(user, project_id)["id"])
 
 
 @router.post(

@@ -51893,6 +51893,40 @@
         "title": "WorkflowKeep",
         "type": "object"
       },
+      "WorkflowLastRun": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "requested_by": {
+            "title": "Requested By",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "workflow": {
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "workflow",
+          "status",
+          "created_at",
+          "requested_by"
+        ],
+        "title": "WorkflowLastRun",
+        "type": "object"
+      },
       "WorkflowList": {
         "properties": {
           "can_create": {
@@ -71640,6 +71674,53 @@
           }
         },
         "summary": "Read one version",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflow-runs": {
+      "get": {
+        "description": "Of the last seven days, as long as the files of a run are kept.",
+        "operationId": "list_workflow_runs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowLastRun"
+                  },
+                  "title": "Response List Workflow Runs",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List the last run of each workflow",
         "tags": [
           "projects"
         ]

@@ -228,7 +228,7 @@ export type PipelineStep = {
     id: string;
     name: string;
     status: PipelineStepStatus;
-    elapsed_ms?: number;
+    elapsed_ms?: number | null;
     log?: string;
     message?: string;
 };
