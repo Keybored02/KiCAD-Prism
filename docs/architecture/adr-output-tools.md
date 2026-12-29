@@ -115,7 +115,8 @@ A panel for production belongs in a release. It needs the same commit, approvals
 
 | Placeholder | Contents |
 | --- | --- |
-| `{board}`, `{schematic}`, `{project}` | The files at the commit, read-only |
+| `{board}`, `{schematic}`, `{project}` | The files at the commit, read-only. `{project}` is the `.kicad_pro` file |
+| `{project_dir}` | The project's folder |
 | `{jobset}` | The project's jobset |
 | `{prism.gerbers}`, `{prism.drill}`, `{prism.bom}`, `{prism.positions}` | The exports with Prism's settings: the build's own in a release, made on the spot otherwise |
 | `{steps.<id>}` | The files of an earlier step |
@@ -126,7 +127,7 @@ A panel for production belongs in a release. It needs the same commit, approvals
 
 - An unknown placeholder, or a step that comes later, is refused when the workflow is saved.
 - A value fills its own argument and can't add another. An argument that is only an empty placeholder is dropped.
-- `${…}` is left alone. It belongs to KiCad's text variables and to the shell.
+- `${…}` is left alone. It belongs to KiCad's text variables and to the shell. To write `{name}` as plain text, use `{{name}}`.
 
 **Options** are text, a number with limits, a choice or a switch. A switch holds the text to add when it is on, such as `--no-tracks`, which covers most conditions without an expression language. A value comes from whoever starts the run, or else from the project, or else from the workflow.
 
