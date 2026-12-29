@@ -68,7 +68,7 @@ export function ProjectPartsList({ projectId, variant, boards, currency, selecte
           <div role="group" aria-label="Needs a look" className="flex flex-wrap gap-1">
             {chips.map((item) => (
               <Button key={item.key} size="sm" variant={chip === item.key ? "default" : "outline"} aria-pressed={chip === item.key} onClick={() => narrow(setChip)(chip === item.key ? null : item.key)}>
-                {labels.get(item.key)}<span className="tabular-nums opacity-70">{item.count.toLocaleString()}</span>
+                {labels.get(item.key)}<span className="tabular-nums">{item.count.toLocaleString()}</span>
               </Button>
             ))}
           </div>
