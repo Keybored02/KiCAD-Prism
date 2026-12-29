@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { headingVariants } from "@/components/ui/heading";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { canEditSupply } from "@/lib/roles";
@@ -45,7 +46,7 @@ export function AlertList({ user, dashboard, feedsFailing = false, kind, onKind,
   const shown = listed.filter((alert) => !kind || alert.kind === kind);
   return (
     <details id="dashboard-alerts">
-      <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wider text-muted-foreground">Alerts</summary>
+      <summary className={cn(headingVariants({ level: "block" }), "cursor-pointer")}>Alerts</summary>
       <section aria-label="Alerts" className="mt-2 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label="Kind of alert" className="flex flex-wrap items-center gap-1">

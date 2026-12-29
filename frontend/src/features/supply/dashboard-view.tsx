@@ -2,8 +2,10 @@ import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, Ban, BellRing, Eye, Hourglass, PackageX } from "lucide-react";
 
+import { headingVariants } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { canOpenLibraryManager } from "@/lib/roles";
+import { cn } from "@/lib/utils";
 import type { User } from "@/types/auth";
 import type { PartsFilter, SupplyDashboard } from "@/types/supply";
 import { AdminStrip } from "./admin-strip";
@@ -87,7 +89,7 @@ export function DashboardView({ user }: { user: User | null }) {
           <AlertList user={user} dashboard={data} feedsFailing={(data?.failing_feeds?.length ?? 0) > 0} kind={alertKind} onKind={setAlertKind} onOpenPart={openPart} />
           {data && data.recent_changes.length > 0 ? (
             <details open>
-              <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wider text-muted-foreground">Recent changes</summary>
+              <summary className={cn(headingVariants({ level: "block" }), "cursor-pointer")}>Recent changes</summary>
               <div className="mt-2"><RecentChanges changes={data.recent_changes} onOpenPart={openPart} /></div>
             </details>
           ) : null}

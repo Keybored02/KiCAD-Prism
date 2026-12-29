@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { cn } from "@/lib/utils";
 import type { SupplyPartRow, SupplyRowOffer } from "@/types/supply";
 import { PackagingChip } from "./packaging-chip";
@@ -8,7 +9,7 @@ import { priceAt, PRICE_QUANTITIES } from "./parts-layout";
 import { formatPrice, packagingName } from "./supply-format";
 import { vendorColor } from "./vendor-colors";
 
-const HEAD = "px-2 py-1 font-normal";
+const HEAD = "px-2 py-1";
 const REEL_NOTE = "A re-reeled length. Farnell gives it the cut tape's prices; re-reeling may add a charge that its data does not include.";
 
 function OfferRow({ part, offer }: { part: SupplyPartRow; offer: SupplyRowOffer }) {
@@ -72,15 +73,13 @@ export function PartOfferRows({ part }: { part: SupplyPartRow }) {
   });
   return (
     <table className="w-full text-xs" aria-label={`Vendors of ${part.mpn}`}>
-      <thead className="text-left text-muted-foreground">
-        <tr>
-          <th className={HEAD}>Vendor</th>
-          <th className={`${HEAD} text-right`}>In stock</th>
-          <th className={`${HEAD} text-right`}>Min order</th>
-          <th className={HEAD}>Packaging</th>
-          {PRICE_QUANTITIES.map((quantity) => <th key={quantity} className={`${HEAD} text-right`}>{quantity.toLocaleString()}</th>)}
-        </tr>
-      </thead>
+      <TableHeader>
+        <TableHead className={HEAD}>Vendor</TableHead>
+        <TableHead numeric className={HEAD}>In stock</TableHead>
+        <TableHead numeric className={HEAD}>Min order</TableHead>
+        <TableHead className={HEAD}>Packaging</TableHead>
+        {PRICE_QUANTITIES.map((quantity) => <TableHead key={quantity} numeric className={HEAD}>{quantity.toLocaleString()}</TableHead>)}
+      </TableHeader>
       <tbody>
         {byVendor(offers).flatMap(([first, ...rest]) => {
           const expanded = open.has(first.connector_id);

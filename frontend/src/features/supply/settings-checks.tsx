@@ -1,3 +1,4 @@
+import { Heading } from "@/components/ui/heading";
 import { Label } from "@/components/ui/label";
 import type { AssessmentSettingsView, AssessmentSeverity } from "@/types/supply";
 import { DefaultNote, SettingsGroup, WholeInput } from "./settings-group";
@@ -43,7 +44,7 @@ export function SettingsChecks({ view, readOnly, onSaved }: { view: AssessmentSe
             <legend className="text-sm font-medium">Severity of each check</legend>
             {AREAS.map((area) => (
               <div key={area} className="space-y-1">
-                <h4 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{area}</h4>
+                <Heading as="h4" level="block">{area}</Heading>
                 <ul className="divide-y border">
                   {view.checks.flatMap((check) => (check.area !== area ? [] : [(
                     <li key={check.id} className="flex items-center justify-between gap-3 p-2 text-sm">

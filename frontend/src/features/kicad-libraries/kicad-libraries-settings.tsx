@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
     checkLibraryNow,
@@ -92,7 +93,7 @@ export function KicadLibrariesSettings() {
                 <Button variant="ghost" size="sm" className="self-start" onClick={back}>
                     <ArrowLeft className="mr-1 h-4 w-4" /> KiCad libraries
                 </Button>
-                <h3 className="text-lg font-semibold">{view.kind === "edit" ? `Edit ${view.library.name}` : "Add a library"}</h3>
+                <Heading level="section">{view.kind === "edit" ? `Edit ${view.library.name}` : "Add a library"}</Heading>
                 <LibraryForm
                     library={view.kind === "edit" ? view.library : undefined}
                     preset={view.kind === "add" ? view.preset : undefined}
@@ -115,7 +116,7 @@ export function KicadLibrariesSettings() {
             {/* The dialog's close icon sits in the top right, so the action goes below the text. */}
             <div className="flex flex-col items-start gap-3">
                 <div>
-                    <h3 className="text-lg font-semibold">KiCad libraries</h3>
+                    <Heading level="section">KiCad libraries</Heading>
                     <p className="text-sm text-muted-foreground max-w-xl">Add project dependencies and libraries.</p>
                 </div>
                 <div className="flex flex-wrap gap-2">

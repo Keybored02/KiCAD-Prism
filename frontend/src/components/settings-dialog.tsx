@@ -2,7 +2,9 @@ import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Heading } from "@/components/ui/heading";
 import { Label } from "@/components/ui/label";
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -100,15 +102,15 @@ export function SettingsDialog({ open, onOpenChange, user, initialTab }: Setting
                     Manage your connected accounts and password, and the workspace's code hosts, Git access and roles.
                 </DialogDescription>
                 <nav className="w-60 shrink-0 bg-muted/30 border-r p-4 flex flex-col gap-4" aria-label="Settings sections">
-                    <h2 className="px-2 text-lg font-semibold tracking-tight">Settings</h2>
+                    <Heading as="h2" level="section" className="px-2">Settings</Heading>
                     {NAV_GROUPS.map((group) => {
                         const items = group.items.filter((item) => !item.adminOnly || isAdmin);
                         if (!items.length) return null;
                         return (
                             <div key={group.title} className="flex flex-col gap-1">
-                                <p className="px-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                <Heading as="p" level="block" className="px-2">
                                     {group.title}
-                                </p>
+                                </Heading>
                                 {items.map((item) => (
                                     <Button
                                         key={item.tab}
@@ -196,7 +198,7 @@ function PasswordSettings() {
     return (
         <div className="space-y-4">
             <div>
-                <h3 className="text-lg font-medium">Password</h3>
+                <Heading level="section">Password</Heading>
                 <p className="text-sm text-muted-foreground">
                     Change the password for this account. Other signed-in sessions will end.
                 </p>
@@ -424,7 +426,7 @@ function GitSettings({ user }: { user: User | null }) {
     return (
         <div className="space-y-6">
             <div>
-                <h3 className="text-lg font-medium">Git Access</h3>
+                <Heading level="section">Git Access</Heading>
                 <p className="text-sm text-muted-foreground">
                     How this workspace authenticates to your Git servers, and whether it works.
                 </p>
@@ -825,7 +827,7 @@ function AccessControlSettings({
     return (
         <div className="space-y-6">
             <div>
-                <h3 className="text-lg font-medium">Access control</h3>
+                <Heading level="section">Access control</Heading>
                 <p className="text-sm text-muted-foreground">Who can use this workspace, and with which role.</p>
             </div>
 
@@ -953,14 +955,12 @@ function RoleAssignmentsTable({
                     <col className="w-28" />
                     <col className="w-12" />
                 </colgroup>
-                <thead className="border-b bg-muted/30 text-left text-xs font-medium text-muted-foreground">
-                    <tr>
-                        <th scope="col" className="px-4 py-2 font-medium">User</th>
-                        <th scope="col" className="px-2 py-2 font-medium">Role</th>
-                        <th scope="col" className="px-2 py-2 font-medium">Source</th>
-                        <th scope="col" className="py-2"><span className="sr-only">Actions</span></th>
-                    </tr>
-                </thead>
+                <TableHeader variant="framed">
+                    <TableHead className="px-4 py-2">User</TableHead>
+                    <TableHead className="px-2 py-2">Role</TableHead>
+                    <TableHead className="px-2 py-2">Source</TableHead>
+                    <TableHead className="py-2"><span className="sr-only">Actions</span></TableHead>
+                </TableHeader>
                 <tbody className="divide-y">
                     {loading ? (
                         <tr><td colSpan={4} className="px-4 py-3 text-muted-foreground">Loading…</td></tr>

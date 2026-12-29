@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
+import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { beginIdentityLink, listIdentities, listLinkableCodeHosts, TrackerApiError, unlinkIdentity } from "@/lib/trackers-client";
 import { cn } from "@/lib/utils";
@@ -176,7 +177,7 @@ export function ConnectedAccounts({ signInEnabled, isAdmin, onSetUpCodeHosts }: 
 
     return (
         <div className="space-y-6">
-            <h3 className="text-lg font-medium">Connected accounts</h3>
+            <Heading level="section">Connected accounts</Heading>
 
             {!signInEnabled && (
                 <Alert variant="info">

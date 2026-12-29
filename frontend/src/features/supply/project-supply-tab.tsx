@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CreateComponentDialog } from "@/components/workspace/create-component-dialog";
 import { canOpenSupply, canWriteCatalog } from "@/lib/roles";
@@ -111,7 +112,7 @@ export function ProjectSupplyTab({ projectId, user, actionsSlot }: { projectId: 
       <ProjectSupplyNotes supply={supply} />
       {supply.available ? (
         <section aria-label="Parts" className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Parts</h3>
+          <Heading level="block">Parts</Heading>
           <ProjectPartsList
             projectId={projectId} variant={variant} boards={boardsChoice ?? undefined} currency={supply.rollup?.currency ?? ""} selectedId={searchParams.get("part")} onOpen={open}
             onAddToLibrary={canWriteCatalog(user?.role) ? setAdding : undefined}

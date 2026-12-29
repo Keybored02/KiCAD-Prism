@@ -127,10 +127,11 @@ describe("ProjectDetailPage branch polling", () => {
         };
         renderPage("/project/p1?section=visualizers");
         expect(await screen.findByText("viewer at b2")).toBeInTheDocument();
-        expect(screen.getByRole("option", { name: "board-b" })).toHaveValue("");
-        expect(screen.getByRole("option", { name: "main" })).toHaveValue("main");
-
-        fireEvent.change(screen.getByRole("combobox"), { target: { value: "main" } });
+        const branch = screen.getByRole("combobox", { name: "Branch" });
+        expect(branch).toHaveTextContent("board-b");
+        fireEvent.keyDown(branch, { key: "Enter" });
+        expect(await screen.findAllByRole("option", { name: "board-b" })).toHaveLength(1);
+        fireEvent.keyDown(screen.getByRole("option", { name: "main" }), { key: "Enter" });
         expect(await screen.findByText("viewer at a1")).toBeInTheDocument();
     });
 

@@ -1,7 +1,9 @@
 import { useEffect, useState, type ComponentType } from "react";
-import { Box, FileText } from "lucide-react";
+import { FileText, Image as ImageIcon, Loader2, Package } from "lucide-react";
 import { toast } from "sonner";
 
+import { Badge } from "@/components/ui/badge";
+import { Heading } from "@/components/ui/heading";
 import { fetchApi, readApiError } from "@/lib/api";
 import { watchPrismJob } from "@/lib/jobs";
 import type { User } from "@/types/auth";
@@ -10,9 +12,17 @@ interface WorkflowJobResponse {
     job_id: string;
 }
 
+const WORKFLOW_NAMES = {
+    design: "Design Outputs",
+    manufacturing: "Manufacturing Outputs",
+    render: "3D Renders",
+};
+
+type WorkflowType = keyof typeof WORKFLOW_NAMES;
+
 /** Run the project's design, manufacturing and render workflows and follow their logs. */
 export function WorkflowsPanel({ projectId, user, canRun }: { projectId: string, user: User | null, canRun: boolean }) {
-    const [runningJob, setRunningJob] = useState<{ id: string, type: string } | null>(null);
+    const [runningJob, setRunningJob] = useState<{ id: string, type: WorkflowType } | null>(null);
     const [logs, setLogs] = useState<string[]>([]);
     const [status, setStatus] = useState<string>("idle");
 
@@ -37,7 +47,7 @@ export function WorkflowsPanel({ projectId, user, canRun }: { projectId: string,
         return () => controller.abort();
     }, [runningJob]);
 
-    const runWorkflow = async (type: string) => {
+    const runWorkflow = async (type: WorkflowType) => {
         if (!canRun) {
             toast.error("Your role does not allow you to run workflows.");
             return;
@@ -69,57 +79,61 @@ export function WorkflowsPanel({ projectId, user, canRun }: { projectId: string,
         }
     };
 
-    // Log lines arrive as whole-array snapshots from the job poller; position
-    // is their only stable identity, and the array is replaced (not appended)
-    // on every update, so index-based reconciliation is exact here.
-    const logRows = logs.map((log, i) => (
-        // react-doctor-disable-next-line react-doctor/no-array-index-as-key
-        <div key={i} className="break-all whitespace-pre-wrap">{log}</div>
-    ));
-
     return (
         <div className="max-w-5xl">
-            <h2 className="text-2xl font-bold mb-6">Workflows</h2>
+            <Heading as="h2" level="section" className="mb-4">Workflows</Heading>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
                 <WorkflowCard
-                    title="Design Outputs"
-                    desc="Generate Schematics, Netlists, and BOMs."
+                    title={WORKFLOW_NAMES.design}
+                    desc="Schematics, netlists and BOMs"
                     icon={FileText}
                     onClick={() => runWorkflow("design")}
                     disabled={status === "running" || !canRun}
                 />
                 <WorkflowCard
-                    title="Manufacturing Outputs"
-                    desc="Generate Gerbers, Drill Files, and Pick & Place."
-                    icon={Box}
+                    title={WORKFLOW_NAMES.manufacturing}
+                    desc="Gerbers, drill files and part positions"
+                    icon={Package}
                     onClick={() => runWorkflow("manufacturing")}
                     disabled={status === "running" || !canRun}
                 />
                 <WorkflowCard
-                    title="3D Renders"
-                    desc="Generate Ray-Traced Renders of the PCB."
-                    icon={Box}
+                    title={WORKFLOW_NAMES.render}
+                    desc="Ray-traced images of the board"
+                    icon={ImageIcon}
                     onClick={() => runWorkflow("render")}
                     disabled={status === "running" || !canRun}
                 />
             </div>
 
-            {/* Terminal / Logs Area */}
-            {runningJob && (
-                <div className="bg-zinc-950 rounded-lg border border-zinc-800 p-4 font-mono text-xs md:text-sm h-96 overflow-auto shadow-inner text-zinc-300">
-                    <div className="flex items-center justify-between mb-2 text-zinc-500 border-b border-zinc-800 pb-2">
-                        <span>Job: {runningJob.type.toUpperCase()} ({status})</span>
-                        {status === 'running' && <span className="animate-pulse text-warning">Running...</span>}
-                        {status === 'completed' && <span className="text-success">Completed</span>}
-                        {status === 'failed' && <span className="text-destructive">Failed</span>}
-                    </div>
-                    <div className="space-y-1">
-                        {logRows}
-                        {logs.length === 0 && <span className="text-zinc-600">Initializing...</span>}
-                    </div>
-                </div>
-            )}
+            {runningJob && <WorkflowLog name={WORKFLOW_NAMES[runningJob.type]} status={status} lines={logs} />}
         </div>
+    );
+}
+
+function WorkflowLog({ name, status, lines }: { name: string; status: string; lines: string[] }) {
+    return (
+        <div className="overflow-hidden rounded-md border bg-muted/30">
+            <div className="flex h-10 items-center justify-between gap-2 border-b px-3">
+                <Heading level="group">{name}</Heading>
+                <WorkflowStatus status={status} />
+            </div>
+            <pre aria-label="Workflow log" className="themed-scrollbar h-96 overflow-auto whitespace-pre-wrap break-all p-3 font-mono text-xs leading-5">
+                {lines.join("\n")}
+            </pre>
+        </div>
+    );
+}
+
+function WorkflowStatus({ status }: { status: string }) {
+    if (status === "completed") return <Badge variant="success">Completed</Badge>;
+    if (status === "failed") return <Badge variant="destructive">Failed</Badge>;
+    if (status === "cancelled") return <Badge variant="outline">Cancelled</Badge>;
+    return (
+        <span role="status">
+            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />
+            <span className="sr-only">Running</span>
+        </span>
     );
 }
 
@@ -141,7 +155,7 @@ function WorkflowCard({ title, desc, icon: Icon, onClick, disabled }: WorkflowCa
             <div className="p-2 bg-primary/10 rounded-md mb-4 text-primary">
                 <Icon className="h-6 w-6" />
             </div>
-            <h3 className="font-semibold mb-1">{title}</h3>
+            <Heading level="group" className="mb-1">{title}</Heading>
             <p className="text-sm text-muted-foreground">{desc}</p>
         </button>
     );

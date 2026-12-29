@@ -1,3 +1,4 @@
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import type { ScorecardRow, SupplyScorecard } from "@/types/supply";
 import { ChartCard } from "./chart-card";
 import { formatLeadTime } from "./supply-format";
@@ -42,16 +43,14 @@ export function ScorecardTable({ scorecard }: { scorecard: SupplyScorecard }) {
       ) : (
         <div className="themed-scrollbar overflow-x-auto overflow-y-hidden">
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="py-1 font-normal">Distributor</th>
-                <th className="py-1 text-right font-normal">Stock-outs</th>
-                <th className="py-1 text-right font-normal">Restocked first</th>
-                <th className="py-1 text-right font-normal">Promises kept</th>
-                <th className="py-1 text-right font-normal">Wait, said and real</th>
-                <th className="py-1 text-right font-normal">In stock</th>
-              </tr>
-            </thead>
+            <TableHeader>
+              <TableHead className="py-1">Distributor</TableHead>
+              <TableHead numeric className="py-1">Stock-outs</TableHead>
+              <TableHead numeric className="py-1">Restocked first</TableHead>
+              <TableHead numeric className="py-1">Promises kept</TableHead>
+              <TableHead numeric className="py-1">Wait, said and real</TableHead>
+              <TableHead numeric className="py-1">In stock</TableHead>
+            </TableHeader>
             <tbody>{rows.map((row) => <Row key={row.connector_id} row={row} minEvents={scorecard.min_events} />)}</tbody>
           </table>
         </div>

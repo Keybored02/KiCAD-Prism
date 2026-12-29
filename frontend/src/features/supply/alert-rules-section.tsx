@@ -3,6 +3,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { PartAlertRules, RulesRequest, SupplyWatchSummary } from "@/types/supply";
@@ -107,7 +108,7 @@ export function AlertRulesSection({ partId, canEdit, watch, onChanged }: {
   if (!canEdit || status !== "ready" || !data) return null;
   return (
     <section aria-label="Alert rules" className="space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Alert rules</h3>
+      <Heading level="block">Alert rules</Heading>
       <Form watch={watch} onChanged={onChanged} partId={partId} asking={data.muting ?? []} initial={{ muted: [...data.muted, ...(data.muting ?? [])], price_rise_percent: data.price_rise_percent, likely_out_percent: data.likely_out_percent ?? null, target_price: data.target_price, target_currency: data.target_currency }} mutable={data.mutable} />
     </section>
   );

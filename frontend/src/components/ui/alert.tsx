@@ -10,8 +10,8 @@ const alertVariants = cva(
       variant: {
         default: "bg-card text-card-foreground ring-foreground/10",
         info: "bg-primary/5 text-foreground ring-primary/30 [&>svg]:text-primary",
-        warning: "bg-warning/10 text-foreground ring-warning/40 [&>svg]:text-warning",
-        destructive: "bg-destructive/10 text-destructive ring-destructive/30 [&>svg]:text-destructive",
+        warning: "bg-warning/10 text-foreground ring-warning/40 [&>svg]:text-warning [&_[data-slot=alert-description]]:text-foreground",
+        destructive: "bg-destructive/10 text-destructive ring-destructive/30 [&>svg]:text-destructive [&_[data-slot=alert-description]]:text-foreground",
         success: "bg-success/10 text-foreground ring-success/40 [&>svg]:text-success",
       },
     },
@@ -21,8 +21,28 @@ const alertVariants = cva(
   }
 )
 
+const STRIP_BORDER = {
+  default: "border-border",
+  info: "border-primary/30",
+  warning: "border-warning/40",
+  destructive: "border-destructive/30",
+  success: "border-success/40",
+}
+
 function Alert({ className, variant, ...props }: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
   return <div data-slot="alert" role="alert" className={cn(alertVariants({ variant }), className)} {...props} />
+}
+
+/** A message across the whole width of a view, under its header. */
+function AlertStrip({ className, variant, ...props }: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
+  return (
+    <div
+      data-slot="alert-strip"
+      role="alert"
+      className={cn(alertVariants({ variant }), "flex min-h-9 shrink-0 items-center gap-2 rounded-none border-b px-4 py-1 ring-0 has-[>svg]:gap-x-2 [&>svg]:shrink-0 [&>svg]:translate-y-0", STRIP_BORDER[variant ?? "default"], className)}
+      {...props}
+    />
+  )
 }
 
 function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
@@ -45,4 +65,4 @@ function AlertDescription({ className, ...props }: React.ComponentProps<"div">) 
   )
 }
 
-export { Alert, AlertTitle, AlertDescription }
+export { Alert, AlertStrip, AlertTitle, AlertDescription }

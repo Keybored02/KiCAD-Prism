@@ -3,6 +3,7 @@ import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { invalidateServerState, useServerState } from "@/lib/server-state";
 import { addMate, listComponents, listMates, removeMate } from "./catalog-client";
@@ -95,7 +96,7 @@ export function MatesWithPanel({ componentId, canMutate }: { componentId: string
   return (
     <section className="space-y-3 border p-4" aria-label="Mates with">
       <div>
-        <h3 className="text-sm font-semibold" title="Parts this connector plugs into">Mates with</h3>
+        <Heading level="group" title="Parts this connector plugs into">Mates with</Heading>
       </div>
       {items === null ? <p className="text-sm text-muted-foreground">Loading…</p> : items.length === 0 ? (
         <p className="text-sm text-muted-foreground">None</p>

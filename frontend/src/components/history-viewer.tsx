@@ -24,7 +24,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { LibraryPager } from "@/components/workspace/library-pager";
+import { WorkspaceSectionHeading } from "@/components/workspace/workspace-section-heading";
 const DesignComparisonWorkspace = lazy(() =>
     import("./design-comparison/design-comparison-workspace").then((module) => ({
         default: module.DesignComparisonWorkspace,
@@ -368,7 +372,7 @@ function CommitItem({
                                     <Button
                                         variant={isBase ? "secondary" : "ghost"}
                                         size="sm"
-                                        className="h-6 px-2 text-[10px]"
+                                        className="h-6 px-2 text-xs"
                                         onClick={onSetBase}
                                         disabled={isCompare}
                                         aria-pressed={isBase}
@@ -378,7 +382,7 @@ function CommitItem({
                                     <Button
                                         variant={isCompare ? "secondary" : "ghost"}
                                         size="sm"
-                                        className="h-6 px-2 text-[10px]"
+                                        className="h-6 px-2 text-xs"
                                         onClick={onSetCompare}
                                         disabled={isBase}
                                         aria-pressed={isCompare}
@@ -419,18 +423,7 @@ function CommitItem({
                         </div>
                     )}
                     {summaryError && (
-                        <div className="flex items-center justify-between gap-3 rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                            <span>{summaryError}</span>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="h-6 shrink-0 px-2 text-[10px]"
-                                onClick={() => void loadSummary()}
-                            >
-                                Try again
-                            </Button>
-                        </div>
+                        <LoadError error={summaryError} onRetry={() => void loadSummary()} />
                     )}
                     {summary && (
                         <CommitFileList
@@ -476,6 +469,7 @@ export function HistoryViewer({
     const [commitUi] = useState<CommitUiStore>(() => new Map());
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [attempt, setAttempt] = useState(0);
     const [branchTipSha, setBranchTipSha] = useState<string | null>(null);
     // The checkout's HEAD, read without a ref so Git resolves it locally
     // rather than resolving the remote branch the list is showing.
@@ -646,7 +640,7 @@ export function HistoryViewer({
                     releasesResult.reason instanceof Error ? releasesResult.reason.message : "Failed to load releases";
                 const commitMessage =
                     commitsResult.reason instanceof Error ? commitsResult.reason.message : "Failed to load commits";
-                setError(`${releaseMessage}. ${commitMessage}`);
+                setError(releaseMessage === commitMessage ? commitMessage : `${releaseMessage}. ${commitMessage}`);
             } else if (releasesResult.status === "rejected") {
                 const releaseMessage =
                     releasesResult.reason instanceof Error ? releasesResult.reason.message : "Failed to load releases";
@@ -675,7 +669,7 @@ export function HistoryViewer({
         });
 
         return () => controller.abort();
-    }, [projectId, branchRef, commitsPage, commitsPageSize, releasesPage]);
+    }, [projectId, branchRef, commitsPage, commitsPageSize, releasesPage, attempt]);
 
     // A long page renders only the commits near the viewport; the commit the URL
     // names stays mounted so it can scroll itself into view.
@@ -702,9 +696,7 @@ export function HistoryViewer({
     return (
         <div className="space-y-8">
             {error && (
-                <div className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-2 text-sm text-destructive">
-                    {error}
-                </div>
+                <LoadError error={error} onRetry={() => setAttempt((count) => count + 1)} />
             )}
 
             {/* Design Comparison Workspace */}
@@ -732,10 +724,7 @@ export function HistoryViewer({
             {/* Releases Section */}
             {releases.length > 0 && (
                 <div className="space-y-4">
-                    <h3 className="text-xl font-semibold flex items-center gap-2">
-                        <Tag className="h-5 w-5" />
-                        Releases
-                    </h3>
+                    <WorkspaceSectionHeading as="h3" icon={Tag} title="Releases" />
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {releases.map((release) => (
                             <div
@@ -745,7 +734,7 @@ export function HistoryViewer({
                                 <div className="flex items-start justify-between mb-2">
                                     <div className="flex items-center gap-2">
                                         <Tag className="h-4 w-4 text-success" />
-                                        <span className="font-semibold">{release.tag}</span>
+                                        <span className="text-sm font-semibold">{release.tag}</span>
                                     </div>
                                     <div className="flex items-center gap-1">
                                         <Tooltip>
@@ -818,69 +807,49 @@ export function HistoryViewer({
                         ))}
                     </div>
                     {(releasesPage > 0 || releasesHasMore) && (
-                        <div className="flex items-center justify-between pt-2">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={releasesPage <= 0}
-                                onClick={() => setReleasesPage((page) => Math.max(0, page - 1))}
-                            >
-                                Previous
-                            </Button>
-                            <span className="text-xs text-muted-foreground">
-                                Page {releasesPage + 1}
-                            </span>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={!releasesHasMore}
-                                onClick={() => setReleasesPage((page) => page + 1)}
-                            >
-                                Next
-                            </Button>
-                        </div>
+                        <LibraryPager
+                            className="border-t-0 bg-transparent px-0"
+                            label="Release pages"
+                            page={releasesPage + 1}
+                            first={releasesPage * RELEASES_PAGE_SIZE + 1}
+                            last={releasesPage * RELEASES_PAGE_SIZE + releases.length}
+                            hasMore={releasesHasMore}
+                            onPage={(page) => setReleasesPage(page - 1)}
+                        />
                     )}
                 </div>
             )}
 
             {/* Commits Section */}
             <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                    <h3 className="text-xl font-semibold flex items-center gap-2">
-                        <GitCommit className="h-5 w-5" />
-                        Commits
-                    </h3>
-                    <div className="flex items-center gap-2">
-                        <span className="text-xs text-muted-foreground">Per page</span>
-                        <Select
-                            value={String(commitsPageSize)}
-                            onValueChange={(value) => {
-                                setCommitsPageSize(Number(value));
-                                setCommitsPage(0);
-                            }}
-                        >
-                            <SelectTrigger size="sm" className="w-20" aria-label="Commits per page">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {COMMITS_PAGE_SIZE_OPTIONS.map((size) => (
-                                    <SelectItem key={size} value={String(size)}>
-                                        {size}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                </div>
+                <WorkspaceSectionHeading as="h3" icon={GitCommit} title="Commits">
+                    <span className="text-xs text-muted-foreground">Per page</span>
+                    <Select
+                        value={String(commitsPageSize)}
+                        onValueChange={(value) => {
+                            setCommitsPageSize(Number(value));
+                            setCommitsPage(0);
+                        }}
+                    >
+                        <SelectTrigger size="sm" className="w-20" aria-label="Commits per page">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {COMMITS_PAGE_SIZE_OPTIONS.map((size) => (
+                                <SelectItem key={size} value={String(size)}>
+                                    {size}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </WorkspaceSectionHeading>
 
                 {headNotice && (
                     <p className="text-xs text-muted-foreground">{headNotice}</p>
                 )}
 
                 {commits.length === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-8">
-                        No commits found
-                    </p>
+                    !error && <EmptyState icon={GitCommit} title="No commits found" />
                 ) : (
                     <div ref={commitListRef}>
                         {shownCommits.before > 0 ? (
@@ -922,27 +891,15 @@ export function HistoryViewer({
                     </div>
                 )}
                 {(commitsPage > 0 || commitsHasMore) && (
-                    <div className="flex items-center justify-between pt-2">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={commitsPage <= 0}
-                            onClick={() => setCommitsPage((page) => Math.max(0, page - 1))}
-                        >
-                            Previous
-                        </Button>
-                        <span className="text-xs text-muted-foreground">
-                            Page {commitsPage + 1}
-                        </span>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={!commitsHasMore}
-                            onClick={() => setCommitsPage((page) => page + 1)}
-                        >
-                            Next
-                        </Button>
-                    </div>
+                    <LibraryPager
+                        className="border-t-0 bg-transparent px-0"
+                        label="Commit pages"
+                        page={commitsPage + 1}
+                        first={commitsPage * commitsPageSize + 1}
+                        last={commitsPage * commitsPageSize + commits.length}
+                        hasMore={commitsHasMore}
+                        onPage={(page) => setCommitsPage(page - 1)}
+                    />
                 )}
             </div>
             {canCompareDiffs && (baseRevision || compareRevision) && (

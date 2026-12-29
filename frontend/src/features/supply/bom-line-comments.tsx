@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Textarea } from "@/components/ui/textarea";
 import type { User } from "@/types/auth";
 import type { SupplyBomComment } from "@/types/supply";
@@ -37,7 +38,7 @@ export function BomLineComments({ projectId, lineKey, user }: { projectId: strin
 
   return (
     <div className="space-y-2 border-t pt-2" aria-label="Comments">
-      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Comments</p>
+      <Heading as="p" level="block">Comments</Heading>
       {mine.length === 0 && loaded.status === "ready" ? <p className="text-xs text-muted-foreground">No comments</p> : null}
       <ul className="space-y-1.5">
         {mine.map((comment) => (

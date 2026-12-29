@@ -4,6 +4,7 @@ import { AlertTriangle, Box, CircuitBoard, FileCode2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -137,7 +138,7 @@ export function LibraryImportRemediationDialog({
           </section>
 
           <section>
-            <h3 className="text-sm font-semibold">Revision assets</h3>
+            <Heading level="group">Revision assets</Heading>
             <div className="mt-2 space-y-3">
               {Object.entries(assetsByType).map(([assetType, assets]) => {
                 const Icon = assetIcon(assetType);
@@ -157,7 +158,7 @@ export function LibraryImportRemediationDialog({
             </div>
           </section>
 
-          {proposal.findings.length > 0 && <section><h3 className="text-sm font-semibold">Import findings</h3><div className="mt-2 space-y-2">{proposal.findings.map((finding) => <div key={`${finding.code}-${finding.message}`} className="flex gap-2 border p-2.5 text-sm"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /><span>{finding.message}</span></div>)}</div></section>}
+          {proposal.findings.length > 0 && <section><Heading level="group">Import findings</Heading><div className="mt-2 space-y-2">{proposal.findings.map((finding) => <div key={`${finding.code}-${finding.message}`} className="flex gap-2 border p-2.5 text-sm"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /><span>{finding.message}</span></div>)}</div></section>}
           <div className="space-y-1.5"><Label htmlFor="import-summary">Revision summary</Label><Input id="import-summary" value={changeSummary} onChange={(event) => setChangeSummary(event.target.value)} /></div>
         </div>}
 

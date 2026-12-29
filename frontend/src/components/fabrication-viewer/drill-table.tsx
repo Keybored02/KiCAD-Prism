@@ -1,3 +1,5 @@
+import { TableHead, TableHeader } from "@/components/ui/table-header";
+
 import type { FabricationView } from "./types";
 
 /** `Plated,PTH,ViaDrill` reads as "Via"; the plating is already its own column. */
@@ -17,15 +19,13 @@ export function DrillTable({ drill }: { drill: FabricationView["drill"] }) {
                 {drill.smallest !== null ? `, smallest ${mm(drill.smallest)}` : ""}
             </p>
             <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 bg-background text-[10px] uppercase tracking-wider text-muted-foreground">
-                    <tr>
-                        <th className="px-3 py-1.5 font-semibold">Size</th>
-                        <th className="px-3 py-1.5 font-semibold">Type</th>
-                        <th className="px-3 py-1.5 font-semibold">Use</th>
-                        <th className="px-3 py-1.5 text-right font-semibold">Holes</th>
-                        <th className="px-3 py-1.5 text-right font-semibold">Slot moves</th>
-                    </tr>
-                </thead>
+                <TableHeader variant="sticky">
+                    <TableHead className="px-3 py-1.5">Size</TableHead>
+                    <TableHead className="px-3 py-1.5">Type</TableHead>
+                    <TableHead className="px-3 py-1.5">Use</TableHead>
+                    <TableHead numeric className="px-3 py-1.5">Holes</TableHead>
+                    <TableHead numeric className="px-3 py-1.5">Slot moves</TableHead>
+                </TableHeader>
                 <tbody>
                     {drill.tools.map((tool) => (
                         <tr key={`${tool.file}:${tool.function}:${tool.diameter}`} className="border-t">

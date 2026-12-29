@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ComponentPart } from "@/types/supply";
@@ -54,7 +55,7 @@ export function ComponentPartsSection({ componentId, canPropose, canDecide }: { 
 
   return (
     <section className="space-y-2" aria-label="Parts">
-      <h3 className="text-sm font-semibold">Parts</h3>
+      <Heading level="group">Parts</Heading>
       {failed ? <p className="text-sm text-destructive">{failed}</p> : null}
       {!parts && !failed ? <Skeleton className="h-16 w-full" aria-label="Loading the parts" /> : null}
       {parts ? (
