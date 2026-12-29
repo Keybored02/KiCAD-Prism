@@ -2,7 +2,8 @@
 
 Whoever sees a project sees its workflows. Designers write them, unless
 administrators keep that for themselves, and only an administrator changes a
-shared one. Running a workflow is ``POST /api/projects/{id}/workflows``.
+shared one. ``POST /api/projects/{id}/workflows`` runs a saved one, and the
+``try`` route here runs one that may not be saved.
 
 Every change sends the ETag it read back as ``If-Match``.
 """
@@ -24,8 +25,9 @@ from app.core.security import (
     require_viewer,
     require_workflow_editor,
 )
-from app.services.workflows import builtin, store
-from app.services.workflows.definition import WorkflowDefinition, OptionValue
+from app.api.projects_models import WorkflowQueued
+from app.services.workflows import builtin, jobs, store
+from app.services.workflows.definition import OptionValue, WorkflowDefinition, check
 
 router = APIRouter()
 settings_router = APIRouter(prefix="/api/settings/workflows", tags=["settings"])
@@ -106,6 +108,25 @@ class WorkflowExport(BaseModel):
     contents: dict[str, Annotated[str, Field(max_length=store.MAX_FILE_BYTES * 4 // 3 + 4)]] = Field(
         default_factory=dict, max_length=50, description="The workflow's files in base64, by sha256"
     )
+
+
+class RunRequest(BaseModel):
+    """What whoever starts a workflow may choose."""
+
+    options: dict[str, OptionValue] = Field(default_factory=dict, max_length=30, description="Over the project's own")
+    variants: list[Annotated[str, Field(max_length=200)]] = Field(
+        default_factory=list, max_length=20, description="For the steps that run for each variant. An empty name is none"
+    )
+    turned_off: list[str] = Field(default_factory=list, max_length=30, description="Optional steps to leave out")
+
+
+class WorkflowTrial(RunRequest):
+    model_config = ConfigDict(extra="forbid")
+
+    definition: WorkflowDefinition
+    commit: str = Field("HEAD", max_length=200)
+    until: str = Field("", max_length=64, description="The last step to run")
+    twice: bool = Field(False, description="Run it again and say which files differ")
 
 
 class WorkflowEditors(BaseModel):
@@ -260,6 +281,37 @@ def download_workflow_file(project_id: str, workflow_id: str, sha256: str, user:
     return Response(
         content, media_type="application/octet-stream", headers={"Content-Disposition": attachment_disposition(name)}
     )
+
+
+@router.post(f"{_ROOT}/try", response_model=WorkflowQueued, summary="Try a workflow, saved or not")
+def try_workflow(project_id: str, body: WorkflowTrial, user: Writer) -> dict[str, str]:
+    """Its files can be downloaded from the job for seven days. They are never committed."""
+
+    project = _writable(user, project_id)
+    job_id = jobs.start(
+        project,
+        check(body.definition),
+        options=body.options,
+        variants=body.variants,
+        turned_off=body.turned_off,
+        commit=body.commit,
+        until=body.until,
+        twice=body.twice,
+        trial=True,
+        by=user.email,
+        author=user.name or user.email,
+    )
+    return {"job_id": job_id}
+
+
+@router.post(
+    "/{project_id}/workflow-runs/{job_id}/commit", response_model=WorkflowQueued, summary="Commit a run's files"
+)
+def commit_workflow_run(project_id: str, job_id: str, user: Designer) -> dict[str, str]:
+    """For a run that kept its files for download, or that committed nothing because a step failed."""
+
+    project = authorized_project(user, project_id, "design")
+    return {"job_id": jobs.commit_run(project, job_id, by=user.email, author=user.name or user.email)}
 
 
 @settings_router.get("", response_model=WorkflowEditors, summary="Read who may write workflows")

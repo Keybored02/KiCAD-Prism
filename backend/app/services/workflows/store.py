@@ -246,6 +246,28 @@ def add_file(name: str, content: bytes) -> dict[str, Any]:
     return {"name": name, "sha256": digest, "size": len(content)}
 
 
+def check_files(definition: WorkflowDefinition, conn: Any = None) -> None:
+    """Refuse a definition whose files aren't here. The others count as used now, so no upload drops them."""
+
+    if not definition.files:
+        return
+    if conn is None:
+        with connect() as own:
+            return check_files(definition, own)
+    sizes = {
+        row["sha256"]: row["size"]
+        for row in conn.execute(
+            "UPDATE ws_workflow_files SET uploaded_at = now() WHERE sha256 = ANY(%s) RETURNING sha256, length(content) AS size",
+            ([file.sha256 for file in definition.files],),
+        )
+    }
+    for file in definition.files:
+        if file.sha256 not in sizes:
+            raise Invalid(f"Upload {file.name} again")
+    if sum(sizes[file.sha256] for file in definition.files) > MAX_FILES_BYTES:
+        raise Invalid(f"A workflow can have {MAX_FILES_BYTES // 1024 // 1024} MB of files")
+
+
 def file_content(definition: WorkflowDefinition, sha256: str) -> tuple[str, bytes]:
     """The name and bytes of a file ``definition`` uses."""
 
@@ -421,20 +443,8 @@ def _save(conn: Any, row: Mapping[str, Any], definition: WorkflowDefinition | No
 
 
 def _add_version(conn: Any, workflow_id: str, number: int, definition: WorkflowDefinition | None, by: str) -> None:
-    if definition is not None and definition.files:
-        # Marking them as used again also keeps another upload from dropping them meanwhile.
-        sizes = {
-            row["sha256"]: row["size"]
-            for row in conn.execute(
-                "UPDATE ws_workflow_files SET uploaded_at = now() WHERE sha256 = ANY(%s) RETURNING sha256, length(content) AS size",
-                ([file.sha256 for file in definition.files],),
-            )
-        }
-        for file in definition.files:
-            if file.sha256 not in sizes:
-                raise Invalid(f"Upload {file.name} again")
-        if sum(sizes[file.sha256] for file in definition.files) > MAX_FILES_BYTES:
-            raise Invalid(f"A workflow can have {MAX_FILES_BYTES // 1024 // 1024} MB of files")
+    if definition is not None:
+        check_files(definition, conn)
     conn.execute(
         "INSERT INTO ws_workflow_versions (workflow_id, version, definition, created_by) VALUES (%s, %s, %s, %s)",
         (workflow_id, number, None if definition is None else Jsonb(definition.model_dump(mode="json")), by),

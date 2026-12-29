@@ -51951,6 +51951,22 @@
       },
       "WorkflowRequest": {
         "properties": {
+          "after_run": {
+            "anyOf": [
+              {
+                "enum": [
+                  "commit",
+                  "download"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project's choice when left out",
+            "title": "After Run"
+          },
           "author": {
             "anyOf": [
               {
@@ -51967,9 +51983,51 @@
             "title": "Force",
             "type": "boolean"
           },
+          "options": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Over the project's own",
+            "maxProperties": 30,
+            "title": "Options",
+            "type": "object"
+          },
+          "turned_off": {
+            "description": "Optional steps to leave out",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Turned Off",
+            "type": "array"
+          },
           "type": {
+            "description": "design, manufacturing, render, or the id of another of the project's workflows",
             "title": "Type",
             "type": "string"
+          },
+          "variants": {
+            "description": "For the steps that run for each variant. An empty name is none",
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Variants",
+            "type": "array"
           }
         },
         "required": [
@@ -52137,6 +52195,79 @@
           "stages"
         ],
         "title": "WorkflowSummary",
+        "type": "object"
+      },
+      "WorkflowTrial": {
+        "additionalProperties": false,
+        "properties": {
+          "commit": {
+            "default": "HEAD",
+            "maxLength": 200,
+            "title": "Commit",
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/WorkflowDefinition"
+          },
+          "options": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Over the project's own",
+            "maxProperties": 30,
+            "title": "Options",
+            "type": "object"
+          },
+          "turned_off": {
+            "description": "Optional steps to leave out",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Turned Off",
+            "type": "array"
+          },
+          "twice": {
+            "default": false,
+            "description": "Run it again and say which files differ",
+            "title": "Twice",
+            "type": "boolean"
+          },
+          "until": {
+            "default": "",
+            "description": "The last step to run",
+            "maxLength": 64,
+            "title": "Until",
+            "type": "string"
+          },
+          "variants": {
+            "description": "For the steps that run for each variant. An empty name is none",
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "definition"
+        ],
+        "title": "WorkflowTrial",
         "type": "object"
       },
       "WorkflowUpload": {
@@ -70966,6 +71097,59 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/workflow-definitions/try": {
+      "post": {
+        "description": "Its files can be downloaded from the job for seven days. They are never committed.",
+        "operationId": "try_workflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowTrial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Try a workflow, saved or not",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}": {
       "delete": {
         "operationId": "remove_workflow",
@@ -71461,9 +71645,61 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/workflow-runs/{job_id}/commit": {
+      "post": {
+        "description": "For a run that kept its files for download, or that committed nothing because a step failed.",
+        "operationId": "commit_workflow_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Commit a run's files",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/workflows": {
       "post": {
-        "description": "Trigger a KiCAD workflow (jobset output).",
+        "description": "Queue a workflow on the head of the project's branch. Its files are committed, or kept for seven days.",
         "operationId": "trigger_workflow",
         "parameters": [
           {
@@ -71508,7 +71744,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Queue a KiCad workflow output job",
+        "summary": "Run a workflow",
         "tags": [
           "projects"
         ]

@@ -36,6 +36,7 @@ KIND_MODULES: dict[str, tuple[str, ...]] = {
         "project_metadata",
     ),
     "app.services.project_service": ("kicad_workflow",),
+    "app.services.workflows.jobs": ("workflow_run", "workflow_commit"),
     "app.services.catalog_worker_tasks": (
         "catalog_validation",
         "catalog_preview_generation",

@@ -259,6 +259,11 @@
     "path": "/api/v1/supply/parts/{part_id}/trade-mark",
     "typed": true
   },
+  "commit_workflow_run": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/workflow-runs/{job_id}/commit",
+    "typed": true
+  },
   "compare_component_revisions": {
     "method": "GET",
     "path": "/api/v1/catalog/components/{component_id}/revisions/compare",
@@ -2682,6 +2687,11 @@
   "trust_git_host_key": {
     "method": "POST",
     "path": "/api/v1/settings/git-access/host-keys/trust",
+    "typed": true
+  },
+  "try_workflow": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/workflow-definitions/try",
     "typed": true
   },
   "undeclare_substance": {

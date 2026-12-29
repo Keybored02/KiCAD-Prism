@@ -9029,9 +9029,13 @@ class WorkflowQueued(TypedDict, total=True):
 
 
 class WorkflowRequest(TypedDict, total=False):
+    after_run: str | None
     author: str | None
     force: bool
+    options: dict[str, bool | int | float | str]
+    turned_off: list[str]
     type: str
+    variants: list[str]
 
 
 class WorkflowSettings(TypedDict, total=False):
@@ -9064,6 +9068,16 @@ class WorkflowStep(TypedDict, total=False):
 
 class WorkflowSummary(TypedDict, total=True):
     stages: list[WorkflowStageCount]
+
+
+class WorkflowTrial(TypedDict, total=False):
+    commit: str
+    definition: WorkflowDefinition
+    options: dict[str, bool | int | float | str]
+    turned_off: list[str]
+    twice: bool
+    until: str
+    variants: list[str]
 
 
 class WorkflowUpload(TypedDict, total=True):
@@ -9567,6 +9581,14 @@ class GeneratedClient:
             "DELETE",
             "/api/v1/supply/parts/{part_id}/trade-mark",
             path_params={"part_id": part_id},
+        )
+
+    def commit_workflow_run(self, project_id: str, job_id: str) -> WorkflowQueued:
+        """Commit a run's files"""
+        return self._request(
+            "POST",
+            "/api/v1/projects/{project_id}/workflow-runs/{job_id}/commit",
+            path_params={"project_id": project_id, "job_id": job_id},
         )
 
     def compare_component_revisions(self, component_id: str, *, before: str, after: str) -> RevisionComparison:
@@ -13518,7 +13540,7 @@ class GeneratedClient:
         )
 
     def trigger_workflow(self, project_id: str, *, body: dict[str, Any] | None = None) -> WorkflowQueued:
-        """Queue a KiCad workflow output job"""
+        """Run a workflow"""
         return self._request(
             "POST",
             "/api/v1/projects/{project_id}/workflows",
@@ -13531,6 +13553,15 @@ class GeneratedClient:
         return self._request(
             "POST",
             "/api/v1/settings/git-access/host-keys/trust",
+            body=body,
+        )
+
+    def try_workflow(self, project_id: str, *, body: dict[str, Any] | None = None) -> WorkflowQueued:
+        """Try a workflow, saved or not"""
+        return self._request(
+            "POST",
+            "/api/v1/projects/{project_id}/workflow-definitions/try",
+            path_params={"project_id": project_id},
             body=body,
         )
 

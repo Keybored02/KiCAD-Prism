@@ -39,7 +39,7 @@ class Cancelled(Exception):
 
 class StepTests(unittest.TestCase):
     def test_a_step_id_names_a_folder_and_nothing_else(self) -> None:
-        for bad in ("", "..", "a/b", "/etc", "A", "a.b", "x" * 65):
+        for bad in ("", "..", "a/b/c", "a/", "a/..", "a/.b", "/etc", "A", "a.b", "x" * 65):
             with self.subTest(bad), self.assertRaises(ValueError):
                 Step(bad, ("true",))
         with self.assertRaises(ValueError):

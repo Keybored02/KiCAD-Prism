@@ -143,6 +143,19 @@ def placeholders(text: str) -> list[str]:
     return [match[1] for match in _PLACEHOLDER.finditer(text) if match[1]]
 
 
+def fill(text: str, values: Mapping[str, str]) -> str:
+    """``text`` with its placeholders replaced."""
+
+    return _PLACEHOLDER.sub(lambda match: values[match[1]] if match[1] else match[0][1:-1], text)
+
+
+def arguments(command: str, values: Mapping[str, str]) -> list[str]:
+    """The command's arguments. A value can't add one, and one that is only empty placeholders is dropped."""
+
+    filled = ((word, fill(word, values)) for word in shlex.split(command))
+    return [text for word, text in filled if text or not placeholders(word)]
+
+
 def check(definition: WorkflowDefinition) -> WorkflowDefinition:
     """``definition`` with its name trimmed, or ``Invalid``."""
 

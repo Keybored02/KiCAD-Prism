@@ -236,9 +236,9 @@ def user(role: str, auth_type: str = "session") -> AuthenticatedUser:
 
 
 READ = (("GET", ""), ("GET", "/w/versions"), ("GET", "/w/versions/1"), ("GET", "/w/export"), ("GET", "/w/files/f"))
-WRITE = (("POST", ""), ("POST", "/import"), ("POST", "/files"), ("PUT", "/w"), ("DELETE", "/w"), ("POST", "/w/reset"))
+WRITE = (("POST", ""), ("POST", "/import"), ("POST", "/files"), ("POST", "/try"), ("PUT", "/w"), ("DELETE", "/w"), ("POST", "/w/reset"))
 ALWAYS_DESIGNERS, ADMIN = ("PUT", "/w/settings"), ("PUT", "/w/sharing")
-BODIES = {"": PANEL, "/import": {"workflow": PANEL}, "/w": PANEL, "/w/sharing": {"shared": True}, "/w/settings": {}}
+BODIES = {"": PANEL, "/try": {"definition": PANEL}, "/import": {"workflow": PANEL}, "/w": PANEL, "/w/sharing": {"shared": True}, "/w/settings": {}}
 
 
 @requires_scratch_postgres("workflows")
@@ -325,7 +325,7 @@ class ApiTests(unittest.TestCase):
 
     def test_every_route_is_in_the_role_tables(self) -> None:
         routes = {
-            (next(iter(route.methods - {"HEAD"})), route.path.removeprefix(api._ROOT)) for route in api.router.routes
+            (next(iter(route.methods - {"HEAD"})), route.path.removeprefix(api._ROOT)) for route in api.router.routes if route.path.startswith(api._ROOT)
         }
         named = {"/w": "/{workflow_id}", "/versions/1": "/versions/{version}", "/files/f": "/files/{sha256}"}
         tested = set()

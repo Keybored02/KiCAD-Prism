@@ -313,7 +313,8 @@ on a source deployment. None of these may sit on temporary container storage.
 
 A workflow can run commands that people write, such as a script that packs the
 files for a fab. They need a sixth container, `output-runner`, which is off by
-default. The workflows that come with Prism work without it.
+default. The workflows that come with Prism work without it, as long as nobody
+changes them and the project has a KiCad jobset with their outputs.
 
 To turn it on, set the profile in the environment file and start Prism again:
 
@@ -332,7 +333,7 @@ The container has KiCad and Python, and nothing of yours: no network, no
 environment file, no credentials, no project folder, and a user that is not
 root. The general worker hands it a copy of one project at a time, in memory,
 and takes back plain files only. After each workflow the container ends and
-Docker starts a new one.
+Docker starts a new one. Workflows run one at a time, and the others wait.
 
 It still shares the host's kernel, as every container does. If you can't accept
 that for commands written by your designers, leave it off.

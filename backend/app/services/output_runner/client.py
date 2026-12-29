@@ -49,7 +49,8 @@ QUEUE_POLL_SECONDS = 0.5
 _LOG_BYTES = 1100 * 1024
 _ANSWER_BYTES = 64 * 1024
 
-_STEP_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+#: A name, or a name and a folder in it for one of several runs of the same step.
+_STEP_ID = re.compile(r"[a-z0-9_][a-z0-9_-]{0,63}(/[A-Za-z0-9_][A-Za-z0-9 ._-]{0,127})?")
 
 CancelCheck = Callable[[], None]
 
@@ -67,6 +68,8 @@ class Step:
     timeout: float = DEFAULT_TIMEOUT_SECONDS
     #: Start in a copy of the project, for commands that write next to it. Unchanged files aren't kept.
     in_project: bool = False
+    #: With ``in_project``, the folder of the copy to start in.
+    folder: str = ""
     env: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -235,6 +238,7 @@ class Workflow:
             "argv": list(step.argv),
             "timeout": step.timeout,
             "in_project": step.in_project,
+            "folder": step.folder,
             "file_bytes": runner.limits.file_bytes,
             "env": dict(step.env),
         }

@@ -297,7 +297,7 @@ class Supervisor:
         argv = [str(part) for part in order["argv"]]
         try:
             process = subprocess.Popen(
-                argv, cwd=files, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                argv, cwd=files / order.get("folder", ""), env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT, start_new_session=True, preexec_fn=in_the_child,
             )
         except (OSError, ValueError) as error:

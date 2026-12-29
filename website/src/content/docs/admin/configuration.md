@@ -221,6 +221,9 @@ What one step of a workflow may leave. The commands run in the optional
 | `PRISM_OUTPUT_STEP_MAX_MB` | `200` | The most that is kept of one step's files, in MB. |
 | `PRISM_OUTPUT_STEP_MAX_FILES` | `2000` | The most files that are kept of one step. |
 
+A workflow can take 15 minutes, or as long as its longest step may. Its files can
+be downloaded for 7 days.
+
 A step over a limit fails and leaves no files. The container's own ceilings are
 [Compose settings](#compose-settings). `PRISM_OUTPUT_RUNNER_OUT_SIZE` must hold
 one step's files, and a copy of the project for a KiCad jobset.

@@ -312,6 +312,9 @@ def run_artifact_maintenance(context: JobContext) -> dict[str, Any]:
     result = artifact_store.run_retention()
     _step(context, progress=45, message="Reconciling fenced job artifacts", result=result)
     reconciliation = job_artifacts.reconcile_registered_artifacts()
+    from app.services.workflows.jobs import forget_old_files
+
+    workflow_files_pruned = forget_old_files()
     metadata_rows_pruned = context_jobs.prune_artifact_metadata(
         retention_seconds=max(
             0,
@@ -353,6 +356,7 @@ def run_artifact_maintenance(context: JobContext) -> dict[str, Any]:
         **reconciliation,
         **garbage_collection,
         **staging_cleanup,
+        "workflow_files_pruned": workflow_files_pruned,
         "job_artifact_metadata_rows_pruned": metadata_rows_pruned,
         "git_cache_rows_purged": git_cache_rows_purged,
         **job_retention,
