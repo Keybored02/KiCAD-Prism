@@ -82,17 +82,15 @@ export function IdentityStep({
                         disabled={!canMutate}
                     />
                     {malformed && (
-                        <p className="text-sm text-destructive">
-                            GitHub and GitLab will not accept this tag. Start with a letter or
-                            digit and use only letters, digits, dots, underscores, and hyphens
-                            — no slashes.
+                        <p className="text-xs text-destructive" role="alert">
+                            Start with a letter or digit. Letters, digits, dots, underscores and hyphens only.
                         </p>
                     )}
                     {!malformed && checking && <p className="text-xs text-muted-foreground">Checking whether this tag exists…</p>}
-                    {!malformed && tagError && <p className="text-sm text-destructive">{tagError}</p>}
+                    {!malformed && tagError && <p className="text-xs text-destructive" role="alert">{tagError}</p>}
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="rs-identity-doc">Document Name</Label>
+                    <Label htmlFor="rs-identity-doc">Document name</Label>
                     <Input
                         id="rs-identity-doc"
                         value={identity.document_name}

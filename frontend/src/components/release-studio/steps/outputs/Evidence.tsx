@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ListChecks } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
 import { cn } from "@/lib/utils";
 
 import * as api from "../../api";
@@ -106,12 +109,10 @@ function ElectricalEvidenceCard({
             </CollapsibleTrigger>
             <CollapsibleContent>
                 <div className="max-h-80 space-y-3 overflow-y-auto border-t px-3 py-2">
-                    {violations === null && (
-                        <p className="text-sm text-muted-foreground">Loading violations…</p>
-                    )}
-                    {loadError && <p className="text-sm text-destructive">{loadError}</p>}
+                    {violations === null && <LoadingState label="Loading violations" className="min-h-16" />}
+                    {loadError && <LoadError error={loadError} />}
                     {violations && grouped.length === 0 && !loadError && (
-                        <p className="text-sm text-muted-foreground">No violations listed</p>
+                        <EmptyState icon={ListChecks} title="No violations" />
                     )}
                     {grouped.map((group) => (
                         <div key={`${group.severity}-${group.type}`}>

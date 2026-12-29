@@ -31,7 +31,7 @@ export function IdentityDetails({ configuration }: { configuration: ReleaseConfi
             title="Release identity"
             rows={[
                 ["Tag", configuration?.revision || "—"],
-                ["Document Name", configuration?.document_number || "—"],
+                ["Document name", configuration?.document_number || "—"],
                 ["Date", configuration?.release_date || "—"],
                 ["Release notes", configuration?.release_notes || "—"],
             ]}
@@ -68,7 +68,7 @@ function SnapshotDetails({ title, rows }: { title: string; rows: [string, string
     return (
         <div className="space-y-4">
             <Heading level="section">{title}</Heading>
-            <dl className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2">
+            <dl className="grid gap-3 rounded-md border p-4 sm:grid-cols-2">
                 {rows.map(([label, value]) => (
                     <div key={label} className="min-w-0 space-y-1">
                         <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>

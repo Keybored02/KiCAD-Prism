@@ -204,7 +204,7 @@ export function ManufacturingStep({
             </div>
             {canMutate && (
                 <Button disabled={!identityComplete || Boolean(busy)} onClick={onBuild}>
-                    Continue
+                    Start build
                 </Button>
             )}
         </div>
