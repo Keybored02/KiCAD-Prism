@@ -1,4 +1,8 @@
 import { useCallback, useMemo, useReducer, useState } from "react";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
+import { Layers3 } from "lucide-react";
 
 import { useBoardViewport } from "@/components/design-comparison/fabrication-viewport";
 
@@ -155,13 +159,11 @@ function LoadedViewer({ source, view, focusFile }: {
                                 : undefined}
                         />
                     ) : (
-                        <p className="p-3 text-sm text-muted-foreground">
-                            The layers in this package have no geometry to draw.
-                        </p>
+                        <EmptyState icon={Layers3} title="Nothing to draw in these layers" className="flex-1" />
                     ))}
                     {mode === "drill" && <DrillTable drill={view.drill} />}
                     {mode === "placement" && placement.status === "error" && (
-                        <p role="alert" className="p-3 text-sm text-destructive">{placement.message}</p>
+                        <LoadError error={placement.message} className="m-3 w-auto" />
                     )}
                     {/* Kept mounted so its search and filters survive a look at the board. */}
                     {parts && (
@@ -197,10 +199,10 @@ export function FabricationViewer({ source, focusFile }: {
 }) {
     const loaded = useFabricationView(source);
     if (loaded.status === "loading") {
-        return <p className="p-3 text-sm text-muted-foreground">Loading fabrication package...</p>;
+        return <LoadingState label="Loading fabrication package" className="flex-1" />;
     }
     if (loaded.status === "error") {
-        return <p role="alert" className="p-3 text-sm text-destructive">{loaded.message}</p>;
+        return <LoadError error={loaded.message} className="m-3 w-auto" />;
     }
     return <LoadedViewer source={source} view={loaded.view} focusFile={focusFile} />;
 }

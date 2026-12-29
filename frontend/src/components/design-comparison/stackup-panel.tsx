@@ -1,4 +1,6 @@
 import { TableHead, TableHeader } from "@/components/ui/table-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Layers3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NM_PER_MM } from "./design-compare-result";
 import type { StackupDiff, StackupLayer, StackupSettings } from "./types";
@@ -54,7 +56,7 @@ function StackupTable({
                 {title}
             </div>
             <div className={cn(
-                "grid shrink-0 grid-cols-2 gap-3 border-b px-4 py-2 text-[10px]",
+                "grid shrink-0 grid-cols-2 gap-3 border-b px-4 py-2 text-xs",
                 settingsChanged && "bg-warning/10",
             )}>
                 <span>
@@ -147,9 +149,7 @@ function StackupTable({
                         })}
                         {rowCount === 0 && (
                             <tr>
-                                <td colSpan={8} className="px-3 py-12 text-center text-muted-foreground">
-                                    No stackup layers found
-                                </td>
+                                <td colSpan={8}><EmptyState icon={Layers3} title="No stackup" /></td>
                             </tr>
                         )}
                     </tbody>
@@ -166,18 +166,9 @@ export function StackupPanel({ stackup }: StackupPanelProps) {
     // tell the reviewer what to do, rather than showing an empty or vague panel.
     if (!stackup || !stackup.present) {
         return (
-            <section className="flex min-h-0 min-w-0 flex-1 items-center justify-center p-8 text-center">
-                <div>
-                    <h3 className="text-sm font-medium text-foreground">
-                        Stackup not available yet
-                    </h3>
-                    <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                        No board stackup could be read from these revisions. Render
-                        the PCB for this project, then run the comparison again to
-                        see the stackup.
-                    </p>
-                </div>
-            </section>
+            <EmptyState icon={Layers3} title="No stackup in these revisions" className="flex-1">
+                <p className="max-w-md text-xs">Open the PCB in the Visualizers once, then compare again.</p>
+            </EmptyState>
         );
     }
 

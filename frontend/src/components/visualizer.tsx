@@ -1,7 +1,10 @@
 import { lazy, Suspense, useEffect, useState, useCallback, useRef, useLayoutEffect, useMemo, useReducer, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Cpu, MessageSquare } from "lucide-react";
+import { Cpu, MessageSquare, CircuitBoard, FileText, Package } from "lucide-react";
+import { AlertStrip } from "@/components/ui/alert";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
 import { AssemblyAssistantFrame } from "./assembly-assistant-frame";
 import { EngineeringBomTable } from "./engineering-bom-table";
 import { SelectionInspector, type HighlightedNetEntry } from "./selection-inspector";
@@ -1495,16 +1498,14 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                                     </CanvasBar>
                                 </div>
                             ) : (
-                                <div className="flex h-full items-center justify-center text-muted-foreground">
-                                    <p>No schematic files found.</p>
-                                </div>
+                                <EmptyState icon={FileText} title="No schematic" className="h-full" />
                             )
                         ) : (
                             <div className="flex h-full items-center justify-center text-muted-foreground">
                                 {schematicPending ? (
                                     <DesignDataPending />
                                 ) : (
-                                    <p>Loading schematic…</p>
+                                    <LoadingState label="Loading schematic" />
                                 )}
                             </div>
                         )}
@@ -1553,16 +1554,14 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                                     </CanvasBar>
                                 </div>
                             ) : (
-                                <div className="flex h-full items-center justify-center text-muted-foreground">
-                                    <p>No PCB files found.</p>
-                                </div>
+                                <EmptyState icon={CircuitBoard} title="No PCB" className="h-full" />
                             )
                         ) : (
                             <div className="flex h-full items-center justify-center text-muted-foreground">
                                 {pcbPending ? (
                                     <DesignDataPending />
                                 ) : (
-                                    <p>Loading the board source…</p>
+                                    <LoadingState label="Loading PCB" />
                                 )}
                             </div>
                         )}
@@ -1613,18 +1612,13 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                     {activeTab === "assembly" && (
                         <div className="absolute inset-0 z-20 flex flex-col bg-background">
                             {requestedVariant && (
-                                <div className="shrink-0 border-b bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-                                    This committed assembly artifact does not
-                                    follow the selected design variant.
-                                </div>
+                                <AlertStrip variant="warning" role="status">This assembly file does not follow the selected variant</AlertStrip>
                             )}
                             <div className="min-h-0 flex-1">
                                 {ibomUrl ? (
                                     <AssemblyAssistantFrame url={ibomUrl} />
                                 ) : (
-                                    <div className="flex h-full items-center justify-center p-8 text-center text-muted-foreground">
-                                        No interactive assembly HTML was found for this revision.
-                                    </div>
+                                    <EmptyState icon={Package} title="No interactive assembly in this revision" className="h-full" />
                                 )}
                             </div>
                         </div>
@@ -1660,17 +1654,17 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                         {rightRailTab === "comments" ? (
                             <div className="flex h-full min-h-0 flex-col">
                             {(commentsError || !commentsLoaded || commentConnectionStatus === "reconnecting") && (
-                                <div className="border-b px-3 py-2 text-xs text-muted-foreground" aria-live="polite">
+                                <AlertStrip variant={commentsError ? "destructive" : "default"} role="status" className="px-3">
                                     {commentsError
                                         ? `${commentsError}${commentsLoaded ? " Showing the last loaded comments." : ""}`
                                         : !commentsLoaded
                                             ? "Loading comments…"
                                             : "Live comments reconnecting; updates may be delayed."}
-                                </div>
+                                </AlertStrip>
                             )}
                             <div className="min-h-0 flex-1">
                             <ThreadUpdateContext.Provider value={commentActions.applyThread}>
-                            <Suspense fallback={<div className="p-4 text-xs text-muted-foreground">Loading comments…</div>}>
+                            <Suspense fallback={<LoadingState label="Loading comments" />}>
                             <CommentPanel
                                 projectId={projectId}
                                 comments={comments}

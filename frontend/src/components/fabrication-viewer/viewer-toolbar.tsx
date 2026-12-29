@@ -75,7 +75,7 @@ export function ViewerToolbar({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
             <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{title}</p>
-                <p className="truncate text-[11px] text-muted-foreground">{subtitle}</p>
+                <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {view === "board" && (

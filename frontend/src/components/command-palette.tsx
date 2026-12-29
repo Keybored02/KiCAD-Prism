@@ -151,7 +151,7 @@ export function CommandPalette({ open, onOpenChange, user, onShowShortcuts, onLo
       for (const entry of LIBRARY_VIEWS) {
         items.push({
           id: `go:library:${entry.view}`,
-          label: `Library Manager — ${entry.label}`,
+          label: `Library Manager: ${entry.label}`,
           group: "Go to",
           icon: entry.icon,
           keywords: `components parts ${entry.label}`,
@@ -370,7 +370,7 @@ function PaletteRows({
         return (
           <div key={command.id} data-row>
             {heading ? (
-              <p className="px-2 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <p className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {heading}
               </p>
             ) : null}

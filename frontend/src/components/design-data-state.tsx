@@ -9,6 +9,7 @@
  */
 
 import { AlertCircle, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 import { cn } from "@/lib/utils";
 
@@ -28,13 +29,7 @@ export function DesignDataPending({
       <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden />
       <span>{label}</span>
       {onRetry ? (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded-md border px-2.5 py-1 text-xs font-medium hover:bg-muted"
-        >
-          Check again
-        </button>
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>Check again</Button>
       ) : null}
     </div>
   );
@@ -61,13 +56,7 @@ export function DesignDataFailed({
         {detail ? <p className="mt-1 text-xs text-muted-foreground">{detail}</p> : null}
       </div>
       {onRetry ? (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded-md border px-2.5 py-1 text-xs font-medium hover:bg-muted"
-        >
-          Retry
-        </button>
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>Retry</Button>
       ) : null}
     </div>
   );

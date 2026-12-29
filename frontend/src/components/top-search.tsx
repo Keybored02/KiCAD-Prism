@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Search } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
+import { POPUP_SURFACE } from "@/components/ui/popup-surface";
 import { componentWorkspacePath } from "@/lib/workspace-paths";
 import { partCommand } from "@/components/command-palette-supply";
 import { usePartSearch } from "@/components/use-part-search";
@@ -80,13 +81,13 @@ export function TopSearch({ value, onChange, role }: TopSearchProps) {
         aria-label="Search projects and parts"
         className="pl-10 pr-10"
       />
-      <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 border bg-muted px-1 text-[11px] text-muted-foreground">
+      <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 border bg-muted px-1 text-xs text-muted-foreground">
         /
       </kbd>
       {showParts ? (
         // Rows act on mouse down so the input's blur doesn't close the list before the click lands.
-        <div role="listbox" aria-label="Parts" className="absolute inset-x-0 top-full z-20 mt-1 border bg-popover p-1 shadow-md">
-          <p className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Parts</p>
+        <div role="listbox" aria-label="Parts" className={cn("absolute inset-x-0 top-full z-20 mt-1 p-1", POPUP_SURFACE)}>
+          <p className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Parts</p>
           {commands.map((command, index) => (
             <div
               key={command.id}

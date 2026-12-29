@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AlertStrip } from "@/components/ui/alert";
+import { LoadError } from "@/components/ui/load-error";
 import { loginWithPassword, startOidcLogin, stashCurrentLocation } from "@/lib/auth";
 import type { AuthConfig, User } from "@/types/auth";
 
@@ -98,16 +100,17 @@ export function SessionExpiredBanner({
 
     return (
         <>
-            <div
+            <AlertStrip
+                variant="warning"
                 role="status"
                 style={{ height: SESSION_BANNER_HEIGHT }}
-                className="border-warning/30 bg-warning/10 text-warning flex shrink-0 items-center justify-between gap-3 border-b px-4 text-xs"
+                className="justify-between"
             >
                 <span className="flex min-w-0 items-center gap-2">
-                    <TriangleAlert className="h-3.5 w-3.5 shrink-0" />
+                    <TriangleAlert className="h-3.5 w-3.5 shrink-0 text-warning" />
                     <span className="truncate">
                         {passwordAuth
-                            ? "Your session expired. Sign in to carry on — this page stays exactly as it is."
+                            ? "Your session expired. Sign in to continue on this page."
                             : "Your session expired. Signing in redirects you to your identity provider and reloads this page."}
                     </span>
                 </span>
@@ -121,7 +124,7 @@ export function SessionExpiredBanner({
                     {submitting && !dialogOpen ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                     Sign in
                 </Button>
-            </div>
+            </AlertStrip>
 
             <Dialog open={dialogOpen} onOpenChange={(next) => { if (!submitting) setDialogOpen(next); }}>
                 <DialogContent className="sm:max-w-sm">
@@ -156,7 +159,7 @@ export function SessionExpiredBanner({
                                 disabled={submitting}
                             />
                         </div>
-                        {error ? <p className="text-destructive text-xs">{error}</p> : null}
+                        {error ? <LoadError error={error} /> : null}
                         <DialogFooter>
                             <Button type="button" variant="outline" disabled={submitting} onClick={onFullSignIn}>
                                 Use the full sign-in page
