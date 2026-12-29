@@ -8,7 +8,7 @@ import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { GitBranch, Copy, Shield, Plus, Trash2, KeyRound, Cpu, Link2, MoreHorizontal, Server, Webhook, Library, ListOrdered, type LucideIcon, Users } from "lucide-react";
+import { GitBranch, Copy, Shield, Plus, Trash2, KeyRound, Cpu, Link2, MoreHorizontal, Server, Webhook, Library, ListOrdered, Palette, type LucideIcon, Users } from "lucide-react";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -28,6 +28,7 @@ import { User, UserRole } from "@/types/auth";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
 import { changeOwnPassword, fetchAuthConfig } from "@/lib/auth";
 import { ROLE_OPTIONS, canAdministerWorkspace, roleLabel } from "@/lib/roles";
+import { AppearanceSettings } from "@/components/appearance-settings";
 import { AgentTokensForUser, useAgentTokens, type AgentToken } from "@/components/agent-tokens";
 import { PersonalAccessTokens } from "@/components/personal-access-tokens";
 import { ConnectedMcpClients } from "@/components/mcp-clients";
@@ -62,6 +63,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
         title: "Account",
         items: [
             { tab: "accounts", label: "Connected accounts", icon: Link2 },
+            { tab: "appearance", label: "Appearance", icon: Palette },
             { tab: "password", label: "Password", icon: KeyRound },
             { tab: "tokens", label: "Personal access tokens", icon: KeyRound },
             { tab: "mcp-clients", label: "Connected MCP clients", icon: Cpu },
@@ -102,7 +104,7 @@ export function SettingsDialog({ open, onOpenChange, user, initialTab }: Setting
             <DialogContent className="max-w-5xl w-[90vw] p-0 overflow-hidden flex h-[85vh] max-h-[720px]">
                 <DialogTitle className="sr-only">Settings</DialogTitle>
                 <DialogDescription className="sr-only">
-                    Manage your connected accounts and password, and the workspace's code hosts, Git access and roles.
+                    Manage your connected accounts, theme and password, and the workspace's code hosts, Git access and roles.
                 </DialogDescription>
                 <nav className="w-60 shrink-0 bg-muted/30 border-r p-4 flex flex-col gap-4" aria-label="Settings sections">
                     <Heading as="h2" level="section" className="px-2">Settings</Heading>
@@ -139,6 +141,7 @@ export function SettingsDialog({ open, onOpenChange, user, initialTab }: Setting
                             onSetUpCodeHosts={isAdmin ? () => setActiveTab("code-hosts") : undefined}
                         />
                     )}
+                    {activeTab === "appearance" && <AppearanceSettings />}
                     {activeTab === "password" && <PasswordSettings />}
                     {activeTab === "tokens" && <PersonalAccessTokens />}
                     {activeTab === "mcp-clients" && <ConnectedMcpClients />}

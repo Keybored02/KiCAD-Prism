@@ -67,8 +67,8 @@ these fits, and don't restyle one per screen.
   `primary`, `success`, `warning`, `destructive`, `border`). Don't use palette
   classes like `text-red-500` or hex values. The `kind-*` colours tell System
   Builder object types apart and never mean status.
-- **Check both themes.** Look at every change in light and dark before you
-  open the pull request.
+- **Both themes:** every screen works in dark and in light. See
+  [Dark and light](#dark-and-light).
 - **Type:** Inter for interface text, at the sizes the surrounding screen
   uses: `text-sm` for body and rows, `text-xs` for labels, badges and
   secondary values. Use monospace only for identifiers, paths and numbers that
@@ -78,6 +78,40 @@ these fits, and don't restyle one per screen.
   choosing new ones.
 - **Layering:** use the named z-index layers (`rail`, `float`, `modal`,
   `popover`) from `tailwind.config.js`, not raw numbers.
+
+## Dark and light
+
+The user picks **Dark**, **Light** or **System** in **Settings → Appearance**.
+Dark is the default, and the theme of the screenshots in the documentation. Light
+is supported to the same degree: a change that works only in dark is not finished.
+
+- **Tokens carry both themes.** `:root` in `frontend/src/index.css` has the light
+  values and `.dark` the dark ones. A new token needs both. A colour from a token
+  needs no `dark:` variant.
+- **Contrast:** at least 4.5:1 for text and 3:1 for icons and for shapes that
+  carry a meaning, in both themes. `src/lib/theme-contrast.test.ts` checks the
+  tokens. Don't fade text with `opacity-*` or a colour like
+  `text-muted-foreground/60`: it falls below the limit in light first.
+- **Text on a fill** uses the token made for it: `text-warning-foreground` on
+  `bg-warning`. On a tint such as `bg-warning/10` use `text-warning`.
+- **`white` and `black`** are for what does not follow the theme: the ground of a
+  board or schematic, and the overlay behind a dialog. What is drawn over a
+  canvas has to be readable on that canvas, not on the page.
+- **Colours outside CSS:** a canvas, a chart or a stylesheet from a package has
+  to follow the theme too, and change while it is open. Pass it
+  `hsl(var(--token))`, or listen to `useThemeChoice` in `src/lib/theme.ts`.
+  Don't read a colour once when the view opens.
+- **Shadows** hardly show in dark. Give a floating surface a border as well, like
+  `POPUP_SURFACE`.
+- **Never test the theme** in a component to choose a colour. If a token does not
+  fit, add one.
+
+The KiCad panel is always dark, like the window it opens in. Pages that Prism only
+shows, such as PDFs and the interactive BOM, keep their own colours.
+
+To check a change, open the screen and switch the theme without reloading. Look at
+hover, focus, selected and disabled states, and at errors and empty states. Then
+pick **System** and change the theme of the browser or the operating system.
 
 ## States
 
@@ -161,12 +195,14 @@ The app runs at <URL>, signed in as <ROLE>. The change adds or alters:
    Do <TASK> from start to finish using only the UI. Do not read the code.
 2. For every step, record what you looked for, what you clicked, and where you
    hesitated or had to guess.
-3. Do it again as a user with the viewer role, and once in a narrow window.
-   Reach the loading, empty, error and no-permission states where you can.
+3. Do it again as a user with the viewer role, once in a narrow window, and
+   once with the light theme (Settings, Appearance). Reach the loading, empty,
+   error and no-permission states where you can.
 4. Now act as a senior product designer and critique what you saw against the
    style guide. Cite the section for every point. Look for text that explains
    instead of showing, components used differently from the rest of the app,
-   missing states, and anything a user had to guess.
+   missing states, text that is hard to read in one of the two themes, and
+   anything a user had to guess.
 5. Output a table: step, problem, style guide rule, suggested fix, severity
    (blocker, major, minor). Then list a screenshot of every screen you visited.
 
@@ -176,7 +212,8 @@ explaining, propose a change to the UI instead.
 
 ## Before you open the pull request
 
-- Light and dark both checked.
+- Every state checked in dark and in light, and the theme switched while the
+  screen is open.
 - Loading, empty, error and no-permission states seen in the browser.
 - No new hint sentences, no palette colours, no new icon for an existing
   meaning.

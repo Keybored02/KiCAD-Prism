@@ -3,7 +3,8 @@ import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { Options as SanitizeSchema } from "rehype-sanitize";
-import "github-markdown-css/github-markdown-dark.css";
+import "github-markdown-css/github-markdown-light.css";
+import "./markdown-content.css";
 
 /**
  * What a repository README is allowed to render.
@@ -54,7 +55,7 @@ interface MarkdownContentProps {
 
 export function MarkdownContent({ content, resolveImageSrc }: MarkdownContentProps) {
   return (
-    <div className="markdown-body" style={{ background: "transparent" }}>
+    <div className="markdown-body">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         // Order matters: raw HTML is parsed into nodes first, then sanitized.

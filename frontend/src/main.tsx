@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client"
 import "./index.css"
 import App from "./App.tsx"
 import { ErrorBoundary } from "./components/error-boundary.tsx"
+import { startTheme } from "./lib/theme.ts"
 import { installErrorToastReportAction } from "./features/bug-report/error-toast-report-action.ts"
 import prismFavicon from "./assets/branding/kicad-prism/kicad-prism-favicon.ico"
 
@@ -15,6 +16,7 @@ if (!faviconLink.parentNode) {
   document.head.appendChild(faviconLink)
 }
 
+startTheme()
 installErrorToastReportAction()
 
 createRoot(document.getElementById("root")!).render(

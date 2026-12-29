@@ -226,6 +226,14 @@ The **Design data** block at the bottom of Project Settings shows the state of
 the design data Prism keeps for each revision. See
 [Design data](/KiCAD-Prism/use/design-data/).
 
+## Choose a theme
+
+**Settings → Appearance** has the theme of the interface: **Dark**, which is the
+default, **Light**, or **System**, which follows the browser or the operating
+system. The choice applies at once and to every open tab. It is kept in that
+browser, so another browser or computer starts in dark. The panel inside KiCad is
+always dark.
+
 ## Open a project in desktop KiCad
 
 **⋯ → Open in KiCad** in the project header opens the project in desktop
