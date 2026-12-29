@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CodeHostsSettings } from "@/features/code-hosts/code-hosts-settings";
 import { ConnectedAccounts } from "@/features/code-hosts/connected-accounts";
 import { KicadLibrariesSettings } from "@/features/kicad-libraries/kicad-libraries-settings";
+import { WorkflowWritersSetting } from "@/features/workflows/writers-setting";
 import { BomPresetsSettings } from "@/features/bom-presets/bom-presets-settings";
 import { User, UserRole } from "@/types/auth";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
@@ -869,6 +870,8 @@ function AccessControlSettings({
                 onRemovePassword={(email) => void removePassword(email)}
                 onRemove={(email) => removalTarget.request(email)}
             />
+
+            <WorkflowWritersSetting />
 
             <ConfirmDialog
                 open={removalTarget.open}

@@ -69,7 +69,8 @@ export function WorkflowRun({ projectId, jobId, name, canRun, onEnd }: {
                     message={job.message}
                     files={result.file_count ?? 0}
                     commitJob={askedCommit ?? result.commit_job_id ?? null}
-                    canCommit={canRun}
+                    canCommit={canRun && !result.trial}
+                    changes={result.changes ?? null}
                     onCommit={setAskedCommit}
                 />
             )}
@@ -116,7 +117,7 @@ function CancelButton({ jobId }: { jobId: string }) {
 }
 
 /** What became of a run's files, and what can still be done with them. */
-function RunFiles({ projectId, jobId, name, message, files, commitJob, canCommit, onCommit }: {
+function RunFiles({ projectId, jobId, name, message, files, commitJob, canCommit, changes, onCommit }: {
     projectId: string;
     jobId: string;
     name: string;
@@ -124,6 +125,8 @@ function RunFiles({ projectId, jobId, name, message, files, commitJob, canCommit
     files: number;
     commitJob: string | null;
     canCommit: boolean;
+    /** The files that differ when the run was done twice. */
+    changes: string[] | null;
     onCommit: (jobId: string) => void;
 }) {
     const commit = useJob(commitJob);
@@ -146,6 +149,11 @@ function RunFiles({ projectId, jobId, name, message, files, commitJob, canCommit
         <div className="flex flex-wrap items-center gap-2 border-t p-3 text-sm">
             <p className="min-w-0 flex-1 break-words" role="status">
                 {failure || (committed ? commit.job?.message : committing ? "Committing the files" : message)}
+                {changes && (
+                    <span className="block text-muted-foreground">
+                        {changes.length > 0 ? `Different in the second run: ${changes.join(", ")}` : "The second run made the same files"}
+                    </span>
+                )}
             </p>
             {committing && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />}
             {files > 0 && (

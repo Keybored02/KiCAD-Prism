@@ -181,16 +181,57 @@ one log, and its commit holds everything that changed in the project's folder.
 
 The **⋯** menu of a card has:
 
+- **Edit**, or **View steps** for who can't change it; see
+  [Write a workflow](#write-a-workflow).
 - **Options**: what this project starts the workflow with, and whether a run
   commits its files or only keeps them for download.
 - **Duplicate**: a copy in this project.
-- **Export**: the workflow as a file, for **Import** in another project or
-  another Prism.
+- **Export**: the workflow as a file. **New workflow → Import a file** adds it to
+  another project or another Prism.
 - **Hide**, for Prism's own and shared workflows. **Hidden**, above the cards,
   shows them again.
 - **Reset to default**, for one of Prism's that was changed in this project.
 - **Share with all projects** and **Stop sharing**, for administrators.
 - **Remove**, for the project's own.
+
+## Write a workflow
+
+Designers write the workflows of a project. An administrator can keep that to
+administrators, under **Settings → Access control**.
+
+1. Select **New workflow**. **Archive for the fab** starts with a step that
+   works, **Empty** with one to fill in.
+2. In **Details**, give it a name and choose the folder its files go to. Design
+   and manufacturing outputs are the folders of the project's settings.
+3. Write the **Command** of each step as you would in a terminal. **Insert**
+   adds the project's files, Prism's own exports, the files of an earlier step
+   and the options.
+4. In **Files to keep**, name the files the step makes, such as `*.gbr`. The
+   others are dropped, and the step's log lists them.
+5. Select **Try workflow**. It runs what is in the editor on the commit you
+   choose, and commits nothing.
+6. Select **Save**. Every save is a version, and the clock beside **Save** shows
+   what each one changed.
+
+A command starts in an empty folder, `{out}`, without network. If it writes
+beside the project, choose **Starts in → A copy of the project**. For pipes and
+`&&`, write `bash -c '...'`.
+
+**Options** are what whoever runs the workflow can choose: a text, a number, one
+of several choices, or something to turn on. The command reads one as
+`{option.name}`. Don't put a password in an option: anyone who sees the project
+can read it.
+
+**Files** are what the commands need besides the project, such as a preset or a
+script. They are in the `{files}` folder, up to 5 MB each and 20 MB in all.
+
+**Design Outputs**, **Manufacturing Outputs** and **3D Renders** can be edited
+too, for one project. With a jobset they have one step, where you choose the
+jobset's destination. **Use separate steps** replaces it with a step for each
+file.
+
+A changed or new workflow runs in the workflow container, which an
+administrator turns on.
 
 ## Organize projects in folders
 

@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { LastRun, Workflow, WorkflowDefinition } from "@/features/workflows/types";
+import { DEFINITION, stepOf, workflow } from "@/features/workflows/fixtures.test-support";
+import type { LastRun, Workflow } from "@/features/workflows/types";
 import { fetchApi } from "@/lib/api";
 import { forgetServerState } from "@/lib/server-state";
 import type { User } from "@/types/auth";
@@ -26,16 +27,6 @@ vi.mock("@/lib/api", async (importOriginal) => {
     };
 });
 
-const DEFINITION: WorkflowDefinition = {
-    name: "Design Outputs", description: "Schematic PDF", save_to: "design", options: {},
-    steps: [{ id: "jobset", name: "Jobset", runs: "once", optional: false }],
-};
-const workflow = (id: string, fields: Partial<Workflow> = {}, definition: Partial<WorkflowDefinition> = {}): Workflow => ({
-    id, origin: "prism", shared: false, projects_using: 0, customized: false, can_edit: true, etag: `"${id}-1"`, settings_etag: `"${id}-s"`,
-    definition: { ...DEFINITION, ...definition },
-    settings: { options: {}, after_run: "commit", include_in_releases: false, hidden: false },
-    ...fields,
-});
 const PANEL = workflow("panel", { origin: "project" }, {
     name: "Panel",
     options: {
@@ -43,8 +34,8 @@ const PANEL = workflow("panel", { origin: "project" }, {
         frame: { type: "switch", label: "Frame", value: "--frame", default: false },
     },
     steps: [
-        { id: "panel", name: "Panelize", runs: "variant", optional: false },
-        { id: "render", name: "Render", runs: "once", optional: true },
+        stepOf("panel", { name: "Panelize", runs: "variant" }),
+        stepOf("render", { name: "Render", optional: true }),
     ],
 });
 
@@ -64,7 +55,7 @@ function serve(workflows: Workflow[], jobs: Route = {}, runs: LastRun[] = []) {
             });
             return Response.json(path === "workflows" ? { job_id: "j1" } : path.endsWith("/commit") ? { job_id: "c1" } : workflows[0]);
         }
-        if (path === "workflow-definitions") return Response.json({ workflows, can_create: true });
+        if (path === "workflow-definitions") return Response.json({ workflows, jobset: null, separate_steps: {}, can_create: true });
         if (path === "workflow-runs") return Response.json(runs);
         if (path === "variants") return Response.json({ variants: [{ name: "Lite" }] });
         if (path.includes("/logs")) return Response.json({ lines: ["first", "second"] });
@@ -180,9 +171,9 @@ describe("the menu of a workflow", () => {
         serve([workflow("design", { customized: true }), mine, shared]);
         const { unmount } = show();
         const expected = {
-            "Design Outputs": ["Options", "Duplicate", "Export", "Hide", "Reset to default"],
-            Mine: ["Options", "Duplicate", "Export", "Remove"],
-            Ours: ["Options", "Duplicate", "Export", "Hide"],
+            "Design Outputs": ["Edit", "Options", "Duplicate", "Export", "Hide", "Reset to default"],
+            Mine: ["Edit", "Options", "Duplicate", "Export", "Remove"],
+            Ours: ["View steps", "Options", "Duplicate", "Export", "Hide"],
         };
         for (const [name, labels] of Object.entries(expected)) {
             await openMenu(name);
@@ -253,6 +244,32 @@ describe("the menu of a workflow", () => {
         expect(sent).toEqual([]);
         fireEvent.click(screen.getByRole("button", { name: "Remove" }));
         await waitFor(() => expect(sent[0]).toMatchObject({ method: "DELETE", path: "workflow-definitions/panel", etag: '"panel-1"' }));
+    });
+});
+
+describe("the editor", () => {
+    const openNew = async (label: string) => {
+        fireEvent.keyDown(await screen.findByRole("button", { name: "New workflow" }), { key: "Enter" });
+        await choose(label);
+    };
+
+    it("opens a new workflow under a free name, and gives the cards back", async () => {
+        serve([workflow("archive", { origin: "project" }, { name: "Archive for the fab" })]);
+        show();
+        await openNew("Archive for the fab");
+        expect(await screen.findByRole("heading", { name: "Archive for the fab copy" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Archive for the fab" })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Workflows" }));
+        expect(await screen.findByRole("button", { name: "Archive for the fab" })).toBeInTheDocument();
+        expect(sent).toEqual([]);
+    });
+
+    it("opens a workflow from its card", async () => {
+        serve([PANEL]);
+        show();
+        await openMenu("Panel");
+        await choose("Edit");
+        expect(await screen.findByRole("group", { name: "Panelize" })).toBeInTheDocument();
     });
 });
 

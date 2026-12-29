@@ -6,8 +6,11 @@ import { Heading } from "@/components/ui/heading";
 import { LoadError } from "@/components/ui/load-error";
 import { LoadingState } from "@/components/ui/loading-state";
 import * as api from "@/features/workflows/api";
-import { ImportButton } from "@/features/workflows/import-button";
-import { hasChoices, RunForm } from "@/features/workflows/run-form";
+import type { Editing } from "@/features/workflows/editor/use-editor";
+import { WorkflowEditor } from "@/features/workflows/editor/workflow-editor";
+import { NewWorkflowButton } from "@/features/workflows/new-workflow-button";
+import { hasChoices } from "@/features/workflows/run-choices";
+import { RunForm } from "@/features/workflows/run-form";
 import type { RunChoices, Workflow } from "@/features/workflows/types";
 import { WorkflowActions } from "@/features/workflows/workflow-actions";
 import { WorkflowCard } from "@/features/workflows/workflow-card";
@@ -28,6 +31,7 @@ const ENDED = ["completed", "failed", "cancelled"];
 export function WorkflowsPanel({ projectId, user, canRun }: { projectId: string, user: User | null, canRun: boolean }) {
     const list = useServerState(["project", projectId, "workflows"], (signal) => api.listWorkflows(projectId, signal));
     const [run, setRun] = useState<ShownRun | null>(null);
+    const [editing, setEditing] = useState<Editing | null>(null);
     const [asking, setAsking] = useState<string | null>(null);
     const [starting, setStarting] = useState(false);
     const [showHidden, setShowHidden] = useState(false);
@@ -58,6 +62,17 @@ export function WorkflowsPanel({ projectId, user, canRun }: { projectId: string,
 
     const hidden = workflows.filter((workflow) => workflow.settings.hidden).length;
     const asked = workflows.find((workflow) => workflow.id === asking);
+    if (editing && list.data) {
+        return (
+            <WorkflowEditor
+                projectId={projectId}
+                list={list.data}
+                editing={editing}
+                onSaved={list.refresh}
+                onClose={() => setEditing(null)}
+            />
+        );
+    }
     return (
         <div className="max-w-5xl">
             <div className="mb-4 flex min-h-8 flex-wrap items-center gap-2">
@@ -67,7 +82,14 @@ export function WorkflowsPanel({ projectId, user, canRun }: { projectId: string,
                         Hidden ({hidden})
                     </Button>
                 )}
-                {list.data?.can_create && <ImportButton projectId={projectId} workflows={workflows} onImported={list.refresh} />}
+                {list.data?.can_create && (
+                    <NewWorkflowButton
+                        projectId={projectId}
+                        workflows={workflows}
+                        onNew={(definition) => setEditing({ workflow: null, definition })}
+                        onImported={list.refresh}
+                    />
+                )}
             </div>
             {list.error && <LoadError className="mb-4" error={list.error.message} onRetry={() => void list.refresh()} />}
             {list.loading && <LoadingState label="Loading workflows" />}
@@ -80,7 +102,7 @@ export function WorkflowsPanel({ projectId, user, canRun }: { projectId: string,
                             key={workflow.id}
                             workflow={workflow}
                             disabled={busy || !canRun}
-                            onRun={() => { if (hasChoices(workflow)) setAsking(workflow.id); else void start(workflow); }}
+                            onRun={() => { if (hasChoices(workflow.definition)) setAsking(workflow.id); else void start(workflow); }}
                         >
                             <WorkflowActions
                                 projectId={projectId}
@@ -89,6 +111,7 @@ export function WorkflowsPanel({ projectId, user, canRun }: { projectId: string,
                                 canChoose={canRun}
                                 canCreate={Boolean(list.data?.can_create)}
                                 isAdmin={user?.role === "admin"}
+                                onOpen={() => setEditing({ workflow, definition: workflow.definition })}
                                 onLastRun={last && !shown?.active
                                     ? () => {
                                         setAsking(null);

@@ -1,17 +1,22 @@
 import { useRef, useState } from "react";
-import { Upload } from "lucide-react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 import { importWorkflow } from "./api";
+import { STARTERS } from "./editor/starters";
 import { freeName } from "./names";
-import type { Workflow } from "./types";
+import type { Workflow, WorkflowDefinition } from "./types";
 
-/** Add a workflow from a file that Export wrote, here or on another Prism. */
-export function ImportButton({ projectId, workflows, onImported }: {
+/** Start a workflow in the editor, or add one from a file that Export wrote, here or on another Prism. */
+export function NewWorkflowButton({ projectId, workflows, onNew, onImported }: {
     projectId: string;
     workflows: readonly Workflow[];
+    onNew: (definition: WorkflowDefinition) => void;
     onImported: () => Promise<void>;
 }) {
     const input = useRef<HTMLInputElement>(null);
@@ -46,10 +51,25 @@ export function ImportButton({ projectId, workflows, onImported }: {
                     if (file) void add(file);
                 }}
             />
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => input.current?.click()}>
-                <Upload />
-                Import
-            </Button>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button size="sm" variant="outline" disabled={busy}>
+                        <Plus />
+                        New workflow
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                    {STARTERS.map(({ label, make }) => (
+                        <DropdownMenuItem key={label} onSelect={() => onNew(make(freeName(label === "Empty" ? "New workflow" : label, workflows)))}>
+                            {label}
+                        </DropdownMenuItem>
+                    ))}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => input.current?.click()}>
+                        Import a file
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
         </>
     );
 }

@@ -13,13 +13,15 @@ import { WorkflowMenu, type WorkflowAction } from "./workflow-menu";
 type Asked = "options" | "unshare" | "reset" | "remove";
 
 /** A card's menu, with the dialogs and requests behind it. */
-export function WorkflowActions({ projectId, workflow, workflows, canChoose, canCreate, isAdmin, onLastRun, onChanged }: {
+export function WorkflowActions({ projectId, workflow, workflows, canChoose, canCreate, isAdmin, onOpen, onLastRun, onChanged }: {
     projectId: string;
     workflow: Workflow;
     workflows: readonly Workflow[];
     canChoose: boolean;
     canCreate: boolean;
     isAdmin: boolean;
+    /** Show its steps in the editor. */
+    onOpen: () => void;
     onLastRun?: () => void;
     onChanged: () => Promise<void>;
 }) {
@@ -42,9 +44,11 @@ export function WorkflowActions({ projectId, workflow, workflows, canChoose, can
     };
     const hide = (hidden: boolean) => change(() => api.saveSettings(projectId, workflow, { ...settings, hidden }));
     const run: Record<WorkflowAction, () => void> = {
+        edit: onOpen,
+        view: onOpen,
         "last-run": () => onLastRun?.(),
         options: () => setAsked("options"),
-        duplicate: () => void change(() => api.duplicateWorkflow(projectId, definition, freeName(definition.name, workflows))),
+        duplicate: () => void change(() => api.createWorkflow(projectId, { ...definition, name: freeName(definition.name, workflows) })),
         export: () => {
             void downloadFile(api.exportUrl(projectId, workflow), `${definition.name}.prism-workflow.json`)
                 .catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Download failed"));
@@ -82,6 +86,8 @@ export function WorkflowActions({ projectId, workflow, workflows, canChoose, can
     const prisms = origin === "prism";
     const canHide = canChoose && (origin !== "project" || shared);
     const allowed: Record<WorkflowAction, boolean> = {
+        edit: canEdit,
+        view: !canEdit,
         "last-run": onLastRun !== undefined,
         options: canChoose,
         duplicate: canCreate,
