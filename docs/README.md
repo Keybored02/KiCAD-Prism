@@ -94,9 +94,9 @@ testers of unreleased behavior work from `dev`.
 - [Scripting and MCP ADR](architecture/adr-scripting-and-mcp.md)
   records how Prism becomes scriptable: the versioned API, tokens and scopes,
   and the MCP server.
-- [Output tools ADR](architecture/adr-output-tools.md) (proposed) describes how
-  releases and Workflows could run KiCad plugins and other tools, such as KiKit,
-  in a container of their own.
+- [Output templates ADR](architecture/adr-output-tools.md) (proposed) describes
+  how a release could run a team's own commands and KiCad plugins, such as
+  KiKit, in a container of their own.
 - [Addressing](architecture/addressing.md) lists the `/project/:projectId`
   query parameters and the `prism://` resource URI grammar.
 - [Dependency identity](https://krishna-swaroop.github.io/KiCAD-Prism/contribute/dependencies/)

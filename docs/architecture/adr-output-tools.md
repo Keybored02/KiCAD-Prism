@@ -1,259 +1,286 @@
-# ADR: Output tools in Release Studio and Workflows
+# ADR: Output templates and plugins in Release Studio
 
 - **Status:** Proposed (2026-12-29). Nothing here is built. §8 lists what the maintainer has to decide.
 - **For:** [#1118](https://github.com/krishna-swaroop/KiCAD-Prism/issues/1118) (panels with KiKit). Related: [#230](https://github.com/krishna-swaroop/KiCAD-Prism/issues/230) (output customization).
 - **Builds on:**
   - the step catalogue, `backend/app/release_studio/steps.py`: one entry per released file, with its command, output, canonicalizer and domains;
-  - the project's Workflows and their outputs, `backend/app/services/kicad_jobset_service.py`;
   - the build identity and the dossier ([`../release-studio/ARCHITECTURE.md`](../release-studio/ARCHITECTURE.md));
+  - organization BOM presets, `backend/app/services/bom_presets.py`: a layout copied into the build when it is requested;
   - admin-declared KiCad libraries, `backend/app/services/kicad_libraries.py`: the same kind of registry, with follow and pinned updates;
   - the job kinds and memory budget, `backend/app/services/job_kinds.py`.
 
 ## 1. Context
 
-Release Studio runs a fixed set of exports, and Workflows runs three. A team that needs a panel, an interactive BOM or its own report makes it elsewhere and attaches it later. That file has no link to the commit, the settings or the approvals.
+Release Studio runs a fixed set of exports. A team that needs a panel, an interactive BOM, its own Gerber rules or an archive named its own way makes it elsewhere and attaches it later. That file has no link to the commit, the settings or the approvals.
 
-#1118 asks for KiKit. Supporting only KiKit leaves the next tool with the same problem, so this record is about any tool with a command line. Most are KiCad plugins, so Prism's interface calls them **plugins**, and an admin manages them as in KiCad's Plugin and Content Manager (PCM).
+#1118 asks for KiKit. Supporting only KiKit leaves the next tool with the same problem, and one command per tool isn't enough either: a panel needs its own DRC, Gerbers and drill files after it. So this record is about a series of commands that a team writes for itself.
 
 What the available tools look like:
 
 | Fact | Consequence |
 | --- | --- |
-| 38 of 130 plugins in KiCad's official repository show a command line in their source, KiKit and Interactive HTML BOM among them (2026-12-26; read, not run) | There are enough tools for a general mechanism. The others can be installed but give an error when they run (§3.9) |
-| A KiCad package doesn't say which command it has | Prism needs a manifest |
+| `kicad-cli` alone makes most of what teams ask for | A template is useful before any plugin is installed |
+| 38 of 130 plugins in KiCad's official repository show a command line in their source, KiKit and Interactive HTML BOM among them (2026-12-26; read, not run) | There are enough tools for a general mechanism. The others can be installed but give an error when they run (§3.8) |
 | KiKit is 1.6.0 in that repository and 1.8.1 on GitHub and PyPI | One source is not enough |
-| KiKit 1.8.1 depends on packages published only as source (`commentjson`, `pybars3`) | Installing a tool can run its code. Installing needs the same isolation as running |
-| A KiKit preset can name a Python file ([plugins](https://github.com/yaqwsx/KiKit/blob/master/docs/panelization/cli.md) and the `post` script) | A preset can be code, not only settings |
+| KiKit 1.8.1 depends on packages published only as source (`commentjson`, `pybars3`) | Installing a plugin can run its code. Installing needs the same isolation as running |
+| A KiKit preset can name a Python file ([plugins](https://github.com/yaqwsx/KiKit/blob/master/docs/panelization/cli.md) and the `post` script) | Settings can be code. Refusing commands but accepting settings protects nothing |
 
 ## 2. The decisions in short
 
 | # | Decision |
 | --- | --- |
-| T1 | An admin installs output tools in Settings. Releases and Workflows can then use them |
-| T2 | A tool runs in its own container: no network, no credentials, no access to projects |
-| T3 | The container belongs to an optional Compose profile. Without it there are no tools, and nothing else changes |
-| T4 | A manifest describes the command as a list of arguments. It comes from an admin, never from a project's repository |
-| T5 | Settings are typed values that an admin declares. Named sets of them are presets |
-| T6 | The tool, its hash and its settings are part of the build's identity and of its evidence |
-| T7 | A tool either adds files or makes a new board. Prism makes the Gerbers of a new board itself |
-| T8 | A tool declares the KiCad versions it works with. On any other, Prism reports that instead of running it |
-| T9 | A tool that can't run, or fails, shows an error and stops nothing: not the build, not the approval, not the other outputs |
-| T10 | A tool can come from outside KiCad's repository. What an admin adds is the admin's decision |
+| T1 | An **output template** is an ordered list of steps. A step is a command, what it reads, and the files to keep |
+| T2 | Designers write templates for their project. Admins write shared ones, and can limit the writing to admins |
+| T3 | A **plugin** only adds commands. An admin installs it in Settings, where no command line is written |
+| T4 | Every command runs in its own container: no network, no credentials, no other projects. Safety depends on that, not on who wrote the command |
+| T5 | The container belongs to an optional Compose profile. Without it templates don't run, and nothing else changes |
+| T6 | A release picks one template, or none, and the values of its options. Prism copies all of it into the build |
+| T7 | After each step the worker takes the files and gives them to the next steps read-only |
+| T8 | A step that can't run, or fails, shows an error and stops nothing except the steps that need it |
+| T9 | Templates live in Prism's database. A commit in a project's repository can't add or change one |
+| T10 | A template adds files to a release. Prism's own outputs stay as they are, and DRC and ERC always do |
 
 ## 3. Decisions
 
 ### 3.1 Where it lives
 
-One registry in Settings, one runner, and more than one place that uses them:
-
-| Place | What a tool does there | Where its files go |
+| Part | Where | Who |
 | --- | --- | --- |
-| **Settings**, admins only | It is installed, updated, tried and removed | |
-| **Release Studio** | An extra step of a build | The dossier, under the same approvals as the board |
-| **Workflows** | An extra job next to Design Outputs, Manufacturing Outputs and 3D Renders | The project's outputs, listed in Assets Portal |
+| Plugins | Settings | Admins |
+| Shared templates | Settings | Admins |
+| A project's templates | Release Studio, next to New release, Current and History | Designers |
+| Template and options for one release | Release Studio, New release | Whoever can start a build |
 
-A panel for production belongs in Release Studio. It is made from a commit, a variant and some settings, and it needs the same approvals and the same dossier as the board. Two processes for one release would let the board and its panel drift apart. Workflows is for the files a team wants while it works, such as an interactive BOM of today's board.
+A panel for production belongs in Release Studio. It is made from a commit, a variant and some settings, and it needs the same approvals and the same dossier as the board. Two processes for one release would let the board and its panel drift apart. The Manufacturing tab suggested in #1118 is where a released panel is used.
 
-The Manufacturing tab suggested in #1118 is where a released panel is used. It reads the panel from the release and doesn't make it.
+Workflows is not part of this record. The format doesn't depend on Release Studio, so Workflows can use it later.
 
-A new place later needs only a caller: the registry and the runner stay the same. A tool that checks a design and shows its result next to ERC and DRC in Overview is the likely next one. It is not part of this record.
+### 3.2 A template
 
-**In Workflows:**
+```json
+{
+  "schema": "prism.output-template/1",
+  "name": "Panel for the fab",
+  "options": {
+    "copies": { "type": "number", "label": "Copies", "minimum": 1, "maximum": 10, "default": 2 }
+  },
+  "steps": [
+    {
+      "id": "panel",
+      "name": "Panel",
+      "command": "kikit panelize --layout 'grid; rows: 1; cols: {option.copies}; space: 2mm' --tabs full --cuts vcuts {board} {out}/panel.kicad_pcb",
+      "keep": [{ "files": "panel.kicad_pcb", "to": "panel/", "domain": "bare_board" }]
+    },
+    {
+      "id": "gerbers",
+      "name": "Panel Gerbers",
+      "command": "kicad-cli pcb export gerbers --output {out}/ {steps.panel}/panel.kicad_pcb",
+      "keep": [{ "files": "*", "to": "panel/gerbers/", "domain": "bare_board" }]
+    },
+    {
+      "id": "archive",
+      "name": "Archive",
+      "command": "python3 -m zipfile -c {out}/fab.zip {steps.gerbers}/",
+      "keep": [{ "files": "fab.zip", "to": "acme-{revision}.zip", "domain": "bare_board" }]
+    }
+  ]
+}
+```
 
-- A designer adds a tool and a preset to a project, and it appears as one more job. The job has the same roles, log and queue as the other three.
-- It runs in the runner, never in the worker, on a copy of the project at the commit that is checked out.
-- Its files go to the project's design or manufacturing outputs, under `plugins/<id>/`, and are committed as the outputs of the other jobs are.
-- A tool that makes a new board gives only that board's file there. Its DRC and its Gerbers belong to a release (§3.7).
-- A KiCad jobset can't start a tool. The choice is in Prism's database, not in the repository.
+**Steps** run one at a time, from the top. Prism finds what a step needs from the `{steps.…}` in its command, so there is no graph to draw. A step can also run once for each variant, start in a copy of the project (a KiCad jobset writes next to its project), be one that a release may turn off, and have its own time limit.
 
-### 3.2 The runner
+**The command** is split into arguments and is not given to a shell. Someone who wants a pipe writes `bash -c '…'`: inside the container that is allowed.
 
-The worker has the database, the clone keys and every project in reach, so a tool can't run there, not even with a clean environment.
+**Placeholders:**
 
-A new service, `tool-runner`, uses the backend image, because tools need the KiCad that is in it. It has:
+| Placeholder | Contents |
+| --- | --- |
+| `{board}`, `{schematic}`, `{project}` | The files at the release's commit, read-only |
+| `{prism.gerbers}`, `{prism.drill}`, `{prism.bom}`, `{prism.positions}`, `{prism.documents}` | What Prism already made for this build |
+| `{steps.<id>}` | The files of an earlier step |
+| `{template}` | Files uploaded with the template, such as a KiKit preset, a logo or a script |
+| `{out}` | The step's own folder, where the command starts |
+| `{variant}`, `{revision}`, `{date}`, `{commit}`, `{name}` | Facts about the release |
+| `{option.<id>}` | An option's value |
+
+- An unknown placeholder, or a step that comes later, is refused when the template is saved.
+- A value fills its own argument and can't add another. An argument that is only an empty placeholder is dropped.
+- `${…}` is left alone. It belongs to KiCad's text variables and to the shell.
+
+**Options** are text, a number with limits, a choice or a switch. A switch holds the text to add when it is on, such as `--no-tracks`, which covers most conditions without an expression language. A value comes from the release, or else from the project, or else from the template.
+
+### 3.3 Shared and project templates
+
+- A project uses a shared template without copying it, so it gets the admin's corrections. It can change the options' values. To change the steps it duplicates the template, and the copy is then independent.
+- Templates don't inherit from each other. It would be hard to see what is going to run.
+- A project has a default template. A release can pick another one or none. It uses one at most, and turns steps on and off to combine outputs.
+- Each save makes a version, with its author and date. A deleted template leaves the lists, and its versions stay while a build names them.
+- Templates can be exported and imported as a file. Importing is a deliberate act in Prism, never the effect of a commit.
+- Prism ships a few to start from: an archive for the fab, an interactive BOM, a KiKit panel, a KiCad jobset.
+
+### 3.4 The runner
+
+The worker has the database, the clone keys and every project in reach, so a command can't run there, not even with a clean environment.
+
+A new service, `output-runner`, uses the backend image, because commands need the KiCad that is in it. It has:
 
 - `network_mode: none`, a read-only root file system, no capabilities, `no-new-privileges` and a user that is not root;
 - limits for processes, memory and CPU, and a temporary folder in memory;
 - no `env_file`, no project folder, no database address, no Docker socket;
-- one shared folder, `tool-spool`, that only the worker and the runner see.
+- two volumes that only the worker and the runner see: one that the runner can only read, and one for its output with a size limit.
 
-One run goes like this:
+One template goes like this:
 
-1. The worker writes a request in the spool: the staged board and its project files, the tool's files, the argument list, the time limit.
-2. The runner moves the request out of the spool, runs the command without a shell, and writes the log, the exit code and the output files.
-3. The runner exits. Docker starts a clean one for the next request.
-4. The worker takes only the outputs in the manifest: regular files, no links, up to a size limit. It ignores everything else.
+1. The worker puts the staged project, the template's files and the list of steps in the read-only volume.
+2. The runner runs one step without a shell, kills whatever the step left running, and says how it ended. If the step failed, its files are deleted.
+3. The worker copies the step's regular files, within the limits, to the read-only volume. Links, pipes and anything else are left out with a note.
+4. The next step starts with an empty output folder. It can read the earlier files and not change them.
+5. After the last step the runner exits, and Docker starts a clean one.
 
-The runner ends after every run so that a tool can't leave files or processes for the next one. A build or a job waits for its tool up to the tool's time limit. If no runner answers, the tool counts as failed (§3.9).
+The container is one for each template, not one for each step. The author of a template is the same for all its steps, and the files are already safe when the next step starts.
 
-**What was tried**, on 2026-12-29 with Docker 29.6:
+First limits, which an admin can change: 100 MB for a file, 200 MB and 2000 files for what is kept, 2 minutes for a step, 15 for a template, 2 GB of memory. They have to be measured on large boards. The total matters because the dossier is assembled in memory, and each file is stored twice, as released and as made.
 
-- *The queue*, with a plain Debian image and shell scripts. A script could not open a connection, resolve the database, write outside its folder or keep a file for the next run, and one that hung was stopped at its limit. A request took 0.1 s when the runner was idle. Six very short requests in a row took up to 12 s each, because Docker waits longer before each quick restart. Docker's documentation says that delay resets after a container has run for 10 s, so the runner should stay up that long after a short run.
-- *The tools*, with the official KiCad 10.0.4 image, the limits above and two public boards from `fixtures/release-studio`. Both were installed without a network and ran without a window, a connection or a write outside the output folder:
+If no runner answers, the steps count as failed (§3.8). One template runs at a time, and the others wait. Cancelling the build stops the current step.
 
-| Tool | Board | Time | Memory | Two runs |
+**What was tried**, on 2026-12-29 with Docker 29.6 and the official KiCad 10.0.4 image, on public boards from `fixtures/release-studio`:
+
+- *A chain* on the USB-PD board: a panel from a small script, its Gerbers, drill files and DRC, a renamed archive, an interactive BOM, and positions. The chain took 5.2 s with the start of the container.
+- *A KiCad jobset* as a command, with the eight manufacturing jobs of `Outputs.kicad_jobset`: 22 files in 6.3 s, in a copy of the project.
+- *Hostile and broken steps*: a missing command, an option with spaces and `--output=` in it, a connection, a change to the project or to an earlier step's files, a command that hangs, a process left behind and detached, links and pipes, and a full output folder. Each one was refused or failed on its own, and the steps that didn't need it went on. In a first version, where all the steps shared one folder, a step could change earlier files, and a full folder made the next steps fail. Taking the files after each step fixed both.
+- *Real plugins*, one command each:
+
+| Plugin | Board | Time | Memory | Two runs |
 | --- | --- | --- | --- | --- |
-| Interactive HTML BOM 2.13.0 | USB-PD | 1.5 s | not measured | Identical |
+| Interactive HTML BOM 2.13.0 | USB-PD | 1.5 s | not measured | Identical with a fixed file date |
 | Interactive HTML BOM 2.13.0 | Cynthion, 6 layers | 5 s | 310 MB | Not repeated |
 | KiKit 1.8.1, 2 × 2 panel | USB-PD | 11 s | not measured | New IDs and order. The Gerbers draw the same |
 | KiKit 1.8.1, 2 × 2 panel | Cynthion, 6 layers | 39 s | 900 MB | Not repeated |
 
-**What was not tried:** the queue with a real tool in it, Prism's own image, and Podman.
+**What was not tried:** the template of §3.2 as it is written, KiKit inside a chain, Prism's own image, Podman, and two releases at once.
 
-### 3.3 The registry
+### 3.5 Variants
 
-Only an admin adds, changes, enables or removes a tool. The registry is in the database, next to the KiCad libraries, and keeps who made each change and when.
+A build has one variant today, and Prism's own files stay with it. A step that runs for each variant repeats for the variants picked in the release, one folder each.
 
-- **Package repositories:** KiCad's own is there from the start. An admin can add others in the same format, such as a company's, as in KiCad.
-- **Outside them:** a GitHub release, a PyPI package, or a zip that an admin uploads. There is no list of allowed tools.
-- **Exact version and SHA-256** for the tool and for each package it depends on. A different hash stops the installation.
-- **Two steps.** The worker downloads and checks the files and runs none of them. The runner then builds and unpacks them, without a network. KiCad's image has `pcbnew` and wxPython but no `pip` or `setuptools`, so those come with the download. The runner installs the exact list of files and resolves nothing: `pip` doesn't see the wxPython that is already there, and seven of KiKit's packages exist only as source, whose build runs their code.
-- **A trial after the installation:** the runner makes the outputs twice from a sample board. Settings shows the result and the log. If the two results differ, the tool is marked as not repeatable (§3.6). A failed trial is a warning: the admin can still use the tool, because it may only need another board or other settings.
-- **Versions stay.** A version used by a kept build is not deleted. Going back to it is one choice in Settings.
-- **Removing** a tool takes it out of Settings, releases and Workflows. Builds already made keep their files and evidence.
+Each command has its own way to use a variant. Interactive HTML BOM 2.13.0 doesn't know KiCad 10's variants and gave three identical files for three variants. `kicad-cli pcb export pos` also needs `--exclude-dnp` to leave out the parts that aren't fitted. So the trial of §3.9 says when a step gives the same file for every variant.
 
-**Updates.** A daily check tells admins about a new version. That is the default. A tool can also be pinned, which stops the check from proposing anything. Automatic updates can come later, off by default, and need the same major version, a matching hash and a passed trial.
+### 3.6 Files, identity and evidence
 
-**The screen** follows KiCad's Plugin and Content Manager, so an admin who knows one knows the other: a choice of repository, search, the packages with their versions, what is installed, what has an update, pin, install from a file. Three things differ:
+- Kept files are members of the dossier under `outputs/`, at the path the template gives. They can't replace a file that Prism makes.
+- Two files at the same path would fail the dossier today. The second one is left out with a note.
+- `canonicalizer_for` refuses a file type it doesn't know. Files from a template need a canonicalizer that keeps the bytes as they are.
+- Each file belongs to `bare_board`, `assembly` or `documentation`, so an approval covers it.
+- Prism opens what it recognizes: a board and Gerbers in their viewers, a DRC report with its counts, HTML in a sandbox with an origin of its own. The rest is a download.
+- The steps, the values, the variants, the hashes of the template's files and the version and hash of each plugin are technical keys of the configuration. They change `technical_config_digest` and so the `build_key`.
+- The evidence archive keeps the template, the arguments of each command, the log, the exit code, the time and the names of the files that were not kept.
+- **Commands that don't repeat.** KiKit gives new IDs to what it draws, so a rebuild may differ. The dossier says so. The build keeps the panel it made, and its hash identifies that panel.
 
-- Packages that are only colour themes or libraries are not listed. Prism has KiCad libraries for the second.
-- Each package says if Prism has a tested command for it, or if the admin has to write one.
-- Changes start at once, as background jobs. There is no list of pending changes to apply.
+### 3.7 Plugins
 
-### 3.4 The manifest
+Only an admin installs, updates, enables or removes a plugin. The registry is in the database, next to the KiCad libraries, and keeps who made each change and when.
 
-```json
-{
-  "schema": 1,
-  "id": "interactive-html-bom",
-  "kind": "generator",
-  "version": "2.13.0",
-  "kicad": ">=10.0,<11",
-  "command": ["generate_interactive_bom", "--no-browser", "--dest-dir", "{out}", "--name-format", "ibom", "--layer-view", "{view}", "{board}"],
-  "environment": { "INTERACTIVE_HTML_BOM_NO_DISPLAY": "1" },
-  "settings": {
-    "view": { "type": "choice", "label": "Board sides", "values": ["F", "FB", "B"], "default": "FB" }
-  },
-  "outputs": [{ "path": "ibom.html", "member_kind": "interactive_bom", "domain": "assembly", "canonicalizer": "" }],
-  "timeout_seconds": 120,
-  "memory_mib": 1024
-}
-```
+- **Sources:** KiCad's package repository, others in the same format, a GitHub release, a PyPI package or an uploaded zip. There is no list of allowed plugins.
+- **Exact version and SHA-256** for the plugin and for each package it depends on. A different hash stops the installation.
+- **Two steps.** The worker downloads and checks the files and runs none of them. The runner then builds and unpacks them, without a network.
+- **It adds commands.** Prism finds the ones the package declares, such as `kikit` or `generate_interactive_bom`, and makes them available to templates by name. Each starts with only its own plugin's Python packages, so two plugins can need different versions of the same one. For a package that declares none, the admin names the file to start.
+- **Versions stay** while a published build names them. Going back to one is a choice in Settings.
 
-It has the fields of `StepSpec`, so a tool step runs, logs and reports like the steps Prism already has.
+The screen follows KiCad's Plugin and Content Manager: repositories, search, versions, what is installed, what has an update, pin, install from a file. Colour themes and libraries are not listed.
 
-- The command is a list and never goes through a shell. `{board}`, `{schematic}`, `{variant}`, `{out}` and the names of the settings are the only placeholders. A placeholder is replaced inside its own argument and can't add another.
-- Prism ships manifests for the tools it has tested. For any other tool the admin writes one, in a form with the command, its settings and its outputs.
-- `domain` is one of the release's own: `bare_board`, `assembly`, `documentation` or `evidence`.
-- `canonicalizer` is one that Prism already has, or empty.
+A daily check tells admins about a new version. Automatic updates can come later, off by default.
 
-This command ran as written in the trial of §3.2.
+A plugin works with some versions of KiCad and not with others. The first two use the Python bindings of KiCad 10, which KiCad 11 [removes](https://dev-docs.kicad.org/en/apis-and-binding/pcbnew/). A team that depends on one stays on the older KiCad on its desktops too. Prism compares the range the plugin declares with the KiCad in its image, and reports a mismatch instead of running it.
 
-### 3.5 Settings and presets
+### 3.8 When a step doesn't work
 
-A setting is a choice, a number with limits, a switch, or text that matches a pattern. A text that could start with `-` or hold the tool's own separators has to be refused by its pattern. KiKit, for example, reads `;` as the start of another option.
+An error stops nothing. It covers a missing command, a wrong KiCad version, a crash, the time limit, a file that wasn't made and a runner that is not there.
 
-- An admin saves named sets of values as **presets**, such as `2 × 2, V-cut, 5 mm rails`.
-- Whoever builds a release or runs a workflow picks the tool and a preset, and changes only the settings the admin left open.
-- Prism copies the values into the build or the job when it is requested, as it does with BOM presets. A later change to the preset doesn't touch it.
-- A preset file in the tool's own format, such as a KiKit JSON file, can hold code. It is part of the tool: an admin uploads it, and its hash is in the registry.
-- A project can remember which tools and presets it uses, in the release defaults and project settings Prism already stores. Its repository can't bring a command, a manifest or a preset file.
+- The build goes on and completes, without that step's files. Steps that need it are skipped.
+- **The people who approve see it.** The build and its dossier say which steps failed or were turned off, with the reason and the log.
+- **Trying again makes another build.** The same inputs give the same `build_key`, so the number of the attempt is part of the configuration, and the first build stays as it was.
 
-### 3.6 Identity and evidence
+The documentation tells admins what to expect: many KiCad plugins only work inside KiCad, KiCad's packages don't say if they have a command, and problems in a plugin go to its author.
 
-This is about releases. A workflow job records the tool, its version and its settings in the job, and nothing else.
+### 3.9 Trying a template
 
-- The tool's ID, version, hash, manifest and settings are a technical key of the release configuration. They change `technical_config_digest` and so the `build_key`. Without this, two builds with different panels would have the same identity.
-- Input comes from the design bundle, staged as for `kicad-cli`. The runner never sees the checkout.
-- Outputs are members of the dossier under `tools/<id>/`, or `panel/` for a new board. They count in the fingerprint of their domain, so an approval covers them.
-- The evidence archive keeps the manifest, the settings, the log, the exit code, the time taken and the raw output.
-- **Tools that don't repeat.** Interactive HTML BOM writes the date of the board file when the title block has none, so two checkouts give two files. Staging sets a fixed file date, and with it the output is the same. KiKit gives new IDs to what it draws. Such outputs are still hashed and approved, but the dossier says that a rebuild may differ.
-- A tool that fails leaves no files in the dossier, only its error (§3.9).
+Without a trial, every typing mistake costs a release. The editor can run a template, or its steps up to one, on a commit, a variant and some options. It shows the log, the time, the files made and the files not kept. It makes no build and no approval. It can also run twice and say which files differ.
 
-### 3.7 Two kinds of tool
+The results expire after 7 days. If a step names Prism's own files, only those are made.
 
-**A generator adds files.** Interactive HTML BOM is the first. HTML from a tool is active content, so Prism serves it like the interactive BOM of a project: in a sandboxed frame with an origin of its own.
+### 3.10 Storage and cleanup
 
-**A derived board makes a new `.kicad_pcb`.** KiKit is the first. The tool stops there: Prism checks that board with DRC and exports its Gerbers and drill files with its own steps, and they open in the Gerber viewer before anyone approves.
+| Files | Where | When they go |
+| --- | --- | --- |
+| Handover volumes | Memory | After each template, at start and on cancel |
+| A release's files, logs and template | Dossier and evidence | With the build |
+| Results of a trial | Job artifacts | After 7 days |
+| Files uploaded with a template | Object store, by content | When no version and no build uses them |
+| Plugin versions | The plugins' folder | When not in use and no published build names them |
 
-Two runs of KiKit gave Gerbers that draw the same shapes, in a different order. So a build makes the panel once and keeps it, and its hash identifies that panel. A rebuild can be compared by what it draws, not by its bytes.
+Today every successful build pins its dossier and evidence for good, published or not. With larger outputs that needs a limit: an admin can have the files of unpublished builds deleted after some days. It is off by default, never touches a build that is published, approved or the latest good one of its project, and leaves the build in the history without its files.
 
-DRC on a panel can't be a plain pass or fail. The USB-PD board has 84 violations, so four copies would give 336, but its panel has 572. Of those, 206 are holes too close to each other, which is how mouse bites are made. The dossier lists what the panel adds to the board's own violations, and people judge it.
+### 3.11 Panels
 
-The first version of panels has limits, and the dossier states them:
+A KiKit panel is a template like any other. Three things about it stay true:
 
-- one board per panel, from its own `.kicad_pcb`;
-- fabrication files only. The BOM and the placement file stay those of the single board, and no panel version is made. Wrong quantities or coordinates are worse than missing ones;
-- vendor packs keep using the single board.
-
-### 3.8 KiCad versions
-
-A tool works with some versions of KiCad and not with others. The first two, for example, use the Python bindings of KiCad 10, which KiCad 11 [removes](https://dev-docs.kicad.org/en/apis-and-binding/pcbnew/).
-
-This needs no special plan. A team that depends on such a tool stays on the older KiCad on its desktops too, until the tool or a replacement supports the new one. Prism only has to be clear about it: it compares `kicad` in the manifest with the KiCad in its image. A tool that doesn't match stays installed and is not run. Its error says which versions it needs. An admin who knows better can change the range in the manifest.
-
-The runner, the registry and the evidence don't depend on the interface a tool uses. Support for a new KiCad is a new version of the tool and a new manifest.
-
-### 3.9 When a tool doesn't work
-
-Many packages have only a window, and Prism can't know from the package. It doesn't try to filter them: an admin can install any package, and one that can't run gives an error.
-
-**An error stops nothing.** It covers a missing command, a wrong KiCad version, a crash, the time limit, a missing output and a runner that is not there.
-
-- **In a release**, the build goes on and completes. Release Studio already has steps that can be skipped with a reason, and a tool is one of them. If a tool gives only some of its declared outputs, none is kept.
-- **The people who approve see it.** The build and its dossier say `Interactive HTML BOM: failed` with the reason and the log. They decide if the release can do without it.
-- **Trying again makes another build.** A build doesn't change once it is made, and the same inputs give the same `build_key`. So the number of the attempt is part of the configuration, and the first build stays as it was.
-- **In Workflows**, that job fails with its log. The other jobs don't depend on it.
-- **In Settings**, the tool shows its last error.
-
-The documentation tells admins what to expect: many KiCad plugins only work inside KiCad, a package needs a command line, KiCad's packages don't say if they have one, and problems in a plugin go to its author.
+- DRC on a panel can't be a plain pass or fail. The USB-PD board has 84 violations, so four copies would give 336, but its KiKit panel has 572. Of those, 206 are holes too close to each other, which is how mouse bites are made. The dossier lists what the panel adds, and people judge it.
+- The BOM and the placement file stay those of the single board. Wrong quantities or coordinates are worse than missing ones, and the dossier says so.
+- Vendor packs keep using the single board.
 
 ## 4. What this does not do
 
 - No window of a plugin, and no plugin that adds a button to KiCad.
-- No command, script or manifest from a project's repository.
-- No tool that needs the network. Ordering from a manufacturer is not an output.
-- No tools inside the Prism image. Prism downloads what an admin asks for and doesn't redistribute it, so each tool keeps its own licence.
+- No command that needs the network. Ordering from a manufacturer is not an output.
+- No template that a repository turns on by itself.
+- No way to turn off Prism's own outputs. It can come later, for everything except DRC and ERC.
+- No plugins inside the Prism image. Prism downloads what an admin asks for and doesn't redistribute it, so each plugin keeps its own licence.
 - No templates for Prism's own documents. That is #230.
 
 ## 5. Consequences
 
-- **One more container** for deployments that turn tools on, with its share of memory, and a new shared volume.
-- **Upgrades** of the KiCad image can turn tools off. Release notes have to say when the KiCad version changes.
-- **Support.** Problems in a tool will be reported to Prism first. The log, the version and the manifest in the evidence show whose problem it is.
-- **What isolation doesn't cover.** A tool can still make a wrong file. The trial shows that it runs, not that a panel is right. Approval stays with people.
-- **A release can miss a file someone asked for.** This follows from §3.9. The dossier says so, but somebody has to read it before approving.
-- **What is trusted.** An admin who installs a tool trusts its author with the boards it is run on. With no network the tool can't send them anywhere, but it can put anything in its outputs.
+- **One more container** for deployments that turn it on, with its share of memory. The handover volumes are in memory too.
+- **Upgrades** of the KiCad image can break a command or turn a plugin off. Release notes have to say when the KiCad version changes.
+- **Support.** Problems in a command will be reported to Prism first. The log and the template in the evidence show whose problem it is.
+- **What isolation doesn't cover.** A command can make a wrong or misleading file, and use its share of CPU and memory. Containers share the host's kernel, so a deployment that can't accept that risk leaves the runner off.
+- **A release can miss a file someone asked for.** This follows from §3.8. The dossier says so, but somebody has to read it before approving.
 
 ## 6. Work packages
 
-Each one is a pull request to `dev`, in this order. The trial that comes before them is in §3.2.
+Each one is a pull request to `dev`. The first group is useful without any plugin.
 
 | ID | Contents |
 | --- | --- |
-| OT-1 | The runner: the Compose profile, the spool, limits, reading the outputs, tests that try to get out. No user interface |
-| OT-2 | The registry: table, admin API, download and hash check, build, trial. GitHub, PyPI and zip as sources |
-| OT-3 | Package repositories: KiCad's and others, with versions and version ranges |
-| OT-4 | Plugins in Settings: the screen of §3.3, commands and presets, and the page in the documentation |
-| OT-5 | Generators in Release Studio, with Interactive HTML BOM |
-| OT-6 | Generators in Workflows |
-| OT-7 | Derived boards, with KiKit |
-| OT-8 | The daily check for new versions |
+| OT-1 | The runner: the Compose profile, one step at a time, limits, cancel, cleanup, tests that try to get out |
+| OT-2 | Templates: tables, versions, validation, options, files, import and export. API only |
+| OT-3 | Template steps in a build: dossier, evidence, identity, failures |
+| OT-4 | Trying a template |
+| OT-5 | Choosing a template in a release, and its results in Outputs and Checks |
+| OT-6 | The editor, in Release Studio and in Settings |
+| OT-7 | Plugins: registry, hash check, isolated installation, commands |
+| OT-8 | KiCad's package repository and others in its format |
+| OT-9 | Plugins in Settings, and the page in the documentation |
+| OT-10 | The KiKit panel template, and panels in the viewers |
+| OT-11 | Cleanup of unpublished builds and of unused plugins and files |
+| OT-12 | Turning off Prism's own outputs, and single files attached to a published release |
+| OT-13 | The daily check for new plugin versions |
 
 ## 7. Alternatives considered
 
-- **KiKit as a dependency, with its own screen.** The shortest way to #1118. KiCad's Python module belongs to the system Python and Prism runs in its own, so KiKit would be a separate process anyway. It would run in the worker, and the next tool would start from nothing. If only KiKit is wanted, OT-1 and OT-7 with a fixed manifest still give the isolation.
-- **Tools added to the image by whoever deploys Prism.** Closest to what #230 settled for document themes, and there is no registry to build. Each change is a rebuild, the published images can't be used as they are, and Prism doesn't know what it ran. OT-1 works with this too, so it can be a first stage.
+- **KiKit as a dependency, with its own screen.** The shortest way to #1118. KiCad's Python module belongs to the system Python and Prism runs in its own, so KiKit would be a separate process anyway. The next tool would start from nothing.
+- **One command for each plugin, written in Settings.** It keeps commands with admins. But it isolates each command: no chain, no use of `kicad-cli`, and nothing a project can choose.
+- **Templates as files in the repository.** They would be reviewed with the design. But whoever can push would decide what runs, without a role in Prism, and each change would need a push. Import covers the rest.
+- **KiCad jobsets alone.** They have no options, and a job doesn't declare which files of another job it reads. They stay useful as a step.
+- **KiBot as the engine.** It has groups, variants and many outputs. It is another format to learn, and Prism would wait for it at each KiCad release. It can be tried as a plugin.
+- **Plugins added to the image by whoever deploys Prism.** Closest to what #230 settled for document themes. Each change is a rebuild, and Prism doesn't know what it ran. OT-1 to OT-6 work with this too.
 - **A process in the worker with a reduced environment.** It still has the worker's user, files and network.
 - **A sandbox inside the worker (bubblewrap, nsjail).** It needs rights that Docker blocks by default. Giving them to the worker weakens the container that holds the keys.
-- **One new container for each run, started by the worker.** It needs the Docker socket, which is control of the host.
-- **A failed tool fails the build.** Then no release can miss a file that was asked for. But a plugin nobody at Prism controls could block a release that is fine without it.
-- **Only packages known to work.** A list to keep up to date, and it would leave out a company's own tools.
-- **Files made outside Prism and attached to the release.** This is today's workaround. It can stay for tools that don't fit, but such a file has no link to the commit.
+- **A new container for each run, started by the worker.** It needs the Docker socket, which is control of the host.
+- **A failed step fails the build.** Then no release can miss a file that was asked for. But a plugin nobody at Prism controls could block a release that is fine without it.
 
 ## 8. Open questions
 
-1. **Release Studio and Workflows, or Manufacturing?** This record proposes the first two (§3.1).
-2. **Is an optional container acceptable** in the supported deployment? If not, there should be no tools at all rather than tools in the worker.
-3. **A registry in Settings, or a list fixed at deployment?** The runner is the same. The registry is OT-2 to OT-4 and OT-8.
-4. **Who picks a tool for a release:** anyone who can build one, as proposed, or only the roles that approve it?
+1. **Is an optional container acceptable** in the supported deployment? If not, there should be no templates at all rather than commands in the worker.
+2. **Who may write a project's templates?** This record proposes designers, because the container is what protects the server, with a setting that limits it to admins. #230 leaned towards admins only.
+3. **Release Studio, or the Manufacturing tab?** This record proposes the first (§3.1).
+4. **Is a cleanup of unpublished builds welcome?** It changes a promise Prism makes today, even if it is off by default.
