@@ -228,6 +228,7 @@ class BuildArchives:
                 }
                 for step_id, entry in sorted(steps.items())
             ],
+            "workflows": list(evidence_index.get("workflows") or []),
         }
 
     def log(self, project_id: str, build_id: str, step_id: str) -> bytes:

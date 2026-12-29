@@ -3295,11 +3295,19 @@
             "items": {},
             "title": "Timings",
             "type": "array"
+          },
+          "workflows": {
+            "items": {
+              "$ref": "#/components/schemas/BuildWorkflow"
+            },
+            "title": "Workflows",
+            "type": "array"
           }
         },
         "required": [
           "timings",
-          "steps"
+          "steps",
+          "workflows"
         ],
         "title": "BuildLogs",
         "type": "object"
@@ -3438,6 +3446,82 @@
           "created_at"
         ],
         "title": "BuildRecord",
+        "type": "object"
+      },
+      "BuildWorkflow": {
+        "additionalProperties": true,
+        "properties": {
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "repeatable": {
+            "title": "Repeatable",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/BuildWorkflowStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "workflow": {
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "workflow",
+          "version",
+          "folder",
+          "steps",
+          "repeatable"
+        ],
+        "title": "BuildWorkflow",
+        "type": "object"
+      },
+      "BuildWorkflowStep": {
+        "additionalProperties": true,
+        "properties": {
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "reason",
+          "files"
+        ],
+        "title": "BuildWorkflowStep",
         "type": "object"
       },
       "BulkAcceptItem": {

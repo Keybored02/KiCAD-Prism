@@ -598,6 +598,7 @@ class BuildLogStep(TypedDict, total=True):
 class BuildLogs(TypedDict, total=True):
     steps: list[BuildLogStep]
     timings: list[Any]
+    workflows: list[BuildWorkflow]
 
 
 class BuildRecord(TypedDict, total=True):
@@ -620,6 +621,23 @@ class BuildRecord(TypedDict, total=True):
     timings: Any
     toolchain: dict[str, Any]
     warnings: list[Any]
+
+
+class BuildWorkflow(TypedDict, total=True):
+    folder: str
+    name: str
+    repeatable: str
+    steps: list[BuildWorkflowStep]
+    version: int
+    workflow: str
+
+
+class BuildWorkflowStep(TypedDict, total=True):
+    files: int
+    id: str
+    name: str
+    reason: str
+    status: str
 
 
 class BulkAcceptItem(TypedDict, total=False):

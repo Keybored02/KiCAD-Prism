@@ -30,7 +30,9 @@ note in the step's log. The ones a release keeps can take
 manifest's `workflows` lists each workflow with its version and how every step
 ended. `repeatable` is `unknown`: another build may give other files. The
 evidence keeps the whole workflow, with the files uploaded with it, in
-`raw/workflows/<workflow>/workflow.json`, ready to import.
+`raw/workflows/<workflow>/workflow.json`, ready to import. Its
+`build-evidence.json` has the manifest's `workflows` too, so the list of logs can
+say which workflow and step each log is of.
 
 ## Documentation PDFs
 

@@ -214,11 +214,12 @@ describe("the menu of a workflow", () => {
         await choose("Options");
         const dialog = within(await screen.findByRole("dialog"));
         fireEvent.change(dialog.getByLabelText("Columns"), { target: { value: "5" } });
+        fireEvent.click(dialog.getByLabelText("Include in new releases"));
         fireEvent.click(dialog.getByRole("button", { name: "Save" }));
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
         expect(sent).toEqual([{
             method: "PUT", path: "workflow-definitions/panel/settings", etag: '"panel-s"',
-            body: { ...PANEL.settings, options: { columns: 5 } },
+            body: { ...PANEL.settings, options: { columns: 5 }, include_in_releases: true },
         }]);
     });
 

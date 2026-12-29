@@ -179,7 +179,9 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(
             [state["status"] for state in self.workflows["workflow-1"]["steps"]], ["failure", "skipped", "success", "skipped"]
         )
-        self.assertIn("it broke", unpacked(self.dossier.evidence_bytes)["logs/workflow-1-1-one.log"].decode())
+        evidence = unpacked(self.dossier.evidence_bytes)
+        self.assertIn("it broke", evidence["logs/workflow-1-1-one.log"].decode())
+        self.assertEqual(json.loads(evidence["build-evidence.json"])["workflows"], self.dossier.manifest["workflows"])
 
     def test_commands_read_the_files_that_are_released(self) -> None:
         definition = workflow(step("one", "copy {prism.positions} got.csv", "*"), step("two", "make a=1 {prism.gerbers}", "*"))

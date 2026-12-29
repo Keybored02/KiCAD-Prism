@@ -367,6 +367,25 @@ class BuildLogStep(WireModel):
     status: str
 
 
+class BuildWorkflowStep(WireModel):
+    #: The step's id in ``steps`` too, where its log is.
+    id: str
+    name: str
+    status: str
+    reason: str
+    files: int
+
+
+class BuildWorkflow(WireModel):
+    name: str
+    workflow: str
+    version: int
+    folder: str
+    steps: list[BuildWorkflowStep]
+    repeatable: str
+
+
 class BuildLogs(WireModel):
     timings: list[Any]
     steps: list[BuildLogStep]
+    workflows: list[BuildWorkflow]

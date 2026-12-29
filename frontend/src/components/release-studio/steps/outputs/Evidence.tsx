@@ -255,17 +255,17 @@ function shortenWarning(text: string): string {
 }
 
 function groupedWarningLines(warnings: string[]): { label: string; items: string[] }[] {
-    const groups = new Map<string, string[]>();
+    const groups = new Map<string, { label: string; items: string[] }>();
     for (const warning of warnings) {
         if (ELECTRICAL_SUMMARY.test(warning)) continue;
         const colon = warning.indexOf(":");
         const label = colon > 0 ? warning.slice(0, colon).trim() : "warning";
         const rest = colon > 0 ? warning.slice(colon + 1).trim() : warning;
         const key = label.toLowerCase();
-        const items = groups.get(key);
+        const group = groups.get(key);
         const item = shortenWarning(rest);
-        if (items) items.push(item);
-        else groups.set(key, [item]);
+        if (group) group.items.push(item);
+        else groups.set(key, { label, items: [item] });
     }
-    return [...groups.entries()].map(([label, items]) => ({ label, items }));
+    return [...groups.values()];
 }

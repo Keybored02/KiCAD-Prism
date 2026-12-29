@@ -19,6 +19,7 @@ import { RunList } from "./RunList";
 import { IdentityDetails, LockedStage, ManufacturingDetails, SourceDetails } from "./RunSnapshot";
 import { StageRail } from "./StageRail";
 import { useCollapsed } from "./use-collapsed";
+import { useReleaseWorkflows } from "./use-release-workflows";
 import { InspectOutputsStep } from "./steps/InspectOutputsStep";
 import { ObserveBuildStep } from "./steps/ObserveBuildStep";
 import { PublishStep } from "./steps/PublishStep";
@@ -138,6 +139,9 @@ export function ReleaseStudioPanel({
         via_treatment: "",
         vendors: [],
     });
+    const workflows = useReleaseWorkflows(projectId, canMutate && drafting, variant, source?.variants ?? []);
+    // The step whose log the Build stage opens, from a failed check in Outputs.
+    const [logStep, setLogStep] = useState("");
     const [impedanceCsv, setImpedanceCsv] = useState("");
     const [stackupName, setStackupName] = useState("");
     // The stackup upload is read only when a build starts, never on screen.
@@ -452,6 +456,7 @@ export function ReleaseStudioPanel({
                 manufacturing,
                 impedance_csv: impedanceCsv,
                 stackup_pdf_b64: stackupB64Ref.current,
+                ...(workflows.request.length ? { workflows: workflows.request } : {}),
             });
             setActiveJobId(job.job_id);
             const finished = await watchPrismJob(job.job_id, {
@@ -682,7 +687,9 @@ export function ReleaseStudioPanel({
                                         summaries={stageSummaries}
                                         supply={supplyAvailable() && selectedDetail?.build.status === "succeeded" ? { projectId, buildId: selectedDetail.build.id } : undefined}
                                         onSelect={(next) => {
-                                            if (stageStates[next] !== "locked") setStage(next);
+                                            if (stageStates[next] === "locked") return;
+                                            setLogStep("");
+                                            setStage(next);
                                         }}
                                     />
                                 </div>
@@ -741,6 +748,7 @@ export function ReleaseStudioPanel({
                                             manufacturing={manufacturing}
                                             ipc={ipc}
                                             profiles={profiles}
+                                            workflows={workflows}
                                             canMutate={canStartBuild}
                                             busy={busy}
                                             identityComplete={identityComplete}
@@ -790,6 +798,7 @@ export function ReleaseStudioPanel({
                                             percent={jobPercent}
                                             projectId={projectId}
                                             buildId={selectedBuildId}
+                                            startStep={logStep}
                                             liveLogs={liveLogs}
                                             errorCode={selectedDetail?.build.error_code ?? ""}
                                             errorMessage={selectedDetail?.build.error_message ?? ""}
@@ -805,6 +814,10 @@ export function ReleaseStudioPanel({
                                             profiles={profiles}
                                             busy={busy}
                                             onContinue={() => setStage("publish")}
+                                            onOpenLog={(stepId) => {
+                                                setLogStep(stepId);
+                                                setStage("build");
+                                            }}
                                             onRun={run}
                                             onRefresh={() => selectedBuildId ? refreshDetail(selectedBuildId) : undefined}
                                         />

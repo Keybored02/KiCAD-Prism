@@ -1,3 +1,5 @@
+import type { RunChoices } from "@/features/workflows/types";
+
 export type GovernedDomain = "bare_board" | "assembly" | "documentation" | "evidence";
 
 /** Configuration snapshot captured on the build from Source, Identity, and Manufacturing. */
@@ -23,7 +25,12 @@ export type ReleaseConfiguration = {
     solder_mask_colour?: string;
     silkscreen_colour?: string;
     via_treatment?: string;
+    /** The workflows of the Workflows page this build includes, as they were when it was asked for. */
+    workflows?: { chosen: { definition: { name: string } }[] };
 };
+
+/** One workflow to run in a build. */
+export type CandidateWorkflow = RunChoices & { workflow: string };
 
 export type DocumentSheet = {
     key: string;
@@ -259,7 +266,15 @@ export type BuildLogStep = {
     argv: string[];
 };
 
+export type BuildWorkflow = {
+    name: string;
+    folder: string;
+    /** `id` is the step's in the logs too. */
+    steps: { id: string; name: string; status: "done" | "failed" | "skipped" | "off"; reason: string }[];
+};
+
 export type BuildLogIndex = {
     timings: { name: string; elapsed_ms: number }[];
     steps: BuildLogStep[];
+    workflows: BuildWorkflow[];
 };

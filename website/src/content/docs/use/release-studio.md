@@ -73,9 +73,9 @@ forge, you can continue, and a clash stops the release at **Publish** instead.
 
 ### Manufacturing
 
-Every field on this stage is optional. What you enter is printed on the cover
-and kept with this build only; it is not committed to the repository and is
-not remembered for the next release.
+Every field on this stage is optional. What you enter is kept with this build
+only; it is not committed to the repository and is not remembered for the next
+release. The IPC classes, colours and via treatment are printed on the cover.
 
 1. Choose the **Manufacturing IPC class** (IPC-6012 or IPC-6013, Class 1 to 3)
    and the **Assembly IPC class** (IPC-A-610 or J-STD-001, Class 1 to 3).
@@ -88,10 +88,35 @@ not remembered for the next release.
 5. Optionally, attach a **Controlled impedance CSV**. Select **Download blank
    CSV template** to get the columns (see
    [Controlled impedance CSV](#controlled-impedance-csv)).
-6. Select **Continue** to start the build.
+6. Under **Workflows**, select the workflows to run in this release (see
+   [Workflows in a release](#workflows-in-a-release)).
+7. Select **Continue** to start the build.
 
 After the build starts, Identity and Manufacturing are read-only for that run.
 To change them, start a new release.
+
+### Workflows in a release
+
+A release can run up to 10 of the project's workflows and keep their files, such as a panel
+or an archive for the fab. The list has the project's own workflows and the
+shared ones. **Design Outputs**, **Manufacturing Outputs** and **3D Renders** are
+not in it, because a release already exports those files.
+
+- To have a workflow selected in every new release, open its **⋯ → Options** on
+  the **Workflows** page and tick **Include in new releases**.
+- A selected workflow shows its options, its optional steps and its variants.
+  They start from the project's options and the variant of the release. What you
+  change here is for this release only.
+- To change the steps, select **Edit in Workflows** (see
+  [Write a workflow](/KiCAD-Prism/use/projects/#write-a-workflow)).
+
+Workflows run after Prism's own files are made, on the release's commit and
+board. `{prism.gerbers}` and the other `{prism.…}` files in a command are the
+ones in the release.
+
+A workflow that fails does not stop the build, and does not block the sign-off.
+Look at **Release checks** before you approve. Workflows need the workflow
+container, which an administrator turns on.
 
 ## Watch the build
 
@@ -128,8 +153,9 @@ evidence** to download the reports, logs and timings.
 
 The **Release checks** panel on the right has three parts:
 
-- **Checks**: the DRC and ERC error and warning counts, and any 3D models the
-  build could not pin.
+- **Checks**: the DRC and ERC error and warning counts, how each workflow
+  ended, and any 3D models the build could not pin. Select a failed step to
+  read its log.
 - **Approvals**: the Designer and QA sign-off.
 - **Manufacturer**: the state of each selected manufacturer pack, with a
   download for each ready pack. A pack is ready only when every file it
@@ -222,9 +248,11 @@ release BOM.
 ### Archives
 
 - The **dossier** holds the released files: Gerbers and drill files, BOM and
-  component placement files, the document PDFs, and a `manifest.json` that
-  lists every file with its digest. Building the same commit with the same
-  inputs again produces the same files, byte for byte.
+  component placement files, the document PDFs, the files of the workflows
+  under `outputs/<workflow>/`, and a `manifest.json` that lists every file with
+  its digest. Building the same commit with the same inputs again produces the
+  same files, byte for byte, except those of the workflows: a command may write
+  something else each time.
 - The **build evidence** holds what is not part of the release itself: DRC
   and ERC reports, per-step logs, timings and board facts.
 - The **published zip** is the dossier's files in a zip.
@@ -252,8 +280,8 @@ Release Studio reads no settings from the project's `.prism.json`. In
 particular, the `jobset` path there is not used: Release Studio runs its own
 fixed set of KiCad exports rather than a `.kicad_jobset`.
 
-The only per-project state is the remembered Source choice described above,
-which Prism stores itself. Release configuration files committed under
+The only per-project state is the remembered Source choice and the workflows to
+include in new releases, both described above, which Prism stores itself. Release configuration files committed under
 `.prism/release-studio/configurations/` by older versions of Prism are not
 read when you start a release from the browser.
 

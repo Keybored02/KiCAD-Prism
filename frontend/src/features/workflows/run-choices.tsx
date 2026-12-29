@@ -14,31 +14,45 @@ export function hasChoices(definition: WorkflowDefinition): boolean {
         || definition.steps.some((step) => step.optional || step.runs === "variant");
 }
 
-type Chosen = ReturnType<typeof useRunChoices>;
+export interface Choosing {
+    options: Record<string, OptionValue>;
+    variants: ReadonlySet<string>;
+    turnedOff: ReadonlySet<string>;
+}
+
+type Chosen = ReturnType<typeof runChoices>;
 
 /** What was chosen for a run of `definition`, which may change meanwhile. */
-export function useRunChoices(definition: WorkflowDefinition, start: Record<string, OptionValue>) {
-    const [options, setOptions] = useState(start);
-    const [variants, setVariants] = useState<ReadonlySet<string>>(() => new Set([""]));
-    const [turnedOff, setTurnedOff] = useState<ReadonlySet<string>>(() => new Set());
+export function useRunChoices(definition: WorkflowDefinition, start: Record<string, OptionValue>): Chosen {
+    const [choosing, setChoosing] = useState<Choosing>(() => ({ options: start, variants: new Set([""]), turnedOff: new Set() }));
+    return runChoices(definition, choosing, (change) => setChoosing((current) => ({ ...current, ...change })));
+}
+
+/** The same, for a parent that keeps what was chosen. */
+export function runChoices(definition: WorkflowDefinition, choosing: Choosing, onChange: (change: Partial<Choosing>) => void) {
+    const { options, variants, turnedOff } = choosing;
     const isOff = (step: WorkflowStep) => step.optional && turnedOff.has(step.id);
     const off = definition.steps.flatMap((step) => (isOff(step) ? [step.id] : []));
     const byVariant = definition.steps.some((step) => step.runs === "variant" && !isOff(step));
     const values = optionValues(definition, options);
     const choices: RunChoices = { options: values, variants: byVariant ? [...variants] : [], turned_off: off };
     return {
-        choices, values, variants, setVariants, turnedOff, setTurnedOff, byVariant,
+        choices, values, variants, turnedOff, byVariant,
+        setVariants: (next: ReadonlySet<string>) => onChange({ variants: next }),
+        setTurnedOff: (next: ReadonlySet<string>) => onChange({ turnedOff: next }),
         // Only what differs is kept, so a new default reaches the others.
-        setOptions: (next: Record<string, OptionValue>) => setOptions(changedValues(definition, next)),
+        setOptions: (next: Record<string, OptionValue>) => onChange({ options: changedValues(definition, next) }),
         ready: !byVariant || variants.size > 0,
     };
 }
 
 /** The options, the variants and the steps to leave out. */
-export function RunChoicesFields({ projectId, definition, chosen }: {
+export function RunChoicesFields({ projectId, definition, chosen, variants: known }: {
     projectId: string;
     definition: WorkflowDefinition;
     chosen: Chosen;
+    /** The names to choose from, if already read. */
+    variants?: readonly string[];
 }) {
     const { values, setOptions, variants, setVariants, turnedOff, setTurnedOff, byVariant } = chosen;
     const optional = definition.steps.filter((step) => step.optional);
@@ -52,12 +66,12 @@ export function RunChoicesFields({ projectId, definition, chosen }: {
                             key={step.id}
                             label={step.name}
                             checked={!turnedOff.has(step.id)}
-                            onChange={() => setTurnedOff((off) => toggled(off, step.id))}
+                            onChange={() => setTurnedOff(toggled(turnedOff, step.id))}
                         />
                     ))}
                 </Choices>
             )}
-            {byVariant && <Variants projectId={projectId} chosen={variants} onChange={setVariants} />}
+            {byVariant && <Variants projectId={projectId} known={known} chosen={variants} onChange={setVariants} />}
         </>
     );
 }
@@ -77,18 +91,19 @@ function Choices({ label, children }: { label: string; children: ReactNode }) {
     );
 }
 
-function Variants({ projectId, chosen, onChange }: {
+function Variants({ projectId, known, chosen, onChange }: {
     projectId: string;
+    known?: readonly string[];
     chosen: ReadonlySet<string>;
     onChange: (names: ReadonlySet<string>) => void;
 }) {
     const { data, error, loading, refresh } = useServerState(
-        ["project", projectId, "workflow-variants"], (signal) => listVariants(projectId, signal),
+        known ? null : ["project", projectId, "workflow-variants"], (signal) => listVariants(projectId, signal),
     );
     return (
         <>
             <Choices label="Variants">
-                {["", ...(data ?? [])].map((name) => (
+                {["", ...(known ?? data ?? [])].map((name) => (
                     <CheckField
                         key={name}
                         label={name || "Default"}
@@ -96,7 +111,7 @@ function Variants({ projectId, chosen, onChange }: {
                         onChange={() => onChange(toggled(chosen, name))}
                     />
                 ))}
-                {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Loading variants" />}
+                {!known && loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Loading variants" />}
             </Choices>
             {error && <LoadError error={error.message} onRetry={() => void refresh()} />}
         </>

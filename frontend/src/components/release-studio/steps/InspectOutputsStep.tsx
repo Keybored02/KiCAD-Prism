@@ -60,6 +60,7 @@ export function InspectOutputsStep({
     profiles,
     busy,
     onContinue,
+    onOpenLog,
     onRun,
     onRefresh,
 }: {
@@ -68,6 +69,7 @@ export function InspectOutputsStep({
     profiles: VendorProfile[];
     busy: string;
     onContinue: () => void;
+    onOpenLog: (stepId: string) => void;
     onRun: RunFn;
     onRefresh?: () => Promise<unknown> | void;
 }) {
@@ -308,6 +310,7 @@ export function InspectOutputsStep({
                 profiles={profiles}
                 busy={busy}
                 onContinue={onContinue}
+                onOpenLog={onOpenLog}
                 onRun={onRun}
                 onRefresh={onRefresh}
             />

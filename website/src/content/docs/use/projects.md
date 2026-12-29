@@ -183,8 +183,10 @@ The **⋯** menu of a card has:
 
 - **Edit**, or **View steps** for who can't change it; see
   [Write a workflow](#write-a-workflow).
-- **Options**: what this project starts the workflow with, and whether a run
-  commits its files or only keeps them for download.
+- **Options**: what this project starts the workflow with, whether a run
+  commits its files or only keeps them for download, and whether new releases
+  include it; see
+  [Workflows in a release](/KiCAD-Prism/use/release-studio/#workflows-in-a-release).
 - **Duplicate**: a copy in this project.
 - **Export**: the workflow as a file. **New workflow → Import a file** adds it to
   another project or another Prism.

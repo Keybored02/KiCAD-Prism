@@ -496,6 +496,7 @@ def assemble(
                 }
                 for output in outputs
             },
+            **({"workflows": [dict(workflow) for workflow in workflows]} if workflows else {}),
             # Wall clock of pipeline phases. Evidence only — never hashed into
             # a fingerprint or the manifest.
             "timings": [dict(item) for item in (timings or ())],

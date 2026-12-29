@@ -59,6 +59,7 @@ export function ManufacturingDetails({ configuration }: { configuration: Release
                 ["Silkscreen colour", snapshotSpec(configuration, "silkscreen_colour")],
                 ["Via treatment", snapshotSpec(configuration, "via_treatment")],
                 ["Vendors", (configuration?.vendors || []).join(", ") || "—"],
+                ["Workflows", (configuration?.workflows?.chosen ?? []).map((one) => one.definition.name).join(", ") || "—"],
             ]}
         />
     );

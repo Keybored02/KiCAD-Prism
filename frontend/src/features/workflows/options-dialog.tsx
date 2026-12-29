@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { OptionSelect } from "@/components/ui/option-select";
 
 import { saveSettings } from "./api";
-import { changedValues, OptionFields, optionValues } from "./option-fields";
+import { changedValues, CheckField, OptionFields, optionValues } from "./option-fields";
 import type { Workflow } from "./types";
 
 const AFTER_RUN = [
@@ -25,6 +25,7 @@ export function OptionsDialog({ projectId, workflow, onSaved, onClose }: {
     const { definition, settings } = workflow;
     const [options, setOptions] = useState(() => optionValues(definition, settings.options));
     const [afterRun, setAfterRun] = useState<string>(settings.after_run);
+    const [inReleases, setInReleases] = useState(settings.include_in_releases);
     const [saving, setSaving] = useState(false);
 
     const save = async () => {
@@ -34,6 +35,7 @@ export function OptionsDialog({ projectId, workflow, onSaved, onClose }: {
                 ...settings,
                 options: changedValues(definition, options),
                 after_run: afterRun === "download" ? "download" : "commit",
+                include_in_releases: inReleases,
             });
             await onSaved();
             onClose();
@@ -57,6 +59,9 @@ export function OptionsDialog({ projectId, workflow, onSaved, onClose }: {
                         <Label htmlFor="workflow-after-run">After a run</Label>
                         <OptionSelect id="workflow-after-run" className="w-full" value={afterRun} options={AFTER_RUN} onChange={setAfterRun} />
                     </div>
+                    {workflow.origin !== "prism" && (
+                        <CheckField label="Include in new releases" checked={inReleases} onChange={setInReleases} />
+                    )}
                     <DialogFooter>
                         <Button type="button" variant="outline" disabled={saving} onClick={onClose}>Cancel</Button>
                         <Button type="submit" disabled={saving}>Save</Button>
