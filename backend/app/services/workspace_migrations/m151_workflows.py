@@ -4,7 +4,8 @@
   once a project has changed it. ``shared`` offers it to every project, so the
   row outlives the project it was written in. A removed one keeps its row.
 - ``ws_workflow_versions``: every save, never changed afterwards. A NULL
-  definition is a built-in one that went back to Prism's version.
+  definition is a built-in one that went back to Prism's version. JSON, not
+  JSONB, which would sort the options.
 - ``ws_workflow_settings``: what one project chose for a workflow it can see.
 - ``ws_workflow_files``: uploaded files, kept once by content. They are small,
   and here they are saved and backed up with the versions that name them.
@@ -36,7 +37,7 @@ def migrate(conn: Any) -> None:
         CREATE TABLE IF NOT EXISTS ws_workflow_versions (
             workflow_id TEXT NOT NULL REFERENCES ws_workflows(id) ON DELETE CASCADE,
             version INTEGER NOT NULL,
-            definition JSONB,
+            definition JSON,
             created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
             created_by TEXT NOT NULL DEFAULT '',
             PRIMARY KEY (workflow_id, version)
