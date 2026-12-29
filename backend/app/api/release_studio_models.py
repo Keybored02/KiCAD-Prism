@@ -383,6 +383,9 @@ class BuildWorkflow(WireModel):
     folder: str
     steps: list[BuildWorkflowStep]
     repeatable: str
+    #: Absent in builds made before a workflow could make the release's own files.
+    replaces: list[str] = []
+    not_in_packs: dict[str, list[str]] = {}
 
 
 class BuildLogs(WireModel):

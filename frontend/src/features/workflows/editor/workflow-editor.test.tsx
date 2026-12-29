@@ -179,7 +179,7 @@ describe("the workflow editor", () => {
     it("replaces the jobset of one of Prism's with separate steps", () => {
         const design = workflow("design", {}, { steps: [stepOf("jobset", { command: "kicad-cli jobset run -f {jobset} --output d1 {project}" })] });
         open(design, design.definition, {
-            jobset: { file: "a.kicad_jobset", destinations: [{ id: "d1", name: "Docs", files: "**" }] },
+            jobset: { file: "a.kicad_jobset", destinations: [{ id: "d1", name: "Docs", files: "**", sources: [] }] },
             separate_steps: { design: { ...DEFINITION, steps: [stepOf("bom", { name: "BOM" }), stepOf("pdf", { name: "PDF" })] } },
         });
         expect(screen.getByLabelText("Jobset destination")).toHaveTextContent("Docs");

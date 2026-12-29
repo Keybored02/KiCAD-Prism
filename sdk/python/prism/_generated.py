@@ -623,10 +623,12 @@ class BuildRecord(TypedDict, total=True):
     warnings: list[Any]
 
 
-class BuildWorkflow(TypedDict, total=True):
+class BuildWorkflow(TypedDict, total=False):
     folder: str
     name: str
+    not_in_packs: dict[str, list[str]]
     repeatable: str
+    replaces: list[str]
     steps: list[BuildWorkflowStep]
     version: int
     workflow: str
@@ -837,6 +839,8 @@ class CandidateWithBuilds(TypedDict, total=True):
 
 class CandidateWorkflow(TypedDict, total=False):
     """One workflow of the Workflows page, to run in the build."""
+    makes: list[str]
+    more_files: bool
     options: dict[str, bool | int | float | str]
     turned_off: list[str]
     variants: list[str]
@@ -9015,6 +9019,7 @@ class WorkflowDestination(TypedDict, total=True):
     files: str
     id: str
     name: str
+    sources: list[WorkflowKeep]
 
 
 class WorkflowEditors(TypedDict, total=True):
@@ -9041,6 +9046,7 @@ class WorkflowKeep(TypedDict, total=False):
     """Files to keep. ``*`` stays in one folder, ``**`` goes into the folders below."""
     domain: str
     files: str
+    replaces: str
     to: str
 
 

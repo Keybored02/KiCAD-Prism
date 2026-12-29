@@ -202,8 +202,9 @@ class BuiltinTests(unittest.TestCase):
                 [step] = check(builtin.default(kind, jobset)).steps
                 self.assertIn(f"--output {builtin.WORKFLOW_OUTPUT_IDS[kind]} ", step.command)
                 self.assertEqual(
-                    (step.in_project, step.timeout_seconds, step.keep[0].files), (True, 3600, f"{folder}/**")
+                    (step.in_project, step.timeout_seconds, step.keep[-1].files), (True, 3600, f"{folder}/**")
                 )
+                self.assertEqual(len(step.keep), 5 if kind == "manufacturing" else 1)
 
     def test_without_the_jobset_or_the_destination_they_have_separate_steps(self) -> None:
         empty = self.jobset('{"outputs": []}')
@@ -229,6 +230,38 @@ class BuiltinTests(unittest.TestCase):
         for path in ("", ".", "../up", None, "{board}"):
             with self.subTest(path=path):
                 self.assertEqual(files(path), "**")
+
+    def test_a_destination_says_where_the_files_of_a_release_are(self) -> None:
+        def sources(*jobs: tuple[str, dict], **output: object) -> list[tuple[str, str, str]]:
+            listed = [{"id": str(number), "type": kind, "settings": chosen} for number, (kind, chosen) in enumerate(jobs)]
+            chosen = {"id": "a", "type": "folder", "settings": {"output_path": "Out"}, **output}
+            [found] = self.jobset(json.dumps({"jobs": listed, "outputs": [chosen]})).destinations
+            return [(one.replaces, one.files, one.to) for one in found.sources]
+
+        gerbers = ("pcb_export_gerbers", {"output_filename": "./Fab/"})
+        drill = ("pcb_export_drill", {"format": "excellon", "output_dir": ".\\Fab"})
+        self.assertEqual(
+            sources(gerbers, drill), [("drill", "Out/Fab/*.drl", "Fab/"), ("gerbers", "Out/Fab/*", "Fab/")]
+        )
+        self.assertEqual(sources(("pcb_export_gerbers", {"output_filename": ""})), [("gerbers", "Out/*", "")])
+        self.assertEqual(
+            sources(gerbers, settings={"output_path": "${REV}"}), [("gerbers", "*/Fab/*", "")]
+        )
+        bom = ("sch_export_bom", {"output_filename": "${PROJECTNAME}/b.csv"})
+        self.assertEqual(sources(bom), [("bom", "Out/*/b.csv", "")])
+        for jobs, output in (
+            ([gerbers, gerbers], {}),
+            ([gerbers, drill], {"only": ["7"]}),
+            ([gerbers], {"type": "archive", "settings": {"output_path": "fab.zip"}}),
+            ([("pcb_export_gerbers", {"output_filename": "../up/"})], {}),
+            ([("pcb_export_gerbers", {"output_filename": ".hidden/"})], {}),
+            ([("pcb_export_drill", {"format": "gerber", "output_dir": "Fab"})], {}),
+            ([("pcb_export_pos", {"format": "ascii", "output_filename": ""})], {}),
+            ([("pcb_export_pos", {"format": "csv", "output_filename": "all.csv"})], {}),
+            ([("sch_export_bom", {"output_filename": "bom.txt"})], {}),
+        ):
+            with self.subTest(jobs=jobs, output=output):
+                self.assertEqual(sources(*jobs, **output), [])
 
 
 def user(role: str, auth_type: str = "session") -> AuthenticatedUser:

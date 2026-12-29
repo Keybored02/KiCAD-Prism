@@ -3459,9 +3459,28 @@
             "title": "Name",
             "type": "string"
           },
+          "not_in_packs": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "default": {},
+            "title": "Not In Packs",
+            "type": "object"
+          },
           "repeatable": {
             "title": "Repeatable",
             "type": "string"
+          },
+          "replaces": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Replaces",
+            "type": "array"
           },
           "steps": {
             "items": {
@@ -4491,7 +4510,7 @@
             "type": "string"
           },
           "workflows": {
-            "description": "Their files go in the dossier under outputs/. A step that fails doesn't fail the build",
+            "description": "Who makes the release's files in place of Prism, and more files. A step that fails doesn't fail the build",
             "items": {
               "$ref": "#/components/schemas/CandidateWorkflow"
             },
@@ -4678,6 +4697,27 @@
         "additionalProperties": false,
         "description": "One workflow of the Workflows page, to run in the build.",
         "properties": {
+          "makes": {
+            "description": "The release's own files to take from it, in place of Prism's",
+            "items": {
+              "enum": [
+                "gerbers",
+                "drill",
+                "bom",
+                "positions"
+              ],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Makes",
+            "type": "array"
+          },
+          "more_files": {
+            "default": true,
+            "description": "Keep its other files too, under outputs/. Never for Prism's own workflows",
+            "title": "More Files",
+            "type": "boolean"
+          },
           "options": {
             "additionalProperties": {
               "anyOf": [
@@ -51922,12 +51962,21 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "sources": {
+            "description": "The Gerbers, drill files, BOM and positions among them",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowKeep"
+            },
+            "title": "Sources",
+            "type": "array"
           }
         },
         "required": [
           "id",
           "name",
-          "files"
+          "files",
+          "sources"
         ],
         "title": "WorkflowDestination",
         "type": "object"
@@ -52028,6 +52077,18 @@
             "maxLength": 300,
             "minLength": 1,
             "title": "Files",
+            "type": "string"
+          },
+          "replaces": {
+            "default": "",
+            "enum": [
+              "",
+              "gerbers",
+              "drill",
+              "bom",
+              "positions"
+            ],
+            "title": "Replaces",
             "type": "string"
           },
           "to": {

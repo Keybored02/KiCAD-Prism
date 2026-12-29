@@ -50,10 +50,22 @@ follow; document composition (including optional impedance pages and stackup
 append), vendor generation, member canonicalization, and deterministic dossier
 assembly complete the technical side.
 
-Workflows run after the documents and before the dossier, one after the other,
+Workflows run after the catalogue and before the documents, one after the other,
 in the output runner. They read the project at the release's commit, with the
 release's board, and `{prism.gerbers}` and the other `{prism.…}` are the files
-that are released. A step that fails, or a runner that isn't there, doesn't
+that are released.
+
+A workflow step can say that its files are Gerbers, drill files, a BOM or positions
+(`replaces` in what it keeps). The build request chooses who makes each of the four
+(`makes`): at most one workflow, otherwise the catalogue. The chosen files take the
+place of the catalogue's, at the same paths and with the same member kinds, so
+every reader finds one set (`services/workflows/release_sources.py`). The catalogue still exports its own
+first: they are what the release has if the step fails or its files can't be read.
+A workflow's other files are kept only with `more_files`, and never the four that
+come from someone else. The workflows that replace something run before the
+others. DRC and ERC can't be replaced.
+
+A step that fails, or a runner that isn't there, doesn't
 fail the build: the reason is in the build's warnings, in the manifest and in
 the step's log. Steps that need its files are skipped.
 

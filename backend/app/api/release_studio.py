@@ -11,7 +11,7 @@ import asyncio
 import logging
 import re
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
@@ -70,6 +70,10 @@ class CandidateWorkflow(RunRequest):
         max_length=20,
         description="For the steps that run for each variant. The release's own unless others are given",
     )
+    makes: list[Literal["gerbers", "drill", "bom", "positions"]] = Field(
+        default_factory=list, max_length=4, description="The release's own files to take from it, in place of Prism's"
+    )
+    more_files: bool = Field(True, description="Keep its other files too, under outputs/. Never for Prism's own workflows")
 
 
 class CandidateRequest(BaseModel):
@@ -86,7 +90,7 @@ class CandidateRequest(BaseModel):
     workflows: list[CandidateWorkflow] = Field(
         default_factory=list,
         max_length=10,
-        description="Their files go in the dossier under outputs/. A step that fails doesn't fail the build",
+        description="Who makes the release's files in place of Prism, and more files. A step that fails doesn't fail the build",
     )
 
 

@@ -13,6 +13,8 @@ export interface WorkflowKeep {
     /** Inside the folder of `save_to`. With a `/` at the end it is a folder, otherwise the file's new name. */
     to: string;
     domain: "bare_board" | "assembly" | "documentation";
+    /** The files a release would export itself. These take their place. */
+    replaces: "" | "gerbers" | "drill" | "bom" | "positions";
 }
 
 export interface WorkflowStep {
@@ -67,6 +69,8 @@ export interface WorkflowDestination {
     name: string;
     /** What it writes, as `WorkflowKeep.files` says it. */
     files: string;
+    /** The Gerbers, drill files, BOM and positions among them. */
+    sources: WorkflowKeep[];
 }
 
 export interface WorkflowVersion {

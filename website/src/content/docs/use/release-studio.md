@@ -97,22 +97,40 @@ To change them, start a new release.
 
 ### Workflows in a release
 
-A release can run up to 10 of the project's workflows and keep their files, such as a panel
-or an archive for the fab. The list has the project's own workflows and the
-shared ones. **Design Outputs**, **Manufacturing Outputs** and **3D Renders** are
-not in it, because a release already exports those files.
+Prism makes every file of a release. The project's workflows can make some of them
+instead, and add others.
+
+**Who makes each file** has a choice for the Gerbers, the drill files, the BOM and
+the positions. Each one is made by **Prism** or by one workflow, so a release never
+has two sets. The dossier, the board viewer, the drawings and the manufacturer packs
+all use what you choose.
+
+- **Manufacturing Outputs** makes them with the settings of the project's KiCad
+  jobset. Choose it when the release must have the same files as the Workflows page.
+- Another workflow is in the list if one of its steps has that file under **In a
+  release** (see [Write a workflow](/KiCAD-Prism/use/projects/#write-a-workflow)).
+- If the step fails, the release has Prism's own files and a warning says so.
+- The Gerbers need their usual file extensions, the drill files must be Excellon,
+  and the BOM and positions must be CSV.
+- A manufacturer pack always has Prism's own BOM and positions, in the format of
+  the manufacturer's order form. If your Gerbers are of a panel or use another
+  origin, those positions don't fit them.
+- The PDFs and the DRC and ERC reports are always Prism's.
+
+**More files** lists the workflows that make something else, such as a panel or an
+archive for the fab. Their files go in the dossier under `outputs/`. A release can
+use up to 10 workflows.
 
 - To have a workflow selected in every new release, open its **⋯ → Options** on
-  the **Workflows** page and tick **Include in new releases**.
+  the **Workflows** page and tick **Include in new releases**. It is also chosen for
+  the files it can make.
 - A selected workflow shows its options, its optional steps and its variants.
   They start from the project's options and the variant of the release. What you
   change here is for this release only.
-- To change the steps, select **Edit in Workflows** (see
-  [Write a workflow](/KiCAD-Prism/use/projects/#write-a-workflow)).
+- To change the steps, select **Edit in Workflows**.
 
-Workflows run after Prism's own files are made, on the release's commit and
-board. `{prism.gerbers}` and the other `{prism.…}` files in a command are the
-ones in the release.
+Workflows run on the release's commit and board. `{prism.gerbers}` and the other
+`{prism.…}` files in a command are the ones in the release.
 
 A workflow that fails does not stop the build, and does not block the sign-off.
 Look at **Release checks** before you approve. Workflows need the workflow

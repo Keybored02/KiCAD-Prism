@@ -6,7 +6,7 @@ import { OptionSelect } from "@/components/ui/option-select";
 
 import type { WorkflowKeep } from "../types";
 import { FieldError } from "./field";
-import { choicesOf, DOMAINS, keyOf } from "./labels";
+import { choicesOf, IN_RELEASE, inRelease, keyOf, withInRelease } from "./labels";
 
 /** Which of a step's files are kept, and where. */
 export function KeepFields({ keep, readOnly, error, onChange }: {
@@ -23,7 +23,7 @@ export function KeepFields({ keep, readOnly, error, onChange }: {
                 <div aria-hidden className="grid grid-cols-[1fr_1fr_9rem_2rem] gap-2 text-xs font-medium">
                     <span>Files to keep</span>
                     <span>Save as</span>
-                    <span>Approved with</span>
+                    <span>In a release</span>
                 </div>
             )}
             {keep.map((item, index) => (
@@ -34,6 +34,7 @@ export function KeepFields({ keep, readOnly, error, onChange }: {
                         className="font-mono"
                         maxLength={300}
                         placeholder="*.pdf"
+                        title={item.files}
                         value={item.files}
                         onChange={(event) => change(index, { files: event.target.value })}
                     />
@@ -46,11 +47,11 @@ export function KeepFields({ keep, readOnly, error, onChange }: {
                         onChange={(event) => change(index, { to: event.target.value })}
                     />
                     <OptionSelect
-                        label={`Approved with ${index + 1}`}
+                        label={`In a release ${index + 1}`}
                         className="w-full"
-                        value={item.domain}
-                        options={choicesOf(DOMAINS)}
-                        onChange={(value) => change(index, { domain: keyOf(DOMAINS, value) })}
+                        value={inRelease(item)}
+                        options={choicesOf(IN_RELEASE)}
+                        onChange={(value) => change(index, withInRelease(item, keyOf(IN_RELEASE, value)))}
                     />
                     {!readOnly && (
                         <Button
@@ -66,7 +67,7 @@ export function KeepFields({ keep, readOnly, error, onChange }: {
             {!readOnly && keep.length < 20 && (
                 <Button
                     type="button" size="sm" variant="ghost" className="justify-self-start"
-                    onClick={() => onChange([...keep, { files: "", to: "", domain: keep.at(-1)?.domain ?? "documentation" }])}
+                    onClick={() => onChange([...keep, { files: "", to: "", domain: keep.at(-1)?.domain ?? "documentation", replaces: "" }])}
                 >
                     <Plus />
                     {keep.length > 0 ? "Add files" : "Keep files"}

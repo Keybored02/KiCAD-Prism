@@ -426,12 +426,24 @@ def execute_build(
             candidate=candidate,
             design=design,
         )
-        build_warnings = _gerber_set_warnings(waves.by_step)
         if not include_schematic:
             tracker.skip("schematic_pdf", reason="no schematic in the configuration")
+        # Before the documents, which show the BOM and the positions the release has in the end.
+        made = release_workflows.run_all(
+            workflows,
+            candidate=candidate,
+            config=config,
+            design=design,
+            by_step=waves.by_step,
+            staging=context.staging_dir / "workflows",
+            output_root=output_root,
+            cancel=context.check_cancelled,
+            show=tracker.show,
+        )
+        build_warnings = _gerber_set_warnings(made.by_step)
         tracker.start("documents-cover", message="Composing documentation", percent=70)
         outputs, document_warnings, projections = with_documents(
-            waves.outputs,
+            made.released,
             closure_root=closure_root,
             config=config,
             candidate=candidate,
@@ -465,21 +477,10 @@ def execute_build(
                 "document composition produced no sheets: "
                 f"{composed.skipped_reason or 'compose failed'}"
             )
-        made = release_workflows.run_all(
-            workflows,
-            candidate=candidate,
-            config=config,
-            design=design,
-            by_step=waves.by_step,
-            staging=context.staging_dir / "workflows",
-            output_root=output_root,
-            cancel=context.check_cancelled,
-            show=tracker.show,
-        )
         build_warnings += made.warnings
         outputs = (*outputs, *waves.vendor_outputs, *made.outputs)
 
-        tracker.start("package", message="Canonicalizing and packaging", percent=75)
+        tracker.start("package", message="Canonicalizing and packaging", percent=80)
 
         toolchain, toolchain_digest = toolchain_identity(
             bundle_generator=design.generator,

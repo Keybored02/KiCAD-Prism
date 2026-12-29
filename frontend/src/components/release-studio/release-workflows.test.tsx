@@ -3,8 +3,10 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stepOf, workflow } from "@/features/workflows/fixtures.test-support";
+import type { Replaced } from "@/features/workflows/in-release";
 import type { Workflow } from "@/features/workflows/types";
 import { forgetServerState } from "@/lib/server-state";
+import { chooseOption } from "@/test/select";
 
 import { ReleaseStudioPanel } from "./ReleaseStudioPanel";
 import type { BuildDetail } from "./types";
@@ -113,7 +115,7 @@ describe("Workflows in New release", () => {
         expect(list.getByLabelText("Columns")).toHaveValue(4);
         expect(list.getByLabelText("Default")).toBeChecked();
         expect(listVariants).not.toHaveBeenCalled();
-        expect(await asked()).toEqual([{ workflow: "panel", options: { columns: 4 }, variants: [], turned_off: [] }]);
+        expect(await asked()).toEqual([{ workflow: "panel", options: { columns: 4 }, variants: [], turned_off: [], makes: [], more_files: true }]);
     });
 
     it("sends what was changed, also after another stage", async () => {
@@ -130,9 +132,20 @@ describe("Workflows in New release", () => {
         list = await section();
         expect(list.getByLabelText("Columns")).toHaveValue(5);
         expect(await asked()).toEqual([
-            { workflow: "panel", options: { columns: 5 }, variants: ["", "Lite"], turned_off: ["bom"] },
-            { workflow: "dxf", options: {}, variants: [], turned_off: [] },
+            { workflow: "panel", options: { columns: 5 }, variants: ["", "Lite"], turned_off: ["bom"], makes: [], more_files: true },
+            { workflow: "dxf", options: {}, variants: [], turned_off: [], makes: [], more_files: true },
         ]);
+    });
+
+    it("keeps the release open and says why a build was refused", async () => {
+        serve([PANEL]);
+        vi.mocked(api.startBuild).mockRejectedValueOnce(new Error("Panel doesn't make the Gerbers, or that step is turned off"));
+        await openManufacturing();
+        await section();
+        await asked();
+        expect(await screen.findByText(/or that step is turned off/)).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Manufacturing and assembly" })).toBeInTheDocument();
+        expect((await section()).getByLabelText("Panel")).toBeChecked();
     });
 
     it("runs for the release's variant until another is chosen", async () => {
@@ -146,6 +159,69 @@ describe("Workflows in New release", () => {
         fireEvent.click(list.getByLabelText("Panel"));
         expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
         expect(await asked()).toBeUndefined();
+    });
+
+    describe("who makes each file", () => {
+        const making = (id: string, replaces: Replaced, fields = {}) =>
+            stepOf(id, { name: id, keep: [{ files: "*", to: "", domain: "documentation", replaces }], ...fields });
+        const JOBSET = workflow("manufacturing", {}, {
+            name: "Manufacturing Outputs", steps: [making("fab", "gerbers"), making("holes", "drill"), stepOf("odb")],
+        });
+        const included = { options: {}, after_run: "commit", include_in_releases: true, hidden: false } as const;
+
+        it("is Prism, until someone else is chosen for one of them", async () => {
+            serve([JOBSET]);
+            await openManufacturing();
+            const list = await section();
+            for (const name of ["Gerbers", "Drill files"]) expect(list.getByRole("combobox", { name })).toHaveTextContent("Prism");
+            // Nothing makes these two, and what else the jobset writes is in a release already.
+            expect(list.queryByRole("combobox", { name: "BOM" })).toBeNull();
+            expect(list.queryByText("More files")).toBeNull();
+            await chooseOption("Drill files", "Manufacturing Outputs");
+            expect(list.getByRole("combobox", { name: "Gerbers" })).toHaveTextContent("Prism");
+            expect(await asked()).toEqual([
+                { workflow: "manufacturing", options: {}, variants: [], turned_off: [], makes: ["drill"], more_files: false },
+            ]);
+        });
+
+        it("can be a workflow of the project, which may also add its other files", async () => {
+            const fab = workflow("fab", { origin: "project", settings: included }, {
+                name: "Fab", options: { grid: { type: "text", label: "Grid", default: "1" } },
+                steps: [making("bom", "bom", { runs: "variant" }), stepOf("zip", { keep: [{ files: "*", to: "", domain: "documentation", replaces: "" }] })],
+            });
+            serve([JOBSET, fab]);
+            await openManufacturing();
+            const list = await section();
+            expect(list.getByRole("combobox", { name: "BOM" })).toHaveTextContent("Fab");
+            expect(list.getByLabelText("Fab")).toBeChecked();
+            expect(list.getByRole("group", { name: "Variants" })).toBeInTheDocument();
+            // As a source alone, it runs for the variant of the release.
+            fireEvent.click(list.getByLabelText("Fab"));
+            expect(list.queryByRole("group", { name: "Variants" })).toBeNull();
+            fireEvent.change(list.getByLabelText("Grid"), { target: { value: "2" } });
+            expect(await asked()).toEqual([
+                { workflow: "fab", options: { grid: "2" }, variants: [], turned_off: [], makes: ["bom"], more_files: false },
+            ]);
+        });
+
+        it("isn't asked for a workflow that only checks something", async () => {
+            serve([JOBSET, workflow("lint", { origin: "project" }, { name: "Lint", steps: [stepOf("lint", { keep: [] })] })]);
+            await openManufacturing();
+            const list = await section();
+            fireEvent.click(list.getByLabelText("Lint"));
+            expect(await asked()).toEqual([
+                { workflow: "lint", options: {}, variants: [], turned_off: [], makes: [], more_files: true },
+            ]);
+        });
+
+        it("goes back to Prism", async () => {
+            serve([{ ...JOBSET, settings: included }]);
+            await openManufacturing();
+            await section();
+            await chooseOption("Gerbers", "Prism");
+            await chooseOption("Drill files", "Prism");
+            expect(await asked()).toBeUndefined();
+        });
     });
 
     it("doesn't start with an option out of range", async () => {
@@ -191,15 +267,15 @@ describe("Workflows of a build", () => {
     beforeEach(() => {
         serve([]);
         vi.mocked(api.getBuild).mockResolvedValue(detail({
-            workflows: { chosen: [{ definition: { name: "Panel" } }, { definition: { name: "DXF outline" } }] },
+            workflows: { chosen: [{ definition: { name: "Panel" }, makes: ["gerbers", "drill"] }, { definition: { name: "DXF outline" } }] },
         } as BuildDetail["configuration"]));
         const step = (id: string, status: "done" | "failed", reason = "") => ({ id, name: id.endsWith("a") ? "Archive" : "Outline", status, reason });
         vi.mocked(api.listBuildLogs).mockResolvedValue({
             timings: [],
             steps: [{ step_id: "workflow-2-1-o", step_type: "workflow_step", returncode: 1, elapsed_ms: 10, skipped_reason: "", argv: [] }],
             workflows: [
-                { name: "Panel", folder: "outputs/Panel", steps: [step("workflow-1-1-a", "done")] },
-                { name: "DXF outline", folder: "outputs/DXF outline", steps: [step("workflow-2-1-o", "failed", "exit code 1")] },
+                { name: "Panel", folder: "outputs/Panel", steps: [step("workflow-1-1-a", "done")], replaces: ["gerbers"] },
+                { name: "DXF outline", folder: "outputs/DXF outline", steps: [step("workflow-2-1-o", "failed", "exit code 1")], replaces: [] },
             ],
         });
     });
@@ -213,6 +289,7 @@ describe("Workflows of a build", () => {
         const checks = within(screen.getByRole("complementary", { name: "Release checks" }));
         expect(await checks.findByText("1 failed")).toBeInTheDocument();
         expect(checks.getByText("Done")).toBeInTheDocument();
+        expect(checks.getAllByText(/^Made the/).map((line) => line.textContent)).toEqual(["Made the Gerbers"]);
         fireEvent.click(checks.getByRole("button", { name: "Outline" }));
         expect(await screen.findByText("DXF outline: Outline")).toBeInTheDocument();
         expect(await screen.findByText("it broke")).toBeInTheDocument();
@@ -237,7 +314,7 @@ describe("Workflows of a build", () => {
         fireEvent.click(tab);
         expect(await screen.findByRole("button", { name: "DXF outline details" })).toBeInTheDocument();
         stage(/Manufacturing/);
-        expect(await screen.findByText("Panel, DXF outline")).toBeInTheDocument();
+        expect(await screen.findByText("Panel (Gerbers and drill files), DXF outline")).toBeInTheDocument();
     });
 
     it("doesn't read the logs of a build without workflows", async () => {

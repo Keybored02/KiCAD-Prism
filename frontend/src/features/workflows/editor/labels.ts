@@ -1,3 +1,4 @@
+import { REPLACES } from "../in-release";
 import type { WorkflowDefinition, WorkflowKeep, WorkflowOption } from "../types";
 
 export const SAVE_TO: Record<WorkflowDefinition["save_to"], string> = {
@@ -6,12 +7,22 @@ export const SAVE_TO: Record<WorkflowDefinition["save_to"], string> = {
     renders: "Renders",
 };
 
-/** Who signs a file off in a release. */
-export const DOMAINS: Record<WorkflowKeep["domain"], string> = {
-    bare_board: "Board",
-    assembly: "Assembly",
-    documentation: "Documentation",
+const DOMAINS: Record<WorkflowKeep["domain"], string> = {
+    bare_board: "Board file",
+    assembly: "Assembly file",
+    documentation: "Document",
 };
+
+/** What a file is in a release: one more file, signed off with others of its kind, or what Prism would export itself. */
+export const IN_RELEASE = { ...DOMAINS, ...REPLACES };
+
+export const inRelease = ({ domain, replaces }: WorkflowKeep): keyof typeof IN_RELEASE => replaces || domain;
+
+export function withInRelease(keep: WorkflowKeep, chosen: keyof typeof IN_RELEASE): WorkflowKeep {
+    return isReplacement(chosen) ? { ...keep, replaces: chosen } : { ...keep, domain: chosen, replaces: "" };
+}
+
+const isReplacement = (chosen: keyof typeof IN_RELEASE): chosen is keyof typeof REPLACES => chosen in REPLACES;
 
 export const OPTION_TYPES: Record<WorkflowOption["type"], string> = {
     text: "Text",

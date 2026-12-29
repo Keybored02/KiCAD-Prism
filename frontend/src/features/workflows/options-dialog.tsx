@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { OptionSelect } from "@/components/ui/option-select";
 
 import { saveSettings } from "./api";
+import { canBeInReleases } from "./in-release";
 import { changedValues, CheckField, OptionFields, optionValues } from "./option-fields";
 import type { Workflow } from "./types";
 
@@ -59,7 +60,7 @@ export function OptionsDialog({ projectId, workflow, onSaved, onClose }: {
                         <Label htmlFor="workflow-after-run">After a run</Label>
                         <OptionSelect id="workflow-after-run" className="w-full" value={afterRun} options={AFTER_RUN} onChange={setAfterRun} />
                     </div>
-                    {workflow.origin !== "prism" && (
+                    {canBeInReleases(workflow) && (
                         <CheckField label="Include in new releases" checked={inReleases} onChange={setInReleases} />
                     )}
                     <DialogFooter>

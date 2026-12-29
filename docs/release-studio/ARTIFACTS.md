@@ -25,10 +25,14 @@ change the released technical identity.
 
 They are released byte for byte (`as_is`), because Prism can't know which part
 of them is only a date. The second file with the same path is left out, with a
-note in the step's log. The ones a release keeps can take
+note in the step's log. Gerbers, drill files, BOM and positions made in place of
+Prism's are the exception: they are ordinary fabrication and assembly members,
+canonicalized like Prism's. The files a release keeps can take
 `PRISM_OUTPUT_STEP_MAX_MB` in all, and a step that goes over it fails. The
 manifest's `workflows` lists each workflow with its version and how every step
-ended. `repeatable` is `unknown`: another build may give other files. The
+ended. `replaces` lists the release's own files that it made, and `not_in_packs`
+the ones a manufacturer pack doesn't take, because the vendor run writes its own
+BOM and positions. `repeatable` is `unknown`: another build may give other files. The
 evidence keeps the whole workflow, with the files uploaded with it, in
 `raw/workflows/<workflow>/workflow.json`, ready to import. Its
 `build-evidence.json` has the manifest's `workflows` too, so the list of logs can

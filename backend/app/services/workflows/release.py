@@ -2,9 +2,10 @@
 
 ``choose`` keeps each one as it is when the build is requested, so a later
 change doesn't reach the build. ``run_all`` runs them after Prism's own files,
-with the same steps as the Workflows page. A step that fails, or a runner that
-isn't there, ends in the dossier and in the build's warnings. It doesn't stop
-the build.
+with the same steps as the Workflows page. The Gerbers, drill files, BOM and
+positions someone chose to take from a workflow replace Prism's
+(``release_sources``). A step that fails, or a runner that isn't there, ends in the dossier and in the
+build's warnings. It doesn't stop the build.
 """
 
 from __future__ import annotations
@@ -24,12 +25,13 @@ from app.release_studio.canonical import AS_IS, canonicalize
 from app.release_studio.dossier import canonicalizer_for
 from app.release_studio.pipeline import PipelineJobSpec, PipelineStepSpec
 from app.release_studio.source import DEFAULT_VARIANT
-from app.release_studio.steps import StepOutput, StepSpec
+from app.release_studio.steps import STEP_CATALOGUE, StepOutput, StepSpec
+from app.release_studio.vendors.registry import profile_by_id, resolve_vendor_ids
 from app.services import project_service
 from app.services.job_runtime import JobCancelled, LostJobLease, PermanentJobError
 from app.services.output_runner.client import OutputRunner, RunnerUnavailable, configured_limits
 from app.services.output_runner.handover import DoesNotFit
-from app.services.workflows import builtin, jobs, store
+from app.services.workflows import builtin, jobs, release_sources, store
 from app.services.workflows.definition import WorkflowDefinition, check, check_turned_off, check_values
 from app.services.workflows.run import Report, StepReport, WorkflowRun, folder_names, planned, title
 from app.services.workflows.source import Source, stage
@@ -40,7 +42,9 @@ logger = logging.getLogger(__name__)
 FOLDER = "outputs"
 MEMBER_KIND = "workflow_output"
 #: The release's own files, by the name a command uses for them.
-_PRISM_FILES = {"prism.gerbers": "gerbers", "prism.drill": "drill", "prism.bom": "bom", "prism.positions": "positions"}
+_PRISM_FILES = {f"prism.{step}": step for step in release_sources.NAMES}
+#: Of Prism's own three, the one whose files a release can use in place of its own.
+_IN_RELEASES = frozenset({"manufacturing"})
 #: Shows the state of a workflow's steps, in order, by the job's id.
 Show = Callable[[str, Sequence[Mapping[str, Any]]], None]
 
@@ -49,18 +53,32 @@ def choose(project: Mapping[str, Any], wanted: Sequence[Mapping[str, Any]]) -> l
     """Everything the build needs of the workflows someone chose, or ``Invalid``."""
 
     chosen: list[dict[str, Any]] = []
+    makers: dict[str, str] = {}
     for choice in wanted:
-        workflow = choice["workflow"]
-        if workflow in builtin.BUILTINS:
+        workflow, makes = choice["workflow"], choice["makes"]
+        if workflow in builtin.BUILTINS and workflow not in _IN_RELEASES:
             raise Invalid(
                 f"{builtin.BUILTINS[workflow].name} can't be in a release, which already exports those files its own way"
             )
+        # Its other files are ones a release has already, such as a DRC report.
+        more_files = choice["more_files"] and workflow not in builtin.BUILTINS
         if any(workflow == other["workflow"] for other in chosen):
             raise Invalid("A workflow can be in a release only once")
         view = store.get(project, workflow)
         definition = view["definition"]
         store.check_files(definition)
         check_turned_off(definition, choice["turned_off"])
+        if not makes and not more_files:
+            raise Invalid(f"Choose which files of the release {definition.name} makes")
+        made = release_sources.replaced_by(definition, choice["turned_off"])
+        for kind in dict.fromkeys(makes):
+            if kind not in made:
+                raise Invalid(f"{definition.name} doesn't make the {release_sources.NAMES[kind]}, or that step is turned off")
+            if kind in makers:
+                raise Invalid(
+                    f"The {release_sources.NAMES[kind]} of the release can't be from both {makers[kind]} and {definition.name}"
+                )
+            makers[kind] = definition.name
         chosen.append(
             {
                 "workflow": workflow,
@@ -69,6 +87,8 @@ def choose(project: Mapping[str, Any], wanted: Sequence[Mapping[str, Any]]) -> l
                 "options": check_values(definition, {**view["settings"]["options"], **choice["options"]}),
                 "variants": list(dict.fromkeys(choice["variants"])),
                 "turned_off": sorted(set(choice["turned_off"])),
+                "makes": [kind for kind in made if kind in makes],
+                "more_files": more_files,
             }
         )
     return chosen
@@ -83,6 +103,8 @@ class Included:
     definition: WorkflowDefinition
     folder: str
     variants: tuple[str, ...]
+    #: The release's.
+    variant: str
 
     @property
     def job(self) -> str:
@@ -115,7 +137,7 @@ def included(config: Mapping[str, Any], variant: str) -> tuple[Included, ...]:
     definitions = [check(WorkflowDefinition.model_validate(choice["definition"])) for choice in chosen]
     folders = folder_names([str(number) for number in range(len(chosen))], [one.name for one in definitions])
     return tuple(
-        Included(number, choice, definition, folder, tuple(choice["variants"]) or (variant,))
+        Included(number, choice, definition, folder, tuple(choice["variants"]) or (variant,), variant)
         for number, (choice, definition, folder) in enumerate(zip(chosen, definitions, folders.values()), 1)
     )
 
@@ -124,11 +146,17 @@ def included(config: Mapping[str, Any], variant: str) -> tuple[Included, ...]:
 class Outcome:
     """What the workflows add to a build."""
 
+    #: The release's own steps. A workflow's files have replaced the ones it makes.
+    by_step: dict[str, StepOutput]
     outputs: list[StepOutput] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     evidence: dict[str, bytes] = field(default_factory=dict)
     #: For the dossier's manifest: which workflows, and how each step ended.
     record: list[dict[str, Any]] = field(default_factory=list)
+
+    @property
+    def released(self) -> tuple[StepOutput, ...]:
+        return tuple(self.by_step[spec.step_id] for spec in STEP_CATALOGUE if spec.step_id in self.by_step)
 
 
 @dataclass(slots=True)
@@ -165,15 +193,19 @@ def run_all(
 ) -> Outcome:
     """Run the workflows one after the other. ``show`` gets the state of a workflow's steps, in order."""
 
-    build = _Build(candidate, config, design, by_step, staging, output_root)
-    outcome, source, problem = Outcome(), None, ""
+    outcome, source, problem = Outcome(dict(by_step)), None, ""
+    build = _Build(candidate, config, design, outcome.by_step, staging, output_root)
+    vendors = {vendor: profile_by_id(vendor).title for vendor in resolve_vendor_ids(config)} if workflows else {}
+    records: dict[int, dict[str, Any]] = {}
+    makers: dict[str, str] = {}
     prism: dict[str, Path | str] = {}
     room = configured_limits().step_bytes
     if workflows:
         source, problem = _attempt(lambda: _source(build))
     if source is not None:
         prism, problem = _attempt(lambda: _prism_files(build))
-    for workflow in workflows:
+    # The ones that make the release's own files go first, because the commands of the others read those.
+    for workflow in sorted(workflows, key=lambda one: not one.choice["makes"]):
         if source is None or problem:
             run, reason = None, problem
         else:
@@ -183,7 +215,26 @@ def run_all(
         if run is None:
             show(workflow.job, [{"status": "failure", "message": reason}] * len(workflow.steps))
             outcome.warnings.append(f"{workflow.definition.name}: {reason}")
-        _add(outcome, workflow, report, run, output_root)
+        # An error here ends the build: Prism's files may be gone already.
+        taken = release_sources.take(
+            workflow.definition,
+            report,
+            kinds=workflow.choice["makes"],
+            more_files=workflow.choice["more_files"],
+            variant=workflow.variant,
+            made_by=workflow.definition.name,
+            version=workflow.choice["version"],
+            folder=output_root / FOLDER / workflow.folder,
+            output_root=output_root,
+        )
+        records[workflow.number] = _add(outcome, workflow, report, run, output_root, taken, vendors)
+        outcome.warnings += taken.warnings
+        if taken.outputs:
+            outcome.by_step.update(taken.outputs)
+            makers |= dict.fromkeys(taken.outputs, workflow.definition.name)
+            prism, problem = _attempt(lambda: _prism_files(build))
+    outcome.record = [records[workflow.number] for workflow in workflows]
+    outcome.warnings += release_sources.notes(outcome.by_step, makers, vendors)
     return outcome
 
 
@@ -264,6 +315,7 @@ def _prism_files(build: _Build) -> dict[str, Path | str]:
             found[name] = (output.skipped_reason if output else "") or "this release doesn't have them"
             continue
         folder = build.staging / "prism" / step
+        shutil.rmtree(folder, ignore_errors=True)
         base = output.root / output.spec.output_name
         for file in output.files:
             # A command names a single file as Prism's own workflows do.
@@ -295,12 +347,22 @@ def _all_failed(workflow: Included, reason: str) -> Report:
     return Report([StepReport(step.id, step.name, variant, "failed", reason) for step, variant in steps])
 
 
-def _add(outcome: Outcome, workflow: Included, report: Report, run: WorkflowRun | None, output_root: Path) -> None:
-    """The workflow's steps and files, as outputs of the build."""
+def _add(
+    outcome: Outcome,
+    workflow: Included,
+    report: Report,
+    run: WorkflowRun | None,
+    output_root: Path,
+    taken: release_sources.Taken,
+    vendors: Mapping[str, str],
+) -> dict[str, Any]:
+    """Add the workflow's steps and files to the build's outputs. Gives its entry in the manifest."""
 
     record = []
     for (step_id, name), step in zip(workflow.steps, report.steps, strict=True):
-        files = [file for file in report.files if (file.step, file.variant) == (step.id, step.variant)]
+        made = [file for file in report.files if (file.step, file.variant) == (step.id, step.variant)]
+        made = [file for file in made if file.path not in taken.left_out]
+        files = [file for file in made if file.path not in taken.moved]
         command, log = run.transcripts.get((step.id, step.variant), ((), "")) if run is not None else ((), "")
         left_out = step.status in ("skipped", "off")
         prefix = f"{FOLDER}/{workflow.folder}"
@@ -334,15 +396,18 @@ def _add(outcome: Outcome, workflow: Included, report: Report, run: WorkflowRun 
             how = {"failed": "failed", "skipped": "was skipped", "off": "was turned off"}[step.status]
             why = "" if step.status == "off" else f": {step.reason}"
             outcome.warnings.append(f"{workflow.definition.name}: {name} {how}{why}")
-        record.append({"id": step_id, "name": name, "status": step.status, "reason": step.reason, "files": len(files)})
-    outcome.record.append(
-        {
-            "name": workflow.definition.name,
-            "workflow": workflow.choice["workflow"],
-            "version": workflow.choice["version"],
-            "folder": f"{FOLDER}/{workflow.folder}",
-            "steps": record,
-            # Some commands write new IDs each time. Another build may give other files.
-            "repeatable": "unknown",
-        }
-    )
+        record.append({"id": step_id, "name": name, "status": step.status, "reason": step.reason, "files": len(made)})
+    # A manufacturer's pack has its own BOM and positions, in the format its order form reads.
+    not_in_packs = [kind for kind in ("bom", "positions") if kind in taken.outputs]
+    return {
+        "name": workflow.definition.name,
+        "workflow": workflow.choice["workflow"],
+        "version": workflow.choice["version"],
+        "folder": f"{FOLDER}/{workflow.folder}",
+        "steps": record,
+        # Some commands write new IDs each time. Another build may give other files.
+        "repeatable": "unknown",
+        # The release's own files that it made, and the packs that don't have them.
+        "replaces": list(taken.outputs),
+        "not_in_packs": dict.fromkeys(vendors, not_in_packs) if not_in_packs else {},
+    }

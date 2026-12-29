@@ -44,6 +44,8 @@ def chosen(definition, **fields: object) -> dict:
         "options": {},
         "variants": [],
         "turned_off": [],
+        "makes": [],
+        "more_files": True,
         **fields,
     }
 
@@ -193,6 +195,46 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), released[f"fabrication/gerbers/{path.name}"])
         self.assertTrue(list(given.iterdir()))
 
+    def test_a_release_has_one_set_of_each_file(self) -> None:
+        fab = workflow(
+            step("gerbers", "make top.gbr='G04 mine*' again={prism.gerbers}", ("*.gbr", "Gerbers/")),
+            step("bom", "make 'b.csv=Parts,Count\nR1,1'", "*"),
+        ).model_copy(update={"name": "Fab"})
+        fab.steps[0].keep[0].replaces, fab.steps[1].keep[0].replaces = "gerbers", "bom"
+        reader = workflow(step("one", "make a=1 {prism.gerbers}", "a"), step("two", "copy {prism.bom} got.csv", "*"))
+        vendors = mock.patch.object(release, "resolve_vendor_ids", lambda _config: ("jlcpcb",))
+        with vendors, mock.patch.object(build_service, "with_documents", wraps=build_service.with_documents) as documents:
+            self.build(chosen(reader), chosen(fab, makes=["gerbers", "bom"]))
+        released = unpacked(self.dossier.dossier_bytes)
+        gerbers = [member for member in self.dossier.members if member.member_kind == "gerber"]
+        self.assertEqual([(one.path, one.domains) for one in gerbers], [("fabrication/gerbers/top.gbr", ("bare_board",))])
+        self.assertEqual(released["assembly/bom.csv"], b"Parts,Count\nR1,1\n")
+        # The other workflow reads the same ones, although it was chosen first. So do the drawings.
+        self.assertEqual(self.made(), {"outputs/W/a": b"1", "outputs/W/got.csv": b"Parts,Count\nR1,1\n"})
+        self.assertEqual([path.name for path in (self.fakes[1].root / "steps/_prism/gerbers").iterdir()], ["top.gbr"])
+        bom = next(output for output in documents.call_args.args[0] if output.step_id == "bom")
+        self.assertEqual(bom.files[0].read_text(), "Parts,Count\nR1,1")
+        self.assertIn("positions.csv", " ".join(released))
+        read, made = self.dossier.manifest["workflows"]
+        self.assertEqual((read["replaces"], read["not_in_packs"]), ([], {}))
+        self.assertEqual((made["replaces"], made["not_in_packs"]), (["gerbers", "bom"], {"jlcpcb": ["bom"]}))
+        self.assertEqual([one["files"] for one in made["steps"]], [1, 1])
+        self.assertIn("The JLCPCB pack has Prism's own BOM, not the ones from Fab", self.warnings)
+        self.assertIn(
+            "The Gerbers are from Fab and the positions from Prism. Check that they have the same origin", self.warnings
+        )
+
+    def test_when_it_fails_the_release_has_prisms(self) -> None:
+        self.build()
+        before = {member.path: member.released_digest for member in self.dossier.members if member.member_kind == "gerber"}
+        fab = workflow(step("one", "fail", "*"))
+        fab.steps[0].keep[0].replaces = "gerbers"
+        self.build(chosen(fab, makes=["gerbers"]))
+        after = {member.path: member.released_digest for member in self.dossier.members if member.member_kind == "gerber"}
+        self.assertEqual((after, self.made()), (before, {}))
+        self.assertIn("W: One didn't work. The release has Prism's own Gerbers", self.warnings)
+        self.assertEqual(self.dossier.manifest["workflows"][0]["replaces"], [])
+
     def test_the_project_is_the_one_released(self) -> None:
         self.build(chosen(workflow(step("one", "make {board} {project} {variant}", in_project=False), step("two", "make a=1", "a"))))
         self.assertTrue((self.project / "synthetic.kicad_pcb").is_file())
@@ -286,9 +328,17 @@ class RequestTests(JobCase):
 
     def test_what_can_not_be_asked(self) -> None:
         saved = self.saved(step("one", "make a=1", "a"))
+        fab = self.saved({**step("one", "make a=1"), "keep": [{"files": "a", "replaces": "gerbers"}]}, name="Fab")
         for choices, problem in (
-            ([{"workflow": "manufacturing"}], "can't be in a release"),
+            ([{"workflow": "design"}], "can't be in a release"),
             ([{"workflow": saved}, {"workflow": saved}], "only once"),
+            ([{"workflow": "manufacturing"}], "Choose which files of the release Manufacturing Outputs makes"),
+            (
+                [{"workflow": "manufacturing", "makes": ["gerbers"]}, {"workflow": fab, "makes": ["gerbers"]}],
+                "The Gerbers of the release can't be from both Manufacturing Outputs and Fab",
+            ),
+            ([{"workflow": fab, "makes": ["bom"]}], "Fab doesn't make the BOM"),
+            ([{"workflow": fab, "makes": ["pdf"]}], "Input should be"),
             ([{"workflow": saved, "turned_off": ["one"]}], "can't be turned off"),
             ([{"workflow": saved, "options": {"x": 1}}], "no option x"),
             ([{"workflow": "wf-none"}], "not found"),
@@ -300,6 +350,13 @@ class RequestTests(JobCase):
             answer = self.call("POST", "/release-studio/candidates", {"commit_sha": "a" * 40}, role=role)
             self.assertEqual(answer.status, 403)
         self.assertEqual(self.queue.rows, {})
+
+    def test_each_file_is_taken_from_the_one_chosen_for_it(self) -> None:
+        fab = self.saved({**step("one", "make a=1"), "keep": [{"files": "a", "replaces": "bom"}]}, name="Fab")
+        self.ask({"workflow": "manufacturing", "makes": ["drill", "gerbers"]}, {"workflow": fab, "makes": ["bom"], "more_files": False})
+        kept = [(one["makes"], one["more_files"]) for one in self.queued()["workflows"]]
+        # Prism's own never adds more files: the release has them already.
+        self.assertEqual(kept, [(["gerbers", "drill"], False), (["bom"], False)])
 
     def test_a_request_without_workflows_is_as_before(self) -> None:
         self.ask()

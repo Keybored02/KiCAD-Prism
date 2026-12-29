@@ -399,6 +399,7 @@ export function ReleaseStudioPanel({
         async (label: string, action: () => Promise<unknown>, success = "") => {
             const buildId = selectedBuildIdRef.current;
             let completed = false;
+            let failure = "";
             setBusy(label);
             setError("");
             try {
@@ -409,7 +410,7 @@ export function ReleaseStudioPanel({
                 completed = true;
                 if (success) toast.success(success);
             } catch (cause) {
-                setError(cause instanceof Error ? cause.message : String(cause));
+                failure = cause instanceof Error ? cause.message : String(cause);
             } finally {
                 // A queued build can fail before a job update reaches us. Its
                 // attempt must still enter history and become the selected log.
@@ -417,6 +418,8 @@ export function ReleaseStudioPanel({
                 if (!completed && buildId && selectedBuildIdRef.current === buildId) {
                     await refreshDetail(buildId).catch(() => undefined);
                 }
+                // After the refresh, which clears the error.
+                if (failure) setError(failure);
                 setBusy("");
             }
         },
@@ -457,6 +460,11 @@ export function ReleaseStudioPanel({
                 impedance_csv: impedanceCsv,
                 stackup_pdf_b64: stackupB64Ref.current,
                 ...(workflows.request.length ? { workflows: workflows.request } : {}),
+            }).catch((cause: unknown) => {
+                // Refused before it started: the release is still being written.
+                setDrafting(true);
+                setStage("manufacturing");
+                throw cause;
             });
             setActiveJobId(job.job_id);
             const finished = await watchPrismJob(job.job_id, {

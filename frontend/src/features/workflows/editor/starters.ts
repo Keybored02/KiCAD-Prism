@@ -13,7 +13,7 @@ export const STARTERS: { label: string; make: (name: string) => WorkflowDefiniti
                 id: "archive",
                 name: "Archive",
                 command: "python3 -m zipfile -c {out}/fab.zip {prism.gerbers} {prism.drill}",
-                keep: [{ files: "fab.zip", to: "{name}-fab.zip", domain: "bare_board" }],
+                keep: [{ files: "fab.zip", to: "{name}-fab.zip", domain: "bare_board", replaces: "" }],
             }],
         }),
     },

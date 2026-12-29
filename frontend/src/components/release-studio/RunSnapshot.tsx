@@ -1,6 +1,7 @@
 import { Lock } from "lucide-react";
 
 import { Heading } from "@/components/ui/heading";
+import { releaseFiles } from "@/features/workflows/in-release";
 
 import type { BuildDetail, ReleaseConfiguration } from "./types";
 
@@ -59,11 +60,14 @@ export function ManufacturingDetails({ configuration }: { configuration: Release
                 ["Silkscreen colour", snapshotSpec(configuration, "silkscreen_colour")],
                 ["Via treatment", snapshotSpec(configuration, "via_treatment")],
                 ["Vendors", (configuration?.vendors || []).join(", ") || "—"],
-                ["Workflows", (configuration?.workflows?.chosen ?? []).map((one) => one.definition.name).join(", ") || "—"],
+                ["Workflows", (configuration?.workflows?.chosen ?? []).map(workflowText).join(", ") || "—"],
             ]}
         />
     );
 }
+
+const workflowText = ({ definition, makes = [] }: { definition: { name: string }; makes?: string[] }) =>
+    (makes.length > 0 ? `${definition.name} (${releaseFiles(makes)})` : definition.name);
 
 function SnapshotDetails({ title, rows }: { title: string; rows: [string, string][] }) {
     return (

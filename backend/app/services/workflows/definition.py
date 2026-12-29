@@ -102,6 +102,8 @@ class WorkflowKeep(_Model):
     #: Inside the folder of ``save_to``. With a ``/`` at the end it is a folder, otherwise the file's new name.
     to: str = Field("", max_length=300)
     domain: Literal["bare_board", "assembly", "documentation"] = "documentation"
+    #: In a release, these are the files Prism would export itself. They take their place, and ``domain`` is Prism's.
+    replaces: Literal["", "gerbers", "drill", "bom", "positions"] = ""
 
 
 class WorkflowStep(_Model):

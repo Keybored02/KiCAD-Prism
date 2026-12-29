@@ -343,6 +343,9 @@ DOCUMENT_STEP_SPEC = StepSpec(
     optional=False,
 )
 
+#: The type of a catalogue step whose files a workflow made in place of Prism's.
+WORKFLOW_SOURCE = "workflow_source"
+
 # Which steps produce release evidence rather than shipped artwork.
 EVIDENCE_STEPS: Mapping[str, str] = {"drc": "drc", "erc": "erc"}
 

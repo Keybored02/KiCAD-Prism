@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { releaseFiles } from "@/features/workflows/in-release";
 
 import type { BuildDetail } from "../../types";
 import { useBuildLogs } from "../../use-build-logs";
@@ -9,8 +10,8 @@ import { useBuildLogs } from "../../use-build-logs";
 export function useBuildWorkflows(projectId: string, { build, configuration }: BuildDetail) {
     const included = (configuration?.workflows?.chosen.length ?? 0) > 0;
     const { data } = useBuildLogs(projectId, included ? build.id : null);
-    return (data?.workflows ?? []).map(({ folder, name, steps }) => ({
-        folder, name, failed: steps.filter((step) => step.status === "failed"),
+    return (data?.workflows ?? []).map(({ folder, name, steps, replaces }) => ({
+        folder, name, replaces, failed: steps.filter((step) => step.status === "failed"),
     }));
 }
 
@@ -19,12 +20,13 @@ export function WorkflowChecks({ workflows, onOpenLog }: {
     workflows: ReturnType<typeof useBuildWorkflows>;
     onOpenLog: (stepId: string) => void;
 }) {
-    return workflows.map(({ folder, name, failed }) => (
+    return workflows.map(({ folder, name, replaces, failed }) => (
         <div key={folder}>
             <div className="flex h-7 items-center gap-2 text-sm">
                 <span className="flex-1 truncate" title={name}>{name}</span>
                 {failed.length > 0 ? <Badge variant="warning">{failed.length} failed</Badge> : <Badge variant="secondary">Done</Badge>}
             </div>
+            {replaces.length > 0 && <p className="pb-1 pl-3 text-xs text-muted-foreground">Made the {releaseFiles(replaces)}</p>}
             {failed.map((step) => (
                 <button
                     key={step.id}

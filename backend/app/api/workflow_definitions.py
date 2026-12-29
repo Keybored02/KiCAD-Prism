@@ -27,7 +27,7 @@ from app.core.security import (
 )
 from app.api.projects_models import WorkflowQueued
 from app.services.workflows import builtin, jobs, store
-from app.services.workflows.definition import OptionValue, WorkflowDefinition, check
+from app.services.workflows.definition import OptionValue, WorkflowDefinition, WorkflowKeep, check
 
 router = APIRouter()
 settings_router = APIRouter(prefix="/api/settings/workflows", tags=["settings"])
@@ -70,6 +70,7 @@ class WorkflowDestination(BaseModel):
     id: str
     name: str
     files: str
+    sources: list[WorkflowKeep] = Field(description="The Gerbers, drill files, BOM and positions among them")
 
 
 class WorkflowJobset(BaseModel):

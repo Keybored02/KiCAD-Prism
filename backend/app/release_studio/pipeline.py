@@ -64,8 +64,8 @@ def pipeline_skeleton(
 ) -> dict[str, Any]:
     """Return the queued jobs/steps graph the UI can render before work starts."""
 
-    *jobs, package = _job_specs(vendor_ids, include_schematic)
-    return {"jobs": [_job_payload(spec) for spec in (*jobs, *workflows, package)]}
+    *jobs, documents, package = _job_specs(vendor_ids, include_schematic)
+    return {"jobs": [_job_payload(spec) for spec in (*jobs, *workflows, documents, package)]}
 
 
 def _job_specs(
@@ -231,7 +231,7 @@ class PipelineTracker:
         for step, state in zip(job["steps"], states, strict=True):
             step.update({key: value for key, value in state.items() if key not in ("id", "name")})
         job["status"] = _job_status(job["steps"])
-        self._emit(stage=job_id, message=f"Running {job['name']}", percent=73)
+        self._emit(stage=job_id, message=f"Running {job['name']}", percent=70)
 
     def catalogue_event(
         self,

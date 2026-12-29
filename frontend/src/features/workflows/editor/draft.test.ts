@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFINITION, stepOf } from "../fixtures.test-support";
+import type { WorkflowKeep } from "../types";
 import { changes } from "./changes";
 import { destinationOf, freeId, missing, moveStep, newWorkflow, renameStep, replaceStep, withDestination } from "./draft";
+import { inRelease, withInRelease } from "./labels";
 
 const TWO = {
     ...DEFINITION,
@@ -29,13 +31,28 @@ describe("a draft", () => {
 
     it("runs another destination of the jobset, and keeps what that one writes", () => {
         const step = stepOf("jobset", {
-            command: "kicad-cli jobset run -f {jobset} --output 1a-b {project}", keep: [{ files: "a/**", to: "", domain: "assembly" }],
+            command: "kicad-cli jobset run -f {jobset} --output 1a-b {project}", keep: [{ files: "a/**", to: "", domain: "assembly", replaces: "" }],
         });
+        const bom = { files: "fab/bom.csv", to: "", domain: "assembly", replaces: "bom" } as const;
         expect(destinationOf(step.command)).toBe("1a-b");
         expect(destinationOf("kicad-cli pcb export step --output x.step {board}")).toBeNull();
-        expect(withDestination(step, { id: "2c", name: "Fab", files: "fab/**" })).toEqual({
-            command: "kicad-cli jobset run -f {jobset} --output 2c {project}", keep: [{ files: "fab/**", to: "", domain: "assembly" }],
+        const fab = withDestination(step, { id: "2c", name: "Fab", files: "fab/**", sources: [bom] });
+        expect(fab).toEqual({
+            command: "kicad-cli jobset run -f {jobset} --output 2c {project}", keep: [bom, { files: "fab/**", to: "", domain: "assembly", replaces: "" }],
         });
+        // Another destination takes the first one's BOM away.
+        expect(withDestination({ ...step, ...fab }, { id: "3", name: "Docs", files: "**", sources: [] }).keep).toEqual([
+            { files: "**", to: "", domain: "assembly", replaces: "" },
+        ]);
+    });
+
+    it("knows what a file is in a release", () => {
+        const file = { files: "*", to: "", domain: "assembly", replaces: "" } as const;
+        const gerbers = withInRelease(file, "gerbers");
+        expect([inRelease(file), inRelease(gerbers)]).toEqual(["assembly", "gerbers"]);
+        expect(withInRelease(gerbers, "documentation")).toEqual({ ...file, domain: "documentation" });
+        const step = (keep: WorkflowKeep) => ({ ...TWO, steps: [stepOf("a", { keep: [keep] })] });
+        expect(changes(step(file), step(gerbers))).toEqual([{ what: "a: files to keep", before: "* (Assembly file)", after: "* (Gerbers)" }]);
     });
 
     it("puts other steps in place of one without repeating an id", () => {

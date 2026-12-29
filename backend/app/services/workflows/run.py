@@ -22,6 +22,7 @@ from app.services.workflows.definition import (
     OptionValue,
     SwitchOption,
     WorkflowDefinition,
+    WorkflowKeep,
     WorkflowStep,
     arguments,
     fill,
@@ -65,6 +66,7 @@ class KeptFile:
     step: str
     variant: str
     domain: str
+    replaces: str
     size: int
     sha256: str
 
@@ -373,7 +375,7 @@ class WorkflowRun:
         prefix = f"{self.source.relative}/" if step.in_project and self.source.relative else ""
         made = {path.removeprefix(prefix): path for path in result.files if path.startswith(prefix)}
         unused = set(made)
-        found: list[tuple[str, str, str]] = []
+        found: dict[tuple[str, str], WorkflowKeep] = {}
         texts = {**self.texts, "variant": variant}
         names = {key: _UNSAFE.sub("-", text) for key, text in texts.items()}
         for keep in step.keep:
@@ -383,28 +385,31 @@ class WorkflowRun:
                 to = f"{self.folders[variant]}/{to}"  # Otherwise each variant would replace the one before.
             matches = [(path, match) for path in made if (match := pattern.fullmatch(path))]
             if not matches:
-                report.reason = f"no file matches {fill(keep.files, texts)}"
-                return
+                missing = f"no file matches {fill(keep.files, texts)}"
+                if not keep.replaces or len(step.keep) == 1:
+                    report.reason = missing
+                    return
+                # A release has Prism's own file instead, and says so. The other files are still good.
+                report.notes.append(missing)
             unused -= {path for path, _match in matches}
-            found += [
-                (made[path], f"{to}{match[1]}" if not to or to.endswith("/") else to, keep.domain)
-                for path, match in matches
-            ]
+            for path, match in matches:
+                # The first row that keeps a file in a place says what it is.
+                found.setdefault((made[path], f"{to}{match[1]}" if not to or to.endswith("/") else to), keep)
         if self.room is not None:
-            self.room -= sum((result.folder / path).stat().st_size for path, _target, _domain in found)
+            self.room -= sum((result.folder / path).stat().st_size for path, _target in found)
             if self.room < 0:
                 self.room, report.reason = 0, "the release has no room left for files of workflows"
                 return
         report.status = "done"
         report.notes += [note.removeprefix(prefix) for note in result.notes]
-        for path, target, domain in found:
-            self._keep_file(step, variant, result.folder / path, target, domain, report)
+        for (path, target), keep in found.items():
+            self._keep_file(step, variant, result.folder / path, target, keep, report)
         report.notes += [f"{path}: not kept" for path in sorted(unused)]
         if len(report.notes) > MAX_NOTES:
             report.notes[MAX_NOTES:] = [f"and {len(report.notes) - MAX_NOTES} more"]
 
     def _keep_file(
-        self, step: WorkflowStep, variant: str, made: Path, target: str, domain: str, report: StepReport
+        self, step: WorkflowStep, variant: str, made: Path, target: str, keep: WorkflowKeep, report: StepReport
     ) -> None:
         path = safe_path(target)
         if not path:
@@ -420,7 +425,8 @@ class WorkflowRun:
         shutil.copyfile(made, kept)
         with kept.open("rb") as content:
             digest = hashlib.file_digest(content, "sha256").hexdigest()
-        self.report.files.append(KeptFile(path, step.id, variant, domain, kept.stat().st_size, digest))
+        size = kept.stat().st_size
+        self.report.files.append(KeptFile(path, step.id, variant, keep.domain, keep.replaces, size, digest))
         report.files += 1
 
     def _name_taken(self, path: str) -> str:

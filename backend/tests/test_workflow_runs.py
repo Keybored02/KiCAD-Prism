@@ -105,6 +105,22 @@ class RunTests(unittest.TestCase):
         options.setdefault("options", {})
         return WorkflowRun(definition, self.source, self.fake, out / "kept", say=self.said.append, **options)()
 
+    def test_a_file_belongs_to_the_first_row_that_keeps_it(self) -> None:
+        one = step("one", "make G/a.gbr=1 G/a.txt=2 b=3")
+        one["keep"] = [{"files": "G/*.gbr", "to": "G/", "replaces": "gerbers"}, {"files": "**"}]
+        report = self.run_it(workflow(one))
+        self.assertEqual([(file.path, file.replaces) for file in report.files], [("G/a.gbr", "gerbers"), ("G/a.txt", ""), ("b", "")])
+        self.assertEqual(report.steps[0].notes, ["l: a link"])
+
+    def test_the_other_files_are_kept_without_the_ones_for_a_release(self) -> None:
+        one = step("one", "make b=3")
+        one["keep"] = [{"files": "*.gbr", "replaces": "gerbers"}, {"files": "*"}]
+        report = self.run_it(workflow(one))
+        self.assertEqual([file.path for file in report.files], ["b"])
+        self.assertIn("no file matches *.gbr", report.steps[0].notes)
+        one["keep"].pop()
+        self.assertEqual(self.run_it(workflow(one)).steps[0].reason, "no file matches *.gbr")
+
     def test_a_value_fills_one_argument_and_an_empty_one_goes_away(self) -> None:
         values = {"option.a": "x --y 'z", "option.b": "", "variant": ""}
         self.assertEqual(

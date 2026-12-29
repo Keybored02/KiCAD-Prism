@@ -26,7 +26,7 @@ export function newStep(steps: readonly WorkflowStep[]): WorkflowStep {
         id: freeId("step", steps.map((step) => step.id), "step"),
         name: "New step",
         command: "",
-        keep: [{ files: "*", to: "", domain: "documentation" }],
+        keep: [{ files: "*", to: "", domain: "documentation", replaces: "" }],
         runs: "once",
         in_project: false,
         optional: false,
@@ -87,9 +87,11 @@ export const destinationOf = (command: string): string | null => JOBSET.exec(com
 
 /** The step running another destination of the jobset. It keeps what that destination writes. */
 export function withDestination(step: WorkflowStep, destination: WorkflowDestination): Partial<WorkflowStep> {
+    const rest = step.keep.find(({ replaces }) => !replaces) ?? newStep([]).keep[0];
     return {
         command: step.command.replace(JOBSET, (_, before: string) => `${before}${destination.id}`),
-        keep: step.keep.map((keep, at) => (at === 0 ? { ...keep, files: destination.files } : keep)),
+        // The first row that keeps a file says what it is, so the one for all the rest comes last.
+        keep: [...destination.sources, { ...rest, files: destination.files }],
     };
 }
 

@@ -333,6 +333,8 @@ class ReleaseStudioBuildLogsApiTests(unittest.TestCase):
                     "folder": "outputs/Panel",
                     "steps": [{"id": "workflow-1-1-panel", "name": "Panel", "status": "done", "reason": "", "files": 1}],
                     "repeatable": "unknown",
+                    "replaces": ["gerbers"],
+                    "not_in_packs": {},
                 }
             ],
         }

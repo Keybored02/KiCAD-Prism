@@ -1,5 +1,5 @@
 import type { WorkflowDefinition, WorkflowOption, WorkflowStep } from "../types";
-import { DOMAINS, SAVE_TO } from "./labels";
+import { IN_RELEASE, inRelease, SAVE_TO } from "./labels";
 
 export interface Change {
     what: string;
@@ -36,8 +36,8 @@ function lines({ name, description, save_to: saveTo, steps, options, files }: Wo
     return found;
 }
 
-const keepText = ({ files, to, domain }: WorkflowStep["keep"][number]) =>
-    [files, to && `to ${to}`, `(${DOMAINS[domain]})`].filter(Boolean).join(" ");
+const keepText = (keep: WorkflowStep["keep"][number]) =>
+    [keep.files, keep.to && `to ${keep.to}`, `(${IN_RELEASE[inRelease(keep)]})`].filter(Boolean).join(" ");
 
 const runText = (step: WorkflowStep) => [
     step.runs === "variant" ? "for each variant" : "once",
