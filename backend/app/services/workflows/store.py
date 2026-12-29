@@ -19,7 +19,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from psycopg import errors as pg
-from psycopg.types.json import Jsonb
+from psycopg.types.json import Json, Jsonb
 
 from app.core import preconditions
 from app.core.errors import Conflict, Forbidden, Invalid, NotFound, StaleVersion
@@ -236,7 +236,7 @@ def add_file(name: str, content: bytes) -> dict[str, Any]:
             DELETE FROM ws_workflow_files f
              WHERE uploaded_at < now() - interval '1 day' AND NOT EXISTS (
                    SELECT 1 FROM ws_workflow_versions v
-                    WHERE v.definition->'files' @> jsonb_build_array(jsonb_build_object('sha256', f.sha256)))
+                    WHERE (v.definition->'files')::jsonb @> jsonb_build_array(jsonb_build_object('sha256', f.sha256)))
             """
         )
         conn.execute(
@@ -447,5 +447,5 @@ def _add_version(conn: Any, workflow_id: str, number: int, definition: WorkflowD
         check_files(definition, conn)
     conn.execute(
         "INSERT INTO ws_workflow_versions (workflow_id, version, definition, created_by) VALUES (%s, %s, %s, %s)",
-        (workflow_id, number, None if definition is None else Jsonb(definition.model_dump(mode="json")), by),
+        (workflow_id, number, None if definition is None else Json(definition.model_dump(mode="json")), by),
     )
