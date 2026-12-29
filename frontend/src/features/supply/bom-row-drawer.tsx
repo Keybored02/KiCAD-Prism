@@ -74,7 +74,7 @@ function PartCard({ line, result, canWatch, busy, onWatch, onOpenPart, onAddToLi
   const notInLibrary = result?.in_library === false;
   const canWatchThis = canWatch && !!line.manufacturer && !!line.mpn && !notInLibrary;
   return (
-    <li className="space-y-2 rounded-lg border p-3 text-sm">
+    <li className="space-y-2 rounded-md border p-3 text-sm">
       <div>
         <p className="font-medium">{line.mpn || "No part number"}</p>
         <p className="text-xs text-muted-foreground">{line.manufacturer || "No manufacturer"}</p>

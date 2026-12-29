@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { OptionSelect } from "@/components/ui/option-select";
 import { cn } from "@/lib/utils";
 import type { SupplyBomLookup } from "@/types/supply";
 import { rollupSentences } from "./bom-rollup-text";
@@ -109,15 +110,16 @@ export function BomFileView() {
             {ROLES.map(({ role, label, required }) => (
               <div key={role} className="space-y-1">
                 <Label htmlFor={`map-${role}`} className="text-xs">{label}{required ? "" : " (optional)"}</Label>
-                <select
+                <OptionSelect
                   id={`map-${role}`}
-                  className="h-9 w-full border bg-background px-2 text-sm"
-                  value={mapping[role] ?? ""}
-                  onChange={(event) => setMapping({ ...mapping, [role]: event.target.value === "" ? null : Number(event.target.value) })}
-                >
-                  <option value="">{required ? "Choose a column" : "None"}</option>
-                  {columns.map((column) => <option key={column.id} value={column.index}>{column.name}</option>)}
-                </select>
+                  className="w-full"
+                  value={String(mapping[role] ?? "")}
+                  onChange={(next) => setMapping({ ...mapping, [role]: next === "" ? null : Number(next) })}
+                  options={[
+                    { value: "", label: required ? "Choose a column" : "None" },
+                    ...columns.map((column) => ({ value: String(column.index), label: column.name })),
+                  ]}
+                />
               </div>
             ))}
           </div>
@@ -126,14 +128,13 @@ export function BomFileView() {
               <Label htmlFor="bom-file-build" className="text-xs">Boards to build</Label>
               <WholeInput id="bom-file-build" className="h-9 w-28" value={build} low={1} high={1_000_000} onChange={setBuild} />
             </div>
-            <button
+            <Button
               type="button"
-              className="h-9 border bg-primary px-3 text-sm text-primary-foreground disabled:opacity-50"
               disabled={busy || (mapping.mpn === null && mapping.lcsc === null) || built.lines.length === 0}
               onClick={() => void check()}
             >
               Check {built.lines.length.toLocaleString()} distinct parts
-            </button>
+            </Button>
             {built.skipped > 0 ? <span className="text-xs text-muted-foreground">{built.skipped} rows without a part number or LCSC number are left out.</span> : null}
           </div>
         </div>

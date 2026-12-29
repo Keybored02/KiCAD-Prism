@@ -32,7 +32,7 @@ function MarkDialog({ partId, trade, onClose, onChanged }: { partId: string; tra
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Export Control</DialogTitle>
+          <DialogTitle>Export control</DialogTitle>
           <DialogDescription>Distributors: {trade.stated_eccn.length ? trade.stated_eccn.join(", ") : "none"}</DialogDescription>
         </DialogHeader>
         {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}

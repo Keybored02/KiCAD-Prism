@@ -13,7 +13,7 @@ import { TestDataChip } from "./test-data-chip";
 function Tile({ label, bad, action, children }: { label: string; bad?: boolean; action?: ReactNode; children: ReactNode }) {
   return (
     <div className={`space-y-1 border p-3 ${bad ? "border-destructive/40" : ""}`}>
-      <p className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">{label}{action}</p>
+      <p className="flex items-center justify-between text-xs uppercase tracking-wider text-muted-foreground">{label}{action}</p>
       {children}
     </div>
   );

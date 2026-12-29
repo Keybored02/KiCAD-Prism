@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { SupplyChoice, SupplyChoiceOption } from "@/types/supply";
 import { partHref } from "./supply-views";
 import { CollapsibleSection } from "./collapsible-section";
@@ -22,7 +23,7 @@ function NumberQuestion({ choice, onDecided }: { choice: SupplyChoice; onDecided
       <ul className="divide-y">
         {choice.options.map((option) => (
           <li key={option.key} className="flex items-center gap-3 px-3 py-2">
-            <input type="checkbox" className="h-3.5 w-3.5" checked={!off.has(option.key)} onChange={() => toggle(option.key)} aria-label={`Use ${option.spelling}`} />
+            <Checkbox checked={!off.has(option.key)} onCheckedChange={() => toggle(option.key)} aria-label={`Use ${option.spelling}`} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{option.spelling}</p>
               <p className="truncate text-xs text-muted-foreground">{option.connectors.join(", ")}</p>

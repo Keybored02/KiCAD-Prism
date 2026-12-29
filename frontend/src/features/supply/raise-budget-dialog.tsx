@@ -24,7 +24,7 @@ export function RaiseBudgetDialog({ connectorId, name, current, onClose, onSaved
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>Raise {name}'s Budget</DialogTitle>
+          <DialogTitle>Raise {name}'s budget</DialogTitle>
           <DialogDescription>Calls a day, now {current.toLocaleString()}.</DialogDescription>
         </DialogHeader>
         {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}

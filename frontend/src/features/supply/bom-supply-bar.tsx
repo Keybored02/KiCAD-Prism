@@ -1,5 +1,6 @@
 import { CheckOnceButton } from "./check-once-button";
 import type { BomSupply } from "./use-bom-supply";
+import { Button } from "@/components/ui/button";
 
 /** What the BOM's supply says while it reads or when it cannot, and a one-off check of the lines nobody reads. Tracking is on the project's Supply page. */
 export function BomSupplyBar({ supply }: { supply: BomSupply }) {
@@ -15,11 +16,11 @@ export function BomSupplyBar({ supply }: { supply: BomSupply }) {
 
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b bg-card/40 px-2 py-1.5 text-xs">
-      {status === "loading" ? <span className="text-muted-foreground">Reading supply data...</span> : null}
+      {status === "loading" ? <span className="text-muted-foreground">Reading supply data…</span> : null}
       {status === "error" ? (
-        <span className="text-destructive">
-          {supply.error}{" "}
-          <button type="button" className="underline" onClick={supply.retry}>Retry</button>
+        <span role="alert" className="flex items-center gap-2 text-destructive">
+          {supply.error}
+          <Button type="button" size="xs" variant="outline" onClick={supply.retry}>Retry</Button>
         </span>
       ) : null}
       {supply.truncated ? <span className="text-warning">First 2,000 parts only</span> : null}

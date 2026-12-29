@@ -128,7 +128,7 @@ function WorkItemSheet({ item, email, canFollow, canDecide, onClose, onChanged }
             <Button size="sm" disabled={!note.trim()} onClick={() => void add()}>Add</Button>
           </div>
         ) : null}
-        {history.status === "error" && !history.data ? <ReadFailed error={history.error} onRetry={history.retry} className="border-t px-0" /> : (
+        {history.status === "error" && !history.data ? <ReadFailed error={history.error} onRetry={history.retry} className="mx-0" /> : (
           <ul aria-label="History" className="space-y-0.5 border-t pt-2 text-xs text-muted-foreground">
             {(history.data ?? []).map((entry) => <li key={`${entry.at}:${entry.action}`}>{entry.action} · {entry.actor} · {formatAgo(entry.at)}</li>)}
           </ul>

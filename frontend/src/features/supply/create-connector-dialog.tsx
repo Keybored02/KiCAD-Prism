@@ -74,7 +74,7 @@ function CreateForm({
       }}
     >
       <DialogHeader>
-        <DialogTitle>Add Connector</DialogTitle>
+        <DialogTitle>Add connector</DialogTitle>
       </DialogHeader>
 
       <div className="space-y-1.5">

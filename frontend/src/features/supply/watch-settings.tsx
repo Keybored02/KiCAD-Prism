@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { OptionSelect } from "@/components/ui/option-select";
 import type { SupplyWatchSummary, WatchPackaging } from "@/types/supply";
 import { followPart, stopTrackingPart } from "./tracking-api";
 import { parseThreshold } from "./supply-format";
@@ -100,14 +101,10 @@ export function WatchSettings({ part, watch, canEdit, onChanged }: WatchSettings
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="watch-packaging">Count stock of</Label>
-        <select
-          id="watch-packaging"
-          className="h-9 w-64 border bg-background px-2 text-sm"
-          value={draft.packaging}
-          onChange={(event) => update({ packaging: event.target.value as WatchPackaging })}
-        >
-          {PACKAGINGS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-        </select>
+        <OptionSelect
+          id="watch-packaging" className="w-64" value={draft.packaging} options={PACKAGINGS}
+          onChange={(next) => update({ packaging: next as WatchPackaging })}
+        />
       </div>
       <div className="flex items-center gap-2">
         <Checkbox id="watch-pinned" checked={draft.pinned} onCheckedChange={(checked) => update({ pinned: checked === true })} />

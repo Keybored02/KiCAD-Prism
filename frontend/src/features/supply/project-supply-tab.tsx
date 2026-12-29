@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Download } from "lucide-react";
+import { Download, FileText, Package } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
+import { OptionSelect } from "@/components/ui/option-select";
+import { EmptyState } from "@/components/ui/empty-state";
 import { CreateComponentDialog } from "@/components/workspace/create-component-dialog";
 import { canOpenSupply, canWriteCatalog } from "@/lib/roles";
 import type { User } from "@/types/auth";
@@ -82,10 +84,10 @@ export function ProjectSupplyTab({ projectId, user, actionsSlot }: { projectId: 
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         {supply.variants.length > 0 ? (
-          <select aria-label="Design variant" className="h-8 border bg-background px-2 text-sm" value={variant} onChange={(event) => setVariant(event.target.value)}>
-            <option value="">Base design</option>
-            {supply.variants.map((name) => <option key={name} value={name}>{name}</option>)}
-          </select>
+          <OptionSelect
+            size="sm" label="Design variant" value={variant} onChange={setVariant}
+            options={[{ value: "", label: "Base design" }, ...supply.variants.map((name) => ({ value: name, label: name }))]}
+          />
         ) : null}
         {actionsSlot === undefined ? <span className="ml-auto flex flex-wrap items-center gap-2">{actions}</span> : null}
       </div>
@@ -104,9 +106,9 @@ export function ProjectSupplyTab({ projectId, user, actionsSlot }: { projectId: 
         </div>
       ) : null}
       {supply.available ? null : supply.has_schematic === false ? (
-        <div className="border border-dashed p-6 text-sm text-muted-foreground">No schematic</div>
+        <EmptyState icon={FileText} title="No schematic" className="border border-dashed" />
       ) : supply.has_usage ? (
-        <div className="border border-dashed p-6 text-sm text-muted-foreground">No fitted parts</div>
+        <EmptyState icon={Package} title="No fitted parts" className="border border-dashed" />
       ) : <ProjectReadNow projectId={projectId} onRead={loaded.retry} />}
       <ProjectSupplyReleases projectId={projectId} releases={supply.releases} />
       <ProjectSupplyNotes supply={supply} />

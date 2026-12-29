@@ -6,6 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 
 import { Heading } from "@/components/ui/heading";
 import { TableHead, TableHeader } from "@/components/ui/table-header";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import type { TrackingRoom, TrackingRoomAccount } from "@/types/supply";
 import { getTrackingRoom } from "./tracking-api";
 import { useLoaded } from "./use-loaded";
@@ -64,11 +65,9 @@ function TierProgress({ label, calls, parts, capacity, room }: { label: string; 
     <div className="space-y-1">
       <div className="flex items-baseline justify-between text-xs">
         <span className="font-medium">{label}</span>
-        <span className="tabular-nums text-muted-foreground">{calls.toLocaleString()} calls for {parts.toLocaleString()} parts · about {roughly(room)} more fit</span>
+        <span className="tabular-nums text-muted-foreground">{calls.toLocaleString()} {calls === 1 ? "call" : "calls"} for {parts.toLocaleString()} {parts === 1 ? "part" : "parts"} · about {roughly(room)} more fit</span>
       </div>
-      <div role="progressbar" aria-label={`${label} committed calls`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-2 overflow-hidden bg-muted">
-        <div className="h-full bg-primary" style={{ width: `${percent}%` }} />
-      </div>
+      <ProgressBar value={percent} label={`${label} committed calls`} />
     </div>
   );
 }
@@ -89,7 +88,7 @@ export function TrackingRoomSection() {
         <div className="space-y-2">
           <TierProgress label="Tier 1" calls={first.by_tier["1"].calls} parts={first.by_tier["1"].parts} capacity={first.capacity} room={daily.room} />
           <TierProgress label="Tier 2" calls={first.by_tier["2"].calls} parts={first.by_tier["2"].parts} capacity={first.capacity} room={weekly.room} />
-          {spend ? <p className={`text-xs ${spend.off ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}>{spend.text}</p> : null}
+          {spend ? <p className={`text-xs ${spend.off ? "text-warning" : "text-muted-foreground"}`}>{spend.text}</p> : null}
         </div>
       ) : <p className="text-xs text-muted-foreground">Not enough data yet</p>}
       <Collapsible open={open} onOpenChange={setOpen}>

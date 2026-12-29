@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TableHead, TableHeader } from "@/components/ui/table-header";
+import { LoadError } from "@/components/ui/load-error";
 import type { LocalStock } from "@/types/supply";
 import { getLocalStock } from "./component-supply-api";
 import { StoresCell } from "./stores-cell";
@@ -19,7 +20,7 @@ export function LocalStockSection({ componentId }: { componentId: string }) {
   const stock = loaded.data;
   const failed = loaded.status === "error" ? loaded.error : "";
 
-  if (failed) return <p className="text-sm text-destructive">{failed}</p>;
+  if (failed) return <LoadError error={failed} onRetry={loaded.retry} />;
   if (!stock) return <Skeleton className="h-16 w-full" aria-label="Loading the local stock" />;
   if (stock.rows.length === 0) {
     return (

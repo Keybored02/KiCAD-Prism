@@ -1,8 +1,15 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { OptionSelect } from "@/components/ui/option-select";
 
 type Mode = "default" | "percent" | "auto";
+
+const MODES = [
+  { value: "default", label: "The workspace's setting" },
+  { value: "percent", label: "A percent of every part" },
+  { value: "auto", label: "By package" },
+];
 
 const modeOf = (spares: string): Mode => (spares === "" ? "default" : spares === "auto" ? "auto" : "percent");
 
@@ -14,14 +21,10 @@ export function TrackSpares({ spares, onChange }: { spares: string; onChange: (n
     <section aria-label="Costing spares" className="space-y-1">
       <Label htmlFor="track-spares" className="text-xs font-medium text-muted-foreground">Spares</Label>
       <div className="flex items-center gap-2">
-        <select
-          id="track-spares" value={mode} className="h-9 border bg-background px-3 text-sm"
-          onChange={(event) => { setDraft(null); onChange(event.target.value === "default" ? "" : event.target.value === "auto" ? "auto" : "0"); }}
-        >
-          <option value="default">The workspace's setting</option>
-          <option value="percent">A percent of every part</option>
-          <option value="auto">By package</option>
-        </select>
+        <OptionSelect
+          id="track-spares" value={mode} options={MODES}
+          onChange={(next) => { setDraft(null); onChange(next === "default" ? "" : next === "auto" ? "auto" : "0"); }}
+        />
         {mode === "percent" ? (
           <label className="flex items-center gap-1.5 text-sm">
             <Input

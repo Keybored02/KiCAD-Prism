@@ -22,6 +22,7 @@ import { NoticesSection } from "./notices-section";
 import { OutlookSection } from "./outlook-section";
 import { PriceTrend } from "./price-trend";
 import { formatStock } from "./supply-format";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 /** What is known about one part: stock and history, its watch, where it is used and every listing. */
 interface PartDetailSectionsProps {
@@ -63,7 +64,7 @@ export function PartDetailSections({ detail, canEdit, role, me, onChanged, wide 
           </div>
           {canFollowSupply(role) ? <ReadNowButton partId={detail.part.id} onRead={onChanged} /> : null}
         </div>
-        {detail.problem_text ? <p role="alert" className="text-sm text-destructive">{detail.problem_text}</p> : null}
+        {detail.problem_text ? <Alert variant="destructive"><AlertDescription>{detail.problem_text}</AlertDescription></Alert> : null}
         <PartHistoryPanel kind="stock" partId={detail.part.id} history={history} threshold={detail.watch?.threshold ?? null} forecast={forecast.data} />
       </section>
 

@@ -1,6 +1,8 @@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Heading } from "@/components/ui/heading";
 import { Label } from "@/components/ui/label";
+import { OptionSelect } from "@/components/ui/option-select";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { SupplyConnector, TrackingPreview } from "@/types/supply";
 import { WholeInput } from "./settings-group";
 import { TrackCostBars } from "./track-cost-bars";
@@ -74,12 +76,11 @@ export function TrackChooseStep(props: ChooseProps) {
 
       <section aria-label="Packaging" className="space-y-1">
         <Label htmlFor="track-packaging" className="text-xs font-medium text-muted-foreground">Packaging</Label>
-        <select
-          id="track-packaging" value={packaging} onChange={(event) => props.onPackaging(event.target.value as ProjectPackaging)}
-          className="h-9 w-full border bg-background px-3 text-sm"
-        >
-          {PACKAGING.map((option) => <option key={option.id} value={option.id} title={option.hint}>{option.label}</option>)}
-        </select>
+        <OptionSelect
+          id="track-packaging" className="w-full" value={packaging}
+          options={PACKAGING.map((option) => ({ value: option.id, label: option.label, title: option.hint }))}
+          onChange={(next) => props.onPackaging(next as ProjectPackaging)}
+        />
         <p className="text-xs text-muted-foreground">{PACKAGING.find((option) => option.id === packaging)?.hint}. Where a distributor does not offer it, the nearest is followed.</p>
       </section>
 
@@ -94,7 +95,7 @@ export function TrackChooseStep(props: ChooseProps) {
         <section aria-label="Cost" className="space-y-1">
           <Heading level="block">Daily call limit</Heading>
           <TrackCostBars connectors={preview.connectors} onRaise={props.onRaise} />
-          {preview.fits_nowhere ? <p className="text-sm text-destructive">Nothing fits at any distributor.</p> : null}
+          {preview.fits_nowhere ? <Alert variant="destructive"><AlertDescription>Nothing fits at any distributor</AlertDescription></Alert> : null}
         </section>
       ) : null}
     </div>

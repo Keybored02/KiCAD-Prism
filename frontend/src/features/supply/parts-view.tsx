@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { PermissionHint } from "@/components/ui/permission-hint";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 import { canEditSupply, canFollowSupply } from "@/lib/roles";
 import type { User } from "@/types/auth";
 import type { PartsScope } from "@/types/supply";
@@ -97,6 +98,7 @@ export function PartsView({ user, headerSlot }: { user: User | null; headerSlot?
         {headerSlot === undefined ? <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{actions}</div> : headerSlot ? createPortal(actions, headerSlot) : null}
 
         <div className="flex shrink-0 flex-wrap items-center gap-3">
+          <SearchBox key={query} initial={query} onSearch={(text) => setParams({ partsQ: text })} />
           <Select value={scope} onValueChange={(next) => setParams({ partsScope: next === "followed" ? null : next })}>
             <SelectTrigger size="sm" className="w-52" aria-label="Which parts">
               <SelectValue />
@@ -108,7 +110,6 @@ export function PartsView({ user, headerSlot }: { user: User | null; headerSlot?
           <Button variant={sort === "runout" ? "default" : "outline"} size="sm" aria-pressed={sort === "runout"} onClick={() => setParams({ partsSort: sort === "runout" ? null : "runout" })}>Runs out first</Button>
           <LifecycleSelect only={only} onChange={(next) => setParams({ partsOnly: next })} />
           <VendorSelect vendor={vendor} onChange={(next) => setParams({ partsVendor: next })} />
-          <SearchBox key={query} initial={query} onSearch={(text) => setParams({ partsQ: text })} />
           <ActiveFilterChip only={only} onClear={() => setParams({ partsOnly: null })} />
           <div className="ml-auto"><LayoutToggle layout={layout} onChange={(next) => setParams({ partsLayout: next === "compact" ? null : next })} /></div>
         </div>
@@ -122,7 +123,7 @@ export function PartsView({ user, headerSlot }: { user: User | null; headerSlot?
           <>
             {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
             {items.length === 0 ? (
-              <EmptyState scope={scope} searching={query !== "" || only !== "" || vendor !== ""} canEdit={canEdit} canFollow={canFollow} onWatch={() => setWatching(true)} />
+              <NoParts scope={scope} searching={query !== "" || only !== "" || vendor !== ""} canEdit={canEdit} canFollow={canFollow} onWatch={() => setWatching(true)} />
             ) : (
               <>
                 <PartsTable stickyHead layout={layout} items={items} selectedId={openPart} onOpen={(partId) => setParams({ part: partId })} forecastState={forecastState} sort={sort} onSort={(next) => setParams({ partsSort: next })} />
@@ -158,13 +159,11 @@ export function PartsView({ user, headerSlot }: { user: User | null; headerSlot?
   );
 }
 
-function EmptyState({ scope, searching, canEdit, canFollow, onWatch }: { scope: PartsScope; searching: boolean; canEdit: boolean; canFollow: boolean; onWatch: () => void }) {
+function NoParts({ scope, searching, canEdit, canFollow, onWatch }: { scope: PartsScope; searching: boolean; canEdit: boolean; canFollow: boolean; onWatch: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-2 border border-dashed p-10 text-center">
-      <PackageSearch className="h-8 w-8 text-muted-foreground" />
-      <p className="text-sm font-medium">{searching ? "No parts match" : scope === "watched" || scope === "followed" ? "No tracked parts yet" : scope === "in_use" ? "No parts in use yet" : "No parts yet"}</p>
+    <EmptyState icon={PackageSearch} title={searching ? "No parts match" : scope === "watched" || scope === "followed" ? "No tracked parts yet" : scope === "in_use" ? "No parts in use yet" : "No parts yet"} className="border border-dashed">
       {!searching && (scope === "watched" || scope === "followed") && canFollow ? <Button size="sm" onClick={onWatch}>Track a part</Button> : null}
       {!searching && scope === "in_use" && canEdit ? <ReadProjectBomsButton /> : null}
-    </div>
+    </EmptyState>
   );
 }

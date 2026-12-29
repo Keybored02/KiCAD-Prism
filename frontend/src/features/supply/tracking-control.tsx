@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { OptionSelect } from "@/components/ui/option-select";
 import type { PartTracking, SupplyWatch, TrackingPreview } from "@/types/supply";
 import { BudgetPreview } from "./budget-preview";
 import { PackagingPickDialog } from "./packaging-pick-dialog";
@@ -35,7 +36,7 @@ export function TrackingControl({
   const [pending, setPending] = useState<{ value: string; choice: TierChoice; preview: TrackingPreview } | null>(null);
   const [error, setError] = useState("");
   const [picking, setPicking] = useState("");
-  if (loaded.status === "error" && !loaded.data) return <ReadFailed error={loaded.error} onRetry={loaded.retry} className="px-0" />;
+  if (loaded.status === "error" && !loaded.data) return <ReadFailed error={loaded.error} onRetry={loaded.retry} className="mx-0" />;
   if (loaded.status !== "ready" || !loaded.data) return null;
   const tracking = loaded.data.tier;
   const reasons = [...new Set((tracking?.reasons ?? []).map((item) => REASON_TEXT[item.kind] ?? item.kind))];
@@ -61,15 +62,11 @@ export function TrackingControl({
       {loaded.data.waiting_at.length > 0 ? <p className="text-xs text-warning">Queued for calls at {loaded.data.waiting_at.length} distributor(s).</p> : null}
       {canEdit ? (
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Tier"
-            className="h-8 border bg-background px-2 text-sm"
-            value={pending?.value ?? valueOf(tracking)}
-            onChange={(event) => choose(event.target.value)}
-          >
-            {tracking ? null : <option value="none" disabled>Not followed</option>}
-            {CHOICES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select>
+          <OptionSelect
+            size="sm" label="Tier" placeholder="Not followed" value={pending?.value ?? valueOf(tracking)}
+            options={CHOICES.map((item) => ({ value: item.value, label: item.label }))}
+            onChange={choose}
+          />
           {pending ? <Button size="sm" onClick={() => finish(followPart(partId, pending.choice))}>Apply</Button> : null}
           {!pending && tracking && tracking.reasons.some((item) => item.kind !== "project") ? (
             <Button size="sm" variant="destructive" onClick={() => finish(stopTrackingPart(partId))}>Stop tracking</Button>

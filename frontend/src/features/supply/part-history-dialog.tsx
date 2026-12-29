@@ -2,6 +2,10 @@ import { lazy, Suspense, useCallback, useState } from "react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Button } from "@/components/ui/button";
+import { History } from "lucide-react";
 import type { PartForecast, PartHistory } from "@/types/supply";
 import { HistoryEvents, HistoryLegend } from "./history-legend";
 import { TIMEFRAMES } from "./part-history-model";
@@ -29,12 +33,12 @@ export function PartHistoryDialog({ partId, threshold, forecast = null, onClose 
         </DialogHeader>
         <div role="radiogroup" aria-label="Timeframe" className="flex flex-wrap gap-1">
           {TIMEFRAMES.map((item) => (
-            <button
-              key={item.id} type="button" role="radio" aria-checked={timeframe === item.id} onClick={() => setTimeframe(item.id)}
-              className={`border px-3 py-1 text-xs ${timeframe === item.id ? "border-primary bg-primary/5 font-medium" : "hover:bg-muted/30"}`}
+            <Button
+              key={item.id} type="button" size="sm" variant={timeframe === item.id ? "secondary" : "ghost"}
+              role="radio" aria-checked={timeframe === item.id} onClick={() => setTimeframe(item.id)}
             >
               {item.label}
-            </button>
+            </Button>
           ))}
         </div>
         {forecast?.available ? (
@@ -43,7 +47,7 @@ export function PartHistoryDialog({ partId, threshold, forecast = null, onClose 
             Forecast
           </label>
         ) : null}
-        {status === "error" ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+        {status === "error" ? <LoadError error={error} /> : null}
         {data && data.connectors.length > 0 ? (
           <div className="space-y-3">
             <HistoryLegend history={data} hidden={hidden} onToggle={(key) => pick(key, [...data.connectors.map((line) => line.connector_id), TOTAL_KEY])} withTotal />
@@ -55,7 +59,7 @@ export function PartHistoryDialog({ partId, threshold, forecast = null, onClose 
             </Suspense>
             <HistoryEvents events={data.events} />
           </div>
-        ) : status === "ready" ? <p className="text-sm text-muted-foreground">No readings</p> : null}
+        ) : status === "ready" ? <EmptyState icon={History} title="No readings" /> : null}
       </DialogContent>
     </Dialog>
   );

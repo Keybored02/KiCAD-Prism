@@ -65,7 +65,7 @@ export function ListingRow({ listing, canDecide, onDecided }: ListingRowProps) {
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Same Part Under Another Number?</DialogTitle>
+            <DialogTitle>Same part under another number?</DialogTitle>
             <DialogDescription>{listing.raw_mpn} is not {listing.part?.mpn ?? "this part"}. Its stock and price will count as the part's.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-wrap justify-end gap-2">
