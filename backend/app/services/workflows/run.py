@@ -67,6 +67,7 @@ class KeptFile:
     variant: str
     domain: str
     replaces: str
+    attach: bool
     size: int
     sha256: str
 
@@ -426,7 +427,7 @@ class WorkflowRun:
         with kept.open("rb") as content:
             digest = hashlib.file_digest(content, "sha256").hexdigest()
         size = kept.stat().st_size
-        self.report.files.append(KeptFile(path, step.id, variant, keep.domain, keep.replaces, size, digest))
+        self.report.files.append(KeptFile(path, step.id, variant, keep.domain, keep.replaces, keep.attach, size, digest))
         report.files += 1
 
     def _name_taken(self, path: str) -> str:

@@ -39,7 +39,7 @@ class TakeTests(unittest.TestCase):
             target = self.folder / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(content if isinstance(content, bytes) else content.encode())
-            kept.append(KeptFile(path, "make", made_for, "documentation", kind, 1, "0"))
+            kept.append(KeptFile(path, "make", made_for, "documentation", kind, False, 1, "0"))
         definition = WorkflowDefinition.model_validate(
             {"name": "Fab", "steps": [{"id": "make", "name": "Make", "command": "x", "runs": runs, "keep": [{"files": "*", "replaces": kind}]}]}
         )

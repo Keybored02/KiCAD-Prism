@@ -386,6 +386,8 @@ class BuildWorkflow(WireModel):
     #: Absent in builds made before a workflow could make the release's own files.
     replaces: list[str] = []
     not_in_packs: dict[str, list[str]] = {}
+    #: Paths in the dossier. Publishing uploads these files on their own too.
+    attached: list[str] = []
 
 
 class BuildLogs(WireModel):

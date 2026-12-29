@@ -227,6 +227,12 @@ Prism creates a Release named after the tag on the build's commit, and
 attaches the release as `<project>-<tag>.zip` plus each selected manufacturer
 pack. The Publish stage then links to the Release.
 
+A file of a workflow can be attached on its own too, such as the archive for the
+fab, so nobody has to open the zip to get it. Tick **Attach** beside it in the
+workflow before you build. **Attached files** in the Publish stage lists them. A
+release can have 20, and they stay in the zip as well. In their names, spaces and
+other special characters become `-`.
+
 If someone deletes the Release on GitHub or GitLab later, Release Studio shows
 the release as missing there. Prism keeps its own record of the publish and
 does not recreate the Release.

@@ -26,7 +26,7 @@ export function newStep(steps: readonly WorkflowStep[]): WorkflowStep {
         id: freeId("step", steps.map((step) => step.id), "step"),
         name: "New step",
         command: "",
-        keep: [{ files: "*", to: "", domain: "documentation", replaces: "" }],
+        keep: [{ files: "*", to: "", domain: "documentation", replaces: "", attach: false }],
         runs: "once",
         in_project: false,
         optional: false,

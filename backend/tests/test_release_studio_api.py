@@ -335,6 +335,7 @@ class ReleaseStudioBuildLogsApiTests(unittest.TestCase):
                     "repeatable": "unknown",
                     "replaces": ["gerbers"],
                     "not_in_packs": {},
+                    "attached": ["outputs/Panel/panel.zip"],
                 }
             ],
         }

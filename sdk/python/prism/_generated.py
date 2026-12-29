@@ -624,6 +624,7 @@ class BuildRecord(TypedDict, total=True):
 
 
 class BuildWorkflow(TypedDict, total=False):
+    attached: list[str]
     folder: str
     name: str
     not_in_packs: dict[str, list[str]]
@@ -9044,6 +9045,7 @@ class WorkflowJobset(TypedDict, total=True):
 
 class WorkflowKeep(TypedDict, total=False):
     """Files to keep. ``*`` stays in one folder, ``**`` goes into the folders below."""
+    attach: bool
     domain: str
     files: str
     replaces: str

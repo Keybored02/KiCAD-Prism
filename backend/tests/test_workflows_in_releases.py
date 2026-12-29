@@ -224,6 +224,21 @@ class BuildTests(unittest.TestCase):
             "The Gerbers are from Fab and the positions from Prism. Check that they have the same origin", self.warnings
         )
 
+    def test_some_files_are_attached_on_their_own_too(self) -> None:
+        one = step("one", "make fab.zip=z empty.zip= notes.txt=n", "*.zip", "*.txt")
+        many = step("many", "make a.pdf=1 b.pdf=2 c.pdf=3", "*.pdf")
+        one["keep"][0]["attach"] = many["keep"][0]["attach"] = True
+        fab, documents = workflow(one), workflow(many).model_copy(update={"name": "Documents"})
+        with mock.patch.object(release, "MAX_ATTACHED", 3):
+            dossier = self.build(chosen(fab), chosen(documents))
+        folder = dossier.manifest["workflows"][0]["folder"]
+        self.assertEqual(
+            [record["attached"] for record in dossier.manifest["workflows"]],
+            [[f"{folder}/fab.zip"], ["outputs/Documents/a.pdf", "outputs/Documents/b.pdf"]],
+        )
+        self.assertIn("Documents: a release can have 3 attached files. 1 are only in its zip", self.warnings)
+        self.assertIn(f"{folder}/empty.zip", self.made())
+
     def test_when_it_fails_the_release_has_prisms(self) -> None:
         self.build()
         before = {member.path: member.released_digest for member in self.dossier.members if member.member_kind == "gerber"}

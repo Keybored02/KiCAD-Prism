@@ -14,6 +14,7 @@ import * as api from "../api";
 import type { BuildDetail } from "../types";
 import type { RunFn } from "../shared";
 import { UnpinnedModelsAck, useModelAcknowledgement } from "../UnpinnedModels";
+import { useBuildLogs } from "../use-build-logs";
 import { supplyAvailable } from "@/lib/roles";
 
 export function PublishStep({
@@ -41,6 +42,7 @@ export function PublishStep({
     const gates = detail.approvals;
     const unpinned = gates?.unpinned_models ?? [];
     const acknowledgement = useModelAcknowledgement(detail.build.id, unpinned);
+    const attached = (useBuildLogs(projectId, detail.build.id).data?.workflows ?? []).flatMap((workflow) => workflow.attached);
     const publishing = busy === "publish";
     const canPublish = Boolean(
         canMutate
@@ -126,6 +128,12 @@ export function PublishStep({
                     <dt className="text-xs uppercase text-muted-foreground">Notes</dt>
                     <dd className="whitespace-pre-wrap">{notes || "—"}</dd>
                 </div>
+                {attached.length > 0 && (
+                    <div className="sm:col-span-2">
+                        <dt className="text-xs uppercase text-muted-foreground">Attached files</dt>
+                        {attached.map((path) => <dd key={path} className="truncate font-mono" title={path}>{path.split("/").at(-1)}</dd>)}
+                    </div>
+                )}
             </dl>
             <UnpinnedModelsAck
                 models={unpinned}

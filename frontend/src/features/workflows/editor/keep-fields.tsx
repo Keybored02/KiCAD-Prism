@@ -1,12 +1,15 @@
 import { Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { OptionSelect } from "@/components/ui/option-select";
 
 import type { WorkflowKeep } from "../types";
 import { FieldError } from "./field";
 import { choicesOf, IN_RELEASE, inRelease, keyOf, withInRelease } from "./labels";
+
+const COLUMNS = "grid grid-cols-[1fr_1fr_8.5rem_3rem_2rem] gap-2";
 
 /** Which of a step's files are kept, and where. */
 export function KeepFields({ keep, readOnly, error, onChange }: {
@@ -20,15 +23,16 @@ export function KeepFields({ keep, readOnly, error, onChange }: {
     return (
         <div role="group" aria-label="Files to keep" className="grid gap-2">
             {keep.length > 0 && (
-                <div aria-hidden className="grid grid-cols-[1fr_1fr_9rem_2rem] gap-2 text-xs font-medium">
+                <div aria-hidden className={`${COLUMNS} text-xs font-medium`}>
                     <span>Files to keep</span>
                     <span>Save as</span>
                     <span>In a release</span>
+                    <span>Attach</span>
                 </div>
             )}
             {keep.map((item, index) => (
                 // react-doctor-disable-next-line no-array-index-as-key - a row is told apart by its position alone, and keeps no state
-                <div key={index} className="grid grid-cols-[1fr_1fr_9rem_2rem] items-center gap-2">
+                <div key={index} className={`${COLUMNS} items-center`}>
                     <Input
                         aria-label={`Files to keep ${index + 1}`}
                         className="font-mono"
@@ -53,6 +57,14 @@ export function KeepFields({ keep, readOnly, error, onChange }: {
                         options={choicesOf(IN_RELEASE)}
                         onChange={(value) => change(index, withInRelease(item, keyOf(IN_RELEASE, value)))}
                     />
+                    <Checkbox
+                        aria-label={`Attach ${index + 1}`}
+                        className="justify-self-center"
+                        title={item.replaces ? "Only for files that don't replace Prism's" : "Publish on their own too, beside the release's zip"}
+                        disabled={Boolean(item.replaces)}
+                        checked={item.attach}
+                        onCheckedChange={(checked) => change(index, { attach: checked === true })}
+                    />
                     {!readOnly && (
                         <Button
                             type="button" size="icon-sm" variant="ghost" aria-label={`Don't keep ${item.files || "these files"}`} title="Remove"
@@ -67,7 +79,7 @@ export function KeepFields({ keep, readOnly, error, onChange }: {
             {!readOnly && keep.length < 20 && (
                 <Button
                     type="button" size="sm" variant="ghost" className="justify-self-start"
-                    onClick={() => onChange([...keep, { files: "", to: "", domain: keep.at(-1)?.domain ?? "documentation", replaces: "" }])}
+                    onClick={() => onChange([...keep, { files: "", to: "", domain: keep.at(-1)?.domain ?? "documentation", replaces: "", attach: false }])}
                 >
                     <Plus />
                     {keep.length > 0 ? "Add files" : "Keep files"}

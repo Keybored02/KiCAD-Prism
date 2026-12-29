@@ -104,6 +104,8 @@ class WorkflowKeep(_Model):
     domain: Literal["bare_board", "assembly", "documentation"] = "documentation"
     #: In a release, these are the files Prism would export itself. They take their place, and ``domain`` is Prism's.
     replaces: Literal["", "gerbers", "drill", "bom", "positions"] = ""
+    #: A published release has them on their own too, beside its zip.
+    attach: bool = False
 
 
 class WorkflowStep(_Model):
@@ -271,6 +273,8 @@ def _check_step(step: WorkflowStep, options: set[str], earlier: set[str]) -> Non
         if keep.files.startswith("/") or ".." in keep.files.split("/") or "\\" in keep.files:
             raise refuse("keep")(f"{keep.files} isn't inside the step's folder")
         _check_destination(keep.to, refuse("keep"))
+        if keep.attach and keep.replaces:
+            raise refuse("keep")(f"{keep.files} replaces Prism's files, so it can't be attached on its own")
 
 
 def _check_placeholders(text: str, known: frozenset[str] | set[str], refuse: Callable[[str], Invalid]) -> None:

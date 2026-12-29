@@ -19,7 +19,7 @@ export const IN_RELEASE = { ...DOMAINS, ...REPLACES };
 export const inRelease = ({ domain, replaces }: WorkflowKeep): keyof typeof IN_RELEASE => replaces || domain;
 
 export function withInRelease(keep: WorkflowKeep, chosen: keyof typeof IN_RELEASE): WorkflowKeep {
-    return isReplacement(chosen) ? { ...keep, replaces: chosen } : { ...keep, domain: chosen, replaces: "" };
+    return isReplacement(chosen) ? { ...keep, replaces: chosen, attach: false } : { ...keep, domain: chosen, replaces: "" };
 }
 
 const isReplacement = (chosen: keyof typeof IN_RELEASE): chosen is keyof typeof REPLACES => chosen in REPLACES;

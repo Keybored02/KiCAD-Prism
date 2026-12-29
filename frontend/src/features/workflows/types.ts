@@ -15,6 +15,8 @@ export interface WorkflowKeep {
     domain: "bare_board" | "assembly" | "documentation";
     /** The files a release would export itself. These take their place. */
     replaces: "" | "gerbers" | "drill" | "bom" | "positions";
+    /** A published release has these files on their own too, beside its zip. */
+    attach: boolean;
 }
 
 export interface WorkflowStep {

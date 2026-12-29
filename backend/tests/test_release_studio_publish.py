@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import json
 import tarfile
 import tempfile
 import threading
@@ -20,26 +21,26 @@ from unittest.mock import patch
 from app.api import release_studio as api
 from app.core.errors import DomainError
 from app.release_studio.config import technical_config_digest
-from app.services import event_log
+from app.services import event_log, forge_publish_service
 from app.services.forge_publish_service import ForgePublishError
 from app.services.job_service import jobs as job_queue
 from app.services.release_studio_publish_service import ReleasePublisher
 from app.services.workspace_schema_migrations import WORKSPACE_LEDGER
 from support.postgres import requires_scratch_postgres, scratch_schema
-from tests.release_publish_fakes import FakeForge, FakeRecords
+from tests.release_publish_fakes import GITHUB_TARGET, FakeForge, FakeRecords
 
 REPO = {"name": "board", "repo_url": "https://github.com/org/board.git"}
 DESIGNER = SimpleNamespace(email="designer@example.com", role="designer")
 QA = SimpleNamespace(email="qa@example.com", role="qa")
 
 
-def _dossier(directory: Path) -> Path:
+def _dossier(directory: Path, files: dict[str, bytes] | None = None) -> Path:
     payload = io.BytesIO()
     with tarfile.open(fileobj=payload, mode="w:gz") as archive:
-        data = b"%PDF-1.4 cover"
-        info = tarfile.TarInfo("documentation/cover.pdf")
-        info.size = len(data)
-        archive.addfile(info, io.BytesIO(data))
+        for name, data in {"documentation/cover.pdf": b"%PDF-1.4 cover", **(files or {})}.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            archive.addfile(info, io.BytesIO(data))
     path = directory / "dossier.tar.gz"
     path.write_bytes(payload.getvalue())
     return path
@@ -103,6 +104,30 @@ class PublishTests(_Desk):
         self.assertEqual(record["tag"], "v1.0.0")
         self.assertEqual(record["asset_names"], ["board-v1.0.0.zip"])
         self.assertEqual(record["published_by"], "qa@example.com")
+
+    def test_files_of_workflows_are_attached_on_their_own_too(self) -> None:
+        names = ["Fab/board fab.zip", "Fab/Board-v1.0.0.zip", "Panel/board fab.zip", "Panel/board-fab.zip"]
+        files = {f"outputs/{name}": name.encode() for name in names}
+        workflows = [{"attached": list(files)}, {"name": "made before files could be attached"}]
+        manifest = {"manifest.json": json.dumps({"workflows": workflows}).encode()}
+        _dossier(self.records.artifacts["dossier-1"].parent, {**files, **manifest})
+        self.publish()
+        # The first is the release's zip. No name has a space, and none is there twice.
+        expected = [
+            "board-v1.0.0.zip", "board-fab.zip", "Fab-Board-v1.0.0.zip", "Panel-board-fab.zip", "2-board-fab.zip",
+        ]
+        self.assertEqual(self.forge.releases_by_tag["v1.0.0"]["assets"], expected)
+        self.assertEqual(self.records.get_publish_record("build-1")["asset_names"], expected)
+
+    def test_github_is_told_what_each_file_is(self) -> None:
+        forge = forge_publish_service.GitHubForge(GITHUB_TARGET, {})
+        answer = {"id": 1, "upload_url": "https://uploads.example/assets{?name}"}
+        with patch.object(forge_publish_service, "_request", return_value=answer) as request:
+            forge.create_release(
+                commit_sha="a" * 40, tag="v1", notes="", assets=[("a.zip", b"1"), ("b.pdf", b"2"), ("c.kicad_pcb", b"3")]
+            )
+        sent = [call.kwargs["headers"]["Content-Type"] for call in request.call_args_list[1:]]
+        self.assertEqual(sent, ["application/zip", "application/pdf", "application/octet-stream"])
 
     def test_a_tag_the_build_was_not_composed_as_is_refused(self) -> None:
         """A stale draft must not name a Release the sheets inside contradict."""

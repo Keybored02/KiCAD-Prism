@@ -163,7 +163,7 @@ describe("Workflows in New release", () => {
 
     describe("who makes each file", () => {
         const making = (id: string, replaces: Replaced, fields = {}) =>
-            stepOf(id, { name: id, keep: [{ files: "*", to: "", domain: "documentation", replaces }], ...fields });
+            stepOf(id, { name: id, keep: [{ files: "*", to: "", domain: "documentation", replaces, attach: false }], ...fields });
         const JOBSET = workflow("manufacturing", {}, {
             name: "Manufacturing Outputs", steps: [making("fab", "gerbers"), making("holes", "drill"), stepOf("odb")],
         });
@@ -187,7 +187,7 @@ describe("Workflows in New release", () => {
         it("can be a workflow of the project, which may also add its other files", async () => {
             const fab = workflow("fab", { origin: "project", settings: included }, {
                 name: "Fab", options: { grid: { type: "text", label: "Grid", default: "1" } },
-                steps: [making("bom", "bom", { runs: "variant" }), stepOf("zip", { keep: [{ files: "*", to: "", domain: "documentation", replaces: "" }] })],
+                steps: [making("bom", "bom", { runs: "variant" }), stepOf("zip", { keep: [{ files: "*", to: "", domain: "documentation", replaces: "", attach: false }] })],
             });
             serve([JOBSET, fab]);
             await openManufacturing();
@@ -274,8 +274,8 @@ describe("Workflows of a build", () => {
             timings: [],
             steps: [{ step_id: "workflow-2-1-o", step_type: "workflow_step", returncode: 1, elapsed_ms: 10, skipped_reason: "", argv: [] }],
             workflows: [
-                { name: "Panel", folder: "outputs/Panel", steps: [step("workflow-1-1-a", "done")], replaces: ["gerbers"] },
-                { name: "DXF outline", folder: "outputs/DXF outline", steps: [step("workflow-2-1-o", "failed", "exit code 1")], replaces: [] },
+                { name: "Panel", folder: "outputs/Panel", steps: [step("workflow-1-1-a", "done")], replaces: ["gerbers"], attached: ["outputs/Panel/zips/panel.zip"] },
+                { name: "DXF outline", folder: "outputs/DXF outline", steps: [step("workflow-2-1-o", "failed", "exit code 1")], replaces: [], attached: [] },
             ],
         });
     });
@@ -295,6 +295,14 @@ describe("Workflows of a build", () => {
         expect(await screen.findByText("it broke")).toBeInTheDocument();
         expect(scrolled).toHaveBeenCalledOnce();
         expect(api.listBuildLogs).toHaveBeenCalledWith("p1", "build-1", expect.anything());
+    });
+
+    it("lists the files that are published on their own too", async () => {
+        show("?build=build-1");
+        await waitFor(() => expect(within(screen.getByRole("navigation", { name: /run stages/i })).getByRole("button", { name: /Publish/ })).toBeEnabled());
+        stage(/Publish/);
+        expect(await screen.findByText("Attached files")).toBeInTheDocument();
+        expect(screen.getByText("panel.zip")).toHaveAttribute("title", "outputs/Panel/zips/panel.zip");
     });
 
     it("counts a failed step beside the DRC errors when the checks are closed", async () => {

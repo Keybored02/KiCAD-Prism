@@ -213,6 +213,7 @@ administrators, under **Settings → Access control**.
    they can be there: one more file, or the release's own **Gerbers**, **Drill
    files**, **BOM** or **Positions**; see
    [Workflows in a release](/KiCAD-Prism/use/release-studio/#workflows-in-a-release).
+   **Attach** publishes them on their own too, beside the release's zip.
 5. Select **Try workflow**. It runs what is in the editor on the commit you
    choose, and commits nothing.
 6. Select **Save**. Every save is a version, and the clock beside **Save** shows

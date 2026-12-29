@@ -37,7 +37,7 @@ function lines({ name, description, save_to: saveTo, steps, options, files }: Wo
 }
 
 const keepText = (keep: WorkflowStep["keep"][number]) =>
-    [keep.files, keep.to && `to ${keep.to}`, `(${IN_RELEASE[inRelease(keep)]})`].filter(Boolean).join(" ");
+    [keep.files, keep.to && `to ${keep.to}`, `(${IN_RELEASE[inRelease(keep)]}${keep.attach ? ", attached" : ""})`].filter(Boolean).join(" ");
 
 const runText = (step: WorkflowStep) => [
     step.runs === "variant" ? "for each variant" : "once",

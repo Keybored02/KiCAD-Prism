@@ -33,7 +33,7 @@ from app.services.output_runner.client import OutputRunner, RunnerUnavailable, c
 from app.services.output_runner.handover import DoesNotFit
 from app.services.workflows import builtin, jobs, release_sources, store
 from app.services.workflows.definition import WorkflowDefinition, check, check_turned_off, check_values
-from app.services.workflows.run import Report, StepReport, WorkflowRun, folder_names, planned, title
+from app.services.workflows.run import KeptFile, Report, StepReport, WorkflowRun, folder_names, planned, title
 from app.services.workflows.source import Source, stage
 
 logger = logging.getLogger(__name__)
@@ -41,6 +41,8 @@ logger = logging.getLogger(__name__)
 #: Where their files are in the dossier, in one folder for each workflow.
 FOLDER = "outputs"
 MEMBER_KIND = "workflow_output"
+#: Files a published release can have on their own, beside its zip.
+MAX_ATTACHED = 20
 #: The release's own files, by the name a command uses for them.
 _PRISM_FILES = {f"prism.{step}": step for step in release_sources.NAMES}
 #: Of Prism's own three, the one whose files a release can use in place of its own.
@@ -234,6 +236,7 @@ def run_all(
             makers |= dict.fromkeys(taken.outputs, workflow.definition.name)
             prism, problem = _attempt(lambda: _prism_files(build))
     outcome.record = [records[workflow.number] for workflow in workflows]
+    _limit_attached(outcome)
     outcome.warnings += release_sources.notes(outcome.by_step, makers, vendors)
     return outcome
 
@@ -410,4 +413,24 @@ def _add(
         # The release's own files that it made, and the packs that don't have them.
         "replaces": list(taken.outputs),
         "not_in_packs": dict.fromkeys(vendors, not_in_packs) if not_in_packs else {},
+        # What a published release has on its own too. GitHub refuses an empty file.
+        "attached": [f"{FOLDER}/{workflow.folder}/{file.path}" for file in report.files if _attached(file, taken)],
     }
+
+
+def _attached(file: KeptFile, taken: release_sources.Taken) -> bool:
+    return file.attach and file.size > 0 and file.path not in taken.left_out
+
+
+def _limit_attached(outcome: Outcome) -> None:
+    """Each attached file is an upload of its own, and ``*`` can keep hundreds."""
+
+    room = MAX_ATTACHED
+    for record in outcome.record:
+        attached = record["attached"]
+        record["attached"] = attached[:room]
+        if len(attached) > room:
+            outcome.warnings.append(
+                f"{record['name']}: a release can have {MAX_ATTACHED} attached files. {len(attached) - room} are only in its zip"
+            )
+        room -= len(record["attached"])

@@ -104,6 +104,11 @@ class DefinitionTests(unittest.TestCase):
                 else:
                     check(command(text))
 
+    def test_files_that_replace_prisms_are_not_attached_on_their_own(self) -> None:
+        keep = {"files": "*.gbr", "replaces": "gerbers", "attach": True}
+        self.refused(command("run", keep=[keep]), "can't be attached on its own", step="one", field="keep")
+        check(command("run", keep=[{**keep, "replaces": ""}]))
+
     def test_files_are_kept_only_inside_the_output_folder(self) -> None:
         for to in (
             "../up/",

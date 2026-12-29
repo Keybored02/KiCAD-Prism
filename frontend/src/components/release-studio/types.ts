@@ -274,6 +274,8 @@ export type BuildWorkflow = {
     steps: { id: string; name: string; status: "done" | "failed" | "skipped" | "off"; reason: string }[];
     /** The release's own files that it made in place of Prism. */
     replaces: string[];
+    /** Paths in the dossier of the files that are published on their own too. */
+    attached: string[];
 };
 
 export type BuildLogIndex = {

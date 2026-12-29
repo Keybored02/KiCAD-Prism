@@ -3451,6 +3451,14 @@
       "BuildWorkflow": {
         "additionalProperties": true,
         "properties": {
+          "attached": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Attached",
+            "type": "array"
+          },
           "folder": {
             "title": "Folder",
             "type": "string"
@@ -52063,6 +52071,11 @@
         "additionalProperties": false,
         "description": "Files to keep. ``*`` stays in one folder, ``**`` goes into the folders below.",
         "properties": {
+          "attach": {
+            "default": false,
+            "title": "Attach",
+            "type": "boolean"
+          },
           "domain": {
             "default": "documentation",
             "enum": [
