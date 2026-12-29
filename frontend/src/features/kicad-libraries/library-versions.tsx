@@ -2,6 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/ui/load-error";
 import { listVersions } from "@/lib/kicad-libraries-client";
 import { useServerState } from "@/lib/server-state";
 import type { KicadLibrary } from "@/types/kicad-libraries";
@@ -34,7 +35,7 @@ export function LibraryVersions({ library, busy, onUse, onClose }: LibraryVersio
                 </DialogHeader>
                 {versions.loading && <Skeleton className="h-16 w-full" />}
                 {versions.error && versions.data === undefined && (
-                    <p className="text-sm text-destructive" role="alert">{versions.error.message}</p>
+                    <LoadError error={versions.error.message} />
                 )}
                 {versions.data && versions.data.length === 0 && (
                     <p className="text-sm text-muted-foreground">This library has not served a version yet.</p>

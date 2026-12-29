@@ -1,10 +1,11 @@
-import { Pause, Play, RefreshCw, ShieldAlert } from "lucide-react";
+import { Pause, Play, ShieldAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { HoldToConfirmButton } from "@/components/ui/hold-to-confirm-button";
 import { PermissionHint } from "@/components/ui/permission-hint";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/ui/load-error";
 import { cn } from "@/lib/utils";
 import type { TrackerConnector } from "@/types/trackers";
 
@@ -50,11 +51,7 @@ export function ConnectorOfflineCard({ className, error, onRetry }: {
                 <CardDescription>Could not reach Prism. Check your network and try again.</CardDescription>
             </CardHeader>
             <CardContent>
-                <p className="text-sm text-destructive" role="alert">{error}</p>
-                <Button type="button" variant="outline" className="mt-3" onClick={onRetry}>
-                    <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
-                    Retry
-                </Button>
+                <LoadError error={error} onRetry={onRetry} />
             </CardContent>
         </Card>
     );

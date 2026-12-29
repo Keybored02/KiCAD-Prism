@@ -9,6 +9,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import type { KicadLibrary } from "@/types/kicad-libraries";
 
 import { describeLibrary, formatBytes, isFetching, stateLine, updateAvailable } from "./library-status";
@@ -69,7 +70,7 @@ export function LibraryRow({ library, busy, actions }: LibraryRowProps) {
     const size = formatBytes(library.sizeBytes);
     const detail = [
         library.ready && library.fetchedAt ? `fetched ${new Date(library.fetchedAt).toLocaleString()}` : "",
-        library.projectsUsing > 0 ? `${library.projectsUsing} project${library.projectsUsing === 1 ? "" : "s"} use it` : "",
+        library.projectsUsing > 0 ? `${library.projectsUsing} project${library.projectsUsing === 1 ? " uses" : "s use"} it` : "",
     ]
         .filter(Boolean)
         .join(", ");
@@ -97,21 +98,12 @@ export function LibraryRow({ library, busy, actions }: LibraryRowProps) {
                 <p className="text-sm text-destructive break-words">Not in use: {library.problem}</p>
             )}
             {library.overriddenVariables.length > 0 && (
-                <p className="text-sm text-amber-600 dark:text-amber-400">
+                <p className="text-sm text-warning">
                     Overridden by the server&apos;s environment: {library.overriddenVariables.join(", ")}. This library does not bind {library.overriddenVariables.length === 1 ? "it" : "them"}.
                 </p>
             )}
             {showProgress && (
-                <div
-                    role="progressbar"
-                    aria-label={`Fetching ${library.name}`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={library.progress ?? 0}
-                    className="h-1.5 w-full overflow-hidden rounded bg-muted"
-                >
-                    <div className="h-full bg-primary transition-[width]" style={{ width: `${library.progress ?? 0}%` }} />
-                </div>
+                <ProgressBar value={library.progress ?? 0} label={`Fetching ${library.name}`} />
             )}
             {library.state === "failed" && library.error && (
                 <p className="text-sm text-destructive break-words">{library.error}</p>

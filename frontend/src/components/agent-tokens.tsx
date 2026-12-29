@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
 
@@ -108,9 +110,7 @@ export function AgentTokensForUser({
 
     if (tokens.length === 0) {
         return (
-            <p className="text-xs text-muted-foreground italic px-3 py-2">
-                No agent tokens. This user signs in from the KiCad agent to create one.
-            </p>
+            <EmptyState icon={KeyRound} title="No agent tokens" className="min-h-16" />
         );
     }
 

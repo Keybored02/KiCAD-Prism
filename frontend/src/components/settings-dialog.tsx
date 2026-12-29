@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { Fragment, useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -8,7 +8,7 @@ import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { GitBranch, Copy, Shield, Plus, Trash2, KeyRound, Cpu, Link2, MoreHorizontal, Server, Webhook, Library, ListOrdered, type LucideIcon } from "lucide-react";
+import { GitBranch, Copy, Shield, Plus, Trash2, KeyRound, Cpu, Link2, MoreHorizontal, Server, Webhook, Library, ListOrdered, type LucideIcon, Users } from "lucide-react";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -17,6 +17,9 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
 import { CodeHostsSettings } from "@/features/code-hosts/code-hosts-settings";
 import { ConnectedAccounts } from "@/features/code-hosts/connected-accounts";
 import { KicadLibrariesSettings } from "@/features/kicad-libraries/kicad-libraries-settings";
@@ -426,7 +429,7 @@ function GitSettings({ user }: { user: User | null }) {
     return (
         <div className="space-y-6">
             <div>
-                <Heading level="section">Git Access</Heading>
+                <Heading level="section">Git &amp; SSH</Heading>
                 <p className="text-sm text-muted-foreground">
                     How this workspace authenticates to your Git servers, and whether it works.
                 </p>
@@ -438,7 +441,7 @@ function GitSettings({ user }: { user: User | null }) {
             <div className="rounded-lg border bg-muted/30 p-4 text-sm space-y-2">
                 <p className="font-medium">Prism uses one key for the whole workspace.</p>
                 <p className="text-muted-foreground">
-                    Add it to a dedicated machine user — a service account with read access to
+                    Add it to a dedicated machine user: a service account with read access to
                     the repositories this workspace imports. That account's access is what Prism
                     can see.
                 </p>
@@ -465,7 +468,7 @@ function GitSettings({ user }: { user: User | null }) {
                         onClick={() => (sshKey ? setConfirmRegenerate(true) : void generateKey())}
                         disabled={generating}
                     >
-                        {generating ? "Generating..." : sshKey ? "Replace key" : "Generate key"}
+                        {generating ? "Generating…" : sshKey ? "Replace key" : "Generate key"}
                     </Button>
                 </div>
 
@@ -489,9 +492,7 @@ function GitSettings({ user }: { user: User | null }) {
                         </Button>
                     </div>
                 ) : (
-                    <div className="text-sm text-muted-foreground italic border border-dashed p-4 rounded-md text-center">
-                        No SSH key yet. Generate one, then register it with your Git host.
-                    </div>
+                    <EmptyState icon={KeyRound} title="No SSH key" className="rounded-md border border-dashed" />
                 )}
             </div>
 
@@ -506,9 +507,7 @@ function GitSettings({ user }: { user: User | null }) {
                 {loading ? (
                     <div className="h-16 bg-muted animate-pulse rounded-md" />
                 ) : (access?.repositories.length ?? 0) === 0 ? (
-                    <p className="text-sm text-muted-foreground italic">
-                        No repositories imported yet.
-                    </p>
+                    <EmptyState icon={GitBranch} title="No repositories" className="min-h-16" />
                 ) : (
                     <div className="divide-y rounded-md border">
                         {access?.repositories.map((repository) => {
@@ -601,11 +600,11 @@ function GitSettings({ user }: { user: User | null }) {
                 )}
 
                 {access?.tools && !access.tools["ssh-keyscan"] && (
-                    <p className="text-xs text-destructive">
+                    <Alert variant="destructive"><AlertDescription>
                         The Prism server has no openssh-client installed, so it cannot read
                         host keys or connect to SSH remotes. Install it in the backend image
                         and restart.
-                    </p>
+                    </AlertDescription></Alert>
                 )}
 
                 <div className="flex gap-2">
@@ -963,9 +962,9 @@ function RoleAssignmentsTable({
                 </TableHeader>
                 <tbody className="divide-y">
                     {loading ? (
-                        <tr><td colSpan={4} className="px-4 py-3 text-muted-foreground">Loading…</td></tr>
+                        <tr><td colSpan={4}><LoadingState label="Loading" className="min-h-16" /></td></tr>
                     ) : assignments.length === 0 ? (
-                        <tr><td colSpan={4} className="px-4 py-3 text-muted-foreground">No one has a role yet.</td></tr>
+                        <tr><td colSpan={4}><EmptyState icon={Users} title="No one has a role yet" className="min-h-16" /></td></tr>
                     ) : (
                         assignments.map((assignment) => {
                             const isBootstrap = assignment.source === "bootstrap";
@@ -973,8 +972,8 @@ function RoleAssignmentsTable({
                             const tokens = agentTokens[emailKey] ?? [];
                             const tokensExpanded = expandedTokensEmail === emailKey;
                             return (
-                                <>
-                                    <tr key={assignment.email}>
+                                <Fragment key={assignment.email}>
+                                    <tr>
                                         <td className="px-4 py-2">
                                             <div className="flex min-w-0 items-center gap-2">
                                                 <span className="truncate" title={assignment.email}>{assignment.email}</span>
@@ -1044,17 +1043,17 @@ function RoleAssignmentsTable({
                                         </td>
                                     </tr>
                                     {tokensExpanded && (
-                                        <tr key={`${assignment.email}-tokens`}>
+                                        <tr>
                                             <td colSpan={4} className="bg-muted/20 px-4 py-3">
                                                 {agentTokensLoading ? (
-                                                    <p className="px-1 text-xs text-muted-foreground">Loading tokens…</p>
+                                                    <LoadingState label="Loading tokens" className="min-h-16" />
                                                 ) : (
                                                     <AgentTokensForUser tokens={tokens} onRevoke={onRevokeAgentToken} />
                                                 )}
                                             </td>
                                         </tr>
                                     )}
-                                </>
+                                </Fragment>
                             );
                         })
                     )}

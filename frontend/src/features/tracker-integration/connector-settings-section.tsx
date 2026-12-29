@@ -23,7 +23,7 @@ export function SectionHeading({ step, title, description, trailing }: SectionPr
                     <Heading as="h4" level="group">{title}</Heading>
                     {trailing}
                 </div>
-                {description ? <p className="text-[11px] text-muted-foreground">{description}</p> : null}
+                {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
             </div>
         </div>
     );

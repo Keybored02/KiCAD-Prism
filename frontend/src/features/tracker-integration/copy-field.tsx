@@ -38,7 +38,7 @@ export function CopyField({ label, value, copyLabel, hint }: CopyFieldProps) {
             <Label>{label}</Label>
             <div className="flex items-center gap-2">
                 <code
-                    className="min-w-0 flex-1 truncate border border-input bg-muted/40 px-2 py-1.5 font-mono text-[11px]"
+                    className="min-w-0 flex-1 truncate border border-input bg-muted/40 px-2 py-1.5 font-mono text-xs"
                     title={value ?? undefined}
                 >
                     {value ?? "…"}
@@ -48,7 +48,7 @@ export function CopyField({ label, value, copyLabel, hint }: CopyFieldProps) {
                     {copied ? "Copied" : "Copy"}
                 </Button>
             </div>
-            {hint ? <p className="text-[11px] text-muted-foreground">{hint}</p> : null}
+            {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
         </div>
     );
 }

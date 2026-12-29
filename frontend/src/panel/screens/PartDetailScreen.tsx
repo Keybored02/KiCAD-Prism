@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ChevronDown,
   ChevronUp,
-  CircleAlert,
   FileText,
   Loader2,
   MoreHorizontal,
@@ -28,6 +27,8 @@ import {
 import { formatAgo } from "@/features/supply/supply-format";
 import { OutsideLink } from "@/panel/components/OutsideLink";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { LoadError } from "@/components/ui/load-error";
 
 import type { PanelComponent, PanelSupplySource } from "@/panel/lib/panel-api";
 import { SupplyAvailability } from "@/panel/screens/SupplyAvailability";
@@ -251,7 +252,7 @@ export function PartDetailScreen({
             <ArrowLeft className="h-3.5 w-3.5" />
           </Button>
           {preview ? (
-            <span className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground">
+            <span className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
               Details
             </span>
           ) : (
@@ -319,7 +320,7 @@ export function PartDetailScreen({
         <Button variant="ghost" size="icon-xs" onClick={onBack} className="mt-0.5 shrink-0" aria-label="Back" title="Back">
           <ArrowLeft className="h-3.5 w-3.5" />
         </Button>
-        <span className="mt-1 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">
+        <span className="mt-1 text-xs font-medium uppercase tracking-widest text-muted-foreground">
           Details
         </span>
         <div className="ml-auto flex items-center gap-1">
@@ -351,7 +352,7 @@ export function PartDetailScreen({
         <p className="mt-0.5 text-xs text-foreground/80">
           {component.manufacturer || "Unknown Manufacturer"}
         </p>
-        <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-muted-foreground">
+        <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground">
           {component.description || component.summary || "No description."}
         </p>
       </div>
@@ -381,15 +382,15 @@ export function PartDetailScreen({
         />
         <button
           onClick={() => setShowAllParams((s) => !s)}
-          className="flex w-full items-center justify-center gap-1 py-1.5 text-[10px] font-medium text-primary hover:underline"
+          className="flex w-full items-center justify-center gap-1 py-1.5 text-xs font-medium text-primary hover:underline"
         >
           {showAllParams ? (
             <>
-              Show Less <ChevronUp className="h-3 w-3" />
+              Show less <ChevronUp className="h-3 w-3" />
             </>
           ) : (
             <>
-              Show More <ChevronDown className="h-3 w-3" />
+              Show more <ChevronDown className="h-3 w-3" />
             </>
           )}
         </button>
@@ -397,9 +398,9 @@ export function PartDetailScreen({
 
       {/* ── Provisional warning ────────────────────────────────── */}
       {component.identity_kind === "provisional_ipn" && (
-        <div className="rounded border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-700 dark:text-amber-300">
+        <Alert variant="warning"><AlertDescription>
           Provisional part: add a real manufacturer and MPN before release or placement.
-        </div>
+        </AlertDescription></Alert>
       )}
 
       {/* ── PREVIEW ────────────────────────────────────────────── */}
@@ -463,14 +464,14 @@ export function PartDetailScreen({
 
       {/* ── Missing assets ─────────────────────────────────────── */}
       {component.missing_assets.length > 0 && (
-        <div className="rounded border border-destructive/20 bg-destructive/5 px-2.5 py-2 text-[11px] text-destructive">
+        <Alert variant="destructive"><AlertDescription>
           Missing:{" "}
           {component.missing_assets.map((a) => (
-            <Badge key={a} variant="destructive" className="ml-1 text-[9px]">
+            <Badge key={a} variant="destructive" className="ml-1">
               {a}
             </Badge>
           ))}
-        </div>
+        </AlertDescription></Alert>
       )}
 
       {/* ── AVAILABILITY ───────────────────────────────────────── */}
@@ -492,15 +493,13 @@ export function PartDetailScreen({
         }
       >
         {component.supply?.restriction === "not_for_new_designs" ? (
-          <p role="alert" className="rounded border border-amber-500/50 px-2.5 py-1.5 text-[11px] leading-snug text-amber-600 dark:text-amber-400">
-            Not for new designs
-          </p>
+          <Alert variant="warning"><AlertDescription>Not for new designs</AlertDescription></Alert>
         ) : null}
         {component.supply?.summary ? <SupplyAvailability supply={component.supply} /> : null}
         {sources.length === 0 ? (
           component.supply?.summary ? null : (
-            <p className="px-0.5 py-1 text-[11px] leading-snug text-muted-foreground">
-              No availability data.
+            <p className="px-0.5 py-1 text-xs leading-snug text-muted-foreground">
+              No availability data
             </p>
           )
         ) : (
@@ -511,8 +510,8 @@ export function PartDetailScreen({
           </div>
         )}
         {!localSources.length && (
-          <p className="mt-1 px-0.5 text-[10px] text-muted-foreground/70">
-            Local stock not recorded.
+          <p className="mt-1 px-0.5 text-xs text-muted-foreground/70">
+            Local stock not recorded
           </p>
         )}
       </Section>
@@ -541,7 +540,7 @@ export function PartDetailScreen({
           </Button>
         </div>
         {placementError ? (
-          <p className="text-[10px] text-destructive" role="alert">
+          <p className="text-xs text-destructive" role="alert">
             {placementError}
           </p>
         ) : null}
@@ -561,16 +560,7 @@ function DetailErrorState({
   onRetry: () => void;
 }) {
   return (
-    <div className="rounded border border-destructive bg-destructive/10 px-3 py-6 text-center">
-      <CircleAlert className="mx-auto h-4 w-4 text-destructive" />
-      <p className="mt-2 text-xs font-medium">
-        {kind === "not_found" ? "Part not found" : "Couldn't load this part"}
-      </p>
-      <p className="mt-1 text-[10px] text-muted-foreground">{message}</p>
-      <Button className="mt-3" size="sm" variant="outline" onClick={onRetry}>
-        <RefreshCw className="h-3 w-3" /> Retry
-      </Button>
-    </div>
+    <LoadError error={kind === "not_found" ? "Part not found" : `Could not load this part: ${message}`} onRetry={onRetry} />
   );
 }
 
@@ -588,7 +578,7 @@ function Section({
   return (
     <section>
       <div className="flex items-center justify-between px-0.5 pb-1">
-        <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+        <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
           {label}
         </span>
         {action}
@@ -636,16 +626,16 @@ function AvailabilityCard({ source }: { source: PanelSupplySource }) {
   const inStock = !uncertain && source.stock > 0;
   const plentiful = inStock && source.stock > 100;
   const dotTone =
-    uncertain ? "bg-muted-foreground/40" : plentiful ? "bg-emerald-500" : inStock ? "bg-amber-400" : "bg-red-500";
+    uncertain ? "bg-muted-foreground/40" : plentiful ? "bg-success" : inStock ? "bg-warning" : "bg-destructive";
   const qtyTone = uncertain || inStock ? "text-foreground" : "text-muted-foreground";
-  // Soft badge tones mirror the dot: plentiful emerald, scarce amber, none red.
+  // The badge tones mirror the dot: plentiful, scarce, none.
   const statusTone = uncertain
     ? "border-border bg-secondary/40 text-muted-foreground"
     : plentiful
-      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+      ? "border-success/30 bg-success/10 text-success"
       : inStock
-        ? "border-amber-400/30 bg-amber-400/10 text-amber-300"
-        : "border-red-500/30 bg-red-500/10 text-red-400";
+        ? "border-warning/30 bg-warning/10 text-warning"
+        : "border-destructive/30 bg-destructive/10 text-destructive";
   const statusLabel = uncertain ? warnings.join(" · ") : source.stock_status
     ? source.stock_status.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
     : null;
@@ -656,7 +646,7 @@ function AvailabilityCard({ source }: { source: PanelSupplySource }) {
         <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dotTone)} />
         <span className="truncate text-xs font-medium">{source.display_name}</span>
         {asOf ? (
-          <span className="ml-auto shrink-0 text-[10px] text-muted-foreground/60">
+          <span className="ml-auto shrink-0 text-xs text-muted-foreground/60">
             {source.mixed_freshness ? "Latest location update" : "Updated"} {asOf}
           </span>
         ) : null}
@@ -664,7 +654,7 @@ function AvailabilityCard({ source }: { source: PanelSupplySource }) {
 
       <div className="flex flex-wrap items-end justify-between gap-3 px-3 pb-3 pt-1">
         <div>
-          <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
             {warnings.includes("Sync failed") ? "Last known on hand" : "On hand"}
           </div>
           <div

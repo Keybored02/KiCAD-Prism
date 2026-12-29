@@ -117,7 +117,7 @@ export function ConnectorDeliverySettings({
                                 hint={terms.events}
                             />
                         ) : (
-                            <p className="text-[11px] text-muted-foreground">Available after the connection is created.</p>
+                            <p className="text-xs text-muted-foreground">Available after the connection is created.</p>
                         )}
                         <div className="space-y-1.5">
                             <Label htmlFor="tracker-webhook-secret">Webhook secret</Label>

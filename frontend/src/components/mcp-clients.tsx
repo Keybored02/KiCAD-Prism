@@ -3,6 +3,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
 import { Heading } from "@/components/ui/heading";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
+import { Cable } from "lucide-react";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format-date";
 
@@ -63,9 +66,9 @@ export function ConnectedMcpClients() {
 
             <div className="divide-y rounded-md border">
                 {loading ? (
-                    <p className="px-3 py-2 text-xs text-muted-foreground">Loading…</p>
+                    <LoadingState label="Loading clients" className="min-h-16" />
                 ) : clients.length === 0 ? (
-                    <p className="px-3 py-2 text-xs text-muted-foreground">No connected MCP clients.</p>
+                    <EmptyState icon={Cable} title="No connected clients" className="min-h-16" />
                 ) : (
                     clients.map((client) => (
                         <div key={client.id} className="flex items-center gap-3 px-3 py-2 text-xs">

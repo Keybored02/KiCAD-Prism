@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { RefreshCw, Settings2, ShieldAlert } from "lucide-react";
+import { Cable, Settings2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -17,6 +17,8 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PermissionHint } from "@/components/ui/permission-hint";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
 
 import { visibilityAckState } from "./destination-disclosure";
 import { FormSection } from "./connector-settings-section";
@@ -74,14 +76,15 @@ function IssuePublishingNotSetUp({ isAdmin, className, onManageCodeHosts }: {
     onManageCodeHosts?: () => void;
 }) {
     return (
-        <div className={cn("rounded-lg border border-dashed p-6 text-center text-sm", className)} data-tracker-phase="unconfigured">
-            <p className="font-medium">No issue tracker connected</p>
-            {!isAdmin && <p className="mt-1 text-muted-foreground">An admin needs to connect GitHub, GitLab, or Forgejo first.</p>}
+        <div className={className} data-tracker-phase="unconfigured">
+            <EmptyState icon={Cable} title="No issue tracker connected" className="rounded-md border border-dashed">
+            {!isAdmin && <p className="text-xs">An admin needs to connect GitHub, GitLab, or Forgejo first.</p>}
             {isAdmin && onManageCodeHosts && (
-                <Button type="button" size="sm" className="mt-4" onClick={onManageCodeHosts}>
+                <Button type="button" size="sm" onClick={onManageCodeHosts}>
                     Connect a code host
                 </Button>
             )}
+            </EmptyState>
         </div>
     );
 }
@@ -234,13 +237,7 @@ export function ProjectTrackerSettingsPanel({
                     <CardDescription>Could not load project destination settings.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <p className="text-sm text-destructive" role="alert">
-                        {formError}
-                    </p>
-                    <Button type="button" variant="outline" className="mt-3" onClick={() => void loadSettings()}>
-                        <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
-                        Retry
-                    </Button>
+                    <LoadError error={formError} onRetry={() => void loadSettings()} />
                 </CardContent>
             </Card>
         );

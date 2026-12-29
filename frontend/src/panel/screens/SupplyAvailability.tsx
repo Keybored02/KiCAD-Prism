@@ -23,13 +23,13 @@ export function SupplyAvailability({ supply }: { supply: PanelSupply }) {
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium">{summaryText(summary)}</p>
           {supply.outlook && supply.outlook !== "Not enough to say" ? (
-            <p className="mt-0.5 text-[11px] text-muted-foreground">Outlook: {supply.outlook}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Outlook: {supply.outlook}</p>
           ) : null}
           {supply.forecast ? (
-            <p className={`mt-0.5 text-[11px] leading-snug ${supply.forecast.tone === "warning" ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}>{supply.forecast.text}</p>
+            <p className={`mt-0.5 text-xs leading-snug ${supply.forecast.tone === "warning" ? "text-warning" : "text-muted-foreground"}`}>{supply.forecast.text}</p>
           ) : null}
           {(supply.risks ?? []).map((risk) => (
-            <p key={risk} className="mt-0.5 text-[11px] leading-snug text-amber-600 dark:text-amber-400">{risk}</p>
+            <p key={risk} className="mt-0.5 text-xs leading-snug text-warning">{risk}</p>
           ))}
         </div>
         {supply.links ? (
@@ -51,7 +51,7 @@ export function SupplyAvailability({ supply }: { supply: PanelSupply }) {
                       <span aria-hidden className="mr-1.5 inline-block h-2 w-2 rounded-[2px]" style={{ backgroundColor: vendorColor(offer.provider) ?? undefined }} />
                     ) : null}
                     {offer.connector}
-                    {offer.marketplace ? <span className="ml-1 text-[10px] text-muted-foreground">marketplace</span> : null}
+                    {offer.marketplace ? <span className="ml-1 text-xs text-muted-foreground">marketplace</span> : null}
                   </span>
                   <span className="tabular-nums">{compactCount(offer.stock)}</span>
                   <span className="w-16 text-right tabular-nums text-muted-foreground">{price(offer.unit_price, offer.currency)}</span>
@@ -62,7 +62,7 @@ export function SupplyAvailability({ supply }: { supply: PanelSupply }) {
                   ) : <span className="w-3" />}
                 </div>
                 {incoming.length > 0 ? (
-                  <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
+                  <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
                     On order: {incoming.map(([qty, due]) => `${qty.toLocaleString()}${due ? ` due ${due}` : ""}`).join(", ")}
                   </p>
                 ) : null}

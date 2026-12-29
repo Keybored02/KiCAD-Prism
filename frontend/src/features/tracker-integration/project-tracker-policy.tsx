@@ -82,7 +82,7 @@ export function ProjectTrackerPolicySection({ settings, draft, setDraft, isAdmin
                     <Button type="button" variant="ghost" size="xs" className="-ml-2 text-muted-foreground"><Tag aria-hidden="true" />Labels</Button>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
-                    <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] sm:grid-cols-4">
+                    <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
                         <div><dt className="text-muted-foreground">Base</dt><dd className="font-mono">{settings.labels.base}</dd></div>
                         <div><dt className="text-muted-foreground">Severity</dt><dd className="font-mono">{settings.labels.severityPrefix}…</dd></div>
                         <div><dt className="text-muted-foreground">Class</dt><dd className="font-mono">{settings.labels.classPrefix}…</dd></div>

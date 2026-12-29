@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronRight, CircleAlert, Loader2, RefreshCw, Search } from "lucide-react";
+import { ChevronRight, Loader2, Search } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
 import { inventoryWarnings } from "@/lib/inventory-presentation";
 
 import type { PanelCategory, PanelComponent } from "@/panel/lib/panel-api";
@@ -223,7 +225,7 @@ export function SymbolFinderScreen({
       {/* Category Grid (shown when not searching) */}
       {!isSearching && (
         <div className="flex flex-col gap-0.5">
-          <p className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+          <p className="px-1 pb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             Categories
           </p>
           {loadingCategories ? (
@@ -251,7 +253,7 @@ export function SymbolFinderScreen({
                     {cat.name || "Uncategorized"}
                   </span>
                 </span>
-                <Badge variant="secondary" className="text-[10px]">
+                <Badge variant="secondary" className="text-xs">
                   {cat.count}
                 </Badge>
                 <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5" />
@@ -264,7 +266,7 @@ export function SymbolFinderScreen({
       {/* Search results (shown when searching) */}
       {isSearching && (
         <div className="flex flex-col gap-0.5">
-          <p className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+          <p className="px-1 pb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             Search Results
           </p>
           {searching ? (
@@ -275,12 +277,10 @@ export function SymbolFinderScreen({
           ) : searchError ? (
             <SearchErrorState message={searchError} onRetry={retrySearch} />
           ) : search.items.length === 0 ? (
-            <div className="rounded border border-dashed border-border/50 px-3 py-6 text-center text-xs text-muted-foreground">
-              No matching components found.
-            </div>
+            <EmptyState icon={Search} title="No matching components" className="rounded-md border border-dashed" />
           ) : (
             <>
-              <p className="px-1 pb-1 text-[10px] text-muted-foreground">
+              <p className="px-1 pb-1 text-xs text-muted-foreground">
                 {formatPanelLoadedCount(search.items.length, search.total, search.hasMore, "result")}
               </p>
               {search.items.map((comp) => {
@@ -295,7 +295,7 @@ export function SymbolFinderScreen({
                     <span className="block truncate text-xs font-medium text-foreground">
                       {comp.name}
                     </span>
-                    <span className="block truncate text-[10px] text-muted-foreground">
+                    <span className="block truncate text-xs text-muted-foreground">
                       {comp.manufacturer || "Unknown"} · {comp.mpn || "—"} · {comp.package_name || "—"}
                     </span>
                   </span>
@@ -330,14 +330,7 @@ export function SymbolFinderScreen({
 
 function SearchErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="rounded border border-destructive bg-destructive/10 px-3 py-6 text-center">
-      <CircleAlert className="mx-auto h-4 w-4 text-destructive" />
-      <p className="mt-2 text-xs font-medium">Search failed</p>
-      <p className="mt-1 text-[10px] text-muted-foreground">{message}</p>
-      <Button className="mt-3" size="sm" variant="outline" onClick={onRetry}>
-        <RefreshCw className="h-3 w-3" /> Retry
-      </Button>
-    </div>
+    <LoadError error={`Search failed: ${message}`} onRetry={onRetry} />
   );
 }
 
@@ -353,7 +346,7 @@ function StockDot({
   const inStock = known && !warning && quantity > 0;
   return (
     <span
-      className={`h-2 w-2 shrink-0 rounded-full ${!known || warning ? "bg-muted-foreground/40" : inStock ? "bg-emerald-500" : "bg-red-500"}`}
+      className={`h-2 w-2 shrink-0 rounded-full ${!known || warning ? "bg-muted-foreground/40" : inStock ? "bg-success" : "bg-destructive"}`}
       title={!known ? "Stock unknown" : warning || (inStock ? `In stock (${quantity})` : "Out of stock")}
     />
   );

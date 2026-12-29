@@ -112,7 +112,7 @@ it("lists variables boards use that nothing defines and starts a library for one
         { variable: "LSF_KICAD_LIB", projects: 1, models: 4, sheets: 0, bound: true },
     ] });
     mount();
-    expect(await screen.findByText("Undefined Variables")).toBeTruthy();
+    expect(await screen.findByText("Undefined variables")).toBeTruthy();
     expect(screen.getByText(/86 models and 1 drawing sheet in 3 projects/)).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "Add library" })[1]);
     expect((await screen.findByLabelText("Path variables") as HTMLInputElement).value).toBe("NOPE_LIB");

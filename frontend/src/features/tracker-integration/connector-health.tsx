@@ -6,12 +6,13 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { Activity, AlertTriangle, Clock, RefreshCw, ShieldAlert } from "lucide-react";
+import { Activity, AlertTriangle, Clock, ShieldAlert, TriangleAlert } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { LoadError } from "@/components/ui/load-error";
 import { cn } from "@/lib/utils";
 
 import { getConnectorHealth, TrackerApiError } from "@/lib/trackers-client";
@@ -94,17 +95,16 @@ function Metric({ label, value }: { label: string; value: string | number }) {
 
 function ProviderErrorBanner({ error }: { error: ProviderErrorDto }) {
     return (
-        <div
-            className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning"
-            role="alert"
-            data-provider-class={error.class}
-        >
-            <p className="font-medium">{error.class.replace(/_/g, " ")}</p>
-            <p className="text-xs">{error.message}</p>
+        <Alert variant="warning" data-provider-class={error.class}>
+            <TriangleAlert />
+            <AlertTitle>{error.class.replace(/_/g, " ")}</AlertTitle>
+            <AlertDescription>
+                <p>{error.message}</p>
             {error.resumeAt ? (
                 <p className="mt-1 text-xs text-muted-foreground">Resume after {formatIsoTimestamp(error.resumeAt)}</p>
             ) : null}
-        </div>
+            </AlertDescription>
+        </Alert>
     );
 }
 
@@ -183,11 +183,7 @@ export function ConnectorHealthPanel({
                     <CardDescription>Could not load health metrics.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <p className="text-sm text-destructive" role="alert">{errorMessage}</p>
-                    <Button type="button" variant="outline" className="mt-3" onClick={() => void load()}>
-                        <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
-                        Retry
-                    </Button>
+                    <LoadError error={errorMessage} onRetry={() => void load()} />
                 </CardContent>
             </Card>
         );
@@ -210,15 +206,13 @@ export function ConnectorHealthPanel({
             </CardHeader>
             <CardContent className="space-y-4">
                 {healthIsRateLimited(health) ? (
-                    <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm" role="alert">
-                        <Clock className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-                        <div>
-                            <p className="font-medium text-warning">Rate limited</p>
-                            <p className="text-xs text-muted-foreground">
+                    <Alert variant="warning">
+                        <Clock aria-hidden="true" />
+                        <AlertTitle>Rate limited</AlertTitle>
+                        <AlertDescription>
                                 Sync resumes after {formatIsoTimestamp(health.rateLimitResumeAt ?? health.lastError?.resumeAt)}
-                            </p>
-                        </div>
-                    </div>
+                        </AlertDescription>
+                    </Alert>
                 ) : null}
 
                 {health.lastError ? <ProviderErrorBanner error={health.lastError} /> : null}

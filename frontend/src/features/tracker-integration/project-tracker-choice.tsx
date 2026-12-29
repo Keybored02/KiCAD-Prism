@@ -92,7 +92,7 @@ export function ProjectTrackerChoice({
                             <span className="flex items-center justify-between">
                                 <Icon className="size-4" aria-hidden="true" />
                                 {selected ? <Check className="size-3.5 text-primary" aria-hidden="true" /> : null}
-                                {note ? <span className="text-[10px] uppercase tracking-wide">{note}</span> : null}
+                                {note ? <span className="text-xs uppercase tracking-wide">{note}</span> : null}
                             </span>
                             <span className="text-xs font-medium">{tracker.name}</span>
                         </button>
