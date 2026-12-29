@@ -228,6 +228,17 @@ class Workflow:
             self._runner.order({"boot": self._boot, "stop": True})
             self._boot = ""
 
+    def give(self, step_id: str, folder: Path) -> StepResult:
+        """Files that Prism has already, for the next steps to read like those of an earlier one."""
+
+        target = self._runner.inbox / "steps" / step_id
+        try:
+            copy_in(folder, target)
+        except DoesNotFit:
+            shutil.rmtree(target, ignore_errors=True)
+            return StepResult(ok=False, reason="no room left in the runner's memory for these files")
+        return StepResult(ok=True, folder=target)
+
     def step(self, step: Step) -> StepResult:
         runner = self._runner
         if not self._boot:  # The first step, or the container ended during the last one.

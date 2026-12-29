@@ -47,8 +47,11 @@ class Source:
     notes: tuple[str, ...] = ()
 
 
-def stage(project: Any, commit: str, root: Path) -> Source:
-    """Write the repository at ``commit`` to ``root`` and find the project's files in it."""
+def stage(project: Any, commit: str, root: Path, *, board: str = "", schematic: str = "") -> Source:
+    """Write the repository at ``commit`` to ``root`` and find the project's files in it.
+
+    ``board`` and ``schematic`` are paths in the repository, for a release that chose its own.
+    """
 
     location = project_revision.locate(project)
     notes = _write_tree(location.repo_root, commit, root)
@@ -68,6 +71,10 @@ def stage(project: Any, commit: str, root: Path) -> Source:
     def inside(path: str | Path | None) -> str:
         return Path(path).relative_to(root).as_posix() if path else ""
 
+    paths.pcb = _chosen(root, folder, board) or paths.pcb
+    paths.schematic = _chosen(root, folder, schematic) or paths.schematic
+    if board and (beside := Path(paths.pcb).with_suffix(".kicad_pro")).is_file():
+        project_file = beside
     text = _text_variables(project_file)
     return Source(
         root=root,
@@ -86,6 +93,18 @@ def stage(project: Any, commit: str, root: Path) -> Source:
         environment=_stage_models(root, paths.pcb, text),
         notes=notes,
     )
+
+
+def _chosen(root: Path, folder: Path, wanted: str) -> str | None:
+    """A file named from the repository, or from the project's folder as a release may do."""
+
+    if not wanted:
+        return None
+    for start in (root, folder):
+        path = (start / wanted).resolve()
+        if path.is_relative_to(root.resolve()) and path.is_file():
+            return str(root / path.relative_to(root.resolve()))
+    raise PermanentJobError(f"{wanted} isn't in this commit", code="project-not-in-commit")
 
 
 def _git(repo: Path, *args: str) -> str:

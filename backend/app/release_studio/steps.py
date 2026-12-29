@@ -19,7 +19,7 @@ import shutil
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
@@ -134,6 +134,8 @@ class StepOutput:
     skipped_reason: str = ""
     #: Wall clock of this invocation. Evidence only — never a fingerprint input.
     elapsed_ms: int = 0
+    #: Domains by released path, for a step whose files aren't all for the same readers.
+    file_domains: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     @property
     def ran(self) -> bool:

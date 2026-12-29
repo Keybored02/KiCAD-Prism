@@ -32,6 +32,14 @@ replaces the committed-configuration lookup. Committed YAML under the
 project's `.prism/release-studio/configurations/` remains a fallback when those
 paths are omitted (see CONFIGURATION.md for where a subproject's live).
 
+`workflows` in the build request adds workflows of the Workflows page. Each one
+is copied into the request with its version, options and variants, so a later
+change doesn't reach the build (`services/workflows/release.py`). They are part
+of the technical configuration and of the build key. Committed YAML can't name
+them: a commit can't make a release run commands. The number of the attempt is in
+the configuration too, because a command may write other files each time: asking
+again after a build that succeeded makes another candidate, and the first stays.
+
 ## Pipeline
 
 The pipeline starts only after Identity and Manufacturing are complete. Prism
@@ -41,6 +49,13 @@ projections; Gerbers, drill, and schematic output
 follow; document composition (including optional impedance pages and stackup
 append), vendor generation, member canonicalization, and deterministic dossier
 assembly complete the technical side.
+
+Workflows run after the documents and before the dossier, one after the other,
+in the output runner. They read the project at the release's commit, with the
+release's board, and `{prism.gerbers}` and the other `{prism.…}` are the files
+that are released. A step that fails, or a runner that isn't there, doesn't
+fail the build: the reason is in the build's warnings, in the manifest and in
+the step's log. Steps that need its files are skipped.
 
 Build evidence records step output and timings but does not enter the
 technical manifest digest. Hermeticity is recorded; it does not gate download

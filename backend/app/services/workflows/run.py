@@ -127,25 +127,38 @@ def _shortened(log: str, size: int) -> str:
     return f"{log[: size // 4].rpartition('\n')[0]}\n…\n{log[-(size * 3 // 4) :].partition('\n')[2]}"
 
 
-def _title(step: WorkflowStep, variant: str) -> str:
+def title(step: WorkflowStep, variant: str) -> str:
     return f"{step.name} ({variant})" if variant else step.name
 
 
-def variant_folders(variants: Sequence[str]) -> dict[str, str]:
-    """A folder name for each variant. ``""`` is the board as drawn."""
+def planned(definition: WorkflowDefinition, variants: Sequence[str], until: str = "") -> list[tuple[WorkflowStep, str]]:
+    """The steps in the order they run, once for each variant when they ask for it."""
+
+    steps = definition.steps
+    if until:
+        steps = steps[: [step.id for step in steps].index(until) + 1]
+    return [(step, variant) for step in steps for variant in (variants if step.runs == "variant" else ("",))]
+
+
+def folder_names(keys: Sequence[str], names: Sequence[str]) -> dict[str, str]:
+    """A folder for each key, called like its name. Without one it is ``default``."""
 
     folders: dict[str, str] = {}
-    for variant in variants:
-        plain = re.sub(r"[^A-Za-z0-9 _-]", "-", variant).strip(" -")[:100] or "default"
+    for key, wanted in zip(keys, names, strict=True):
+        plain = re.sub(r"[^A-Za-z0-9 _-]", "-", wanted).strip(" -")[:100].strip() or "default"
         name, number = plain, 2
         while name.casefold() in {taken.casefold() for taken in folders.values()}:
             name, number = f"{plain}-{number}", number + 1
-        folders[variant] = name
+        folders[key] = name
     return folders
 
 
 class WorkflowRun:
-    """One pass over the steps. ``out`` receives the kept files, at their final path."""
+    """One pass over the steps. ``out`` receives the kept files, at their final path.
+
+    ``prism_files`` are a release's own exports, or why it has none. Without them
+    Prism makes its files here. ``room`` is the most the kept files may take.
+    """
 
     def __init__(
         self,
@@ -158,22 +171,26 @@ class WorkflowRun:
         variants: Sequence[str] = (),
         turned_off: Iterable[str] = (),
         until: str = "",
+        prism_files: Mapping[str, Path | str] | None = None,
+        room: int | None = None,
         say: Callable[[str], None] = lambda line: None,
         progress: Callable[[str, float], None] = lambda message, done: None,
     ) -> None:
         self.definition, self.source, self.runner, self.out = definition, source, runner, out
         self.variants = tuple(dict.fromkeys(variants)) or ("",)
-        self.folders = variant_folders(self.variants)
-        self.turned_off, self.until = frozenset(turned_off), until
+        self.folders = folder_names(self.variants, self.variants)
+        self.turned_off, self.prism_files, self.room = frozenset(turned_off), prism_files, room
         self._say, self.progress = say, progress
         self.texts = {**source.facts, **option_texts(definition, options)}
         self.report = Report()
         self._by_id = {step.id: step for step in definition.steps}
         self._lines: list[str] = []
-        planned = [(step, variant) for step in self._planned() for variant in self._variants_of(step)]
+        #: Each step's arguments and whole log.
+        self.transcripts: dict[tuple[str, str], tuple[tuple[str, ...], str]] = {}
+        self._planned = planned(definition, self.variants, until)
         self._shown = {
-            (step.id, variant): {"id": self._folder(step, variant), "name": _title(step, variant), "status": "queued"}
-            for step, variant in planned
+            (step.id, variant): {"id": self._folder(step, variant), "name": title(step, variant), "status": "queued"}
+            for step, variant in self._planned
         }
         self._outcomes: dict[tuple[str, str], str] = {}
         self._prism: dict[str, StepResult] = {}
@@ -182,22 +199,22 @@ class WorkflowRun:
         self._deadline = time.monotonic() + max([WORKFLOW_SECONDS, *(s.timeout_seconds for s in definition.steps)])
 
     def __call__(self) -> Report:
-        for step in self._planned():
-            reports = [self._step(step, variant) for variant in self._variants_of(step)]
+        for step in dict.fromkeys(step.id for step, _variant in self._planned):
+            reports = [self._step(one, variant) for one, variant in self._planned if one.id == step]
             self.report.steps += reports
-            self._compare_variants(step, reports)
+            self._compare_variants(self._by_id[step], reports)
         return self.report
 
-    def _planned(self) -> list[WorkflowStep]:
-        steps = self.definition.steps
-        return steps[: [step.id for step in steps].index(self.until) + 1] if self.until else steps
+    @property
+    def shown(self) -> list[dict[str, Any]]:
+        """The steps with their state and log, in the shape a release build reports its own."""
+
+        return [dict(step) for step in self._shown.values()]
 
     @property
     def pipeline(self) -> dict[str, Any]:
-        """The steps with their state and log, in the shape a release build reports its own."""
-
-        steps = [dict(step) for step in self._shown.values()]
-        return {"jobs": [{"id": "workflow", "name": self.definition.name, "status": "in_progress", "steps": steps}]}
+        job = {"id": "workflow", "name": self.definition.name, "status": "in_progress", "steps": self.shown}
+        return {"jobs": [job]}
 
     def say(self, line: str) -> None:
         self._lines.append(line)
@@ -206,7 +223,7 @@ class WorkflowRun:
     def _show(self, step: WorkflowStep, variant: str, **state: Any) -> None:
         self._shown[step.id, variant].update(state)
         ended = sum(shown["status"] not in ("queued", "in_progress") for shown in self._shown.values())
-        self.progress(_title(step, variant), ended / len(self._shown))
+        self.progress(title(step, variant), ended / len(self._shown))
 
     def _variants_of(self, step: WorkflowStep) -> tuple[str, ...]:
         return self.variants if step.runs == "variant" else ("",)
@@ -215,7 +232,7 @@ class WorkflowRun:
 
     def _step(self, step: WorkflowStep, variant: str) -> StepReport:
         report = StepReport(step.id, step.name, variant, "skipped")
-        self._lines = []
+        self._lines, self._argv = [], ()
         self._show(step, variant, status="in_progress")
         if step.optional and step.id in self.turned_off:
             report.status, report.reason = "off", "turned off for this run"
@@ -224,12 +241,13 @@ class WorkflowRun:
             if not report.reason:
                 self._execute(step, variant, report)
         self._outcomes[step.id, variant] = report.status
-        self._say(f"== {_title(step, variant)}: {report.status}{f', {report.reason}' if report.reason else ''}")
+        self._say(f"== {title(step, variant)}: {report.status}{f', {report.reason}' if report.reason else ''}")
         for file in self.report.files:
             if (file.step, file.variant) == (step.id, variant):
                 self.say(f"   {file.path}")
         for note in report.notes:
             self.say(f"   {note}")
+        self.transcripts[step.id, variant] = self._argv, "\n".join(self._lines)
         self._show(
             step,
             variant,
@@ -266,11 +284,12 @@ class WorkflowRun:
         report.reason = self._missing_destination(argv)
         if report.reason:
             return
+        self._argv = tuple(argv)
         self.say(f"$ {shlex.join(argv)}")
         result = self.runner.step(
             Step(
                 self._folder(step, variant),
-                tuple(argv),
+                self._argv,
                 timeout=max(1, min(step.timeout_seconds, int(self._deadline - time.monotonic()))),
                 in_project=step.in_project,
                 folder=self.source.relative if step.in_project else "",
@@ -305,17 +324,22 @@ class WorkflowRun:
                 together = needed.runs == "variant" and step.runs != "variant"
                 values[name] = f"{STEPS_DIR}/{needed.id if together else self._folder(needed, variant)}"
             elif name.startswith("prism."):
-                made = _prism_step(name).keep[0].files
-                values[name] = f"{STEPS_DIR}/{_PRISM_FOLDER}/{name.removeprefix('prism.')}" + (
-                    "" if made == "*" else f"/{made}"
-                )
+                folder = f"{STEPS_DIR}/{_PRISM_FOLDER}/{name.removeprefix('prism.')}"
+                values[name] = f"{folder}/{builtin.prism_file(name)}".rstrip("/")
         return values
 
     def _made_by_prism(self, name: str) -> StepResult:
-        """Prism's own export, made the first time a step asks for it."""
+        """Prism's own export: the release's, or one made the first time a step asks for it."""
 
-        if name not in self._prism:
-            step = _prism_step(name)
+        if name not in self._prism and self.prism_files is not None:
+            made = self.prism_files[name]
+            self._prism[name] = (
+                StepResult(ok=False, reason=made)
+                if isinstance(made, str)
+                else self.runner.give(f"{_PRISM_FOLDER}/{name.removeprefix('prism.')}", made)
+            )
+        elif name not in self._prism:
+            step = builtin.prism_step(name)
             missing = next((_MISSING[key] for key in placeholders(step.command) if not getattr(self.source, key, "x")), "")
             self._prism[name] = (
                 StepResult(ok=False, reason=missing)
@@ -366,6 +390,11 @@ class WorkflowRun:
                 (made[path], f"{to}{match[1]}" if not to or to.endswith("/") else to, keep.domain)
                 for path, match in matches
             ]
+        if self.room is not None:
+            self.room -= sum((result.folder / path).stat().st_size for path, _target, _domain in found)
+            if self.room < 0:
+                self.room, report.reason = 0, "the release has no room left for files of workflows"
+                return
         report.status = "done"
         report.notes += [note.removeprefix(prefix) for note in result.notes]
         for path, target, domain in found:
@@ -420,8 +449,3 @@ def changed_files(first: Report, second: Report) -> list[str]:
 
     before, after = ({file.path: file.sha256 for file in report.files} for report in (first, second))
     return sorted(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
-
-
-def _prism_step(name: str) -> WorkflowStep:
-    wanted = name.removeprefix("prism.")
-    return next(step for step in builtin.BUILTINS["manufacturing"].steps if step.id == wanted)

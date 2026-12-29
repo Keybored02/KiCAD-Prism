@@ -193,6 +193,12 @@ def check_values(definition: WorkflowDefinition, values: Mapping[str, Any]) -> d
     return dict(values)
 
 
+def check_turned_off(definition: WorkflowDefinition, turned_off: Iterable[str]) -> None:
+    optional = {step.id for step in definition.steps if step.optional}
+    if wrong := next((step for step in turned_off if step not in optional), None):
+        raise Invalid(f"The step {wrong} can't be turned off")
+
+
 def usable_values(definition: WorkflowDefinition, values: Mapping[str, Any]) -> dict[str, OptionValue]:
     """Without the values that stopped fitting when the workflow changed."""
 

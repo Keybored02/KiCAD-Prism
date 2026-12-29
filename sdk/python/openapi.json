@@ -4405,6 +4405,15 @@
             "maxLength": 200,
             "title": "Variant",
             "type": "string"
+          },
+          "workflows": {
+            "description": "Their files go in the dossier under outputs/. A step that fails doesn't fail the build",
+            "items": {
+              "$ref": "#/components/schemas/CandidateWorkflow"
+            },
+            "maxItems": 10,
+            "title": "Workflows",
+            "type": "array"
           }
         },
         "required": [
@@ -4579,6 +4588,63 @@
           "latest_build"
         ],
         "title": "CandidateWithBuilds",
+        "type": "object"
+      },
+      "CandidateWorkflow": {
+        "additionalProperties": false,
+        "description": "One workflow of the Workflows page, to run in the build.",
+        "properties": {
+          "options": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Over the project's own",
+            "maxProperties": 30,
+            "title": "Options",
+            "type": "object"
+          },
+          "turned_off": {
+            "description": "Optional steps to leave out",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Turned Off",
+            "type": "array"
+          },
+          "variants": {
+            "description": "For the steps that run for each variant. The release's own unless others are given",
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Variants",
+            "type": "array"
+          },
+          "workflow": {
+            "maxLength": 64,
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workflow"
+        ],
+        "title": "CandidateWorkflow",
         "type": "object"
       },
       "CatalogCategories": {

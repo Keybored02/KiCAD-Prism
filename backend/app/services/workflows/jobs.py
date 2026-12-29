@@ -25,7 +25,13 @@ from app.services.output_runner.client import OutputRunner, RunnerUnavailable
 from app.services.output_runner.handover import DoesNotFit
 from app.services.variant_catalog_service import discover_variant_catalog
 from app.services.workflows import builtin, output_folder, store
-from app.services.workflows.definition import OptionValue, WorkflowDefinition, check, check_values
+from app.services.workflows.definition import (
+    OptionValue,
+    WorkflowDefinition,
+    check,
+    check_turned_off,
+    check_values,
+)
 from app.services.workflows.run import Report, WorkflowRun, changed_files
 from app.services.workflows.source import stage
 from app.services.workspace_connection import connect
@@ -61,11 +67,9 @@ def start(
     """Queue a run and return its job. The same request while one is waiting or running returns that one."""
 
     store.check_files(definition)
-    ids = {step.id: step.optional for step in definition.steps}
-    if until and until not in ids:
+    if until and until not in {step.id for step in definition.steps}:
         raise Invalid(f"The workflow has no step {until}")
-    if wrong := next((step for step in turned_off if not ids.get(step)), None):
-        raise Invalid(f"The step {wrong} can't be turned off")
+    check_turned_off(definition, turned_off)
     try:
         commit = project_revision.resolve_commit(project_revision.locate(project), commit)
     except (project_revision.RevisionNotFound, project_revision.ProjectNotInRepository) as error:
@@ -185,14 +189,14 @@ def _project_of(payload: Mapping[str, Any]) -> dict[str, Any]:
     return row
 
 
-def _check_variants(project: Mapping[str, Any], commit: str, variants: Sequence[str]) -> None:
+def check_variants(project: Any, commit: str, variants: Sequence[str]) -> None:
     """KiCad doesn't say when it doesn't know a variant."""
 
     wanted = {name for name in variants if name}
     if not wanted:
         return
     try:
-        catalog = discover_variant_catalog(project_service.get_project_by_id(project["id"]), commit)
+        catalog = discover_variant_catalog(project, commit)
     except DesignDataPending as error:
         raise JobWaiting(str(error), code="design-data-pending", retry_after_seconds=30) from error
     except DesignDataFailed as error:
@@ -206,8 +210,9 @@ def run_workflow_job(context: JobContext) -> JobResult:
     row = _project_of(payload)
     definition = check(WorkflowDefinition.model_validate(payload["definition"]))
     context.progress(stage="prepare", message="Preparing the project", percent=5, force=True)
-    _check_variants(row, payload["commit"], payload["variants"])
-    source = stage(project_service.get_project_by_id(row["id"]), payload["commit"], context.staging_dir / "project")
+    project = project_service.get_project_by_id(row["id"])
+    check_variants(project, payload["commit"], payload["variants"])
+    source = stage(project, payload["commit"], context.staging_dir / "project")
     for note in source.notes:
         print(note, flush=True)
     files = context.staging_dir / "files"

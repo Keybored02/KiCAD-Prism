@@ -250,6 +250,20 @@ def default(kind: str, jobset: Jobset | None) -> WorkflowDefinition:
     )
 
 
+def prism_step(name: str) -> WorkflowStep:
+    """The step that makes ``{prism.…}`` when no release has made it."""
+
+    wanted = name.removeprefix("prism.")
+    return next(step for step in BUILTINS["manufacturing"].steps if step.id == wanted)
+
+
+def prism_file(name: str) -> str:
+    """The file ``{prism.…}`` names, or an empty string when it names a folder."""
+
+    made = prism_step(name).keep[0].files
+    return "" if made == "*" else made
+
+
 def separate_steps(kind: str) -> WorkflowDefinition:
     return _definition(BUILTINS[kind], list(BUILTINS[kind].steps))
 

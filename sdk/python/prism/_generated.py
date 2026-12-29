@@ -786,6 +786,7 @@ class CandidateRequest(TypedDict, total=False):
     schematic: str
     stackup_pdf_b64: str
     variant: str
+    workflows: list[CandidateWorkflow]
 
 
 class CandidateWithBuilds(TypedDict, total=True):
@@ -814,6 +815,14 @@ class CandidateWithBuilds(TypedDict, total=True):
     toolchain_digest: str
     updated_at: str
     variant: str
+
+
+class CandidateWorkflow(TypedDict, total=False):
+    """One workflow of the Workflows page, to run in the build."""
+    options: dict[str, bool | int | float | str]
+    turned_off: list[str]
+    variants: list[str]
+    workflow: str
 
 
 class CatalogCategories(TypedDict, total=True):

@@ -11,7 +11,8 @@ The dossier contains canonical release bytes, including:
 - fabrication material such as Gerbers and Excellon drill files;
 - assembly material such as BOM and component-position/CPL files;
 - documentation PDFs (cover, fabrication, assembly, testpoint, drill,
-  schematic, and BOM); and
+  schematic, and BOM);
+- the files of the workflows in the release, under `outputs/<workflow>/`; and
 - `manifest.json` references to the technical digest graph and projection
   digests, rather than the full projection payload.
 
@@ -19,6 +20,17 @@ The separate build-evidence archive retains full board facts, DRC/ERC reports,
 per-step logs, timings, and raw pre-canonical material. Those payloads are
 excluded from the dossier and its manifest digest so wall-clock data does not
 change the released technical identity.
+
+## Files of workflows
+
+They are released byte for byte (`as_is`), because Prism can't know which part
+of them is only a date. The second file with the same path is left out, with a
+note in the step's log. The ones a release keeps can take
+`PRISM_OUTPUT_STEP_MAX_MB` in all, and a step that goes over it fails. The
+manifest's `workflows` lists each workflow with its version and how every step
+ended. `repeatable` is `unknown`: another build may give other files. The
+evidence keeps the whole workflow, with the files uploaded with it, in
+`raw/workflows/<workflow>/workflow.json`, ready to import.
 
 ## Documentation PDFs
 

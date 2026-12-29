@@ -7,6 +7,7 @@ offline verify are not part of the running product.
 
 from __future__ import annotations
 
+import itertools
 import json
 import uuid
 from datetime import datetime, timezone
@@ -14,6 +15,7 @@ from typing import Any, Mapping, Sequence
 
 from app.core import errors
 from app.release_studio.canonical import sha256_canonical
+from app.release_studio.config import technical_config_digest
 from app.services.workspace_connection import connect
 
 CANDIDATE_STATUSES = ("draft", "building", "built", "failed", "superseded", "frozen")
@@ -266,6 +268,29 @@ def compute_build_key(
             "toolchain_digest": toolchain_digest,
         }
     )
+
+
+def next_attempt(*, project_id: str, commit_sha: str, variant: str, config: Mapping[str, Any]) -> dict[str, Any]:
+    """``config`` with the number of this attempt at its workflows.
+
+    A command may give other files each time, so the same request must not end in the candidate of a build that
+    succeeded. Its number makes it another one, and a job that starts again keeps the number it had.
+    """
+
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT technical_config_digest AS digest FROM ws_release_candidates c
+            WHERE project_id = %s AND commit_sha = %s AND variant = %s
+              AND EXISTS (SELECT 1 FROM ws_release_builds b WHERE b.candidate_id = c.id AND b.status = 'succeeded')
+            """,
+            (project_id, commit_sha, variant),
+        ).fetchall()
+    succeeded = {row["digest"] for row in rows}
+    for attempt in itertools.count(1):
+        numbered = {**config, "workflows": {**config["workflows"], "attempt": attempt}}
+        if technical_config_digest(numbered) not in succeeded:
+            return numbered
 
 
 def create_candidate(

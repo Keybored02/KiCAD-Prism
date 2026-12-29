@@ -60,11 +60,12 @@ def pipeline_skeleton(
     *,
     vendor_ids: Sequence[str] = (),
     include_schematic: bool = True,
+    workflows: Sequence[PipelineJobSpec] = (),
 ) -> dict[str, Any]:
     """Return the queued jobs/steps graph the UI can render before work starts."""
 
-    jobs = [_job_payload(spec) for spec in _job_specs(vendor_ids, include_schematic)]
-    return {"jobs": jobs}
+    *jobs, package = _job_specs(vendor_ids, include_schematic)
+    return {"jobs": [_job_payload(spec) for spec in (*jobs, *workflows, package)]}
 
 
 def _job_specs(
@@ -151,11 +152,13 @@ class PipelineTracker:
         *,
         vendor_ids: Sequence[str] = (),
         include_schematic: bool = True,
+        workflows: Sequence[PipelineJobSpec] = (),
     ) -> None:
         self._progress = progress
         self._pipeline = pipeline_skeleton(
             vendor_ids=vendor_ids,
             include_schematic=include_schematic,
+            workflows=workflows,
         )
         self._step_index = {
             step["id"]: (job, step)
@@ -220,6 +223,15 @@ class PipelineTracker:
         extra = {"message": reason} if reason else {}
         self._set_step(step_id, "skipped", **extra)
         self._emit(stage=step_id, message=reason or f"Skipped {self._step_name(step_id)}")
+
+    def show(self, job_id: str, states: Sequence[Mapping[str, Any]]) -> None:
+        """Set the state of every step of a job, in order. Used for a workflow, which reports them together."""
+
+        job = next(job for job in self._pipeline["jobs"] if job["id"] == job_id)
+        for step, state in zip(job["steps"], states, strict=True):
+            step.update({key: value for key, value in state.items() if key not in ("id", "name")})
+        job["status"] = _job_status(job["steps"])
+        self._emit(stage=job_id, message=f"Running {job['name']}", percent=73)
 
     def catalogue_event(
         self,

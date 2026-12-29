@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -59,6 +60,10 @@ class FakeWorkflow:
         self.root = root
         self.orders: list[Step] = []
         self.serial = 0
+
+    def give(self, step_id: str, folder: Path) -> StepResult:
+        shutil.copytree(folder, self.root / "steps" / step_id)
+        return StepResult(ok=True, folder=self.root / "steps" / step_id)
 
     def step(self, step: Step) -> StepResult:
         self.orders.append(step)
@@ -493,8 +498,7 @@ class FakeJobs:
         return self.artifacts.get(job_id)
 
 
-@requires_scratch_postgres("workflow runs")
-class JobTests(RepositoryCase):
+class JobCase(RepositoryCase):
     """Routes, policy, database and Git are real. The queue and the container are not."""
 
     def setUp(self) -> None:
@@ -567,6 +571,9 @@ class JobTests(RepositoryCase):
         self.assertEqual(response.status, 200, response.text)
         return response.json["job_id"]
 
+
+@requires_scratch_postgres("workflow runs")
+class JobTests(JobCase):
     def test_a_run_commits_its_files(self) -> None:
         run = self.start(self.saved(step("one", "make a.txt=1", ("*", "x/"))), author="Ada")
         details = self.execute(run)

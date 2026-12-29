@@ -218,7 +218,7 @@ What one step of a workflow may leave. The commands run in the optional
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `PRISM_OUTPUT_FILE_MAX_MB` | `100` | The largest file a step may write, in MB. |
-| `PRISM_OUTPUT_STEP_MAX_MB` | `200` | The most that is kept of one step's files, in MB. |
+| `PRISM_OUTPUT_STEP_MAX_MB` | `200` | The most that is kept of one step's files, in MB. Also the most that a release keeps of its workflows' files. |
 | `PRISM_OUTPUT_STEP_MAX_FILES` | `2000` | The most files that are kept of one step. |
 
 A workflow can take 15 minutes, or as long as its longest step may. Its files can
