@@ -4,6 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import uiStyle from './eslint-ui-style.js'
 
 export default defineConfig([
   globalIgnores(['dist', 'public/ecad-viewer.js', 'public/glyph-full.js']),
@@ -44,5 +45,16 @@ export default defineConfig([
       '**/*.test.{ts,tsx}',
     ],
     rules: { 'no-restricted-globals': 'off' },
+  },
+  {
+    // The style guide: website/src/content/docs/contribute/ui-style.md.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    plugins: { 'ui-style': uiStyle },
+    rules: {
+      ...Object.fromEntries(Object.keys(uiStyle.rules).map((rule) => [`ui-style/${rule}`, 'error'])),
+      // ConfirmDialog and toasts, not the browser's own windows.
+      'no-alert': 'error',
+    },
   },
 ])

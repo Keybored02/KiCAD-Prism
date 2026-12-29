@@ -210,6 +210,30 @@ Never suggest adding helper text, hints or tooltips. If something needs
 explaining, propose a change to the UI instead.
 ```
 
+## What lint checks
+
+`npm run lint` stops a change that has one of these. The rules are in
+`frontend/eslint-ui-style.js`, and CI runs them on every pull request.
+
+| Rule | Stops |
+| --- | --- |
+| `ui-style/theme-colours` | palette classes, colours written in a class, `text-white` and `text-black` |
+| `ui-style/no-faded-text` | text with a transparent colour, such as `text-muted-foreground/60` |
+| `ui-style/scale` | text sizes other than the Tailwind ones and `text-[10px]`; padding, margins and gaps in `[px]` |
+| `ui-style/layers` | `z-40` and above, and `z-[…]`, in place of a named layer |
+| `ui-style/shared-controls` | a native select, progress bar, checkbox, radio, slider or visible file field |
+| `ui-style/ellipsis` | three dots at the end of a text |
+| `no-alert` | `alert`, `confirm` and `prompt` |
+
+Screens from before the rules are counted in `frontend/eslint-suppressions.json`.
+Don't add to it. When you fix one of them, lint fails until you shorten the list:
+
+```sh
+npm run lint -- --prune-suppressions
+```
+
+Lint does not read stylesheets, and it can't judge layout, wording or contrast.
+
 ## Before you open the pull request
 
 - Every state checked in dark and in light, and the theme switched while the
