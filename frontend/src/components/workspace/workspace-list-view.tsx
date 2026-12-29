@@ -3,6 +3,7 @@ import { Folder } from "lucide-react";
 import { SearchProject } from "@/hooks/use-workspace-search";
 import { FolderTreeItem, Project } from "@/types/project";
 import { Checkbox } from "@/components/ui/checkbox";
+import { EmptyState } from "@/components/ui/empty-state";
 
 import { FolderActionMenu, ProjectActionMenu } from "./workspace-action-menus";
 import { projectLastUpdated } from "@/lib/project-dates";
@@ -66,7 +67,7 @@ export function WorkspaceListView({
   canManageProjects,
 }: WorkspaceListViewProps) {
   return (
-    <div className="overflow-hidden rounded-xl border">
+    <div className="overflow-hidden rounded-lg border">
       <div className="grid grid-cols-[auto_minmax(0,2fr)_minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-x-3 border-b bg-muted/30 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         <span className="w-4"><span className="sr-only">Select</span></span>
         <div>Name</div>
@@ -77,7 +78,7 @@ export function WorkspaceListView({
       </div>
 
       {listFolders.length === 0 && listProjects.length === 0 ? (
-        <div className="p-10 text-center text-sm text-muted-foreground">No items to display.</div>
+        <EmptyState icon={Folder} title="Nothing in this folder" className="min-h-40" />
       ) : (
         <div>
           {listFolders.map((folder) => (

@@ -366,7 +366,7 @@ export function WorkspaceProjectPropertiesSheet({
             <DesignDataFailed
               detail={error}
               onRetry={retry}
-              className="rounded-none border border-destructive/40 bg-destructive/5 p-4"
+              className="py-8"
             />
           ) : null}
 
@@ -494,7 +494,7 @@ export function WorkspaceProjectPropertiesSheet({
                       ) : null}
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground">No tags available for this project.</p>
+                    <p className="text-sm text-muted-foreground">No tags</p>
                   )}
                 </div>
                 <div className="space-y-2">

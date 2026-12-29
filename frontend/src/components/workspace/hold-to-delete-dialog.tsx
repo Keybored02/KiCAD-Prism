@@ -41,7 +41,7 @@ export function HoldToDeleteDialog({ title, description, isDeleting, onClose, on
             disabled={isDeleting}
             holdingLabel="Hold to delete…"
           >
-            {isDeleting ? "Deleting..." : "Hold to delete"}
+            {isDeleting ? "Deleting…" : "Hold to delete"}
           </HoldToConfirmButton>
         </DialogFooter>
       </DialogContent>

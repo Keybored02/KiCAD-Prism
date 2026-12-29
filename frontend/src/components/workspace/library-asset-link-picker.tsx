@@ -107,7 +107,7 @@ export function LibraryAssetLinkPicker({
             <span className="block truncate text-xs font-medium">
               {asset.target_name || asset.name}
             </span>
-            <span className="block truncate text-[11px] text-muted-foreground">
+            <span className="block truncate text-xs text-muted-foreground">
               {asset.target_library || "—"}
               {" · used by "}
               {asset.usage_count} component{asset.usage_count === 1 ? "" : "s"}

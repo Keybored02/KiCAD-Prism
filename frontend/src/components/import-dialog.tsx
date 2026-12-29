@@ -12,7 +12,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Loader2, Check, AlertCircle } from "lucide-react";
+import { ProgressBar } from "@/components/ui/progress-bar";
+import { OptionSelect } from "@/components/ui/option-select";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { LoadingState } from "@/components/ui/loading-state";
+import { Check, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { fetchJson } from "@/lib/api";
 import { isDialogSubmitShortcut } from "@/lib/dialog-shortcuts";
@@ -97,10 +101,10 @@ interface AnalysisResult {
 export function importReviewTitle(
   analysis: Pick<AnalysisResult, "import_type" | "projects">,
 ): string {
-  if (analysis.projects.length === 0) return "No Projects Detected";
+  if (analysis.projects.length === 0) return "No projects detected";
   return analysis.import_type === "type1"
-    ? "Single Project Detected"
-    : "Multiple Projects Detected";
+    ? "Single project detected"
+    : "Multiple projects detected";
 }
 
 /** Job error code for a failure the user can fix by granting Prism access. */
@@ -527,7 +531,7 @@ export function ImportDialog({
         {state.step === "input" && (
           <>
             <DialogHeader>
-              <DialogTitle>Import Project</DialogTitle>
+              <DialogTitle>Import project</DialogTitle>
               <DialogDescription>
                 Enter the URL of a Git repository containing KiCad projects. GitHub, GitLab and self-hosted remotes are all supported.
               </DialogDescription>
@@ -566,7 +570,7 @@ export function ImportDialog({
         {state.step === "analyzing" && (
           <>
             <DialogHeader>
-              <DialogTitle>Analyzing Repository</DialogTitle>
+              <DialogTitle>Analyzing repository</DialogTitle>
               <DialogDescription>
                 {describeJob(state.status, "Starting analysis…")}
               </DialogDescription>
@@ -574,16 +578,9 @@ export function ImportDialog({
 
             <div className="space-y-4 py-4">
               {state.status ? (
-                <div className="h-2 w-full bg-secondary rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-primary transition-[width] duration-300"
-                    style={{ width: `${state.status.percent || 0}%` }}
-                  />
-                </div>
+                <ProgressBar value={state.status.percent || 0} label="Analysis progress" />
               ) : (
-                <div className="flex items-center justify-center py-4">
-                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                </div>
+                <LoadingState label="Starting" className="min-h-16" />
               )}
               <p className="text-sm text-muted-foreground">
                 Prism reads the repository without downloading its file contents,
@@ -622,23 +619,20 @@ export function ImportDialog({
                 <Label htmlFor="import-branch" className="text-sm shrink-0">
                   Branch
                 </Label>
-                <select
+                <OptionSelect
                   id="import-branch"
-                  className="h-9 flex-1 rounded-md border bg-background px-2 text-sm"
+                  className="flex-1"
                   value={state.analysis.ref ?? ""}
-                  onChange={(event) => {
-                    refRef.current = event.target.value;
+                  options={(state.analysis.branches ?? []).map((branch) => ({
+                    value: branch,
+                    label: branch === state.analysis.default_branch ? `${branch} (default)` : branch,
+                  }))}
+                  onChange={(branch) => {
+                    refRef.current = branch;
                     // Re-analyse: a different branch can hold different boards.
-                    void analyzeRepo(event.target.value);
+                    void analyzeRepo(branch);
                   }}
-                >
-                  {state.analysis.branches?.map((branch) => (
-                    <option key={branch} value={branch}>
-                      {branch}
-                      {branch === state.analysis.default_branch ? " (default)" : ""}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
             )}
 
@@ -656,10 +650,10 @@ export function ImportDialog({
                 </span>
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" onClick={selectAll}>
-                    Select All
+                    Select all
                   </Button>
                   <Button variant="outline" size="sm" onClick={deselectAll}>
-                    Deselect All
+                    Deselect all
                   </Button>
                 </div>
               </div>
@@ -760,18 +754,13 @@ export function ImportDialog({
         {state.step === "importing" && (
           <>
             <DialogHeader>
-              <DialogTitle>Importing Projects</DialogTitle>
+              <DialogTitle>Importing projects</DialogTitle>
               <DialogDescription>
                 {describeJob(state.status, "Starting import…")}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
-              <div className="h-2 w-full bg-secondary rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-primary transition-[width] duration-300"
-                  style={{ width: `${state.status.percent}%` }}
-                />
-              </div>
+              <ProgressBar value={state.status.percent} label="Import progress" />
               <p className="text-sm text-muted-foreground">
                 Board renders are queued separately, so projects appear in the
                 workspace before their thumbnails finish.
@@ -790,7 +779,7 @@ export function ImportDialog({
           <>
             <DialogHeader>
               <DialogTitle>
-                {state.success ? "Import Complete" : "Import Failed"}
+                {state.success ? "Import complete" : "Import failed"}
               </DialogTitle>
               <DialogDescription className="whitespace-pre-line">
                 {state.message}
@@ -810,7 +799,7 @@ export function ImportDialog({
 
             {state.success && state.commentsSourceUrls && state.commentsSourceUrls.length > 0 && (
               <div className="space-y-3 rounded-md border bg-muted/30 p-3">
-                <p className="text-sm font-medium">KiCad REST URL Helpers</p>
+                <p className="text-sm font-medium">KiCad REST addresses</p>
                 <p className="text-xs text-muted-foreground">
                   Enter these values in KiCad Comments Source Settings for REST mode.
                 </p>
@@ -857,28 +846,28 @@ export function ImportDialog({
                         Copy
                       </Button>
                     </div>
-                    <pre className="max-h-20 overflow-auto rounded bg-background p-2 text-[11px] font-mono break-all whitespace-pre-wrap">
+                    <pre className="max-h-20 overflow-auto rounded bg-background p-2 text-xs font-mono break-all whitespace-pre-wrap">
                       {state.accessHelp.public_key}
                     </pre>
                     {state.accessHelp.fingerprint && (
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         Fingerprint {state.accessHelp.fingerprint}
                       </p>
                     )}
                   </div>
                 ) : (
-                  <p className="text-xs text-destructive">
+                  <Alert variant="destructive"><AlertDescription>
                     This workspace has no SSH key yet. An administrator can create
                     one in Settings, under Git &amp; SSH.
-                  </p>
+                  </AlertDescription></Alert>
                 )}
 
                 {!state.accessHelp.host_trusted && (
-                  <p className="text-xs text-destructive">
+                  <Alert variant="destructive"><AlertDescription>
                     {state.accessHelp.host} is not a trusted host yet. An
                     administrator needs to add its host key in Settings before
                     Prism can connect over SSH.
-                  </p>
+                  </AlertDescription></Alert>
                 )}
 
                 {state.accessHelp.deploy_key_url && (
@@ -900,7 +889,7 @@ export function ImportDialog({
                   variant="outline"
                   onClick={() => retryAnalysis(state.retryUrl as string)}
                 >
-                  Try again
+                  Retry
                 </Button>
               )}
               <Button onClick={handleClose}>Close</Button>

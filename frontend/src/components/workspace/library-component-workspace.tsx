@@ -68,6 +68,8 @@ import {
 import { CreateFromButton } from "./library-component-create-from";
 import { canAdministerCatalog, canOpenSupply, canReviewCatalogQa, canWriteCatalog, workflowStage } from "@/lib/roles";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
 import type { User } from "@/types/auth";
 import type {
   CatalogAsset,
@@ -78,9 +80,7 @@ import type {
 import type { Project } from "@/types/project";
 import {
   DefinitionRows,
-  EmptyState,
   humanize,
-  LoadingState,
   MetricCard,
   PanelCard,
   shortHash,

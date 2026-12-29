@@ -27,8 +27,8 @@ export function WorkspaceHeader({
     onLogout: () => void;
 }) {
     return (
-        <header className="border-b sticky top-0 bg-background/95 backdrop-blur z-10">
-            <div className="grid h-16 grid-cols-[auto_1fr_auto] items-center gap-4 px-3 md:px-4">
+        <header className="h-16 border-b sticky top-0 bg-background/95 backdrop-blur z-10">
+            <div className="grid h-full grid-cols-[auto_1fr_auto] items-center gap-4 px-3 md:px-4">
                 <div className="flex items-center gap-2 text-primary">
                     <img src={prismLogoMark} alt="KiCAD Prism Logo" className="h-7 w-7 object-contain" />
                     <span className="text-xl font-bold tracking-tight text-foreground">KiCAD Prism</span>

@@ -26,17 +26,17 @@ const project = (
 describe("importReviewTitle", () => {
   it("reports an empty analysis instead of claiming multiple projects", () => {
     expect(importReviewTitle({ import_type: "type2", projects: [] })).toBe(
-      "No Projects Detected",
+      "No projects detected",
     );
   });
 
   it("preserves the single and multiple project titles", () => {
     const power = project({ name: "Power" });
     expect(importReviewTitle({ import_type: "type1", projects: [power] })).toBe(
-      "Single Project Detected",
+      "Single project detected",
     );
     expect(importReviewTitle({ import_type: "type2", projects: [power] })).toBe(
-      "Multiple Projects Detected",
+      "Multiple projects detected",
     );
   });
 });

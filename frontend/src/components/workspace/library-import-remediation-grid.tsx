@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle, ArrowDownToLine, Check, CheckCheck, Combine, Download, Loader2, Redo2, Save,
   Rows3, Undo2, Upload,
+  ListChecks,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -15,6 +16,7 @@ import {
   blockingImportFindings, customImportProblems, importMetadataProblems, isFieldRequired, isImportFieldRequired,
 } from "@/lib/catalog-field-rules";
 import { PermissionHint } from "@/components/ui/permission-hint";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useCommittedRef } from "@/hooks/use-committed-ref";
 import { useVirtualViewport } from "@/hooks/use-virtual-viewport";
 import { cn } from "@/lib/utils";
@@ -623,9 +625,7 @@ export function LibraryImportRemediationGrid({
 
   if (candidates.length === 0) {
     return (
-      <p className="border p-6 text-center text-sm text-muted-foreground">
-        No components are awaiting review in this session.
-      </p>
+      <EmptyState icon={ListChecks} title="Nothing left to review" className="border" />
     );
   }
 

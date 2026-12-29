@@ -1,5 +1,3 @@
-import { Boxes, Loader2 } from "lucide-react";
-
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { LibraryPreviewViewport } from "./library-preview-viewport";
@@ -91,18 +89,4 @@ export function PreviewImage({ previewId, label }: { previewId: string; label: s
       />
     </LibraryPreviewViewport>
   );
-}
-
-export function EmptyState({ icon: Icon, title }: { icon: typeof Boxes; title: string }) {
-  return (
-    <div className="flex min-h-24 items-center justify-center gap-2 text-sm text-muted-foreground">
-      <Icon className="size-4" aria-hidden />
-      {title}
-    </div>
-  );
-}
-
-/** A spinner; `label` is for assistive technology only. */
-export function LoadingState({ label }: { label: string }) {
-  return <div className="flex min-h-48 items-center justify-center text-muted-foreground" role="status" aria-label={label}><Loader2 className="h-4 w-4 animate-spin" /></div>;
 }
