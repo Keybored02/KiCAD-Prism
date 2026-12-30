@@ -429,6 +429,32 @@ class Body_upload_project_thumbnail(TypedDict, total=True):
     file: str
 
 
+class BomCheckChange(TypedDict, total=False):
+    """One thing that differs from the reading before."""
+    after: str
+    before: str
+    currency: str | None
+    what: str
+
+
+class BomCheckReading(TypedDict, total=True):
+    checked_at: str
+    checked_by_name: str
+    id: str
+    settled: bool
+
+
+class BomCheckReadingDetail(TypedDict, total=True):
+    changes: dict[str, list[BomCheckChange]]
+    checked_at: str
+    checked_by_name: str
+    compared_to: str | None
+    id: str
+    lookup: SupplyBomLookup
+    progress: CheckProgress | None
+    settled: bool
+
+
 class BomLineOut(TypedDict, total=True):
     fields: dict[str, str]
     key: str
@@ -3380,6 +3406,10 @@ class Items_PackagingSeveral_(TypedDict, total=True):
     items: list[PackagingSeveral]
 
 
+class Items_SavedBomCheck_(TypedDict, total=True):
+    items: list[SavedBomCheck]
+
+
 class Items_SupplyAlert_(TypedDict, total=True):
     items: list[SupplyAlert]
 
@@ -5007,6 +5037,22 @@ class NeededFor(TypedDict, total=True):
     question: str
 
 
+class NewBomCheck(TypedDict, total=False):
+    build_quantity: int
+    file_name: str
+    lines: list[NewBomCheckLine]
+    name: str
+
+
+class NewBomCheckLine(TypedDict, total=False):
+    key: str
+    lcsc: str
+    manufacturer: str
+    mpn: str
+    quantity: int
+    references: list[str]
+
+
 class NewCheck(TypedDict, total=False):
     kind: str
     lines: list[CheckLine]
@@ -5300,6 +5346,14 @@ class PartManifest(TypedDict, total=True):
     representation_id: str
     summary: str
     symbol_name: str
+
+
+class PartName(TypedDict, total=False):
+    count: int
+    package: str | None
+    part_number: str | None
+    rail: str | None
+    value: str | None
 
 
 class PartPackaging(TypedDict, total=True):
@@ -6895,6 +6949,43 @@ class SaveImportDraftsRequest(TypedDict, total=False):
     drafts: dict[str, dict[str, Any]]
 
 
+class SavedBomCheck(TypedDict, total=True):
+    """A saved check in the list, with the totals of its last finished reading."""
+    build_quantity: int
+    checked_at: str | None
+    created_at: str
+    created_by_name: str
+    file_name: str
+    id: str
+    line_count: int
+    name: str
+    rollup: SupplyBomRollup | None
+    running: bool
+
+
+class SavedBomCheckDetail(TypedDict, total=True):
+    build_quantity: int
+    can_delete: bool
+    created_at: str
+    created_by_name: str
+    file_name: str
+    id: str
+    line_count: int
+    lines: list[SavedBomLine]
+    name: str
+    reading: BomCheckReadingDetail
+    readings: list[BomCheckReading]
+
+
+class SavedBomLine(TypedDict, total=True):
+    key: str
+    lcsc: str
+    manufacturer: str
+    mpn: str
+    quantity: int
+    references: list[str]
+
+
 class SavedImportDrafts(TypedDict, total=True):
     saved: int
 
@@ -7087,7 +7178,7 @@ class SetupReadiness(TypedDict, total=False):
     etag: str
     missing: list[MissingFact]
     overloads: list[Overload]
-    parts: dict[str, app__sim_studio__readiness__PartName]
+    parts: dict[str, PartName]
     prepare: list[PatchOperation]
     questions: list[Question]
     revision: int
@@ -7483,6 +7574,7 @@ class SupplyBomLineResult(TypedDict, total=False):
     lifecycle: str | None
     manufacturer_match: str | None
     need: int
+    not_kept: bool | None
     part_id: str | None
     part_need: int | None
     preferred: PreferredStanding | None
@@ -7961,7 +8053,7 @@ class SupplyPartDetail(TypedDict, total=True):
     outlook: SupplyOutlook
     packaging: PartPackaging
     parameters: list[SupplyParameter]
-    part: app__api__supply_parts_models__PartName
+    part: SupplyPartName
     preferred_connector_id: str | None
     price: PartPrice
     problem: str | None
@@ -7989,6 +8081,13 @@ class SupplyPartGroups(TypedDict, total=True):
     """The matching parts grouped by the projects that use them, tracked projects first."""
     items: list[SupplyPartGroup]
     total: int
+
+
+class SupplyPartName(TypedDict, total=True):
+    first_seen: str | None
+    id: str
+    manufacturer: str
+    mpn: str
 
 
 class SupplyPartRow(TypedDict, total=False):
@@ -9062,21 +9161,6 @@ class app__api__fabrication_view_models__PlacementView(TypedDict, total=True):
     warnings: list[str]
 
 
-class app__api__supply_parts_models__PartName(TypedDict, total=True):
-    first_seen: str | None
-    id: str
-    manufacturer: str
-    mpn: str
-
-
-class app__sim_studio__readiness__PartName(TypedDict, total=False):
-    count: int
-    package: str | None
-    part_number: str | None
-    rail: str | None
-    value: str | None
-
-
 class GeneratedClient:
     """One method per operation in the /api/v1 OpenAPI document."""
 
@@ -9383,6 +9467,14 @@ class GeneratedClient:
             "POST",
             "/api/v1/auth/password/change",
             body=body,
+        )
+
+    def check_again(self, check_id: str) -> SavedBomCheckDetail:
+        """Check Again"""
+        return self._request(
+            "POST",
+            "/api/v1/supply/bom/checks/{check_id}/again",
+            path_params={"check_id": check_id},
         )
 
     def check_catalog_draft(self, *, body: dict[str, Any] | None = None) -> DraftCheckResult:
@@ -11528,6 +11620,13 @@ class GeneratedClient:
             "/api/v1/remote-provider/categories",
         )
 
+    def list_checks(self) -> Items_SavedBomCheck_:
+        """List Checks"""
+        return self._request(
+            "GET",
+            "/api/v1/supply/bom/checks",
+        )
+
     def list_comments(self, project_id: str) -> Items_SupplyBomComment_:
         """List Comments"""
         return self._request(
@@ -12006,6 +12105,15 @@ class GeneratedClient:
             "POST",
             "/api/v1/catalog/uploads",
             body=body,
+        )
+
+    def open_check(self, check_id: str, *, reading: str | None = None) -> SavedBomCheckDetail:
+        """Open Check"""
+        return self._request(
+            "GET",
+            "/api/v1/supply/bom/checks/{check_id}",
+            path_params={"check_id": check_id},
+            query={"reading": reading},
         )
 
     def ops_cancel_job(self, job_id: str) -> JobCancelOut:
@@ -12725,6 +12833,14 @@ class GeneratedClient:
             path_params={"project_id": project_id, "build_id": build_id},
         )
 
+    def remove(self, check_id: str) -> None:
+        """Remove"""
+        return self._request(
+            "DELETE",
+            "/api/v1/supply/bom/checks/{check_id}",
+            path_params={"check_id": check_id},
+        )
+
     def remove_alternate(self, component_id: str, part_id: str) -> None:
         """Remove Alternate"""
         return self._request(
@@ -12964,6 +13080,14 @@ class GeneratedClient:
         return self._request(
             "POST",
             "/api/v1/catalog/artifacts/maintenance",
+        )
+
+    def save(self, *, body: dict[str, Any] | None = None) -> SavedBomCheckDetail:
+        """Save"""
+        return self._request(
+            "POST",
+            "/api/v1/supply/bom/checks",
+            body=body,
         )
 
     def save_import_proposal_drafts(self, session_id: str, *, body: dict[str, Any] | None = None) -> SavedImportDrafts:

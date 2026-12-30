@@ -66,6 +66,41 @@ def add_catalogue_failure_state(conn) -> None:
     )
 
 
+def add_saved_bom_checks(conn) -> None:
+    """BOM files that were checked and saved (catalog ledger step ``supply_bom_checks``): the lines read from the file, never
+    the file, and what each check of them found. Tests run this after :func:`create_supply_tables`, as the ledger does."""
+
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS supply_bom_checks (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            file_name TEXT NOT NULL DEFAULT '',
+            build_quantity INTEGER NOT NULL,
+            lines JSONB NOT NULL,
+            line_count INTEGER NOT NULL,
+            created_by TEXT NOT NULL,
+            created_by_name TEXT NOT NULL DEFAULT '',
+            created_at TIMESTAMPTZ NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS supply_bom_check_readings (
+            id TEXT PRIMARY KEY,
+            check_id TEXT NOT NULL REFERENCES supply_bom_checks(id) ON DELETE CASCADE,
+            checked_at TIMESTAMPTZ NOT NULL,
+            checked_by TEXT NOT NULL,
+            checked_by_name TEXT NOT NULL DEFAULT '',
+            request_id TEXT NOT NULL DEFAULT '',
+            settled BOOLEAN NOT NULL,
+            answer JSONB NOT NULL,
+            sources JSONB NOT NULL DEFAULT '{}'::jsonb
+        );
+        CREATE INDEX IF NOT EXISTS idx_supply_bom_check_readings_check ON supply_bom_check_readings (check_id, checked_at DESC);
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_supply_bom_check_readings_open ON supply_bom_check_readings (check_id) WHERE NOT settled;
+        """,
+        prepare=False,
+    )
+
+
 def seed(conn) -> None:
     """The usual manufacturer spellings and part-number suffixes in code that the tables do not have yet. A group's head
     is its first spelling. Rows a person changed are kept."""

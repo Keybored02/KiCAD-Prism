@@ -13,6 +13,7 @@ import {
 } from "./bom-file-model";
 import { readTableFile } from "./bom-file-read";
 import { BomLinesCheck } from "./bom-lines-check";
+import { SavedBomChecks } from "./saved-bom-checks";
 import { useConnectorSubmit } from "./use-connector-submit";
 
 // A row needs one of the two numbers, so neither is marked optional.
@@ -25,7 +26,7 @@ const ROLES: ReadonlyArray<{ role: Role; label: string; required: boolean }> = [
 ];
 
 /** Supply > Tracking > BOM File. Check a BOM that is not in a project: pick the columns, and see what it would cost and whether it can be built. */
-export function BomFileView({ user }: { user: User | null }) {
+export function BomFileView({ user, onOpenCheck }: { user: User | null; onOpenCheck: (id: string) => void }) {
   const [rows, setRows] = useState<string[][]>([]);
   const [fileName, setFileName] = useState("");
   const [header, setHeader] = useState(true);
@@ -111,12 +112,14 @@ export function BomFileView({ user }: { user: User | null }) {
           </div>
           <BomLinesCheck
             lines={built.lines}
+            fileName={fileName}
+            onSaved={onOpenCheck}
             user={user}
             ready={mapping.mpn !== null || mapping.lcsc !== null}
             note={built.skipped > 0 ? `${built.skipped.toLocaleString()} ${built.skipped === 1 ? "row" : "rows"} without a part number or LCSC number left out.` : null}
           />
         </div>
-      ) : null}
+      ) : <SavedBomChecks onOpen={onOpenCheck} />}
       {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
     </div>
   );

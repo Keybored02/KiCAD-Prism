@@ -16,6 +16,7 @@ import { OutOfDateChip } from "./out-of-date-chip";
 
 const DashboardView = lazy(() => import("./dashboard-view").then((module) => ({ default: module.DashboardView })));
 const BomFileView = lazy(() => import("./bom-file-view").then((module) => ({ default: module.BomFileView })));
+const SavedBomCheckView = lazy(() => import("./saved-bom-check-view").then((module) => ({ default: module.SavedBomCheckView })));
 const PartsView = lazy(() => import("./parts-view").then((module) => ({ default: module.PartsView })));
 const InsightsView = lazy(() => import("./insights-view").then((module) => ({ default: module.InsightsView })));
 const ProjectsView = lazy(() => import("./projects-view").then((module) => ({ default: module.ProjectsView })));
@@ -45,6 +46,7 @@ export function SupplyWorkspace({ user }: { user: User | null }) {
   const place = resolvePlace(searchParams.get("supplyView"), searchParams.get("tool"));
   const view = place.tab;
   const bomFile = place.tool === "bom-file";
+  const savedCheck = bomFile ? searchParams.get("check") : null;
   const current = bomFile ? BOM_FILE : (VIEWS.find((item) => item.id === view) ?? VIEWS[0]);
   // The Parts tab puts its buttons here, on the right of the page title.
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
@@ -86,9 +88,23 @@ export function SupplyWorkspace({ user }: { user: User | null }) {
       // The open part is drawn by whichever tab is shown; the search and scope stay with the Parts tab, which keeps them.
       updated.delete("part");
       updated.delete("tool");
+      updated.delete("check");
+      updated.delete("reading");
       return updated;
     });
   };
+  // The BOM File page itself, or one saved check on it, as its last reading or an earlier one.
+  const openCheck = (check: string | null, reading: string | null = null) => {
+    setSearchParams((current) => {
+      const updated = new URLSearchParams(current);
+      for (const [key, value] of Object.entries({ check, reading })) {
+        if (value) updated.set(key, value);
+        else updated.delete(key);
+      }
+      return updated;
+    });
+  };
+  const back = savedCheck ? "Back to BOM File" : "Back to Tracking";
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -112,7 +128,7 @@ export function SupplyWorkspace({ user }: { user: User | null }) {
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-3">
         <div className="flex items-center gap-2">
           {bomFile ? (
-            <Button variant="ghost" size="icon-sm" aria-label="Back to Tracking" title="Back to Tracking" onClick={() => setView("tracking")}><ArrowLeft /></Button>
+            <Button variant="ghost" size="icon-sm" aria-label={back} title={back} onClick={() => { if (savedCheck) openCheck(null); else setView("tracking"); }}><ArrowLeft /></Button>
           ) : null}
           <current.icon className="h-5 w-5 text-primary" />
           <Heading as="h2" level="section">{current.title}</Heading>
@@ -125,9 +141,11 @@ export function SupplyWorkspace({ user }: { user: User | null }) {
       <Suspense fallback={<LoadingState label="Loading" className="h-full" />}>
         <div className="min-h-0 flex-1 overflow-hidden">
           {/* Only the shown tab is mounted; a return to a tab starts from what the store kept and reads again behind it. */}
-          <div key={bomFile ? "bom-file" : view} className="h-full">
+          <div key={bomFile ? `bom-file/${savedCheck ?? ""}` : view} className="h-full">
             {view === "dashboard" && <DashboardView user={user} />}
-            {view === "tracking" && (bomFile ? <BomFileView user={user} /> : <PartsView user={user} headerSlot={headerSlot} />)}
+            {view === "tracking" && !bomFile && <PartsView user={user} headerSlot={headerSlot} />}
+            {bomFile && !savedCheck && <BomFileView user={user} onOpenCheck={(id) => openCheck(id)} />}
+            {savedCheck ? <SavedBomCheckView id={savedCheck} reading={searchParams.get("reading")} user={user} onReading={(reading) => openCheck(savedCheck, reading)} onDeleted={() => openCheck(null)} /> : null}
             {view === "projects" && <ProjectsView user={user} />}
             {view === "insights" && <InsightsView user={user} />}
             {view === "review" && <ReviewPage user={user} />}

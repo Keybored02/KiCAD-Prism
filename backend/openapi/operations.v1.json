@@ -184,6 +184,11 @@
     "path": "/api/v1/auth/password/change",
     "typed": true
   },
+  "check_again": {
+    "method": "POST",
+    "path": "/api/v1/supply/bom/checks/{check_id}/again",
+    "typed": true
+  },
   "check_catalog_draft": {
     "method": "POST",
     "path": "/api/v1/catalog/drafts/check",
@@ -1479,6 +1484,11 @@
     "path": "/api/v1/remote-provider/categories",
     "typed": true
   },
+  "list_checks": {
+    "method": "GET",
+    "path": "/api/v1/supply/bom/checks",
+    "typed": true
+  },
   "list_comments": {
     "method": "GET",
     "path": "/api/v1/supply/projects/{project_id}/bom-comments",
@@ -1787,6 +1797,11 @@
   "open_catalog_upload": {
     "method": "POST",
     "path": "/api/v1/catalog/uploads",
+    "typed": true
+  },
+  "open_check": {
+    "method": "GET",
+    "path": "/api/v1/supply/bom/checks/{check_id}",
     "typed": true
   },
   "ops_cancel_job": {
@@ -2229,6 +2244,11 @@
     "path": "/api/v1/supply/projects/{project_id}/releases/{build_id}/supply-status",
     "typed": true
   },
+  "remove": {
+    "method": "DELETE",
+    "path": "/api/v1/supply/bom/checks/{check_id}",
+    "typed": true
+  },
   "remove_alternate": {
     "method": "DELETE",
     "path": "/api/v1/supply/components/{component_id}/alternates/{part_id}",
@@ -2377,6 +2397,11 @@
   "run_artifact_maintenance": {
     "method": "POST",
     "path": "/api/v1/catalog/artifacts/maintenance",
+    "typed": true
+  },
+  "save": {
+    "method": "POST",
+    "path": "/api/v1/supply/bom/checks",
     "typed": true
   },
   "save_import_proposal_drafts": {

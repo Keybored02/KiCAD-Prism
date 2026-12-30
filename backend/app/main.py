@@ -82,6 +82,7 @@ from app.api.supply_market import router as supply_market_router
 from app.api.supply_oauth import router as supply_oauth_router
 from app.api.supply_pcn import router as supply_pcn_router
 from app.api.supply_assessment import router as supply_assessment_router
+from app.api.supply_bom_checks import router as supply_bom_checks_router
 from app.api.supply_bom_comments import router as supply_bom_comments_router
 from app.api.supply_checks import router as supply_checks_router
 from app.api.supply_packaging import router as supply_packaging_router
@@ -497,6 +498,7 @@ if settings.PRISM_SUPPLY_ENABLED:
     app.include_router(supply_assessment_router)
     app.include_router(supply_release_router)
     app.include_router(supply_bom_comments_router)
+    app.include_router(supply_bom_checks_router)
     app.include_router(supply_tracking_router)
     app.include_router(supply_budget_router)
     app.include_router(supply_packaging_router)

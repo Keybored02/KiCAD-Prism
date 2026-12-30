@@ -4,19 +4,24 @@ import { useScrollBelowHead } from "@/lib/use-scroll-below-head";
 import { useWindowedRows } from "@/lib/use-windowed-rows";
 import { cn } from "@/lib/utils";
 import type { SupplyBomLookup } from "@/types/supply";
+import type { BomCheckChange } from "@/types/supply.generated";
+import { changeText } from "./bom-check-changes";
 import type { FileLine } from "./bom-file-model";
 import { BOM_SUPPLY_COLUMNS } from "./bom-supply";
 import { SupplyCell } from "./bom-supply-cells";
 
-const COLUMNS = ["Reference", "Manufacturer Part Number", "Manufacturer", "Qty", ...BOM_SUPPLY_COLUMNS];
+const LINE_COLUMNS = ["Reference", "Manufacturer Part Number", "Manufacturer", "Qty"];
 const CELL = "border-b border-r px-2 py-1.5 align-top group-hover:bg-muted/40";
 
-/** The lines of a BOM file with what the lookup found for each, in the columns a project's BOM has. */
-export function BomFileResults({ lines, lookup, onDetails }: {
+/** The lines of a BOM file with what the lookup found for each, in the columns a project's BOM has. `changes` adds what differs from the
+ * check before. */
+export function BomFileResults({ lines, lookup, changes, onDetails }: {
   lines: readonly FileLine[];
   lookup: SupplyBomLookup;
+  changes?: Record<string, BomCheckChange[]>;
   onDetails: (line: FileLine) => void;
 }) {
+  const columns = [...LINE_COLUMNS, ...(changes ? ["Changes"] : []), ...BOM_SUPPLY_COLUMNS];
   const tableRef = useRef<HTMLTableElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLTableSectionElement>(null);
@@ -27,13 +32,13 @@ export function BomFileResults({ lines, lookup, onDetails }: {
       <table ref={tableRef} className="w-full border-separate border-spacing-0 text-xs">
         <thead ref={headRef} className="sticky top-0 z-20 bg-muted shadow-sm">
           <tr>
-            {COLUMNS.map((column) => (
+            {columns.map((column) => (
               <th key={column} scope="col" className="whitespace-nowrap border-b border-r px-2 py-2 text-left font-medium text-foreground">{column}</th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {shown.before > 0 ? <tr aria-hidden="true"><td colSpan={COLUMNS.length} style={{ height: shown.before }} /></tr> : null}
+          {shown.before > 0 ? <tr aria-hidden="true"><td colSpan={columns.length} style={{ height: shown.before }} /></tr> : null}
           {lines.slice(shown.start, shown.end).map((line) => {
             const result = lookup.lines[line.key];
             const references = line.references.join(" ");
@@ -46,6 +51,9 @@ export function BomFileResults({ lines, lookup, onDetails }: {
                 </td>
                 <td className={CELL}>{line.manufacturer}</td>
                 <td className={cn(CELL, "tabular-nums")}>{line.quantity.toLocaleString()}</td>
+                {changes ? (
+                  <td className={cn(CELL, "whitespace-nowrap")}>{changes[line.key]?.map((change) => <span key={change.what} className="block">{changeText(change)}</span>)}</td>
+                ) : null}
                 {BOM_SUPPLY_COLUMNS.map((column) => (
                   <td key={column} className={CELL}>
                     <SupplyCell column={column} supply={result ? { kind: "line", key: line.key, result } : { kind: "none" }} onDetails={() => onDetails(line)} />
@@ -54,7 +62,7 @@ export function BomFileResults({ lines, lookup, onDetails }: {
               </tr>
             );
           })}
-          {shown.after > 0 ? <tr aria-hidden="true"><td colSpan={COLUMNS.length} style={{ height: shown.after }} /></tr> : null}
+          {shown.after > 0 ? <tr aria-hidden="true"><td colSpan={columns.length} style={{ height: shown.after }} /></tr> : null}
         </tbody>
       </table>
       {lines.length === 0 ? <p className="p-10 text-center text-sm text-muted-foreground">No part matches</p> : null}

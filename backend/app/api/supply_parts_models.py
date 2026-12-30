@@ -167,7 +167,7 @@ class SupplyPartsPage(Page[SupplyPartRow]):
 # --- the part sheet -------------------------------------------------------------
 
 
-class PartName(SupplyModel):
+class SupplyPartName(SupplyModel):
     id: str
     mpn: str
     manufacturer: str
@@ -477,7 +477,7 @@ class SupplyInsight(SupplyModel):
 class SupplyPartDetail(PartStanding):
     """The part sheet in one read."""
 
-    part: PartName
+    part: SupplyPartName
     watch: Optional[SupplyWatchSummary]
     tracking: Optional[PartTracking] = Field(description="Why and how often Prism follows the part; null when nobody does.")
     packaging: PartPackaging

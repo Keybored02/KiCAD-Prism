@@ -137,8 +137,7 @@ at a distributor**. An administrator can also raise a connector's budget.
 
 ### Check a BOM file that isn't a project
 
-**Upload BOM** checks an XLSX or CSV, such as a customer's BOM or a quote,
-without saving it. Map the manufacturer part number (or LCSC number) and
+**Upload BOM** checks an XLSX or CSV, such as a customer's BOM or a quote. Map the manufacturer part number (or LCSC number) and
 quantity columns, set how many boards to build, and choose **Check N distinct
 parts**. The lines come back in the columns of a project's BOM.
 
@@ -149,6 +148,27 @@ parts**. The lines come back in the columns of a project's BOM.
 - **Check once** reads the parts nobody reads yet at your distributors, a single
   time and without tracking them. You can close the window while it runs. A line
   needs a manufacturer to be read.
+
+**Save check** keeps the lines and what was found under a name, for everyone who
+reads Supply. The file itself is never stored. Saved checks are listed on the
+same page:
+
+- A check opens with the figures of the day it was made.
+- **Check again** reads the parts nobody read in the last day at your
+  distributors, once, and adds a reading. **Changes** then says what differs from
+  the reading before: status, lifecycle, price, lead time, and lines that are now
+  short or covered. The date above the table opens an earlier reading. The last
+  10 are kept.
+- Whoever saved a check, or an administrator, can delete it.
+
+:::caution
+Some distributors' terms limit how long their prices and stock may be kept. For
+a part that is not tracked or in your stores, those figures leave a saved check
+24 hours after they were read, and the line says **Not kept**. Its status and
+lifecycle and the check's totals stay. An administrator can keep them for a
+distributor that agreed, with **Keep prices of parts not in use** in its
+connector's **Edit settings**.
+:::
 
 :::note
 Files are limited to 2 MB, and one check to 2,000 different parts. Until you
