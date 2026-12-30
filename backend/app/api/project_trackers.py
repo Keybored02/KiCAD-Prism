@@ -138,9 +138,12 @@ async def get_project_tracker(
     try:
         payload = await _run_service(lambda: service.get_settings(project_id))
     except ProjectTrackerNotFound:
-        payload = await _run_service(
-            lambda: service.get_or_default(project_id, repo_url=project.repo_url)
-        )
+        try:
+            payload = await _run_service(
+                lambda: service.get_or_default(project_id, repo_url=project.repo_url)
+            )
+        except ProjectTrackerNotFound as exc:  # No host to publish to yet.
+            raise _http_error(exc) from exc
     return await _with_project_repo(payload, project.repo_url)
 
 
