@@ -1,7 +1,9 @@
 import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import type { User, AuthConfig } from './types/auth';
-import { Toaster } from 'sonner';
+import { Toaster } from '@/components/ui/toaster';
+import { LoadError } from '@/components/ui/load-error';
+import { LoadingState } from '@/components/ui/loading-state';
 import { ApiHttpError, fetchApi } from '@/lib/api';
 import { fetchAuthConfig, fetchCurrentUser, isAuthCallbackPath, stashCurrentLocation } from '@/lib/auth';
 import { insideKiCad } from '@/lib/kicad-host';
@@ -35,7 +37,7 @@ const CommandPalette = lazy(() =>
 function RouteFallback() {
     return (
         <div className="flex items-center justify-center h-full min-h-[16rem] bg-background">
-            <div className="text-muted-foreground">Loading...</div>
+            <LoadingState label="Loading" />
         </div>
     );
 }
@@ -43,7 +45,7 @@ function RouteFallback() {
 function FullScreenMessage({ message, isError = false }: { message: string; isError?: boolean }) {
     return (
         <div className="flex items-center justify-center h-screen bg-background">
-            <div className={isError ? "text-destructive" : "text-muted-foreground"}>{message}</div>
+            {isError ? <LoadError error={message} className="w-auto max-w-md" /> : <LoadingState label={message} />}
         </div>
     );
 }
@@ -56,7 +58,7 @@ function InsideKiCad({ user }: { user: User }) {
     const params = new URLSearchParams(window.location.search);
     return (
         <BrowserRouter useTransitions={false}>
-            <Toaster richColors position="top-right" />
+            <Toaster />
             <div className="min-h-app-viewport bg-background text-foreground">
                 {suspended(<KiCadPartPage partId={params.get('part')} componentId={params.get('component')} user={user} />)}
             </div>
@@ -221,7 +223,7 @@ function App() {
 
     // Show loading state while fetching auth config
     if (loading) {
-        return <FullScreenMessage message="Loading..." />;
+        return <FullScreenMessage message="Loading" />;
     }
 
     if (!authConfig) {
@@ -312,7 +314,7 @@ function App() {
                     onFullSignIn={() => { stashCurrentLocation(); setUser(null); }}
                 />
             ) : null}
-            <Toaster richColors position="top-right" />
+            <Toaster />
             <HelpDialogHost authConfig={authConfig} />
             {paletteMounted ? (
                 <Suspense fallback={null}>

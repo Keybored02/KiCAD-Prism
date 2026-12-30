@@ -39,11 +39,19 @@ these fits, and don't restyle one per screen.
 | The title of a section, of a group on a page or of a block in a panel | `Heading` with the matching `level` |
 | The column names of a table | `TableHeader` with `TableHead`, `numeric` for numbers |
 | Status of an item (released, failed, stale) | `Badge` with `success`, `warning`, `destructive`, `info` or `outline` |
-| An error or warning about the whole view | `Alert` with the matching variant |
+| A failed load | `LoadError`, with `onRetry` when trying again can help |
+| Another error or warning in a view, form or dialog | `Alert` with the matching variant |
+| A message across the whole width, under a header | `AlertStrip` |
+| A view or list with nothing in it | `EmptyState` |
+| A view that is loading, when its layout is not known | `LoadingState` |
+| Picking one value from a list of options | `OptionSelect`, or `Select` when the items need more than a label. Not a native `<select>` |
+| How much is done | `ProgressBar` |
 | The result of an action | a `sonner` toast |
 | Choosing a file | `FileInput` |
 | A disabled control whose role blocks it | `PermissionHint` around the control |
 
+- **Handmade popups:** a list or card that can't be a `Popover` or a
+  `DropdownMenu` takes its look from `POPUP_SURFACE`.
 - **Hover hints:** icon buttons get a native `title` and a matching
   `aria-label`. `Tooltip` is for values that need a hover readout, such as chart
   points, not for explaining a control.
@@ -157,12 +165,14 @@ The catalog in Library Manager is the model for a list.
 
 Every view that loads data has four states. Build all of them.
 
-- **Loading:** a `Loader2` spinner, or `Skeleton` rows where the layout is
-  known. The spinner's label is for screen readers only.
-- **Empty:** an icon and two or three words ("No parts yet", "No parts
+- **Loading:** `LoadingState`, or `Skeleton` rows where the layout is known.
+  The spinner's label is for screen readers only.
+- **Empty:** `EmptyState`, an icon and two or three words ("No parts yet", "No parts
   match"). Add a button only if it does the next step.
-- **Error:** an `Alert` with what failed and, if there is one, a retry
-  button. Raw server errors appear only on admin screens.
+- **Error:** `LoadError`, with what failed and a **Retry** button. Don't show
+  the empty state under it: the view is not empty, it is not loaded. An error
+  about one field is a line of `text-xs text-destructive` under it. Raw server
+  errors appear only on admin screens.
 - **No permission:** hide what the role can never use. If the control is
   visible to that role elsewhere, disable it inside `PermissionHint`.
 

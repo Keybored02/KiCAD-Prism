@@ -20,6 +20,7 @@
 */
 
 :root {
+  color-scheme: light;
   --background: 0 0% 100%;
   --foreground: 222.2 84% 4.9%;
   --card: 0 0% 100%;
@@ -55,6 +56,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: 222.2 84% 4.9%;
   --foreground: 210 40% 98%;
   --card: 222.2 84% 4.9%;
@@ -199,6 +201,12 @@
 }
 
 @layer base {
+  /* Every scrolling area, menus and dialogs included. Both properties are the
+     ones `.themed-scrollbar` sets, for the elements that do not carry it. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.3) transparent;
+  }
   :root {
     /* Height claimed by full-width app chrome above the routes (today: the
        session-expired banner). Zero unless the shell sets it. */
