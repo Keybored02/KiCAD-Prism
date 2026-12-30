@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Collection, Mapping, Sequence
 
 from app.services.forge_publish_service import ForgePublishError, ForgeTarget
 
@@ -126,6 +126,10 @@ class FakeForge:
             {"tag": tag, "url": release["url"]}
             for tag, release in list(self.releases_by_tag.items())[:limit]
         ]
+
+    def release_urls(self, tags: Collection[str]) -> dict[str, str]:
+        self.calls.append("release_urls")
+        return {tag: release["url"] for tag, release in self.releases_by_tag.items() if tag in tags}
 
     def tag_exists(self, tag: str) -> bool:
         self.calls.append("tag_exists")

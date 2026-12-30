@@ -105,7 +105,9 @@ export function ReleaseStudioPanel({
     const [searchParams, setSearchParams] = useSearchParams();
     const requestedBuild = searchParams.get("build") || null;
     const [view, setView] = useState<StudioView>(() => (requestedBuild ? "history" : "current"));
-    const [stage, setStage] = useState<RunStage>("source");
+    // A link to a finished release asks for its files (`stage=outputs`).
+    const outputsRequested = Boolean(requestedBuild) && searchParams.get("stage") === "outputs";
+    const [stage, setStage] = useState<RunStage>(outputsRequested ? "outputs" : "source");
     // Set when the user opens a specific run, so a newer build does not pull
     // the view out from under someone reading an older release's evidence.
     const pinnedRef = useRef(Boolean(requestedBuild));
@@ -348,6 +350,7 @@ export function ReleaseStudioPanel({
             const next = new URLSearchParams(previous);
             if (buildId) next.set("build", buildId);
             else next.delete("build");
+            next.delete("stage");
             return next;
         }, { replace: true });
     }, [setSearchParams]);
@@ -370,10 +373,10 @@ export function ReleaseStudioPanel({
             pinnedRef.current = true;
             setDrafting(false);
             setView("history");
-            setStage("build");
+            setStage(outputsRequested ? "outputs" : "build");
         }
         setSelectedBuildId(requestedBuild);
-    }, [requestedBuild, selectedBuildIdRef]);
+    }, [outputsRequested, requestedBuild, selectedBuildIdRef]);
 
     const openRun = useCallback((buildId: string, destination: RunStage = "build") => {
         pinnedRef.current = true;

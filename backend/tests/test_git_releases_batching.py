@@ -104,6 +104,8 @@ class GitReleasesBatchingTests(unittest.TestCase):
                     with (
                         patch.object(projects_api, "get_project_for_role_or_404", return_value=project),
                         patch.object(projects_api.project_outputs, "repo_context", return_value=(str(repo), rel_path)),
+                        # Git only: no database behind the builds of the tags.
+                        patch.object(projects_api.release_tag_builds, "with_builds", side_effect=lambda _id, rows: [{**row, "build": None} for row in rows]),
                         patch.object(git_service.git_read_cache, "get", return_value=None),
                         patch.object(git_service.git_read_cache, "put"),
                         _SpawnCounter() as counter,

@@ -10,6 +10,7 @@ from __future__ import annotations
 import io
 import re
 import tarfile
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any, Mapping, Protocol, Sequence
 from urllib.parse import quote
@@ -136,6 +137,10 @@ class Forge(Protocol):
 
     def releases(self, *, limit: int = 10) -> list[dict[str, str]]:
         """Recent Releases, newest first. Raises ``ForgePublishError``."""
+        ...
+
+    def release_urls(self, tags: Collection[str]) -> dict[str, str]:
+        """The page of each of *tags* that has a Release. Raises ``ForgePublishError`` when it cannot tell."""
         ...
 
     def tag_exists(self, tag: str) -> bool:
@@ -298,6 +303,44 @@ def _gitlab_release_row(item: dict[str, Any]) -> dict[str, str]:
     }
 
 
+_RELEASES_PER_PAGE = 100
+_MAX_RELEASE_PAGES = 10
+
+
+def _all_releases(url: str, *, headers: dict[str, str], forge: str) -> Iterator[dict[str, Any]]:
+    """Every Release of a repository, read page by page as the caller goes on. Raises rather than stop early."""
+
+    for page in range(1, _MAX_RELEASE_PAGES + 1):
+        rows = _request(
+            "GET",
+            url,
+            headers=headers,
+            forge=forge,
+            params={"per_page": _RELEASES_PER_PAGE, "page": page},
+            timeout=10,
+        )
+        if not isinstance(rows, list):
+            raise ForgePublishError(f"{forge} did not answer with a list of releases.", status_code=502)
+        yield from (item for item in rows if isinstance(item, dict))
+        if len(rows) < _RELEASES_PER_PAGE:
+            return
+    raise ForgePublishError(f"{forge} has more releases than Prism reads.", status_code=502)
+
+
+def _urls_of(tags: Collection[str], rows: Iterable[Mapping[str, str]]) -> dict[str, str]:
+    """The page of each of *tags* among *rows*, which are not read further once all are found."""
+
+    missing = set(tags)
+    urls: dict[str, str] = {}
+    for row in rows:
+        if row["tag"] in missing:
+            missing.remove(row["tag"])
+            urls[row["tag"]] = row["url"]
+            if not missing:
+                break
+    return urls
+
+
 @dataclass(frozen=True)
 class GitHubForge:
     target: ForgeTarget
@@ -317,6 +360,10 @@ class GitHubForge:
         )
         rows = payload if isinstance(payload, list) else []
         return [_github_release_row(item) for item in rows if isinstance(item, dict)][:limit]
+
+    def release_urls(self, tags: Collection[str]) -> dict[str, str]:
+        items = _all_releases(f"{self._repo}/releases", headers=dict(self.headers), forge="GitHub")
+        return _urls_of(tags, map(_github_release_row, items))
 
     def tag_exists(self, tag: str) -> bool:
         try:
@@ -451,6 +498,10 @@ class GitLabForge:
         rows = payload if isinstance(payload, list) else []
         return [_gitlab_release_row(item) for item in rows if isinstance(item, dict)][:limit]
 
+    def release_urls(self, tags: Collection[str]) -> dict[str, str]:
+        items = _all_releases(f"{self._project}/releases", headers=dict(self.headers), forge="GitLab")
+        return _urls_of(tags, map(_gitlab_release_row, items))
+
     def tag_exists(self, tag: str) -> bool:
         try:
             _request(
@@ -527,6 +578,7 @@ def _request(
     json_body: dict[str, Any] | None = None,
     data: bytes | None = None,
     params: dict[str, Any] | None = None,
+    timeout: float = 60,
 ) -> Any:
     try:
         response = requests.request(
@@ -536,7 +588,7 @@ def _request(
             json=json_body,
             data=data,
             params=params,
-            timeout=60,
+            timeout=timeout,
             allow_redirects=False,
         )
     except requests.RequestException as exc:

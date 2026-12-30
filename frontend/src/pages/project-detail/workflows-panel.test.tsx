@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fetchApi } from "@/lib/api";
+import * as serverState from "@/lib/server-state";
 import { WorkflowsPanel } from "./workflows-panel";
 
 vi.mock("@/lib/api", async (importOriginal) => ({
@@ -47,6 +48,17 @@ describe("WorkflowsPanel", () => {
         result = { generated_commit: "bbb", warnings: [] };
         fireEvent.click(screen.getByRole("button", { name: /3D Renders/ }));
         await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    });
+
+    it("has Assets Portal read the new files after a run", async () => {
+        const invalidate = vi.spyOn(serverState, "invalidateServerState");
+        result = { generated_commit: "bbb", warnings: [] };
+        await runDesignOutputs();
+        await waitFor(() => expect(invalidate.mock.calls.map(([key]) => key)).toEqual([
+            ["project", "p1", "output-provenance"],
+            ["project", "p1", "branches"],
+        ]));
+        invalidate.mockRestore();
     });
 
     it("tells files that were not even committed", async () => {

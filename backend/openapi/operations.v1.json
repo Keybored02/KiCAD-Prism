@@ -1199,6 +1199,11 @@
     "path": "/api/v1/projects/{project_id}/files",
     "typed": true
   },
+  "get_project_forge_releases": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/releases/forge",
+    "typed": true
+  },
   "get_project_ibom": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/ibom",
@@ -1212,6 +1217,11 @@
   "get_project_kicad_versions": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/kicad-versions",
+    "typed": true
+  },
+  "get_project_output_provenance": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/output-provenance",
     "typed": true
   },
   "get_project_overview": {

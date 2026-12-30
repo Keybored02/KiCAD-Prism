@@ -5244,6 +5244,19 @@ class OutlookSignal(TypedDict, total=True):
     weight: str
 
 
+class OutputFileCommit(TypedDict, total=True):
+    author: str
+    date: str
+    hash: str
+    message: str
+
+
+class OutputFileProvenance(TypedDict, total=True):
+    commit: str | None
+    outdated_by: str | None
+    path: str
+
+
 class Overload(TypedDict, total=True):
     """A supply whose loads draw more than its rating."""
     current_a: float
@@ -6015,6 +6028,12 @@ class ProjectOpen(TypedDict, total=True):
     lines: list[TrackLine]
 
 
+class ProjectOutputProvenance(TypedDict, total=True):
+    commits: list[OutputFileCommit]
+    files: list[OutputFileProvenance]
+    resolved_commit: str
+
+
 class ProjectOverview(TypedDict, total=True):
     project: Project
     readme: str | None
@@ -6156,12 +6175,36 @@ class ProjectPurchasePlans(TypedDict, total=True):
 
 
 class ProjectRelease(TypedDict, total=False):
+    build: ProjectReleaseBuild | None
     commit_hash: str
     date: str
     full_hash: str
     message: str
     subproject_files_changed: int | None
     tag: str
+
+
+class ProjectReleaseApproval(TypedDict, total=True):
+    """Who approved a published build, as ``designer`` or ``qa``."""
+    actor: str
+    approved_at: str
+    slot: str
+
+
+class ProjectReleaseBuild(TypedDict, total=True):
+    """The Release Studio build a tag was published from."""
+    approvals: list[ProjectReleaseApproval]
+    build_id: str
+    forge_url: str
+    published_at: str
+    published_by: str
+
+
+class ProjectReleaseOnForge(TypedDict, total=True):
+    """A release published from Prism, and whether GitHub or GitLab still has it."""
+    state: str
+    tag: str
+    url: str
 
 
 class ProjectReleases(TypedDict, total=False):
@@ -6171,6 +6214,10 @@ class ProjectReleases(TypedDict, total=False):
     releases: list[ProjectRelease]
     resolved_ref_sha: str | None
     total: int | None
+
+
+class ProjectReleasesOnForge(TypedDict, total=True):
+    releases: list[ProjectReleaseOnForge]
 
 
 class ProjectSavedWith(TypedDict, total=True):
@@ -11284,6 +11331,14 @@ class GeneratedClient:
             query={"type": type, "commit": commit},
         )
 
+    def get_project_forge_releases(self, project_id: str) -> ProjectReleasesOnForge:
+        """Whether GitHub or GitLab still has the releases published from Prism"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/releases/forge",
+            path_params={"project_id": project_id},
+        )
+
     def get_project_ibom(self, project_id: str, *, commit: str | None = None) -> Any:
         """The project's interactive BOM"""
         return self._request(
@@ -11308,6 +11363,15 @@ class GeneratedClient:
             "/api/v1/projects/{project_id}/kicad-versions",
             path_params={"project_id": project_id},
             query={"commit": commit},
+        )
+
+    def get_project_output_provenance(self, project_id: str, *, type: str = 'design', commit: str | None = None) -> ProjectOutputProvenance:
+        """The commit each output file comes from"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/output-provenance",
+            path_params={"project_id": project_id},
+            query={"type": type, "commit": commit},
         )
 
     def get_project_overview(self, project_id: str, *, commit: str | None = None) -> ProjectOverview:

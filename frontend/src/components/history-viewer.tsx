@@ -8,7 +8,6 @@ import {
     Check,
     User,
     Clock,
-    Calendar,
     ChevronDown,
     ChevronRight,
     FileText,
@@ -54,6 +53,8 @@ import {
     selectRevisionSlot,
     type RevisionRef,
 } from "./history-comparison-selection";
+import { ReleaseCards } from "./release-cards";
+import type { Release } from "./releases";
 import { isLocalHeadCommit, localHeadNote } from "./history-head-label";
 import { DocumentComparison } from "./document-comparison";
 import { CommitFileList, EarlierNameNote, type CommitSummary } from "./history-commit-files";
@@ -65,14 +66,6 @@ import { inProject, listedFile, projectFileOf, type ProjectFiles } from "./proje
 import type { OpenVisualizer } from "./project-files/selected-file";
 import { FileHistoryHeading, FileHistoryNote, fileHistoryContentUrl, type FileHistory, type FileHistoryEntry } from "./file-history";
 import { comparesAsDocument, opensUnderName } from "./history-file-open";
-
-interface Release {
-    tag: string;
-    commit_hash: string;
-    full_hash: string;
-    date: string;
-    message: string;
-}
 
 interface KicadChanges {
     sch: number;
@@ -547,7 +540,6 @@ export function HistoryViewer({
     const commitListRef = useRef<HTMLDivElement | null>(null);
     const [commitUi] = useState<CommitUiStore>(() => new Map());
     const [branchTipSha, setBranchTipSha] = useState<string | null>(null);
-    const [copiedReleaseTag, setCopiedReleaseTag] = useState<string | null>(null);
     const [baseRevision, setBaseRevision] = useState<RevisionRef | null>(() => {
         const sha = comparisonUrl.base;
         return sha ? { sha, label: sha.slice(0, 10), kind: "commit" } : null;
@@ -645,21 +637,11 @@ export function HistoryViewer({
             const next = new URLSearchParams(current);
             next.set("section", "history");
             next.set("commit", commitHash);
-            for (const name of ["show", ...FILES_PARAMS]) next.delete(name);
+            for (const name of ["show", "releases", ...FILES_PARAMS]) next.delete(name);
             return next;
         }, { replace: true });
         onViewCommit(commitHash);
     }, [onViewCommit, setSearchParams]);
-
-    const handleCopyReleaseHash = useCallback(async (tag: string, fullHash: string) => {
-        try {
-            await navigator.clipboard.writeText(fullHash);
-            setCopiedReleaseTag(tag);
-            setTimeout(() => setCopiedReleaseTag((current) => current === tag ? null : current), 2000);
-        } catch (error) {
-            console.warn("Failed to copy release hash", error);
-        }
-    }, []);
 
     const releaseQuery = new URLSearchParams();
     if (branchRef) releaseQuery.set("ref", branchRef);
@@ -673,6 +655,8 @@ export function HistoryViewer({
     );
     const releases = showsReleases ? releasesRead.data?.releases ?? [] : [];
     const releasesHasMore = Boolean(releasesRead.data?.has_more);
+    // Without a release there would be nothing left to show.
+    const releasesOnly = searchParams.get("releases") === "only" && !file && !filesView && releases.length > 0;
 
     const commitQuery = new URLSearchParams();
     if (listRef) commitQuery.set("ref", listRef);
@@ -810,106 +794,33 @@ export function HistoryViewer({
             {/* Releases Section */}
             {releases.length > 0 && (
                 <div className="space-y-4">
-                    <WorkspaceSectionHeading as="h3" icon={Tag} title="Releases" />
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {releases.map((release) => (
-                            <div
-                                key={release.tag}
-                                className="border rounded-lg p-4 hover:bg-muted/50 transition-colors"
+                    <WorkspaceSectionHeading as="h3" icon={Tag} title="Releases">
+                        {!file && !filesView && (
+                            <Button
+                                variant={releasesOnly ? "secondary" : "outline"}
+                                size="sm"
+                                aria-pressed={releasesOnly}
+                                onClick={() => setSearchParams((current) => {
+                                    const next = new URLSearchParams(current);
+                                    if (releasesOnly) next.delete("releases");
+                                    else next.set("releases", "only");
+                                    return next;
+                                }, { replace: true })}
                             >
-                                <div className="flex items-start justify-between mb-2">
-                                    <div className="flex items-center gap-2">
-                                        <Tag className="h-4 w-4 text-success" />
-                                        <span className="text-sm font-semibold">{release.tag}</span>
-                                    </div>
-                                    <div className="flex items-center gap-1">
-                                        <Tooltip>
-                                            <TooltipTrigger asChild>
-                                                <button
-                                                    type="button"
-                                                    className="flex items-center gap-1 rounded bg-muted px-2 py-1 font-mono text-xs hover:bg-muted-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                                    onClick={() => handleCopyReleaseHash(release.tag, release.full_hash)}
-                                                    aria-label={`Copy full release commit hash ${release.full_hash}`}
-                                                >
-                                                    {copiedReleaseTag === release.tag
-                                                        ? <Check className="h-3 w-3 text-success" />
-                                                        : release.commit_hash}
-                                                </button>
-                                            </TooltipTrigger>
-                                            <TooltipContent>
-                                                {copiedReleaseTag === release.tag ? "Copied" : "Click to copy full hash"}
-                                            </TooltipContent>
-                                        </Tooltip>
-                                        <Tooltip>
-                                            <TooltipTrigger asChild>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="h-6 w-6 p-0"
-                                                    onClick={() => onOpenVisualizer(release.full_hash)}
-                                                    aria-label={`Open release ${release.tag} in the visualizer`}
-                                                >
-                                                    <Eye className="h-3 w-3" />
-                                                </Button>
-                                            </TooltipTrigger>
-                                            <TooltipContent>Open this release in the visualizer</TooltipContent>
-                                        </Tooltip>
-                                        <Tooltip>
-                                            <TooltipTrigger asChild>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="h-6 w-6 p-0"
-                                                    onClick={() => handleViewCommitLocal(release.full_hash)}
-                                                    aria-label={`View release ${release.tag} in history`}
-                                                >
-                                                    <GitBranch className="h-3 w-3" />
-                                                </Button>
-                                            </TooltipTrigger>
-                                            <TooltipContent>View this release in history</TooltipContent>
-                                        </Tooltip>
-                                    </div>
-                                </div>
-                                <p className="text-sm text-muted-foreground mb-2 line-clamp-2">
-                                    {release.message || "No description"}
-                                </p>
-                                <div className="flex items-center gap-1 text-xs text-muted-foreground" title={formatDateTime(release.date)}>
-                                    <Calendar className="h-3 w-3" />
-                                    {formatAge(release.date)}
-                                </div>
-                                {canCompareDiffs && (
-                                    <div className="mt-4 flex justify-end gap-1.5">
-                                        <Button
-                                            variant={baseRevision?.sha === release.full_hash ? "secondary" : "outline"}
-                                            size="sm"
-                                            className="h-6 px-2.5 text-xs"
-                                            disabled={compareRevision?.sha === release.full_hash}
-                                            onClick={() => setRevision("base", {
-                                                sha: release.full_hash,
-                                                label: release.tag,
-                                                kind: "release",
-                                            })}
-                                        >
-                                            Base
-                                        </Button>
-                                        <Button
-                                            variant={compareRevision?.sha === release.full_hash ? "secondary" : "outline"}
-                                            size="sm"
-                                            className="h-6 px-2.5 text-xs"
-                                            disabled={baseRevision?.sha === release.full_hash}
-                                            onClick={() => setRevision("compare", {
-                                                sha: release.full_hash,
-                                                label: release.tag,
-                                                kind: "release",
-                                            })}
-                                        >
-                                            Compare
-                                        </Button>
-                                    </div>
-                                )}
-                            </div>
-                        ))}
-                    </div>
+                                Releases only
+                            </Button>
+                        )}
+                    </WorkspaceSectionHeading>
+                    <ReleaseCards
+                        projectId={projectId}
+                        releases={releases}
+                        onOpenVisualizer={onOpenVisualizer}
+                        onViewCommit={handleViewCommitLocal}
+                        selectable={canCompareDiffs}
+                        baseSha={baseRevision?.sha}
+                        compareSha={compareRevision?.sha}
+                        onSetRevision={setRevision}
+                    />
                     {(releasesPage > 0 || releasesHasMore) && (
                         <LibraryPager
                             className="border-t-0 bg-transparent px-0"
@@ -925,7 +836,7 @@ export function HistoryViewer({
             )}
 
             {/* Commits Section */}
-            <div ref={listSectionRef} className="space-y-4">
+            {!releasesOnly && <div ref={listSectionRef} className="space-y-4">
                 <WorkspaceSectionHeading as="h3" icon={filesView ? Folder : GitCommit} title={filesView ? "Files" : "Commits"}>
                     <HistoryViewSwitch onFilesSoon={() => setFilesSoon(true)} />
                     <span className="ml-2 text-xs text-muted-foreground">Per page</span>
@@ -1051,7 +962,7 @@ export function HistoryViewer({
                         )}
                     </div>
                 </HistoryFiles>
-            </div>
+            </div>}
             {canCompareDiffs && (baseRevision || compareRevision) && (
                 <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-lg border bg-background/95 p-3 shadow-lg backdrop-blur">
                     <ArrowLeftRight className="h-4 w-4 text-muted-foreground" />

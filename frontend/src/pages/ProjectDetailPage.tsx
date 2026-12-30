@@ -27,6 +27,7 @@ import { projectLastUpdated } from "@/lib/project-dates";
 import { getDisplayName } from "@/lib/project-display-name";
 import { HelpMenu } from "@/features/bug-report/help-menu";
 import { LibraryUsageButton } from "@/features/library-usage/library-usage-button";
+import { LatestRelease } from "@/components/latest-release";
 import { canOpenSupply } from "@/lib/roles";
 import { BoardSwitcher } from "./project-detail/board-switcher";
 import { BranchSelect, type ProjectBranch } from "./project-detail/branch-select";
@@ -34,6 +35,7 @@ import { KicadVersions } from "./project-detail/kicad-versions";
 import { ProjectActionsMenu } from "./project-detail/project-actions-menu";
 import { ProjectMobileNav, ProjectSidebar } from "./project-detail/project-nav";
 import { availableSections, projectSection, type ProjectSection } from "./project-detail/project-sections";
+import { projectBranchesKey } from "./project-detail/project-branches";
 import { RevisionBanner } from "./project-detail/revision-banner";
 import { documentationLinkPath, projectFileUrl, readmeLinkUrl } from "@/components/documentation-links";
 import { opensInDialog } from "@/components/history-file-open";
@@ -97,7 +99,6 @@ interface ProjectBranchesResponse {
 }
 
 const NO_BRANCHES: ProjectBranch[] = [];
-const projectBranchesKey = (projectId: string) => ["project", projectId, "branches"] as const;
 
 function sectionFromSearchParams(searchParams: URLSearchParams): ProjectSection {
     return projectSection(searchParams.get("section")).id;
@@ -541,6 +542,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                                         <span>Last updated: {projectLastUpdated(project)}</span>
                                         {projectId && <KicadVersions projectId={projectId} commit={activeCommit} />}
+                                        {projectId && <LatestRelease projectId={projectId} commit={activeCommit} />}
                                     </div>
                                     {readme ? (
                                         <Suspense fallback={<LoadingState label="Loading README" />}>
