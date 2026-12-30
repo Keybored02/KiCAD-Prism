@@ -51,5 +51,6 @@ it("reads the same address again when asked to", async () => {
     const { result } = read("/a");
     await waitFor(() => expect(result.current.error).toBe("No answer"));
     act(() => result.current.retry());
-    await waitFor(() => expect(result.current).toMatchObject({ data: "read /a", error: undefined, busy: false }));
+    await waitFor(() => expect(result.current).toMatchObject({ data: "read /a", busy: false }));
+    expect(result.current.error).toBeUndefined();
 });
