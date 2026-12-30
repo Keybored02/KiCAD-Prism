@@ -115,6 +115,8 @@ export interface AssessmentSettings {
   alert_price_rise_percent: number;
   /** Prices in other currencies are converted to this one. */
   base_currency: string;
+  /** By connector id. A distributor that is not here has an unknown delivery cost. */
+  delivery: Record<string, DeliveryCharge>;
   /** Connector ids, the most preferred first. */
   distributor_order: string[];
   /** A last date to buy this many days away or less makes a last time buy an error; past it, fatal. */
@@ -138,6 +140,7 @@ export interface AssessmentSettingsBody {
   alert_likely_out_percent?: number;
   alert_price_rise_percent?: number;
   base_currency?: string;
+  delivery?: Record<string, DeliveryCharge>;
   distributor_order?: string[];
   last_buy_error_days?: number;
   late_hours?: number;
@@ -573,6 +576,15 @@ export interface DeclaredSubstance {
   from_distributor: boolean;
   listed_as: string | null;
   note: string;
+}
+
+/** What a distributor charges to deliver. */
+export interface DeliveryCharge {
+  cost: string;
+  /** Of both amounts. */
+  currency: string;
+  /** Delivery is free when the parts cost at least this; null when it never is. */
+  free_from?: string | null;
 }
 
 export interface DetailsRequest {
@@ -1529,6 +1541,46 @@ export interface PicksMade {
   picked: number;
 }
 
+export interface PlanDistributor {
+  connector_id: string;
+  connector_name: string;
+  /** Null when no delivery cost is set for it, so the total leaves it out. */
+  delivery: string | null;
+  goods: string;
+  /** How many of the parts it is the one to buy from. */
+  parts: number;
+  provider: string;
+  /** How much more the parts would have to cost for delivery to be free. */
+  to_free_delivery: string | null;
+}
+
+export interface PlanLine {
+  connector_id: string;
+  /** In the plans' currency. */
+  cost: string;
+  currency: string;
+  /** The BOM line. A part on several lines is under the first one. */
+  key: string;
+  /** Pieces the build needs, spares included. */
+  need: number;
+  packaging: string;
+  /** The part bought: the line's own, or an approved alternate. */
+  part_id: string;
+  /** Pieces to order: more than the need for a minimum order, a multiple or a price break that costs less. */
+  quantity: number;
+  sku: string;
+  /** In the distributor's currency, currency. */
+  unit_price: string;
+}
+
+export interface PlanLineLeftOut {
+  key: string;
+  manufacturer: string;
+  mpn: string;
+  /** no_stock: no distributor has enough for the whole order. */
+  reason: "not_tracked" | "no_price" | "no_stock";
+}
+
 /** The distributor a person prefers for a part, and what it holds. */
 export interface PreferredStanding {
   connector_id: string;
@@ -1757,6 +1809,30 @@ export interface ProjectPartsPage {
   unmatched: ProjectSupplyPart[];
 }
 
+/** Ways to buy a build's parts. The three plans are null when no distributor has any of them. */
+export interface ProjectPurchasePlans {
+  /** The spares, in percent; null is by kind of part. */
+  attrition_percent: number | null;
+  build_quantity: number;
+  currency: string;
+  /** The best plan with one distributor, with two and so on, below the count of fewest. */
+  fewer: PurchasePlan[];
+  /** The fewest distributors that have every part any of them has. */
+  fewest: PurchasePlan | null;
+  /** Connector ids the plans do not look at, because there are too many distributors. */
+  left_out: string[];
+  /** The parts and their delivery cost the least. */
+  lowest_total: PurchasePlan | null;
+  /** Lines no plan can buy. */
+  not_bought: PlanLineLeftOut[];
+  /** Each part at the first preferred distributor that has it; null when none is preferred. */
+  preferred: PurchasePlan | null;
+  rates_day: string | null;
+  variant: string;
+  /** Currencies with no exchange rate. Offers in them are not looked at. */
+  without_rate: string[];
+}
+
 /** How a project stands in supply, from its stored BOM. Without parts, only ``available``, ``has_usage``, the variants, releases and notes. */
 export interface ProjectSupply {
   /** The spares, in percent; null is by kind of part. */
@@ -1917,6 +1993,24 @@ export interface ProposedWaiver {
   proposed_by: string;
   reason: string;
   scope: string;
+}
+
+/** Which distributor to buy each part from, and what that costs. Amounts are in the plans' currency, without VAT and duties. */
+export interface PurchasePlan {
+  delivery: string;
+  distributors: PlanDistributor[];
+  /** What those pieces cost. It is part of the total. */
+  extra_cost: string;
+  /** Pieces beyond the need, over all lines. */
+  extra_pieces: number;
+  goods: string;
+  lines: PlanLine[];
+  /** Lines that other distributors have and this plan's don't. */
+  missing: string[];
+  /** When the oldest of the plan's prices was read. */
+  oldest_read: string | null;
+  test_data: boolean;
+  total: string;
 }
 
 export interface PushLevelsRequest {

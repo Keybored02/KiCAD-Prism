@@ -1,7 +1,7 @@
 """The workspace's supply settings: one typed section each, kept in ``supply_settings`` one row per section. Absent means the defaults.
 
 - ``assessment``: what the checks weigh (``assessment/settings.py`` holds its rules, labels and ranges).
-- ``pricing``: the base currency, the quantity lists price at, and the preferred distributors.
+- ``pricing``: the base currency, the quantity lists price at, the preferred distributors and what each one charges to deliver.
 - ``alerts``: the price rise and the chance of running out that raise an alert.
 - ``spares``: what a costing orders on top of the boards' need.
 - ``schedule``: which spare work is on (spare budget is the calls nothing else needs, see ``quota.free_allowance``).
@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 from types import MappingProxyType
 from typing import Any, Callable, Mapping
 
@@ -25,6 +26,7 @@ from app.services.supply.audit import actor_text, write_audit
 from app.services.supply.errors import Refused
 
 PRICE_QUANTITY_RANGE = (1, 1_000_000)
+MAX_DELIVERY_AMOUNT = 100_000
 SPARES_RANGE = (0, 100)
 ALERT_PRICE_RISE_RANGE = (1, 500)
 ALERT_LIKELY_OUT_RANGE = (50, 99)
@@ -32,6 +34,15 @@ SPARES_MODES = ("flat", "package")
 # In the order spare budget is spent: parts waiting for room, then tier-2 parts ahead of their time, then notices of untracked parts,
 # then matching the library's parts nothing follows (``library_match``).
 SPARE_KINDS = ("waiting", "tier2_early", "notices", "library")
+
+
+@dataclass(frozen=True, slots=True)
+class DeliveryCharge:
+    """What a distributor charges to deliver and the order it delivers for free from, in ``currency``. No distributor's data has it."""
+
+    cost: Decimal
+    free_from: Decimal | None
+    currency: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +56,8 @@ class Pricing:
     prefer_distributors: bool = False
     # Connector ids, most preferred first. A part's own preferred distributor comes before them.
     distributor_order: tuple[str, ...] = ()
+    # By connector id. The purchase plans say which distributors have none.
+    delivery: Mapping[str, DeliveryCharge] = field(default_factory=lambda: MappingProxyType({}))
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,7 +134,9 @@ def _percent(payload: Mapping, name: str, default: float, label: str) -> float:
 
 def _pricing_dto(value: Pricing) -> dict:
     return {"base_currency": value.base_currency, "price_quantity": value.quantity, "prefer_distributors": value.prefer_distributors,
-            "distributor_order": list(value.distributor_order)}
+            "distributor_order": list(value.distributor_order),
+            "delivery": {name: {"cost": _plain(charge.cost), "free_from": None if charge.free_from is None else _plain(charge.free_from),
+                                "currency": charge.currency} for name, charge in value.delivery.items()}}
 
 
 def _pricing_from(payload: Mapping) -> Pricing:
@@ -130,13 +145,47 @@ def _pricing_from(payload: Mapping) -> Pricing:
         base_currency=str(payload.get("base_currency", base.base_currency)), quantity=int(payload.get("price_quantity", base.quantity)),
         prefer_distributors=bool(payload.get("prefer_distributors", base.prefer_distributors)),
         distributor_order=tuple(str(item) for item in payload.get("distributor_order", base.distributor_order)),
+        delivery=MappingProxyType({
+            name: DeliveryCharge(Decimal(charge["cost"]), None if charge["free_from"] is None else Decimal(charge["free_from"]), charge["currency"])
+            for name, charge in payload.get("delivery", {}).items()
+        }),
     )
+
+
+def _plain(amount: Decimal) -> str:
+    return format(amount.normalize(), "f")
+
+
+def _is_currency(value: Any) -> bool:
+    return isinstance(value, str) and len(value) == 3 and value.isascii() and value.isalpha() and value.isupper()
+
+
+def _delivery_amount(value: Any) -> str:
+    try:
+        amount = Decimal(str(value)) if isinstance(value, (str, int, float)) and not isinstance(value, bool) else None
+    except InvalidOperation:
+        amount = None
+    if amount is None or not amount.is_finite() or not 0 <= amount <= MAX_DELIVERY_AMOUNT:
+        raise SettingsError(f"A delivery cost and its free delivery limit must be from 0 to {MAX_DELIVERY_AMOUNT}.")
+    return _plain(amount)
+
+
+def _delivery_check(payload: Any) -> dict:
+    if not isinstance(payload, Mapping) or len(payload) > 30 or any(not isinstance(name, str) or not 0 < len(name) <= 64 for name in payload):
+        raise SettingsError("The delivery costs are one for each distributor.")
+    kept = {}
+    for name, charge in payload.items():
+        if not isinstance(charge, Mapping) or not _is_currency(charge.get("currency")):
+            raise SettingsError("A delivery cost needs an amount and a currency, such as EUR.")
+        limit = charge.get("free_from")
+        kept[name] = {"cost": _delivery_amount(charge.get("cost")), "free_from": None if limit is None else _delivery_amount(limit), "currency": charge["currency"]}
+    return kept
 
 
 def _pricing_check(payload: Mapping) -> dict:
     base = DEFAULTS.pricing
     currency = payload.get("base_currency", base.base_currency)
-    if not isinstance(currency, str) or len(currency) != 3 or not currency.isalpha() or not currency.isupper():
+    if not _is_currency(currency):
         raise SettingsError("The base currency must be a three letter code in capitals, such as EUR.")
     prefer = payload.get("prefer_distributors", base.prefer_distributors)
     if not isinstance(prefer, bool):
@@ -145,7 +194,8 @@ def _pricing_check(payload: Mapping) -> dict:
     if not isinstance(order, list) or len(order) > 30 or any(not isinstance(item, str) or not item or len(item) > 64 for item in order) or len(set(order)) != len(order):
         raise SettingsError("The preferred distributors are a list of distributors, each once.")
     quantity = _whole(payload, "price_quantity", base.quantity, "The price quantity", *PRICE_QUANTITY_RANGE)
-    return {"base_currency": currency, "price_quantity": quantity, "prefer_distributors": prefer, "distributor_order": order}
+    return {"base_currency": currency, "price_quantity": quantity, "prefer_distributors": prefer, "distributor_order": order,
+            "delivery": _delivery_check(payload.get("delivery", {}))}
 
 
 def _alerts_dto(value: Alerts) -> dict:

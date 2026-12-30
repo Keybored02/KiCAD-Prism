@@ -19,11 +19,12 @@ from app.services import project_service
 from app.api.supply_call import run_supply
 from app.api.supply_models import JobProgress
 from app.api.supply_release_models import (
-    ProjectPartsPage, ProjectSupply, ReleaseBomKept, ReleaseCheck, ReleaseCompliance, ReleaseSnapshot,
+    ProjectPartsPage, ProjectPurchasePlans, ProjectSupply, ReleaseBomKept, ReleaseCheck, ReleaseCompliance, ReleaseSnapshot,
 )
 from app.core.security import AuthenticatedUser, require_supply_reader, require_supply_tracker
 from app.services.supply import (
-    catalog_read, compliance_draft, project_parts, project_supply, release_bom, release_check, release_source, usage,
+    catalog_read, compliance_draft, project_parts, project_plans, project_supply, release_bom, release_check, release_source,
+    usage,
 )
 
 from app.services.supply import release_snapshot as snapshot_jobs  # noqa: E402
@@ -123,6 +124,33 @@ async def costing_zip(
         raise HTTPException(status_code=404, detail="This project's BOM has not been read yet")
     name = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in (project.name or project_id))[:60]
     return Response(content=content, media_type="application/zip", headers={"Content-Disposition": attachment_disposition(f"{name}-costing-{build_quantity}.zip")})
+
+
+@router.get("/{project_id}/purchase-plans", response_model=ProjectPurchasePlans)
+async def purchase_plans(
+    project_id: str,
+    variant: str = Query(default="", max_length=120),
+    build_quantity: int | None = Query(default=None, ge=1, le=1_000_000),
+    spares: str = Query(default="", max_length=12),
+    user: AuthenticatedUser = Depends(require_supply_reader),
+) -> dict[str, Any]:
+    """Which distributors to buy a build from: the lowest total with delivery, the fewest distributors, and the preferred ones. It calculates
+    from stored prices, calls no distributor and orders nothing. ``spares`` is "auto" (by package) or a percent."""
+
+    await asyncio.to_thread(get_project_for_role_or_404, project_id, user.role)
+    try:
+        attrition = project_supply.attrition_of(spares)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    def read() -> dict[str, Any] | None:
+        with _store().connection() as conn:
+            return project_plans.for_project(conn, project_id, variant, build_quantity, attrition)
+
+    found = await _run(read)
+    if found is None:
+        raise HTTPException(status_code=404, detail="This project's BOM has not been read yet")
+    return found
 
 
 def _build_of_project(project_id: str, build_id: str) -> None:

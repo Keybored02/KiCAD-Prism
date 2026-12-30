@@ -164,6 +164,30 @@ What you buy beyond the need, because of a minimum order, a multiple or a
 cheaper price break, is shown as **left over**. **Cost per board** leaves it out; the cost of the build
 includes it.
 
+### Purchase plans
+
+The cheapest offer on every line can mean a delivery from every distributor.
+Purchase plans look at all the lines of a project together. They are in the
+[API](/KiCAD-Prism/automate/api-and-tokens/) only for now, at
+`/api/supply/projects/{project_id}/purchase-plans`.
+
+| Plan | What it chooses |
+| --- | --- |
+| Lowest total | The parts and their delivery cost the least. |
+| Fewest distributors | The fewest distributors that have every part any of them has, and the cheapest of those. It also says what fewer distributors would cost and which lines they would lack. |
+| Preferred distributors | Each part at its own preferred distributor, then the workspace's order, wherever one has the stock. |
+
+- Only offers whose stock covers the whole order count. A line that no
+  distributor can cover alone is listed apart, with the reason.
+- An administrator sets what each distributor charges to deliver, and the order
+  from which delivery is free. Without that, the total leaves the delivery out
+  and the plan says so.
+- To reach free delivery, a plan moves lines from another distributor when that
+  costs less. It never adds pieces for it.
+- When **Count stock of** names one packaging, a plan uses only offers in it, so
+  it doesn't mix cut tape and reels. Each line says its packaging.
+- A plan is a calculation. Prism doesn't order.
+
 Prices are distributors' list prices, without VAT or shipping. A part shows
 one price in lists and on its sheet: the cheapest offer whose stock covers
 its minimum order, at the part's **Price quantity** (100 unless changed). It

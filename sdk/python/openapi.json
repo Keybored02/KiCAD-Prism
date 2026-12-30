@@ -1322,6 +1322,14 @@
             "title": "Base Currency",
             "type": "string"
           },
+          "delivery": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DeliveryCharge"
+            },
+            "description": "By connector id. A distributor that is not here has an unknown delivery cost.",
+            "title": "Delivery",
+            "type": "object"
+          },
           "distributor_order": {
             "description": "Connector ids, the most preferred first.",
             "items": {
@@ -1403,6 +1411,7 @@
           "price_quantity",
           "prefer_distributors",
           "distributor_order",
+          "delivery",
           "severity"
         ],
         "title": "AssessmentSettings",
@@ -1424,6 +1433,14 @@
           "base_currency": {
             "title": "Base Currency",
             "type": "string"
+          },
+          "delivery": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DeliveryCharge"
+            },
+            "default": {},
+            "title": "Delivery",
+            "type": "object"
           },
           "distributor_order": {
             "default": [],
@@ -11211,6 +11228,39 @@
           "deleted"
         ],
         "title": "DeletedCommentView",
+        "type": "object"
+      },
+      "DeliveryCharge": {
+        "additionalProperties": false,
+        "description": "What a distributor charges to deliver.",
+        "properties": {
+          "cost": {
+            "title": "Cost",
+            "type": "string"
+          },
+          "currency": {
+            "description": "Of both amounts.",
+            "title": "Currency",
+            "type": "string"
+          },
+          "free_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Delivery is free when the parts cost at least this; null when it never is.",
+            "title": "Free From"
+          }
+        },
+        "required": [
+          "cost",
+          "currency"
+        ],
+        "title": "DeliveryCharge",
         "type": "object"
       },
       "DeliveryHealth": {
@@ -31222,6 +31272,167 @@
         "title": "PlacementPart",
         "type": "object"
       },
+      "PlanDistributor": {
+        "additionalProperties": true,
+        "properties": {
+          "connector_id": {
+            "title": "Connector Id",
+            "type": "string"
+          },
+          "connector_name": {
+            "title": "Connector Name",
+            "type": "string"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no delivery cost is set for it, so the total leaves it out.",
+            "title": "Delivery"
+          },
+          "goods": {
+            "title": "Goods",
+            "type": "string"
+          },
+          "parts": {
+            "description": "How many of the parts it is the one to buy from.",
+            "title": "Parts",
+            "type": "integer"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "to_free_delivery": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How much more the parts would have to cost for delivery to be free.",
+            "title": "To Free Delivery"
+          }
+        },
+        "required": [
+          "connector_id",
+          "connector_name",
+          "provider",
+          "parts",
+          "goods",
+          "delivery",
+          "to_free_delivery"
+        ],
+        "title": "PlanDistributor",
+        "type": "object"
+      },
+      "PlanLine": {
+        "additionalProperties": true,
+        "properties": {
+          "connector_id": {
+            "title": "Connector Id",
+            "type": "string"
+          },
+          "cost": {
+            "description": "In the plans' currency.",
+            "title": "Cost",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "key": {
+            "description": "The BOM line. A part on several lines is under the first one.",
+            "title": "Key",
+            "type": "string"
+          },
+          "need": {
+            "description": "Pieces the build needs, spares included.",
+            "title": "Need",
+            "type": "integer"
+          },
+          "packaging": {
+            "title": "Packaging",
+            "type": "string"
+          },
+          "part_id": {
+            "description": "The part bought: the line's own, or an approved alternate.",
+            "title": "Part Id",
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Pieces to order: more than the need for a minimum order, a multiple or a price break that costs less.",
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "unit_price": {
+            "description": "In the distributor's currency, currency.",
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "part_id",
+          "connector_id",
+          "sku",
+          "packaging",
+          "need",
+          "quantity",
+          "unit_price",
+          "currency",
+          "cost"
+        ],
+        "title": "PlanLine",
+        "type": "object"
+      },
+      "PlanLineLeftOut": {
+        "additionalProperties": true,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "manufacturer": {
+            "title": "Manufacturer",
+            "type": "string"
+          },
+          "mpn": {
+            "title": "Mpn",
+            "type": "string"
+          },
+          "reason": {
+            "description": "no_stock: no distributor has enough for the whole order.",
+            "enum": [
+              "not_tracked",
+              "no_price",
+              "no_stock"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "manufacturer",
+          "mpn",
+          "reason"
+        ],
+        "title": "PlanLineLeftOut",
+        "type": "object"
+      },
       "PoolAndWorkers": {
         "properties": {
           "memory_budget_mib": {
@@ -33814,6 +34025,128 @@
         "title": "ProjectPropertiesTitleBlock",
         "type": "object"
       },
+      "ProjectPurchasePlans": {
+        "additionalProperties": true,
+        "description": "Ways to buy a build's parts. The three plans are null when no distributor has any of them.",
+        "properties": {
+          "attrition_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The spares, in percent; null is by kind of part.",
+            "title": "Attrition Percent"
+          },
+          "build_quantity": {
+            "title": "Build Quantity",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "fewer": {
+            "description": "The best plan with one distributor, with two and so on, below the count of fewest.",
+            "items": {
+              "$ref": "#/components/schemas/PurchasePlan"
+            },
+            "title": "Fewer",
+            "type": "array"
+          },
+          "fewest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchasePlan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fewest distributors that have every part any of them has."
+          },
+          "left_out": {
+            "description": "Connector ids the plans do not look at, because there are too many distributors.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Left Out",
+            "type": "array"
+          },
+          "lowest_total": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchasePlan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The parts and their delivery cost the least."
+          },
+          "not_bought": {
+            "description": "Lines no plan can buy.",
+            "items": {
+              "$ref": "#/components/schemas/PlanLineLeftOut"
+            },
+            "title": "Not Bought",
+            "type": "array"
+          },
+          "preferred": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchasePlan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Each part at the first preferred distributor that has it; null when none is preferred."
+          },
+          "rates_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rates Day"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          },
+          "without_rate": {
+            "description": "Currencies with no exchange rate. Offers in them are not looked at.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Without Rate",
+            "type": "array"
+          }
+        },
+        "required": [
+          "variant",
+          "build_quantity",
+          "attrition_percent",
+          "currency",
+          "rates_day",
+          "lowest_total",
+          "fewest",
+          "preferred",
+          "fewer",
+          "not_bought",
+          "without_rate",
+          "left_out"
+        ],
+        "title": "ProjectPurchasePlans",
+        "type": "object"
+      },
       "ProjectRelease": {
         "additionalProperties": true,
         "properties": {
@@ -35143,6 +35476,86 @@
           "publish"
         ],
         "title": "PublishResult",
+        "type": "object"
+      },
+      "PurchasePlan": {
+        "additionalProperties": true,
+        "description": "Which distributor to buy each part from, and what that costs. Amounts are in the plans' currency, without VAT and duties.",
+        "properties": {
+          "delivery": {
+            "title": "Delivery",
+            "type": "string"
+          },
+          "distributors": {
+            "items": {
+              "$ref": "#/components/schemas/PlanDistributor"
+            },
+            "title": "Distributors",
+            "type": "array"
+          },
+          "extra_cost": {
+            "description": "What those pieces cost. It is part of the total.",
+            "title": "Extra Cost",
+            "type": "string"
+          },
+          "extra_pieces": {
+            "description": "Pieces beyond the need, over all lines.",
+            "title": "Extra Pieces",
+            "type": "integer"
+          },
+          "goods": {
+            "title": "Goods",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PlanLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "missing": {
+            "description": "Lines that other distributors have and this plan's don't.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "oldest_read": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the oldest of the plan's prices was read.",
+            "title": "Oldest Read"
+          },
+          "test_data": {
+            "title": "Test Data",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "total",
+          "goods",
+          "delivery",
+          "distributors",
+          "lines",
+          "extra_pieces",
+          "extra_cost",
+          "missing",
+          "oldest_read",
+          "test_data"
+        ],
+        "title": "PurchasePlan",
         "type": "object"
       },
       "PushCommentsView": {
@@ -77270,6 +77683,89 @@
           }
         },
         "summary": "Project Parts Page",
+        "tags": [
+          "supply"
+        ]
+      }
+    },
+    "/api/v1/supply/projects/{project_id}/purchase-plans": {
+      "get": {
+        "description": "Which distributors to buy a build from: the lowest total with delivery, the fewest distributors, and the preferred ones. It calculates\nfrom stored prices, calls no distributor and orders nothing. ``spares`` is \"auto\" (by package) or a percent.",
+        "operationId": "purchase_plans",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "variant",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Variant",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "build_quantity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Build Quantity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "spares",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 12,
+              "title": "Spares",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectPurchasePlans"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Purchase Plans",
         "tags": [
           "supply"
         ]

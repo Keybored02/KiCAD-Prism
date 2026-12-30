@@ -205,6 +205,7 @@ class AssessmentSettings(TypedDict, total=True):
     alert_likely_out_percent: int
     alert_price_rise_percent: int
     base_currency: str
+    delivery: dict[str, DeliveryCharge]
     distributor_order: list[str]
     last_buy_error_days: int
     late_hours: int
@@ -222,6 +223,7 @@ class AssessmentSettingsBody(TypedDict, total=False):
     alert_likely_out_percent: int
     alert_price_rise_percent: int
     base_currency: str
+    delivery: dict[str, DeliveryCharge]
     distributor_order: list[str]
     last_buy_error_days: int
     late_hours: int
@@ -2007,6 +2009,13 @@ class DeleteDesignCompareResponse(TypedDict, total=True):
 
 class DeletedCommentView(TypedDict, total=True):
     deleted: str
+
+
+class DeliveryCharge(TypedDict, total=False):
+    """What a distributor charges to deliver."""
+    cost: str
+    currency: str
+    free_from: str | None
 
 
 class DeliveryHealth(TypedDict, total=True):
@@ -5468,6 +5477,36 @@ class PlacementPart(TypedDict, total=True):
     y: float
 
 
+class PlanDistributor(TypedDict, total=True):
+    connector_id: str
+    connector_name: str
+    delivery: str | None
+    goods: str
+    parts: int
+    provider: str
+    to_free_delivery: str | None
+
+
+class PlanLine(TypedDict, total=True):
+    connector_id: str
+    cost: str
+    currency: str
+    key: str
+    need: int
+    packaging: str
+    part_id: str
+    quantity: int
+    sku: str
+    unit_price: str
+
+
+class PlanLineLeftOut(TypedDict, total=True):
+    key: str
+    manufacturer: str
+    mpn: str
+    reason: str
+
+
 class PoolAndWorkers(TypedDict, total=True):
     memory_budget_mib: int
     oldest_queued: list[OldestQueued]
@@ -5931,6 +5970,22 @@ class ProjectPropertiesTitleBlock(TypedDict, total=False):
     title: str
 
 
+class ProjectPurchasePlans(TypedDict, total=True):
+    """Ways to buy a build's parts. The three plans are null when no distributor has any of them."""
+    attrition_percent: float | None
+    build_quantity: int
+    currency: str
+    fewer: list[PurchasePlan]
+    fewest: PurchasePlan | None
+    left_out: list[str]
+    lowest_total: PurchasePlan | None
+    not_bought: list[PlanLineLeftOut]
+    preferred: PurchasePlan | None
+    rates_day: str | None
+    variant: str
+    without_rate: list[str]
+
+
 class ProjectRelease(TypedDict, total=False):
     commit_hash: str
     date: str
@@ -6146,6 +6201,20 @@ class PublishResult(TypedDict, total=True):
     filename: str
     publish: PublishRecord
     release: ForgeRelease
+
+
+class PurchasePlan(TypedDict, total=True):
+    """Which distributor to buy each part from, and what that costs. Amounts are in the plans' currency, without VAT and duties."""
+    delivery: str
+    distributors: list[PlanDistributor]
+    extra_cost: str
+    extra_pieces: int
+    goods: str
+    lines: list[PlanLine]
+    missing: list[str]
+    oldest_read: str | None
+    test_data: bool
+    total: str
 
 
 class PushCommentsView(TypedDict, total=True):
@@ -12275,6 +12344,15 @@ class GeneratedClient:
             "/api/v1/projects/{project_id}/release-studio/builds/{build_id}/publish",
             path_params={"project_id": project_id, "build_id": build_id},
             body=body,
+        )
+
+    def purchase_plans(self, project_id: str, *, variant: str = '', build_quantity: int | None = None, spares: str = '') -> ProjectPurchasePlans:
+        """Purchase Plans"""
+        return self._request(
+            "GET",
+            "/api/v1/supply/projects/{project_id}/purchase-plans",
+            path_params={"project_id": project_id},
+            query={"variant": variant, "build_quantity": build_quantity, "spares": spares},
         )
 
     def push_comments(self, project_id: str) -> PushCommentsView:
