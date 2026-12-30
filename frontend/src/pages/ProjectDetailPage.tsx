@@ -18,11 +18,7 @@ import {
     comparisonIsOpen,
     readComparisonUrlState,
 } from "@/components/design-comparison/comparison-url";
-import {
-    ProjectSectionPanel,
-    useVisitedProjectSections,
-    type ProjectSection,
-} from "./project-section-cache";
+import { ProjectSectionPanel, useVisitedProjectSections } from "./project-section-cache";
 
 import { VISUALIZER_DESIGN_SEARCH_SLOT_ID } from "@/lib/design-search";
 import { installPrismScriptApi } from "@/lib/prism-script-api";
@@ -35,7 +31,8 @@ import { canOpenSupply } from "@/lib/roles";
 import { BranchSelect, type ProjectBranch } from "./project-detail/branch-select";
 import { KicadVersions } from "./project-detail/kicad-versions";
 import { ProjectActionsMenu } from "./project-detail/project-actions-menu";
-import { ProjectMobileNav, ProjectSidebar, projectNavItems } from "./project-detail/project-nav";
+import { ProjectMobileNav, ProjectSidebar } from "./project-detail/project-nav";
+import { availableSections, projectSection, type ProjectSection } from "./project-detail/project-sections";
 import { RevisionBanner } from "./project-detail/revision-banner";
 import { documentationLinkPath, projectFileUrl, readmeLinkUrl } from "@/components/documentation-links";
 import { opensInDialog } from "@/components/history-file-open";
@@ -103,20 +100,7 @@ const NO_BRANCHES: ProjectBranch[] = [];
 const projectBranchesKey = (projectId: string) => ["project", projectId, "branches"] as const;
 
 function sectionFromSearchParams(searchParams: URLSearchParams): ProjectSection {
-    const section = searchParams.get("section");
-    if (
-        section === "history"
-        || section === "visualizers"
-        || section === "assets"
-        || section === "documentation"
-        || section === "workflows"
-        || section === "release-studio"
-        || section === "supply"
-        || section === "simulation-studio"
-    ) {
-        return section;
-    }
-    return "overview";
+    return projectSection(searchParams.get("section")).id;
 }
 
 // react-doctor-disable-next-line no-giant-component - page aggregating tabs, builds, and branch state for one project
@@ -220,9 +204,11 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
 
     const visitedSections = useVisitedProjectSections(projectId, activeSection);
     const navItems = useMemo(
-        () => projectNavItems(user?.role, simStudioAvailable),
+        () => availableSections(user?.role, simStudioAvailable),
         [user?.role, simStudioAvailable],
     );
+
+    const sectionInfo = projectSection(activeSection);
 
     const handleSectionChange = (section: ProjectSection) => {
         if (section === "visualizers" && !currentCommit && activeCommit) {
@@ -520,9 +506,12 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
 
             {(currentCommit || selectedBranch) && (
                 <RevisionBanner
+                    section={sectionInfo}
                     commit={currentCommit}
                     branchRef={selectedBranch?.ref || selectedBranchRef}
                     branchHash={selectedBranch?.hash ?? null}
+                    checkoutBranch={currentBranch?.name ?? null}
+                    onCheckout={!currentCommit && !!selectedBranch?.is_current}
                     commitsBehind={commitsBehind}
                     onReset={handleResetToLatest}
                 />
@@ -533,7 +522,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                     items={navItems}
                     active={activeSection}
                     onSelect={handleSectionChange}
-                    railByDefault={activeSection === "visualizers" || activeSection === "simulation-studio"}
+                    railByDefault={sectionInfo.rail ?? false}
                 />
 
                 <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -729,7 +718,12 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                         >
                             <ErrorBoundary label="the workflows panel" resetKeys={[projectId]}>
                                 <Suspense fallback={<LoadingState label="Loading workflows" />}>
-                                    <WorkflowsPanel projectId={projectId!} user={user} canRun={canMutateProject} />
+                                    <WorkflowsPanel
+                                        projectId={projectId!}
+                                        user={user}
+                                        canRun={canMutateProject}
+                                        checkoutBranch={currentBranch?.name ?? null}
+                                    />
                                 </Suspense>
                             </ErrorBoundary>
                         </ProjectSectionPanel>

@@ -8,16 +8,7 @@ import {
 
 import { cn } from "@/lib/utils";
 
-export type ProjectSection =
-    | "overview"
-    | "history"
-    | "visualizers"
-    | "assets"
-    | "documentation"
-    | "workflows"
-    | "release-studio"
-    | "simulation-studio"
-    | "supply";
+import type { ProjectSection } from "./project-detail/project-sections";
 
 type VisitedSectionState = {
     projectId: string | undefined;

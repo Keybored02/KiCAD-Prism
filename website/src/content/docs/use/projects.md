@@ -191,12 +191,15 @@ The project sidebar has these sections. In **Visualizers** it shrinks to a
 column of icons to leave room for the design; rest the pointer on it to open
 it over the page, or select the button at its foot to keep it open there.
 
+**Workflows**, **Release Studio** and **Supply** don't follow the branch or commit
+you selected. There, the banner says which revision the section uses.
+
 | Section | What it holds |
 | --- | --- |
 | **Overview** | The project's README, and the KiCad version that saved the PCB and the schematic at the selected revision, or their file format when the file is older than the KiCad Prism runs |
 | **History** | Releases (tags) and commits, with the files each commit changed, every file of the project at a revision, and the entry point to [Design Comparison](/KiCAD-Prism/use/design-comparison/) |
 | **Visualizers** | Schematic, PCB, 3D, BOM, Stackup and Assembly Assistant; see [View a design](/KiCAD-Prism/use/viewing-designs/) |
-| **Workflows** | The **Design Outputs**, **Manufacturing Outputs** and **3D Renders** jobs, run from the project's KiCad jobset, with their live log |
+| **Workflows** | The **Design Outputs**, **Manufacturing Outputs** and **3D Renders** jobs, run from the project's KiCad jobset, with their live log. They run on Prism's checkout, then commit the generated files and push them. If the push fails, a warning says so |
 | **Release Studio** | Builds and sign-off of a release; see [Release Studio](/KiCAD-Prism/use/release-studio/) |
 | **Assets Portal** | Files the workflow jobs produced and committed 3D models. Select the name of a PDF, an image or an HTML page to open it in a new tab, or of a Markdown file to read it |
 | **Documentation** | Markdown and other documents from the project's documentation folder, with the images they show. Select the name of a Markdown document, a PDF or an image to see it in the page, or of an HTML page to open it in a new tab |
