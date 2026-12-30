@@ -115,7 +115,7 @@ export function InspectOutputsStep({
                 ) : null}
                 <Tabs value={outputView} onValueChange={setOutputView} className="min-w-0 shrink-0 gap-0">
                     <div className="flex h-11 min-w-0 items-center gap-2 border-b bg-card px-2">
-                        <StudioTabsList className="min-w-0 overflow-x-auto" aria-label="Output views">
+                        <StudioTabsList className="themed-scrollbar min-w-0 overflow-x-auto overflow-y-hidden" aria-label="Output views">
                             <StudioTabsTrigger value="documents" className="gap-1.5">
                                 <FileText className="size-3.5" aria-hidden />
                                 Documents{sheets.length ? ` (${sheets.length})` : ""}
@@ -284,7 +284,7 @@ export function InspectOutputsStep({
                     </div>
                 )}
                 {outputView === "evidence" && (
-                    <div className="min-h-0 flex-1 overflow-y-auto p-3">
+                    <div className="themed-scrollbar min-h-0 flex-1 overflow-y-auto p-3">
                         <EvidenceWarnings
                             key={detail.build.id}
                             projectId={projectId}

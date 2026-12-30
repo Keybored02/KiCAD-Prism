@@ -87,7 +87,7 @@ export function ReleaseChecksRail({
                     <PanelRightClose className="h-4 w-4" />
                 </Button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="themed-scrollbar min-h-0 flex-1 overflow-y-auto">
                 <RailSection icon={ShieldAlert} title="Checks">
                     {detail.evidence.map((item) => (
                         <div key={item.kind} className="flex h-7 items-center gap-2 text-sm">
@@ -98,7 +98,7 @@ export function ReleaseChecksRail({
                                 <Badge variant="secondary">0 errors</Badge>
                             )}
                             {(item.counts.warning ?? 0) > 0 && (
-                                <Badge variant="warning" title={`${item.counts.warning} warnings`}>{item.counts.warning}</Badge>
+                                <Badge variant="warning" className="border-transparent" title={`${item.counts.warning} warnings`}>{item.counts.warning}</Badge>
                             )}
                         </div>
                     ))}
@@ -115,7 +115,7 @@ export function ReleaseChecksRail({
                             ) : (
                                 <div className="flex h-7 items-center gap-2 text-sm">
                                     <span className="flex-1 truncate">Unpinned 3D models</span>
-                                    <Badge variant="warning">{unpinned.length}</Badge>
+                                    <Badge variant="warning" className="border-transparent">{unpinned.length}</Badge>
                                 </div>
                             )}
                         </div>

@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
-import { ChevronDown, ListChecks } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ListChecks } from "lucide-react";
 
+import { SHOWN_SEVERITIES } from "@/components/design-checks/check-data";
+import { CheckGroup } from "@/components/design-checks/check-group";
+import { SeverityCounts } from "@/components/design-checks/severity-counts";
 import { Badge } from "@/components/ui/badge";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { LoadError } from "@/components/ui/load-error";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingState } from "@/components/ui/loading-state";
-import { cn } from "@/lib/utils";
 
 import * as api from "../../api";
 import type { ReleaseEvidence, ReleaseMember } from "../../types";
@@ -59,7 +60,6 @@ function ElectricalEvidenceCard({
     members: ReleaseMember[];
     item: ReleaseEvidence;
 }) {
-    const [open, setOpen] = useState(true);
     const [violations, setViolations] = useState<ElectricalViolation[] | null>(null);
     const [loadError, setLoadError] = useState("");
     const reportPath = evidenceReportPath(members, item.kind);
@@ -88,88 +88,82 @@ function ElectricalEvidenceCard({
         };
     }, [projectId, buildId, reportPath]);
 
+    const name = item.kind.toUpperCase();
     const grouped = groupedElectrical(violations ?? []);
 
     return (
-        <Collapsible open={open} onOpenChange={setOpen} className="border">
-            <CollapsibleTrigger
-                className="flex w-full items-center gap-2 px-3 py-2 text-left"
-                aria-label={`${item.kind.toUpperCase()} details`}
-            >
-                <Badge variant="outline">{item.kind.toUpperCase()}</Badge>
-                {Object.entries(item.counts).map(([severity, count]) => (
-                    <Badge
-                        key={severity}
-                        variant={severity === "error" && count > 0 ? "destructive" : "secondary"}
-                    >
-                        {severityLabel(severity)}: {count}
-                    </Badge>
-                ))}
-                <ChevronDown className={cn("ml-auto h-4 w-4 shrink-0 text-muted-foreground", open && "rotate-180")} />
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-                <div className="max-h-80 space-y-3 overflow-y-auto border-t px-3 py-2">
-                    {violations === null && <LoadingState label="Loading violations" className="min-h-16" />}
-                    {loadError && <LoadError error={loadError} />}
-                    {violations && grouped.length === 0 && !loadError && (
-                        <EmptyState icon={ListChecks} title="No violations" />
-                    )}
-                    {grouped.map((group) => (
-                        <div key={`${group.severity}-${group.type}`}>
-                            <p className="text-xs font-medium">
-                                {group.title}
-                                <span className="ml-1 text-muted-foreground">
-                                    ({group.descriptions.length} {severityLabel(group.severity).toLowerCase()}
-                                    {group.descriptions.length === 1 ? "" : "s"})
-                                </span>
-                            </p>
-                            <ul className="mt-1 space-y-0.5 text-sm">
-                                {group.descriptions.map((description, index) => (
-                                    <li key={`${group.type}-${index}`} className="break-words text-muted-foreground">
-                                        {description}
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                    ))}
-                </div>
-            </CollapsibleContent>
-        </Collapsible>
+        <section aria-label={name} className="border">
+            <ListBar title={name}>
+                <SeverityCounts rules={[{ kind: item.kind, rule: "", count: 0, bySeverity: item.counts }]} />
+            </ListBar>
+            {violations === null && <LoadingState label="Loading violations" className="min-h-16" />}
+            {loadError && <LoadError error={loadError} className="m-3" />}
+            {violations && grouped.length === 0 && !loadError && <EmptyState icon={ListChecks} title="No violations" />}
+            {grouped.map(({ severity, type, title, violations: broken }) => (
+                <CheckGroup
+                    sticky
+                    key={`${severity}-${type}`}
+                    title={title}
+                    aside={SHOWN_SEVERITIES.has(severity)
+                        ? <SeverityCounts rules={[{ kind: item.kind, rule: type, count: broken.length, bySeverity: { [severity]: broken.length } }]} />
+                        : <Badge variant="secondary">{broken.length} {severity}</Badge>}
+                >
+                    <Lines lines={broken} />
+                </CheckGroup>
+            ))}
+        </section>
     );
 }
 
 function WarningGroupCard({ group }: { group: { label: string; items: string[] } }) {
-    const [open, setOpen] = useState(true);
     const title = humanizeType(group.label);
     return (
-        <Collapsible open={open} onOpenChange={setOpen} className="border">
-            <CollapsibleTrigger
-                className="flex w-full items-center gap-2 px-3 py-2 text-left"
-                aria-label={`${title} details`}
+        <section aria-label={title} className="border">
+            <CheckGroup
+                sticky
+                title={title}
+                aside={(
+                    <Badge variant="warning" className="border-transparent">
+                        {group.items.length} warning{group.items.length === 1 ? "" : "s"}
+                    </Badge>
+                )}
             >
-                <Badge variant="outline">{title}</Badge>
-                <Badge variant="secondary">
-                    {group.items.length} warning{group.items.length === 1 ? "" : "s"}
-                </Badge>
-                <ChevronDown className={cn("ml-auto h-4 w-4 shrink-0 text-muted-foreground", open && "rotate-180")} />
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-                <ul className="max-h-80 space-y-1 overflow-y-auto border-t px-3 py-2 text-sm">
-                    {group.items.map((item, index) => (
-                        <li key={`${group.label}-${index}`} className="break-words text-muted-foreground">
-                            {item}
-                        </li>
-                    ))}
-                </ul>
-            </CollapsibleContent>
-        </Collapsible>
+                <Lines lines={group.items.map((description, index) => ({ id: String(index), description }))} />
+            </CheckGroup>
+        </section>
+    );
+}
+
+function ListBar({ title, children }: { title: string; children: ReactNode }) {
+    return (
+        <div className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2">
+            <h4 className="text-sm font-medium">{title}</h4>
+            {children}
+        </div>
+    );
+}
+
+/** One row each: what is wrong, and the items it is about. */
+function Lines({ lines }: { lines: { id: string; description: string; items?: string }[] }) {
+    return (
+        <ul className="text-sm">
+            {lines.map(({ id, description, items }) => (
+                <li key={id} className="break-words border-t py-2 pl-9 pr-3">
+                    {description}
+                    {items && <span className="block whitespace-pre-line text-xs text-muted-foreground">{items}</span>}
+                </li>
+            ))}
+        </ul>
     );
 }
 
 type ElectricalViolation = {
+    id: string;
     type: string;
     severity: string;
     description: string;
+    /** The items it is about, one on each line. */
+    items: string;
 };
 
 function evidenceReportPath(members: ReleaseMember[], kind: ReleaseEvidence["kind"]): string | undefined {
@@ -188,9 +182,12 @@ function collectViolations(report: unknown): ElectricalViolation[] {
         if (row.excluded || row.ignored || row.waived) return;
         const type = String(row.type || "other");
         items.push({
+            id: String(items.length),
             type,
             severity: String(row.severity || "unknown").trim().toLowerCase() || "unknown",
             description: String(row.description || type || "Violation"),
+            items: Array.isArray(row.items)
+                ? row.items.map((item) => String((item as { description?: unknown } | null)?.description ?? "")).join("\n").trim() : "",
         });
     };
     for (const key of ["violations", "unconnected_items", "schematic_parity"]) {
@@ -213,19 +210,19 @@ function groupedElectrical(items: ElectricalViolation[]): {
     severity: string;
     type: string;
     title: string;
-    descriptions: string[];
+    violations: ElectricalViolation[];
 }[] {
-    const groups = new Map<string, { severity: string; type: string; title: string; descriptions: string[] }>();
+    const groups = new Map<string, { severity: string; type: string; title: string; violations: ElectricalViolation[] }>();
     for (const item of items) {
         const key = `${item.severity}\0${item.type}`;
         const existing = groups.get(key);
-        if (existing) existing.descriptions.push(item.description);
+        if (existing) existing.violations.push(item);
         else {
             groups.set(key, {
                 severity: item.severity,
                 type: item.type,
                 title: humanizeType(item.type),
-                descriptions: [item.description],
+                violations: [item],
             });
         }
     }
@@ -241,10 +238,6 @@ function groupedElectrical(items: ElectricalViolation[]): {
 function humanizeType(type: string): string {
     const cleaned = type.replace(/[_-]+/g, " ").trim();
     return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : "Other";
-}
-
-function severityLabel(severity: string): string {
-    return severity ? severity.charAt(0).toUpperCase() + severity.slice(1) : severity;
 }
 
 const ELECTRICAL_SUMMARY = /^(DRC|ERC):\s*\d+\s+error-severity/i;
