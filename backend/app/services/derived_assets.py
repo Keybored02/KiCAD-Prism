@@ -508,11 +508,57 @@ def prune_checks(project_path: str | Path, *, keep: int = CHECKS_BUDGET, anchor:
     return removed
 
 
+# -- schematic plots --------------------------------------------------------
+#
+# One directory per plot, named by its id, with its file in it under the name
+# the browser saves it with. ``schematic_plot`` owns the ids.
+
+#: A plot of a large project has some megabytes.
+PLOTS_BUDGET = 20
+
+
+def plot_dir(project_path: str | Path, anchor: Optional[str] = None) -> Path:
+    """The directory holding one project's schematic plots."""
+
+    return derived_root() / "plots" / _project_key(project_path, anchor)
+
+
+def store_plot(
+    project_path: str | Path, plot_id: str, file: Path, *, anchor: Optional[str] = None
+) -> Path:
+    path = plot_dir(project_path, anchor) / plot_id / file.name
+    _write_atomic(path, file.read_bytes())
+    path.chmod(0o644)
+    return path
+
+
+def find_plot(project_path: str | Path, plot_id: str, *, anchor: Optional[str] = None) -> Optional[Path]:
+    """The stored file of a plot, or ``None``."""
+
+    return next((plot_dir(project_path, anchor) / plot_id).glob("[!.]*"), None)
+
+
+def prune_plots(project_path: str | Path, *, keep: int = PLOTS_BUDGET, anchor: Optional[str] = None) -> int:
+    """Drop the oldest plots past ``keep``; returns how many were removed."""
+
+    entries: list[tuple[float, Path]] = []
+    for path in plot_dir(project_path, anchor).glob("*/[!.]*"):
+        try:
+            entries.append((path.stat().st_mtime, path.parent))
+        except OSError:
+            continue
+    stale = sorted(entries)[: max(0, len(entries) - keep)]
+    for _, directory in stale:
+        shutil.rmtree(directory, ignore_errors=True)
+    return len(stale)
+
+
 def discard(project_path: str | Path, anchor: Optional[str] = None) -> None:
     """Drop every derived asset for a project checkout."""
     shutil.rmtree(thumbnail_dir(project_path, anchor), ignore_errors=True)
     shutil.rmtree(render_dir(project_path, anchor), ignore_errors=True)
     shutil.rmtree(checks_dir(project_path, anchor), ignore_errors=True)
+    shutil.rmtree(plot_dir(project_path, anchor), ignore_errors=True)
 
 
 # -- release studio cached members -------------------------------------------

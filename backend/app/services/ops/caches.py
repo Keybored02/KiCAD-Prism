@@ -44,6 +44,7 @@ _COUNTER_CACHES: tuple[tuple[str, str | None], ...] = (
 _DISK_ONLY_CACHES: tuple[str, ...] = (
     "hlr-cache",
     "bundles",
+    "plots",
     "thumbnails",
     "release-members",
     "design-compare-cache",
@@ -77,6 +78,7 @@ def _cache_directories() -> list[tuple[str, Path]]:
         ("bundle-models-cache", stage_models.cache_root()),
         ("hlr-cache", stage_models.hlr_cache_root()),
         ("renders", derived / "renders"),
+        ("plots", derived / "plots"),
         ("thumbnails", derived / "thumbnails"),
         ("release-members", derived / "release_members"),
         ("design-compare-cache", _design_compare_root()),

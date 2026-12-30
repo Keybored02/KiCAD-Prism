@@ -68,6 +68,7 @@ import {
     variantSearchParams,
 } from "./design-variants/variant-selection";
 import { DesignVariantSelector } from "./design-variants/variant-selector";
+import { ExportSchematics } from "./export-schematics";
 import {
     VIEWER_TABS,
     commentModeAvailable,
@@ -1393,13 +1394,23 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                 onTab={setActiveTab}
                 onTabIntent={handleTabIntent}
                 trailing={activeTab !== "assembly" ? (
-                    <DesignVariantSelector
-                        resolution={variantSelection}
-                        variants={semanticIndex?.assembly?.catalog ?? []}
-                        requested={requestedVariant}
-                        onSelect={handleVariantSelect}
-                        onRetry={() => { void generateSemanticIdentity(); }}
-                    />
+                    <>
+                        <DesignVariantSelector
+                            resolution={variantSelection}
+                            variants={semanticIndex?.assembly?.catalog ?? []}
+                            requested={requestedVariant}
+                            onSelect={handleVariantSelect}
+                            onRetry={() => { void generateSemanticIdentity(); }}
+                        />
+                        {activeTab === "sch" ? (
+                            <ExportSchematics
+                                projectId={projectId}
+                                commit={commit}
+                                variant={variantSelection.effective}
+                                sheet={activeSchematicPage}
+                            />
+                        ) : null}
+                    </>
                 ) : null}
                 shownFile={shownFile}
                 commentMode={commentModeAvailable(activeTab, canModifyComments) ? commentMode : null}
