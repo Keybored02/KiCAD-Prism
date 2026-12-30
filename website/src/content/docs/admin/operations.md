@@ -241,6 +241,25 @@ still points at the shared remote-library folder instead of being embedded, so
 a fresh clone of that project opens without it. It only reads. Place such a part
 again in KiCad to embed its model.
 
+## Offer the KiCad plugin
+
+Your server can be the place KiCad installs the
+[Prism plugin](/KiCAD-Prism/use/kicad-plugin/) from. The server image does not
+include the plugin, so you add its files:
+
+1. Download the plugin's zip for each system your team uses. They are named
+   `kicad-prism-<version>-<system>.zip`.
+2. Copy them, without unpacking or renaming them, to
+   `data/projects/.kicad-prism/kicad-plugin`. Create the folder if it is not
+   there.
+
+Prism lists them at once, with no restart. KiCad gets only the file for its own
+system and version. For an update, add the new files next to the old ones.
+
+Anyone who can reach the server can download these files, because KiCad cannot
+sign in. Use only files you trust: every KiCad that has the address installs
+them. The backup leaves this folder out, so keep a copy of the files.
+
 ## Common faults
 
 ### The frontend answers 502

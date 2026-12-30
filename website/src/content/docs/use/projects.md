@@ -229,7 +229,8 @@ the design data Prism keeps for each revision. See
 ## Open a project in desktop KiCad
 
 **⋯ → Open in KiCad** in the project header opens the project in desktop
-KiCad on your computer. It needs the Prism agent installed on that computer;
+KiCad on your computer. It needs the Prism agent, which comes
+with the [KiCad plugin](/KiCAD-Prism/use/kicad-plugin/), on that computer;
 without it, nothing happens.
 
 
