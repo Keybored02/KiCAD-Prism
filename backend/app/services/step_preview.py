@@ -1,14 +1,20 @@
 """Bound the lifetime and output of a native STEP preview conversion."""
 from __future__ import annotations
 
+import gzip
+import io
 import subprocess
 import sys
 import tempfile
+import zipfile
+import zlib
 from pathlib import Path
 
 from app.core import errors
 from app.services.process_tree import group_popen_kwargs, kill_tree
 
+STEP_SUFFIXES = (".step", ".stp", ".stpz", ".step.gz", ".stp.gz")
+MAX_STEP_BYTES = 32 * 1024 * 1024
 CONVERSION_SECONDS = 30
 MAX_GLB_BYTES = 64 * 1024 * 1024
 MAX_CONVERSION_MEMORY = 2 * 1024 * 1024 * 1024
@@ -27,7 +33,24 @@ Path(sys.argv[2]).write_bytes(geometer.step_to_glb(Path(sys.argv[1])))
 """
 
 
+def _unpacked(data: bytes) -> bytes:
+    """The STEP text of a compressed file: gzip, or the ZIP with one file that some programs write as ``.stpz``."""
+    try:
+        if data.startswith(b"\x1f\x8b"):
+            with gzip.open(io.BytesIO(data)) as packed:
+                return packed.read(MAX_STEP_BYTES + 1)
+        if data.startswith(b"PK\x03\x04"):
+            with zipfile.ZipFile(io.BytesIO(data)) as archive, archive.open(archive.namelist()[0]) as packed:
+                return packed.read(MAX_STEP_BYTES + 1)
+    except (OSError, EOFError, IndexError, zlib.error, zipfile.BadZipFile, NotImplementedError, RuntimeError) as error:
+        raise errors.BadRequest("This compressed STEP file could not be read", status_code=422) from error
+    return data
+
+
 def convert_step(data: bytes) -> bytes:
+    data = _unpacked(data)
+    if len(data) > MAX_STEP_BYTES:
+        raise errors.BadRequest("STEP preview is limited to 32 MiB", status_code=413)
     with tempfile.TemporaryDirectory(prefix="prism-step-preview-") as directory:
         source, target = Path(directory) / "input.step", Path(directory) / "model.glb"
         source.write_bytes(data)

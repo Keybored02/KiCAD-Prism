@@ -1,20 +1,18 @@
-"""Read committed 3D models (STEP exports and GLB files) without parsing KiCad design files.
+"""Read committed 3D models without parsing KiCad design files.
 
 These are repository assets, like committed design outputs, not the board's
 analytic design bundle. A listing pins HEAD/branch to one immutable commit.
 """
 from __future__ import annotations
 
-from pathlib import PurePosixPath
-
 from app.core import errors
 from app.services import file_service, project_outputs, project_revision, project_service
-from app.services.step_preview import MAX_GLB_BYTES, convert_step
+from app.services.step_preview import MAX_GLB_BYTES, MAX_STEP_BYTES, STEP_SUFFIXES, convert_step
 
-STEP_SUFFIXES = {".step", ".stp"}
 GLB_SUFFIX = ".glb"
-MODEL_SUFFIXES = STEP_SUFFIXES | {GLB_SUFFIX}
-MAX_STEP_BYTES = 32 * 1024 * 1024
+#: Formats the page itself turns into the viewer's.
+MESH_SUFFIXES = (".stl", ".wrl", ".wrz", ".obj", ".ply", ".3mf")
+MODEL_SUFFIXES = (*STEP_SUFFIXES, GLB_SUFFIX, *MESH_SUFFIXES)
 
 
 def revision(project: project_service.Project, ref: str | None) -> tuple[str, str]:
@@ -44,17 +42,24 @@ def list_models(project: project_service.Project, ref: str | None) -> dict:
     files = file_service.get_files_from_commit(root, commit, "")
     return {"commit": commit, "outputFolders": output_folders(project, commit), "items": [
         {"path": item.path, "name": item.name, "sizeBytes": item.size}
-        for item in files if not item.is_dir and PurePosixPath(item.path).suffix.lower() in MODEL_SUFFIXES
+        for item in files if not item.is_dir and item.path.lower().endswith(MODEL_SUFFIXES)
     ]}
 
 
+def model_file(project: project_service.Project, ref: str, path: str) -> file_service.CommitFile:
+    """A listed model as committed, also when it is outside the project's folder."""
+    if not path.lower().endswith(MODEL_SUFFIXES):
+        raise errors.BadRequest("Select a 3D model file")
+    root, commit = revision(project, ref)
+    return file_service.read_file_from_commit(root, commit, path)
+
+
 def model_glb(project: project_service.Project, ref: str, path: str) -> bytes:
-    suffix = PurePosixPath(path).suffix.lower()
-    if suffix not in MODEL_SUFFIXES:
+    if not path.lower().endswith((*STEP_SUFFIXES, GLB_SUFFIX)):
         raise errors.BadRequest("Select a STEP, STP or GLB file")
     root, commit = revision(project, ref)
     source = file_service.read_file_from_commit(root, commit, path)
-    if suffix == GLB_SUFFIX:
+    if path.lower().endswith(GLB_SUFFIX):
         # Already the viewer's format: served as committed, within the converter's output cap.
         if source.size > MAX_GLB_BYTES:
             raise errors.BadRequest("GLB preview is limited to 64 MiB", status_code=413)

@@ -13,7 +13,12 @@ it.each([
     ["erc.rpt", "dialog"],
     ["sim/filter.cir", "dialog"],
     ["sim/ltspice.net", "dialog"],
-    ["case.step", "none"],
+    ["case.STEP", "dialog"],
+    ["case.stp.gz", "dialog"],
+    ["bracket.stl", "dialog"],
+    ["R_0603.wrl", "dialog"],
+    ["case.FCStd", "none"],
+    ["logs.gz", "none"],
     ["png", "none"],
 ])("opens %s in: %s", (name, action) => {
     expect(historyFileOpenAction(name)).toBe(action);
@@ -53,7 +58,7 @@ describe("wayToOpen", () => {
 
   it("opens the other files as everywhere else", () => {
     expect(["a.md", "a.cir", "a.pdf", "a.step"].map((path) => wayToOpen(path, project).action))
-      .toEqual(["dialog", "dialog", "browser", "download"]);
+      .toEqual(["dialog", "dialog", "browser", "dialog"]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useState, type ReactNode } from "react";
 
 import { startBrowserDownload } from "@/lib/browser-download";
-import { isCircuit, isMarkdown, isSchematic } from "./history-file-open";
+import { isCircuit, isMarkdown, isModel, isSchematic } from "./history-file-open";
 import { MarkdownDialog } from "./markdown-dialog";
 import { TextFileDialog } from "./text-file-dialog";
 
@@ -11,6 +11,10 @@ const SchematicDialog = lazy(() =>
 
 const CircuitDialog = lazy(() =>
     import("./circuit-dialog").then((module) => ({ default: module.CircuitDialog }))
+);
+
+const ModelDialog = lazy(() =>
+    import("./repository-models/model-dialog").then((module) => ({ default: module.ModelDialog }))
 );
 
 interface FileDialogProps {
@@ -38,7 +42,15 @@ export function FileDialog({ path: opened, fileUrl, renderMarkdown, onClose }: F
     }
     const name = path.slice(path.lastIndexOf("/") + 1);
     const url = fileUrl(path);
-    const asText = <TextFileDialog name={name} url={url} onDownload={() => startBrowserDownload(url, name)} onClose={onClose} />;
+    const download = () => startBrowserDownload(url, name);
+    if (isModel(path)) {
+        return (
+            <Suspense fallback={null}>
+                <ModelDialog name={name} url={url} onDownload={download} onClose={onClose} />
+            </Suspense>
+        );
+    }
+    const asText = <TextFileDialog name={name} url={url} onDownload={download} onClose={onClose} />;
     if (!isCircuit(path)) return asText;
     return (
         <Suspense fallback={null}>

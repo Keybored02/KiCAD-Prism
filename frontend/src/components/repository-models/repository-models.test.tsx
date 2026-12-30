@@ -17,9 +17,9 @@ describe("3D models", () => {
     it("opens a sibling STEP at the listing's immutable commit and keeps unrelated URL state", async () => {
         const sha = "b".repeat(40);
         api.fetchJson.mockResolvedValue({ commit: sha, items: [{ path: "core/body.STP", name: "body.STP", sizeBytes: 123 }] });
-        api.fetchApi.mockResolvedValue({ ok: true, blob: async () => new Blob(["glTF"]) });
+        api.fetchApi.mockResolvedValue({ ok: true, arrayBuffer: async () => new TextEncoder().encode("glTF").buffer });
         show("?section=assets&branch=feature", null);
-        fireEvent.click(await screen.findByRole("button", { name: "Preview core/body.STP" }));
+        fireEvent.click(await screen.findByRole("button", { name: "body.STP" }));
         expect(await screen.findByTestId("model")).toHaveTextContent("body.STP");
         expect(api.fetchApi.mock.calls[0][0]).toContain(`commit=${sha}&path=core%2Fbody.STP`);
         expect(screen.getByTestId("location").textContent).toContain("branch=feature");
@@ -49,18 +49,18 @@ describe("3D models", () => {
         const paths = ["z/last.step", "Design-Outputs/3DModel/board.step", "packages3D/a.stp", "packages3D/b.step", "lib/c.step", "lib/d.step"];
         api.fetchJson.mockResolvedValue({ commit: "a".repeat(40), items: paths.map((path) => ({ path, name: path.split("/").pop(), sizeBytes: 1 })) });
         show();
-        const rows = await screen.findAllByRole("button", { name: /^Preview / });
-        expect(rows[0]).toHaveAccessibleName("Preview Design-Outputs/3DModel/board.step");
-        expect(rows.at(-1)).toHaveAccessibleName("Preview z/last.step");
+        const rows = await screen.findAllByRole("button");
+        expect(rows[0]).toHaveAccessibleName("board.step");
+        expect(rows.at(-1)).toHaveAccessibleName("last.step");
         fireEvent.change(screen.getByRole("textbox", { name: "Filter 3D models" }), { target: { value: "PACKAGES3d" } });
-        expect(screen.getAllByRole("button", { name: /^Preview / })).toHaveLength(2);
+        expect(screen.getAllByRole("button")).toHaveLength(2);
         fireEvent.change(screen.getByRole("textbox", { name: "Filter 3D models" }), { target: { value: "nothing" } });
         expect(screen.getByText("No matches")).toBeTruthy();
     });
     it("hides the filter for short lists", async () => {
         api.fetchJson.mockResolvedValue({ commit: "a".repeat(40), items: [{ path: "a.step", name: "a.step", sizeBytes: 1 }] });
         show();
-        await screen.findByRole("button", { name: "Preview a.step" });
+        await screen.findByRole("button", { name: "a.step" });
         expect(screen.queryByRole("textbox", { name: "Filter 3D models" })).toBeNull();
     });
 });
@@ -88,6 +88,12 @@ describe("GLB models", () => {
         expect(modelSource("p1", models, "sub/Design-Outputs/3D/board.glb")?.url)
             .toBe(`/api/projects/p1/repository-models/preview?commit=${sha}&path=sub%2FDesign-Outputs%2F3D%2Fboard.glb`);
     });
+    it("reads the formats the page converts, and every download, as committed", () => {
+        const listed = { commit: sha, items: ["case.step", "R_0603.wrl"].map((path) => ({ path, name: path, sizeBytes: 1 })) };
+        const file = (path: string) => `/api/projects/p1/repository-models/file?commit=${sha}&path=${path}`;
+        expect(modelSource("p1", listed, "R_0603.wrl")).toMatchObject({ url: file("R_0603.wrl"), fileUrl: file("R_0603.wrl") });
+        expect(modelSource("p1", listed, "case.step")?.fileUrl).toBe(file("case.step"));
+    });
     it("has no source for unlisted models", () => {
         expect(outputModelPath(models, "design", "other.glb")).toBeNull();
         expect(modelSource("p1", models, "elsewhere/board.glb")).toBeNull();
@@ -95,7 +101,7 @@ describe("GLB models", () => {
     });
     it("opens a GLB named in the URL", async () => {
         api.fetchJson.mockResolvedValue(models);
-        api.fetchApi.mockResolvedValue({ ok: true, blob: async () => new Blob(["glTF"]) });
+        api.fetchApi.mockResolvedValue({ ok: true, arrayBuffer: async () => new TextEncoder().encode("glTF").buffer });
         show("?section=assets&model=sub%2FDesign-Outputs%2F3D%2Fboard.glb");
         expect(await screen.findByTestId("model")).toHaveTextContent("board.glb");
         expect(api.fetchApi.mock.calls[0][0]).toContain("/repository-models/preview?");

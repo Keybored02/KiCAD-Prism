@@ -59988,6 +59988,24 @@
         ]
       }
     },
+    "/api/v1/model-previews/step": {
+      "post": {
+        "description": "Send the STEP file as the body, compressed or not. Nothing is stored.",
+        "operationId": "convert_step_file",
+        "responses": {
+          "200": {
+            "content": {
+              "model/gltf-binary": {}
+            },
+            "description": "The model as GLB"
+          }
+        },
+        "summary": "Convert a STEP file to GLB",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
     "/api/v1/oauth/token": {
       "post": {
         "operationId": "token",
@@ -69331,7 +69349,64 @@
             "description": "Validation Error"
           }
         },
-        "summary": "List committed STEP and GLB models in the project's repository",
+        "summary": "List the 3D models committed in the project's repository",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/repository-models/file": {
+      "get": {
+        "operationId": "download_repository_model",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "commit",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$",
+              "title": "Commit",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "The model as committed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download one committed 3D model",
         "tags": [
           "projects"
         ]

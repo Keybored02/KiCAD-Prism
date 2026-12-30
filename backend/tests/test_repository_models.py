@@ -36,6 +36,7 @@ class RepositoryModelTests(unittest.TestCase):
         self.root = Path(temp.name)
         self.commit = init_repo(self.root, {
             "coil/coil.kicad_pro": "{}", "core/part.step": "first STEP", "case.STP": "another STEP", "core/part.shapr": "native source", "out/board.glb": "glTF binary",
+            "print/case.3MF": "mesh", "old/part.stp.gz": "packed", "old/logs.gz": "not a model",
         })
         self.project = SimpleNamespace(id="p1", path=str(self.root / "coil"))
         patcher = patch.object(models.project_outputs, "repo_context", return_value=(str(self.root), "coil"))
@@ -51,7 +52,7 @@ class RepositoryModelTests(unittest.TestCase):
         self.assertEqual(result["commit"], self.commit)
         # Output trees list paths inside these folders; unset folders are left out.
         self.assertEqual(result["outputFolders"], {"design": "coil/Design-Outputs"})
-        self.assertEqual([x["path"] for x in result["items"]], ["case.STP", "core/part.step", "out/board.glb"])
+        self.assertEqual([x["path"] for x in result["items"]], ["case.STP", "core/part.step", "old/part.stp.gz", "out/board.glb", "print/case.3MF"])
         self.assertEqual(result["items"][1]["sizeBytes"], 10)
 
     def test_preview_reads_the_selected_commit_not_working_tree_or_head(self):
@@ -60,6 +61,14 @@ class RepositoryModelTests(unittest.TestCase):
         with patch.object(models, "convert_step", return_value=b"glTF") as convert:
             self.assertEqual(models.model_glb(self.project, self.commit, "core/part.step"), b"glTF")
             convert.assert_called_once_with(b"first STEP")
+
+    def test_any_listed_model_downloads_as_committed(self):
+        (self.root / "print/case.3MF").write_text("changed")
+        commit_all(self.root, "change")
+        self.assertEqual(models.model_file(self.project, self.commit, "print/case.3MF").content, b"mesh")
+        for operation, path in [(models.model_file, "old/logs.gz"), (models.model_glb, "print/case.3MF")]:
+            with self.subTest(path=path), self.assertRaises(errors.BadRequest):
+                operation(self.project, self.commit, path)
 
     def test_glb_is_served_as_committed_without_conversion(self):
         with patch.object(models, "convert_step") as convert:
@@ -116,10 +125,11 @@ class RepositoryModelTests(unittest.TestCase):
 
 
 class RepositoryModelAccessTests(unittest.TestCase):
-    def test_both_routes_check_the_callers_project_role_before_reading(self):
+    def test_every_route_checks_the_callers_project_role_before_reading(self):
         user = SimpleNamespace(role="viewer")
         for operation, args in [(api.list_repository_models, ("p1", None, user)),
-                                (api.preview_repository_model, (_request(), "p1", "core.step", "a" * 40, user))]:
+                                (api.preview_repository_model, (_request(), "p1", "core.step", "a" * 40, user)),
+                                (api.download_repository_model, ("p1", "core.step", "a" * 40, user))]:
             with self.subTest(route=operation.__name__), patch.object(api, "get_project_for_role_or_404", side_effect=HTTPException(404)) as lookup:
                 with self.assertRaises(HTTPException):
                     asyncio.run(operation(*args))

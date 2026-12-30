@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, File, FileText, Package, Image as ImageIcon, Folder, ChevronRight, ChevronDown, Eye, CircuitBoard } from "lucide-react";
+import { Download, File, FileText, Package, Image as ImageIcon, Folder, ChevronRight, ChevronDown, CircuitBoard } from "lucide-react";
 import { WorkspaceSectionHeading } from "@/components/workspace/workspace-section-heading";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -96,13 +96,14 @@ function TreeNodeComponent({
     const hasChildren = node.children.length > 0;
     const opensInBrowser = !node.isDir && (opensInDialog(node.name) || isPdf(node.name) || isImage(node.name) || isWebPage(node.name));
     const openModel = node.isDir ? null : modelPreview(node.path);
-    const isLayer = !node.isDir && isLayerName(node.name);
+    const openLayer = !node.isDir && isLayerName(node.name) ? () => onViewFabrication(dirname(node.path), node.name) : null;
+    const open = openModel ?? openLayer ?? (opensInBrowser ? () => onPreview(node.path, type) : null);
     const opensAsPackage = node.isDir && holdsLayers(node.children);
 
     return (
         <div>
             <div
-                className={`relative flex items-center gap-2 p-2 rounded-md transition-colors ${opensInBrowser ? "hover:bg-muted/60" : ""}`}
+                className={`relative flex items-center gap-2 p-2 rounded-md transition-colors ${open ? "hover:bg-muted/60" : ""}`}
                 style={{ paddingLeft: `${level * 1.5 + 0.5}rem` }}
             >
                 {node.isDir && hasChildren && (
@@ -124,7 +125,7 @@ function TreeNodeComponent({
 
                 <div className="flex-1 min-w-0 flex items-center justify-between gap-4">
                     <div className="min-w-0">
-                        <FileName name={node.name} onOpen={opensInBrowser ? () => onPreview(node.path, type) : undefined} />
+                        <FileName name={node.name} onOpen={open ?? undefined} />
                         {!node.isDir && (
                             <p className="text-xs text-muted-foreground">
                                 {formatBytes(node.size)}
@@ -147,30 +148,6 @@ function TreeNodeComponent({
 
                     {!node.isDir && (
                         <div className="relative flex items-center gap-1">
-                            {isLayer && (
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => onViewFabrication(dirname(node.path), node.name)}
-                                    className="flex-shrink-0"
-                                    title="Open in the Gerber viewer"
-                                    aria-label={`Open ${node.name} in the Gerber viewer`}
-                                >
-                                    <CircuitBoard className="h-4 w-4" />
-                                </Button>
-                            )}
-                            {openModel && (
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={openModel}
-                                    className="flex-shrink-0"
-                                    title="Preview"
-                                    aria-label={`Preview ${node.name}`}
-                                >
-                                    <Eye className="h-4 w-4" />
-                                </Button>
-                            )}
                             <Button
                                 size="sm"
                                 variant="ghost"
