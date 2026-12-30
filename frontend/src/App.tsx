@@ -356,7 +356,7 @@ function App() {
                     path="/project/:projectId"
                     element={suspended(<ProjectDetailPage user={user} />)}
                 />
-                <Route path="/preview" element={suspended(<LocalPreviewPage />)} />
+                <Route path="/preview" element={suspended(<LocalPreviewPage user={user} />)} />
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             </LocalPreviewProvider>

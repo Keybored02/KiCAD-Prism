@@ -142,6 +142,9 @@ without saving it. Map the manufacturer part number (or LCSC number) and
 quantity columns, set how many boards to build, and choose **Check N distinct
 parts**.
 
+For a KiCad project that is not in Prism, use the **BOM** tab of its
+[local preview](/KiCAD-Prism/use/viewing-designs/#preview-files-from-your-computer).
+
 :::note
 Files are limited to 2 MB. The check uses figures Prism already holds and makes
 no distributor calls, so a part Prism doesn't read yet comes back without stock

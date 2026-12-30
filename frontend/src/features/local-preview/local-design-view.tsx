@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { CircuitBoard, Cpu, Files } from "lucide-react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { CircuitBoard, Cpu, Files, FileText } from "lucide-react";
 
 import { ViewTab } from "@/components/view-tab";
 import { useHotkeys } from "@/hooks/use-hotkeys";
@@ -11,14 +11,17 @@ import { LocalFileList } from "./local-file-list";
 import type { LocalFiles } from "./local-files";
 import { useLocalProbe } from "./use-local-probe";
 
-type Tab = EcadView | "files";
-const TABS = { sch: { label: "Schematic", icon: Cpu }, pcb: { label: "PCB", icon: CircuitBoard }, files: { label: "Files", icon: Files } };
+const LocalBomView = lazy(() => import("./local-bom-view").then((module) => ({ default: module.LocalBomView })));
+
+type Tab = EcadView | "bom" | "files";
+const TABS = { sch: { label: "Schematic", icon: Cpu }, pcb: { label: "PCB", icon: CircuitBoard }, bom: { label: "BOM", icon: FileText }, files: { label: "Files", icon: Files } };
 
 /** One design of the opened files. `openedKey` tells it apart from the same path in files opened before. */
-export function LocalDesignView({ openedKey, opened, design, picker }: {
+export function LocalDesignView({ openedKey, opened, design, canCheckBom, picker }: {
     openedKey: number;
     opened: LocalFiles;
     design: LocalDesign;
+    canCheckBom: boolean;
     picker: ReactNode;
 }) {
     const revisionKey = `local:${openedKey}:${design.path}`;
@@ -37,11 +40,11 @@ export function LocalDesignView({ openedKey, opened, design, picker }: {
     useEffect(() => () => viewers.dispose(), [viewers]);
     const showInOther = useLocalProbe(viewers, revisionKey);
 
-    const shown = (["sch", "pcb", "files"] as const).filter((id) =>
-        id === "files" || Boolean(id === "sch" ? design.schematic : design.board));
+    const has = { sch: Boolean(design.schematic), pcb: Boolean(design.board), bom: canCheckBom && Boolean(design.schematic), files: true };
+    const shown = (["sch", "pcb", "bom", "files"] as const).filter((id) => has[id]);
     const select = (next: Tab) => {
         setTab(next);
-        if (next !== "files") showInOther(next);
+        if (next === "sch" || next === "pcb") showInOther(next);
     };
     useHotkeys(shown.map((id, index) => ({ combo: String(index + 1), handler: () => select(id) })));
 
@@ -66,6 +69,9 @@ export function LocalDesignView({ openedKey, opened, design, picker }: {
                 )}
                 {design.board && (
                     <LocalDocument viewer={viewers.pcb} revisionKey={revisionKey} sources={board.data} error={board.error?.message ?? null} active={tab === "pcb"} />
+                )}
+                {tab === "bom" && schematic.data && (
+                    <Suspense fallback={null}><LocalBomView sources={schematic.data.sources} /></Suspense>
                 )}
                 {tab === "files" && <LocalFileList files={opened.files} />}
             </div>

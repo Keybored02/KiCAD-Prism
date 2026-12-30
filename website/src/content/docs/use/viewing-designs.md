@@ -351,7 +351,15 @@ closing or reloading the page forgets them. When you select **Choose folder**,
 the browser may ask whether to upload the files. That is its standard question
 for choosing a folder; dropping the folder skips it.
 
-A preview has no comments, releases, history, BOM, 3D view or link to share.
+**Check the BOM.** If you can open **Supply**, the **BOM** tab lists the
+schematic's parts by manufacturer and part number, without the ones marked as
+not fitted or excluded from the BOM. Enter how many boards to build and select
+**Check … distinct parts** to see their stock, status and cost from what Supply
+already knows. Only then does anything reach the server: the manufacturer, the
+part number, the LCSC number and the quantity of each line. Prism saves none of
+it. Parts without a part number or an LCSC number are left out and counted.
+
+A preview has no comments, releases, history, 3D view or link to share.
 [Import the project](/KiCAD-Prism/use/projects/#import-a-project) for those.
 Prism opens files from KiCad 6 or later, and only lists the rest. It takes up
 to 20,000 files at a time and ZIP files up to 512 MB, and leaves out hidden

@@ -6,16 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import type { SupplyBomLookup } from "@/types/supply";
-import { rollupSentences } from "./bom-rollup-text";
 import {
-  buildFileLines, guessMapping, MAX_FILE_BYTES, MAX_FILE_ROWS, type FileLine, type Mapping, type Role,
+  buildFileLines, guessMapping, MAX_FILE_BYTES, MAX_FILE_ROWS, type Mapping, type Role,
 } from "./bom-file-model";
 import { readTableFile } from "./bom-file-read";
-import { BomFileResults } from "./bom-file-results";
-import { lineInput } from "./bom-supply";
-import { WholeInput } from "./settings-group";
-import { lookupSupplyBom } from "./supply-api";
+import { BomLinesCheck } from "./bom-lines-check";
 import { useConnectorSubmit } from "./use-connector-submit";
 
 // A row needs one of the two numbers, so neither is marked optional.
@@ -33,17 +28,13 @@ export function BomFileView() {
   const [fileName, setFileName] = useState("");
   const [header, setHeader] = useState(true);
   const [mapping, setMapping] = useState<Mapping>({ manufacturer: null, mpn: null, lcsc: null, quantity: null, references: null });
-  const [build, setBuild] = useState(1);
-  // The answer with the lines and build it was worked out from: a changed mapping or build hides it instead of ageing it.
-  const [checked, setChecked] = useState<{ lookup: SupplyBomLookup; lines: FileLine[]; build: number } | null>(null);
-  const { busy, error, run } = useConnectorSubmit();
+  const { error, run } = useConnectorSubmit();
   const [dragging, setDragging] = useState(false);
 
   const columns = rows[0]?.map((name, index) => ({ id: `column-${index}`, index, name: header ? name.trim() || `Column ${index + 1}` : `Column ${index + 1}` })) ?? [];
   const body = header ? rows.slice(1) : rows;
   // Rows, the header flag and the mapping are what the lines come from; a new `body` array alone must not invalidate a check.
   const built = useMemo(() => buildFileLines(header ? rows.slice(1) : rows, mapping), [rows, header, mapping]);
-  const lookup = checked && checked.lines === built.lines && checked.build === build ? checked.lookup : null;
 
   const choose = async (file: File) => {
     if (file.size > MAX_FILE_BYTES) {
@@ -70,12 +61,6 @@ export function BomFileView() {
     const file = event.dataTransfer.files[0];
     if (file) void choose(file);
   };
-
-  const check = () => run(async () => {
-    const lines = built.lines;
-    const result = await lookupSupplyBom(lines.map(lineInput), { buildQuantity: build, attritionPercent: 0 });
-    setChecked({ lookup: result, lines, build });
-  });
 
   return (
     <div className="space-y-4">
@@ -121,32 +106,14 @@ export function BomFileView() {
               </div>
             ))}
           </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="space-y-1">
-              <Label htmlFor="bom-file-build" className="text-xs">Boards to build</Label>
-              <WholeInput id="bom-file-build" className="h-9 w-28" value={build} low={1} high={1_000_000} onChange={setBuild} />
-            </div>
-            <button
-              type="button"
-              className="h-9 border bg-primary px-3 text-sm text-primary-foreground disabled:opacity-50"
-              disabled={busy || (mapping.mpn === null && mapping.lcsc === null) || built.lines.length === 0}
-              onClick={() => void check()}
-            >
-              Check {built.lines.length.toLocaleString()} distinct parts
-            </button>
-            {built.skipped > 0 ? <span className="text-xs text-muted-foreground">{built.skipped} rows without a part number or LCSC number are left out.</span> : null}
-          </div>
+          <BomLinesCheck
+            lines={built.lines}
+            ready={mapping.mpn !== null || mapping.lcsc !== null}
+            note={built.skipped > 0 ? `${built.skipped} rows without a part number or LCSC number are left out.` : null}
+          />
         </div>
       ) : null}
       {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
-      {lookup ? (
-        <>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            {rollupSentences(lookup.rollup, build, built.lines).map((sentence) => <li key={sentence.text}>{sentence.text}</li>)}
-          </ul>
-          <BomFileResults lines={built.lines} lookup={lookup} />
-        </>
-      ) : null}
     </div>
   );
 }

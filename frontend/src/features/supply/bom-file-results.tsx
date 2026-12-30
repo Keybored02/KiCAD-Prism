@@ -4,8 +4,8 @@ import { untrackedLabel } from "./bom-supply";
 import { StatusDot } from "./status-dot";
 import { formatPrice, formatStock } from "./supply-format";
 
-/** What the lookup found for each line of an uploaded BOM. */
-export function BomFileResults({ lines, lookup }: { lines: readonly FileLine[]; lookup: SupplyBomLookup }) {
+/** The lines of a BOM that is not a project's, with what the lookup found for each once there is one. */
+export function BomFileResults({ lines, lookup }: { lines: readonly FileLine[]; lookup: SupplyBomLookup | null }) {
   return (
     <div className="themed-scrollbar overflow-x-auto border">
       <table className="w-full text-sm">
@@ -20,7 +20,7 @@ export function BomFileResults({ lines, lookup }: { lines: readonly FileLine[]; 
         </thead>
         <tbody>
           {lines.map((line) => {
-            const result = lookup.lines[line.key];
+            const result = lookup?.lines[line.key];
             return (
               <tr key={line.key} className="border-t">
                 <td className="p-2">

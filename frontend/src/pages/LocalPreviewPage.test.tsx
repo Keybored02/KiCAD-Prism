@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { LocalPreviewProvider } from "@/features/local-preview/local-preview-provider";
+import type { User, UserRole } from "@/types/auth";
 import { LocalPreviewPage } from "./LocalPreviewPage";
 
 vi.mock("@/components/ecad-viewer-host", () => ({
@@ -25,11 +26,12 @@ const PROJECT = {
     "secret.kicad_pro": "{}", "secret.kicad_sch": "(kicad_sch)", "secret.kicad_pcb": "(kicad_pcb)", "notes.html": "<script>alert(1)</script>",
 };
 
-function choose(files: Record<string, string>) {
+function choose(files: Record<string, string>, role: UserRole = "admin") {
+    const user = { name: "Ada", email: "ada@example.com", role } as User;
     render(
         <MemoryRouter initialEntries={["/preview"]}>
             <LocalPreviewProvider>
-                <Routes><Route path="/preview" element={<LocalPreviewPage />} /><Route path="/" element={<p>Workspace</p>} /></Routes>
+                <Routes><Route path="/preview" element={<LocalPreviewPage user={user} />} /><Route path="/" element={<p>Workspace</p>} /></Routes>
             </LocalPreviewProvider>
         </MemoryRouter>,
     );
@@ -50,6 +52,27 @@ it("shows a project from this computer and sends and keeps nothing", async () =>
 
     expect(send).not.toHaveBeenCalled();
     expect(JSON.stringify([{ ...window.localStorage }, { ...window.sessionStorage }, window.location.href, document.title])).not.toContain("secret");
+});
+
+it("asks Supply about the parts only when told to, and sends nothing else about the design", async () => {
+    send.mockResolvedValue(Response.json({ detail: "Supply is busy" }, { status: 503 }));
+    choose({ ...PROJECT, "secret.kicad_sch": '(kicad_sch (title_block (title "secret")) (symbol (uuid "1") (property "Reference" "R42") (property "Value" "10k") (property "Manufacturer" "Acme") (property "MPN" "R-10K")))' });
+    fireEvent.click(await screen.findByRole("button", { name: "BOM" }));
+    expect(await screen.findByText("R-10K")).toBeTruthy();
+    expect(send).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Check 1 distinct part" }));
+    expect(await screen.findByText("Supply is busy")).toBeTruthy();
+    expect(send).toHaveBeenCalledTimes(1);
+    const [url, { body }] = send.mock.calls[0];
+    expect(url).toBe("/api/supply/bom/lookup");
+    expect(JSON.parse(body)).toEqual({ lines: [{ key: "acme | r10k", manufacturer: "Acme", mpn: "R-10K", quantity: 1 }], build_quantity: 1, attrition_percent: 0 });
+});
+
+it("has no BOM for a user who cannot open Supply", async () => {
+    choose(PROJECT, "viewer");
+    await screen.findByText("shown: secret.kicad_sch secret.kicad_pro");
+    expect(screen.queryByRole("button", { name: "BOM" })).toBeNull();
 });
 
 it("forgets the files when they are closed", async () => {
