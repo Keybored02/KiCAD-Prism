@@ -1994,6 +1994,11 @@
     "path": "/api/v1/projects/{project_id}/release-studio/builds/{build_id}/publish",
     "typed": true
   },
+  "purchase_plan_zip": {
+    "method": "GET",
+    "path": "/api/v1/supply/projects/{project_id}/purchase-plans/{plan}.zip",
+    "typed": true
+  },
   "purchase_plans": {
     "method": "GET",
     "path": "/api/v1/supply/projects/{project_id}/purchase-plans",

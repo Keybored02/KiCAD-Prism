@@ -183,7 +183,8 @@ in [Can the project be built](/KiCAD-Prism/use/supply-figures/#can-the-project-b
 and [What it costs](/KiCAD-Prism/use/supply-figures/#what-it-costs).
 
 **Costing** on the project's **Supply** tab downloads the per-distributor files for
-purchasing. **Supply → Projects** lists every project with its cost per board
+purchasing, and **Purchase plans** compares buying from fewer distributors.
+**Supply → Projects** lists every project with its cost per board
 and the boards it can build.
 
 To check a BOM file that isn't a project, such as a customer's BOM or a quote,

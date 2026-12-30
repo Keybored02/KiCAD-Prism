@@ -12346,6 +12346,15 @@ class GeneratedClient:
             body=body,
         )
 
+    def purchase_plan_zip(self, project_id: str, plan: str, *, variant: str = '', build_quantity: int | None = None, spares: str = '') -> Any:
+        """Purchase Plan Zip"""
+        return self._request(
+            "GET",
+            "/api/v1/supply/projects/{project_id}/purchase-plans/{plan}.zip",
+            path_params={"project_id": project_id, "plan": plan},
+            query={"variant": variant, "build_quantity": build_quantity, "spares": spares},
+        )
+
     def purchase_plans(self, project_id: str, *, variant: str = '', build_quantity: int | None = None, spares: str = '') -> ProjectPurchasePlans:
         """Purchase Plans"""
         return self._request(

@@ -77771,6 +77771,97 @@
         ]
       }
     },
+    "/api/v1/supply/projects/{project_id}/purchase-plans/{plan}.zip": {
+      "get": {
+        "description": "A purchase plan as files: the whole BOM, one CSV for each distributor, and the lines the plan does not buy.",
+        "operationId": "purchase_plan_zip",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "One of the three plans, or the number of distributors of one in `fewer`.",
+            "in": "path",
+            "name": "plan",
+            "required": true,
+            "schema": {
+              "description": "One of the three plans, or the number of distributors of one in `fewer`.",
+              "pattern": "^(lowest_total|fewest|preferred|[1-9][0-9]?)$",
+              "title": "Plan",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "variant",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Variant",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "build_quantity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Build Quantity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "spares",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 12,
+              "title": "Spares",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "The plan and a file for each distributor, as CSVs in one zip."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Purchase Plan Zip",
+        "tags": [
+          "supply"
+        ]
+      }
+    },
     "/api/v1/supply/projects/{project_id}/release-builds/{build_id}/check": {
       "get": {
         "description": "The supply check of the BOM a release build exported: the run's variant and BOM preset, exactly what ships.",

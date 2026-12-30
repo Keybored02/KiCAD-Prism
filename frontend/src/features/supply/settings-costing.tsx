@@ -2,12 +2,13 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import type { AssessmentSettingsView } from "@/types/supply";
+import { DeliveryCosts } from "./delivery-costs";
 import { PreferredDistributors } from "./preferred-distributors";
 import { currencyLabel } from "./supply-format";
 import { DefaultNote, SettingsGroup, WholeInput } from "./settings-group";
 
 const FIELDS = [
-  "base_currency", "price_quantity", "spares_mode", "spares_percent", "spares_small_passives", "spares_others", "prefer_distributors", "distributor_order",
+  "base_currency", "price_quantity", "spares_mode", "spares_percent", "spares_small_passives", "spares_others", "prefer_distributors", "distributor_order", "delivery",
 ] as const;
 
 function Percent({ id, label, value, onChange, changed, fallback }: {
@@ -25,7 +26,7 @@ function Percent({ id, label, value, onChange, changed, fallback }: {
   );
 }
 
-/** Currency, price quantity, spares and preferred distributors: what a costing is worked out with. */
+/** Currency, price quantity, spares, preferred distributors and delivery: what a costing is worked out with. */
 export function SettingsCosting({ view, readOnly, onSaved }: { view: AssessmentSettingsView; readOnly: boolean; onSaved: (next: AssessmentSettingsView) => void }) {
   const [lowQuantity, highQuantity] = view.ranges.price_quantity;
   const defaults = view.defaults;
@@ -71,6 +72,7 @@ export function SettingsCosting({ view, readOnly, onSaved }: { view: AssessmentS
             )}
           </fieldset>
           <PreferredDistributors draft={draft} onChange={set} />
+          <DeliveryCosts draft={draft} currencies={view.currencies ?? []} onChange={set} />
         </>
       )}
     </SettingsGroup>
