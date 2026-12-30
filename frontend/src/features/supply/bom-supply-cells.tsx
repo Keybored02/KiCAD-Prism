@@ -6,6 +6,7 @@ import type { SupplyBomLineResult } from "@/types/supply";
 import { AlternatesNote } from "./alternates-note";
 import { untrackedLabel, type RowSupply } from "./bom-supply";
 import { PriceAtQuantity } from "./price-at-quantity";
+import { breakSaving } from "./price-text";
 import { JlcIcon, MixedIcon } from "./supply-icons";
 import { StatusDot } from "./status-dot";
 import { formatLeadTime, formatPrice, formatStock, STATUS_LABEL } from "./supply-format";
@@ -72,6 +73,7 @@ function LineCell({ column, result }: { column: string; result: SupplyBomLineRes
           title={`Buy ${buy.quantity.toLocaleString()} from ${buy.connector_name} (${buy.sku})${alternateBought(result)}${buy.covers ? "" : " · not enough stock"}`}
         >
           {formatPrice(buy.extended, buy.currency)}
+          {buy.saving ? <span className="block text-xs text-muted-foreground">{breakSaving(buy.saving, buy.quantity)}</span> : null}
         </span>
       ) : MUTED;
     case "Distributor":

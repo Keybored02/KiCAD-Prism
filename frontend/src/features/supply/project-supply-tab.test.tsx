@@ -118,7 +118,7 @@ describe("the project Supply tab", () => {
     renderTab();
     const history = await screen.findByRole("region", { name: "Cost over time" });
     expect(within(history).getByText(new RegExp(`up .*1\\.5.* since ${formatDay("2026-09-01")} · 2 of 3 lines priced`))).toBeTruthy();
-    expect(screen.getByText(/3\.20.* left over from minimum orders/)).toBeTruthy();
+    expect(screen.getByText(/3\.20.* left over/)).toBeTruthy();
   });
 
   it("shows what the build costs at other sizes and where the money goes, and a bar opens the part", async () => {
@@ -232,6 +232,15 @@ describe("the project Supply tab", () => {
     await within(table).findByText("GOOD-1");
     expect(within(table).getAllByText(/× 20/).length).toBeGreaterThan(0);
     expect(within(table).getByText(/20 × €0\.93/)).toBeTruthy();
+  });
+
+  it("says what a line bought at a higher price break saves", async () => {
+    const parts = (supply().parts ?? []).map((part) => (part.key === "k2" ? { ...part, unit_price: "0.70", buy_quantity: 10, line_cost: "7.00", saving: { needed: 8, amount: "0.2", currency: "EUR" } } : part));
+    mocked.getProjectSupply.mockResolvedValue(supply({ parts }));
+    serve(parts);
+    renderTab();
+    const table = await screen.findByRole("region", { name: "Parts" });
+    expect(await within(table).findByText(/^10 instead of 8, saves €0\.20/)).toBeTruthy();
   });
 
   it("counts a line without a part number as not covered, and lists it under Unchecked", async () => {

@@ -176,23 +176,29 @@ def _best_purchase(
     the order wins over a cheaper one that does not; with ``preferred`` (connector ids, most preferred first) the first of them
     covering it wins over a cheaper offer elsewhere. Marketplace stock is not offered. Offers in one currency are compared in it;
     offers in several are compared in ``base``, and not at all when a rate is missing. ``in_base`` is the chosen offer's extended
-    price in ``base``, if it can be told."""
+    price in ``base``, if it can be told. A larger order is bought when a higher price break makes it cost less than any offer does
+    for the need; ``saving`` is by how much."""
 
     currencies = {offer["currency"] for offer in offers if offer["currency"] and not offer["marketplace"] and offer["price_breaks"]}
     compared_in = next(iter(currencies)) if len(currencies) == 1 else base
     if pricing.unrated(offers, compared_in, rates):
         return None
     quotes = [found for found in (pricing.quote(offer, need, compared_in, rates) for offer in offers) if found is not None]
-    chosen, _kind = pricing.best_offer(quotes, preferred)
-    if chosen is None:
+    at_need, _kind = pricing.best_offer(quotes, preferred)
+    larger = [more for found in quotes for more in pricing.higher_breaks(found.offer, found, compared_in, rates)]
+    # Those for the need come first, so on a tie nothing more is bought.
+    chosen, _kind = pricing.best_offer([*quotes, *larger], preferred)
+    if at_need is None or chosen is None:
         return None
+    saved = at_need.cost - chosen.cost
     converted = chosen.cost if compared_in == base else (rates.convert(chosen.cost, compared_in, base) if rates is not None else None)
     offer, order, unit = chosen.offer, chosen.quantity, chosen.native
     extended, spare = unit * order, order - need
     return {
-        # Pieces bought beyond the need because of the smallest order and its multiples, and what they cost.
+        # Pieces bought beyond the need, because of the smallest order, its multiples or a cheaper break, and what they cost.
         "waste": spare,
         "waste_cost": format((unit * spare).quantize(Decimal("0.0001")).normalize(), "f") if spare > 0 else "0",
+        "saving": {"needed": need, "amount": format(saved.quantize(Decimal("0.0001")).normalize(), "f"), "currency": compared_in} if saved > 0 else None,
         "next_break": _next_break(offer, order, extended),
         "in_base": format(converted.quantize(Decimal("0.0001")).normalize(), "f") if converted is not None else None,
         "quantity": order,
@@ -211,12 +217,12 @@ def _best_purchase(
 
 
 def _next_break(offer: Mapping[str, Any], order: int, extended: Decimal) -> dict[str, Any] | None:
-    """The next price break above the order, and what buying that many would cost in total against the order. Negative
-    ``extra`` means buying more is cheaper in total."""
+    """The first price break above the order that costs less in total than the order. The offer's stock doesn't
+    cover it, or it would be what is bought. A break that costs more is left out."""
 
     for quantity, price in sorted((int(q), Decimal(p)) for q, p in offer["price_breaks"]):
-        if quantity > order:
-            total = price * pricing.order_quantity(quantity, offer["moq"], offer["order_multiple"])
+        total = price * pricing.order_quantity(quantity, offer["moq"], offer["order_multiple"])
+        if quantity > order and total < extended:
             return {
                 "quantity": quantity, "unit_price": format(price.normalize(), "f"),
                 "extra": format((total - extended).quantize(Decimal("0.0001")).normalize(), "f"),
@@ -642,7 +648,7 @@ def _rollup(
     else:
         total, shown_currency = None, None
 
-    # What the rounding to smallest orders and multiples buys beyond the need, in the total's currency.
+    # What is bought beyond the need, in the total's currency.
     waste: Decimal | None = Decimal(0) if total is not None else None
     for buy in priced:
         if waste is None or Decimal(buy["extended"]) <= 0 or buy["waste"] <= 0:

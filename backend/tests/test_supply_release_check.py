@@ -387,7 +387,22 @@ class ReleaseCheckTests(unittest.TestCase):
         self.assertEqual(next(part for part in by_package["parts"] if part["mpn"] == "GOOD-1")["need"], 20, "not a small passive: no spares by package")
         self.assertEqual((plain["rollup"]["at_risk"], plain["rollup"]["needs_a_look"]), (1, 2), "a warning needs a look and is not at risk")
         self.assertEqual(float(good["line_cost"]), 10.0, "20 pieces at 0.50")
+        self.assertIsNone(good["saving"])
         self.assertEqual(good["alerts"], 0)
+
+    def test_a_line_bought_at_a_higher_break_says_what_it_saves(self) -> None:
+        from app.services.supply import usage
+
+        self.part("GOOD-1", stock=5000)
+        with self.store.connection() as conn:
+            conn.execute("UPDATE supply_offers SET currency = 'EUR', price_breaks = '[[1, \"0.5\"], [30, \"0.3\"]]'::jsonb")
+            usage.store_project(conn, "prj_61", "Sixty one", "rev1", usage.lines_from_components([
+                component("R1", "Acme", "GOOD-1"), component("R2", "Acme", "GOOD-1"),
+            ]), NOW)
+        with mock.patch("app.api.supply_release.get_project_for_role_or_404", return_value=SimpleNamespace(id="prj_61")):
+            [good] = self.request("prj_61/supply", query="build_quantity=10").json["parts"]
+        self.assertEqual((good["need"], good["buy_quantity"], float(good["line_cost"])), (20, 30, 9.0), "30 at 0.30 against 20 at 0.50")
+        self.assertEqual(good["saving"], {"needed": 20, "amount": "1", "currency": "EUR"})
 
     def test_a_line_bought_in_another_currency_gives_its_unit_price_in_both(self) -> None:
         from app.services.supply import usage

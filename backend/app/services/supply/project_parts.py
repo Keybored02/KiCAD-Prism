@@ -34,6 +34,7 @@ def by_part(lines: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         kept["notes"] += line["notes"]
         kept["references"] = " ".join(text for text in (kept["references"], line["references"]) if text)
         kept["line_cost"] = kept["line_cost"] if kept["line_cost"] is not None else line["line_cost"]
+        kept["saving"] = kept.get("saving") or line.get("saving")
         kept["short"] = kept["short"] or line["short"]
     return merged
 

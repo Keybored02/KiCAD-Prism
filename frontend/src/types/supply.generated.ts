@@ -209,6 +209,13 @@ export interface BomWatched {
   watched: number;
 }
 
+export interface BreakSaving {
+  amount: string;
+  currency: string;
+  /** Pieces the build needs, fewer than the order. */
+  needed: number;
+}
+
 export interface BudgetCall {
   calls: number;
   day?: string | null;
@@ -1201,7 +1208,7 @@ export interface NewWorkItem {
 }
 
 export interface NextBreak {
-  /** What buying that many costs in total against the order; negative is cheaper. */
+  /** What buying that many costs in total against the order. Always negative: a break that costs more is left out. */
   extra: string;
   quantity: number;
   unit_price: string;
@@ -1785,7 +1792,7 @@ export interface ProjectSupplyPart {
   /** Open alerts on the part. */
   alerts: number;
   alternates: SupplyBomAlternate[];
-  /** Pieces the line's purchase buys: the need rounded to the offer's minimum and multiple. */
+  /** Pieces the line's purchase buys: the need rounded to the offer's minimum and multiple, or a higher price break that costs less. */
   buy_quantity: number | null;
   in_library: boolean | null;
   key: string;
@@ -1802,6 +1809,8 @@ export interface ProjectSupplyPart {
   prism_id: string;
   quantity: number;
   references: string;
+  /** When the line's purchase is at a higher price break: what it saves over the best offer for the need alone. */
+  saving: BreakSaving | null;
   short: boolean;
   state: "no_mpn" | "unknown" | "ambiguous" | "tracked";
   status: "ok" | "warning" | "error" | "fatal" | "unknown" | null;
@@ -2472,17 +2481,20 @@ export interface SupplyBomBuy {
   extended: string;
   /** The extended price in the workspace's currency, when it can be told. */
   in_base: string | null;
+  /** A higher price break that would cost less in total, but isn't in stock. */
   next_break: NextBreak | null;
   /** The part bought: the line's own, or the approved alternate whose offer won. */
   part_id: string | null;
   product_url: string;
   provider: string;
-  /** What must be ordered: the need rounded up to the minimum order and multiples. */
+  /** What to order: the need rounded up to the minimum order and multiples, or a higher price break that costs less. */
   quantity: number;
+  /** When a higher price break is bought: what it saves over the best offer for the need alone. */
+  saving: BreakSaving | null;
   sku: string;
   test_data: boolean;
   unit_price: string;
-  /** Pieces bought beyond the need, because of the smallest order and its multiples. */
+  /** Pieces bought beyond the need, because of the smallest order, its multiples or a cheaper price break. */
   waste: number;
   waste_cost: string;
 }

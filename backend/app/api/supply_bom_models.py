@@ -125,11 +125,17 @@ class ComponentStandings(SupplyModel):
 class NextBreak(SupplyModel):
     quantity: int
     unit_price: str
-    extra: str = Field(description="What buying that many costs in total against the order; negative is cheaper.")
+    extra: str = Field(description="What buying that many costs in total against the order. Always negative: a break that costs more is left out.")
+
+
+class BreakSaving(SupplyModel):
+    needed: int = Field(description="Pieces the build needs, fewer than the order.")
+    amount: str
+    currency: str
 
 
 class SupplyBomBuy(SupplyModel):
-    quantity: int = Field(description="What must be ordered: the need rounded up to the minimum order and multiples.")
+    quantity: int = Field(description="What to order: the need rounded up to the minimum order and multiples, or a higher price break that costs less.")
     unit_price: str
     currency: str
     extended: str
@@ -140,9 +146,10 @@ class SupplyBomBuy(SupplyModel):
     test_data: bool
     sku: str
     product_url: str
-    waste: int = Field(description="Pieces bought beyond the need, because of the smallest order and its multiples.")
+    waste: int = Field(description="Pieces bought beyond the need, because of the smallest order, its multiples or a cheaper price break.")
     waste_cost: str
-    next_break: Optional[NextBreak]
+    saving: Optional[BreakSaving] = Field(description="When a higher price break is bought: what it saves over the best offer for the need alone.")
+    next_break: Optional[NextBreak] = Field(description="A higher price break that would cost less in total, but isn't in stock.")
     part_id: Optional[str] = Field(description="The part bought: the line's own, or the approved alternate whose offer won.")
 
 

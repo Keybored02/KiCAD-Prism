@@ -314,19 +314,52 @@ class BomLookupTests(unittest.TestCase):
         buy = self.lookup([{"key": "r", "manufacturer": "Acme", "mpn": "REELED", "quantity": 2}], build=100)["lines"]["r"]["buy"]
         self.assertEqual((buy["quantity"], buy["unit_price"], buy["extended"]), (3000, "0.05", "150"), "200 needed, a reel of 3,000 bought")
 
-    def test_rounding_to_a_reel_is_counted_as_waste_and_the_next_break_is_shown(self) -> None:
+    def test_rounding_to_a_reel_is_counted_as_waste(self) -> None:
         part_id = self.part("Acme", "WASTED")
         self.offer(part_id, "REEL", stock=50000, moq=1, multiple=1, breaks=[[1, "0.1000"], [100, "0.0800"], [1000, "0.0500"]])
         result = self.lookup([{"key": "w", "manufacturer": "Acme", "mpn": "WASTED", "quantity": 1}], build=150)
         buy = result["lines"]["w"]["buy"]
         self.assertEqual((buy["quantity"], buy["waste"], buy["waste_cost"]), (150, 0, "0"), "no minimum, nothing wasted")
-        self.assertEqual(buy["next_break"], {"quantity": 1000, "unit_price": "0.05", "extra": "38"}, "1000 at 0.05 is 50 against 150 at 0.08 = 12")
+        self.assertIsNone(buy["next_break"], "1000 at 0.05 is 50 against 150 at 0.08 = 12")
         self.assertEqual(result["rollup"]["waste_cost"], "0.00")
         reeled = self.part("Acme", "REELED2")
         self.offer(reeled, "REEL2", stock=50000, moq=3000, multiple=3000, breaks=[[3000, "0.0500"]])
         rolled = self.lookup([{"key": "r", "manufacturer": "Acme", "mpn": "REELED2", "quantity": 2}], build=100)
         self.assertEqual((rolled["lines"]["r"]["buy"]["waste"], rolled["lines"]["r"]["buy"]["waste_cost"]), (2800, "140"))
         self.assertEqual(rolled["rollup"]["waste_cost"], "140.00")
+
+    def test_a_higher_break_is_bought_when_it_costs_less_and_is_in_stock(self) -> None:
+        part_id = self.part("Acme", "BREAKS")
+        self.offer(part_id, "A", stock=9, moq=1, breaks=[[1, "1.0000"], [10, "0.7000"]])
+        self.offer(part_id, "B", stock=500, moq=1, price="0.9000")
+        line = [{"key": "r", "manufacturer": "Acme", "mpn": "BREAKS", "quantity": 1}]
+
+        def bought(need: int) -> tuple:
+            buy = self.lookup(line, build=need)["lines"]["r"]["buy"]
+            return buy["sku"], buy["quantity"], buy["extended"], buy["waste"], buy["saving"]
+
+        self.assertEqual(bought(8), ("B", 8, "7.2", 0, None), "A has only 9")
+        with self.store.connection() as conn:
+            conn.execute("UPDATE supply_offers SET stock = 10 WHERE listing_id IN (SELECT id FROM supply_listings WHERE sku = 'A')")
+        self.assertEqual(bought(8), ("A", 10, "7", 2, {"needed": 8, "amount": "0.2", "currency": "EUR"}), "10 at 0.70 against 8 at 0.90")
+        self.assertEqual(bought(7), ("B", 7, "6.3", 0, None), "7 at 0.90 cost less than 10 at 0.70")
+        self.assertEqual(bought(10), ("A", 10, "7", 0, None), "the need is at the break already")
+        rollup = self.lookup(line, build=8)["rollup"]
+        self.assertEqual((rollup["cost_build"], rollup["waste_cost"], rollup["cost_per_board"]), ("7.00", "1.40", "0.7000"))
+
+    def test_a_higher_break_that_costs_the_same_buys_nothing_more(self) -> None:
+        part_id = self.part("Acme", "TIE")
+        self.offer(part_id, "T", stock=500, moq=1, breaks=[[1, "1.0000"], [10, "0.8000"], [20, "0.3000"]])
+        line = [{"key": "r", "manufacturer": "Acme", "mpn": "TIE", "quantity": 1}]
+        with self.store.connection() as conn:
+            conn.execute("UPDATE supply_offers SET stock = 15")
+        buy = self.lookup(line, build=8)["lines"]["r"]["buy"]
+        self.assertEqual((buy["quantity"], buy["saving"]), (8, None))
+        self.assertEqual(buy["next_break"], {"quantity": 20, "unit_price": "0.3", "extra": "-2"}, "20 cost less, but 15 are in stock")
+        with self.store.connection() as conn:
+            conn.execute("UPDATE supply_offers SET stock = 500")
+        buy = self.lookup(line, build=8)["lines"]["r"]["buy"]
+        self.assertEqual((buy["quantity"], buy["saving"]["amount"], buy["next_break"]), (20, "2", None))
 
     def test_spares_by_package_give_small_passives_a_margin_and_nothing_to_the_rest(self) -> None:
         small, chip = self.part("Acme", "RSMALL"), self.part("Acme", "ICBIG")

@@ -2698,6 +2698,31 @@
         "title": "BomWatched",
         "type": "object"
       },
+      "BreakSaving": {
+        "additionalProperties": true,
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "needed": {
+            "description": "Pieces the build needs, fewer than the order.",
+            "title": "Needed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "needed",
+          "amount",
+          "currency"
+        ],
+        "title": "BreakSaving",
+        "type": "object"
+      },
       "BudgetCall": {
         "additionalProperties": true,
         "properties": {
@@ -28699,7 +28724,7 @@
         "additionalProperties": true,
         "properties": {
           "extra": {
-            "description": "What buying that many costs in total against the order; negative is cheaper.",
+            "description": "What buying that many costs in total against the order. Always negative: a break that costs more is left out.",
             "title": "Extra",
             "type": "string"
           },
@@ -34221,7 +34246,7 @@
                 "type": "null"
               }
             ],
-            "description": "Pieces the line's purchase buys: the need rounded to the offer's minimum and multiple.",
+            "description": "Pieces the line's purchase buys: the need rounded to the offer's minimum and multiple, or a higher price break that costs less.",
             "title": "Buy Quantity"
           },
           "in_library": {
@@ -34316,6 +34341,17 @@
           "references": {
             "title": "References",
             "type": "string"
+          },
+          "saving": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BreakSaving"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the line's purchase is at a higher price break: what it saves over the best offer for the need alone."
           },
           "short": {
             "title": "Short",
@@ -34441,6 +34477,7 @@
           "notes",
           "need",
           "line_cost",
+          "saving",
           "alerts",
           "prism_id",
           "in_library",
@@ -41637,7 +41674,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "A higher price break that would cost less in total, but isn't in stock."
           },
           "part_id": {
             "anyOf": [
@@ -41660,9 +41698,20 @@
             "type": "string"
           },
           "quantity": {
-            "description": "What must be ordered: the need rounded up to the minimum order and multiples.",
+            "description": "What to order: the need rounded up to the minimum order and multiples, or a higher price break that costs less.",
             "title": "Quantity",
             "type": "integer"
+          },
+          "saving": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BreakSaving"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a higher price break is bought: what it saves over the best offer for the need alone."
           },
           "sku": {
             "title": "Sku",
@@ -41677,7 +41726,7 @@
             "type": "string"
           },
           "waste": {
-            "description": "Pieces bought beyond the need, because of the smallest order and its multiples.",
+            "description": "Pieces bought beyond the need, because of the smallest order, its multiples or a cheaper price break.",
             "title": "Waste",
             "type": "integer"
           },
@@ -41700,6 +41749,7 @@
           "product_url",
           "waste",
           "waste_cost",
+          "saving",
           "next_break",
           "part_id"
         ],

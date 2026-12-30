@@ -171,7 +171,7 @@ snapshot will use it.
 | Tile | Shows |
 | --- | --- |
 | **Build** | Boards the stock covers and the line that limits it. **Unconfirmed** while some lines can't be checked. |
-| **Cost** | Cost of the build and of one board, including what minimum orders leave over. |
+| **Cost** | Cost of the build and of one board, including the pieces left over. |
 | **Health** | The BOM's health score and its parts by status. |
 | **Stock coverage** | Share of BOM lines in stock for the build. |
 

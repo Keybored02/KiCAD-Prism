@@ -6,7 +6,7 @@ from typing import Literal, Optional, Union
 
 from pydantic import Field
 
-from app.api.supply_bom_models import SupplyBomAlternate, SupplyBomComment, SupplyBomRollup
+from app.api.supply_bom_models import BreakSaving, SupplyBomAlternate, SupplyBomComment, SupplyBomRollup
 from app.api.supply_models import StoresState, SupplyModel, SupplyStatus
 from app.api.supply_parts_models import SupplyLifecycle, SupplyPartRow, SupplyPartsPage
 from app.api.supply_settings_models import AssessmentSeverity
@@ -35,11 +35,12 @@ class ProjectSupplyPart(SupplyModel):
     unit_price: Optional[str] = Field(description="In the offer's currency, unit_currency.")
     unit_currency: Optional[str]
     unit_price_in_total: Optional[str] = Field(description="The unit price in the total's currency; null when it cannot be converted.")
-    buy_quantity: Optional[int] = Field(description="Pieces the line's purchase buys: the need rounded to the offer's minimum and multiple.")
+    buy_quantity: Optional[int] = Field(description="Pieces the line's purchase buys: the need rounded to the offer's minimum and multiple, or a higher price break that costs less.")
     test_data: bool
     notes: int
     need: Optional[int] = Field(description="Pieces the build needs, spares included.")
     line_cost: Optional[str] = Field(description="What the line costs for the build, in the total's currency; null when bought with another line or not priced.")
+    saving: Optional[BreakSaving] = Field(description="When the line's purchase is at a higher price break: what it saves over the best offer for the need alone.")
     alerts: int = Field(description="Open alerts on the part.")
     prism_id: str = Field(description="The catalog component the symbol places; empty when none.")
     in_library: Optional[bool]
