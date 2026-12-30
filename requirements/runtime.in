@@ -25,6 +25,8 @@ defusedxml
 urllib3
 PyJWT[crypto]
 python-multipart
+# Versions, needs and file names of the Python packages that plugins of workflows bring.
+packaging
 psycopg[binary]>=3.2,<4
 psycopg-pool>=3.2,<4
 # Remote placement embeds 3D models as KiCad embedded files (zstd). Pinned

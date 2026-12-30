@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Ban, Check, Circle, Loader2, Square, X, CircleAlert } from "lucide-react";
+import { Loader2, Square, CircleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
@@ -7,13 +7,14 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 
-import * as api from "../api";
+import { FilesDeleted } from "../FilesDeleted";
+import { PipelineSteps, StatusIcon } from "../pipeline-steps";
 import type {
     BuildLogStep,
     PipelineState,
     PipelineStep,
-    PipelineStepStatus,
 } from "../types";
+import { useBuildLog, useBuildLogs } from "../use-build-logs";
 
 const NO_LIVE_LOGS: string[] = [];
 
@@ -28,8 +29,10 @@ export function ObserveBuildStep({
     onCancel,
     projectId,
     buildId,
+    startStep = "",
     errorCode = "",
     errorMessage = "",
+    filesDeletedAt,
 }: {
     pipeline: PipelineState | null;
     jobStatus: string;
@@ -41,18 +44,22 @@ export function ObserveBuildStep({
     onCancel?: () => void;
     projectId?: string;
     buildId?: string | null;
+    /** The step whose log is open at first. Without one, the step that failed or is running. */
+    startStep?: string;
     errorCode?: string;
     errorMessage?: string;
+    filesDeletedAt?: string | null;
 }) {
     const jobs = useMemo(() => pipeline?.jobs ?? [], [pipeline]);
     const [selectedId, setSelectedId] = useState(() =>
-        jobs.find((job) => job.status === "failure" || job.status === "in_progress")?.id
+        jobs.find((job) => job.steps.some((step) => step.id === startStep))?.id
+            ?? jobs.find((job) => job.status === "failure" || job.status === "in_progress")?.id
             ?? jobs[0]?.id
             ?? "",
     );
     const selected = jobs.find((job) => job.id === selectedId) ?? jobs[0];
     const [openStep, setOpenStep] = useState<string | null>(() =>
-        selected?.steps.find((step) => step.status === "failure" || step.status === "in_progress")?.id ?? null,
+        startStep || (selected?.steps.find((step) => step.status === "failure" || step.status === "in_progress")?.id ?? null),
     );
     const logRef = useRef<HTMLPreElement>(null);
     const live = jobStatus === "queued" || jobStatus === "running" || jobStatus === "cancel_requested";
@@ -81,7 +88,9 @@ export function ObserveBuildStep({
             <div className="space-y-4">
                 <Heading level="section">Build</Heading>
                 <BuildFailure code={errorCode} message={errorMessage} />
-                <ArchivedStepLogs key={`${projectId}:${buildId}`} projectId={projectId} buildId={buildId} />
+                {filesDeletedAt
+                    ? <FilesDeleted at={filesDeletedAt} />
+                    : <ArchivedStepLogs key={`${projectId}:${buildId}`} projectId={projectId} buildId={buildId} startStep={startStep} />}
             </div>
         );
     }
@@ -130,34 +139,7 @@ export function ObserveBuildStep({
                 <div className="p-3">
                     {!selected && <p className="text-sm text-muted-foreground">Select a job.</p>}
                     {selected && (
-                        <ol className="space-y-1">
-                            {selected.steps.map((step) => {
-                                const open = openStep === step.id;
-                                return (
-                                    <li key={step.id} className="border">
-                                        <button
-                                            type="button"
-                                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm"
-                                            onClick={() => setOpenStep(open ? null : step.id)}
-                                        >
-                                            <StatusIcon status={step.status} />
-                                            <span className="flex-1">{step.name}</span>
-                                            {typeof step.elapsed_ms === "number" && (
-                                                <span className="text-xs text-muted-foreground">
-                                                    {(step.elapsed_ms / 1000).toFixed(1)}s
-                                                </span>
-                                            )}
-                                        </button>
-                                        {open && (step.log || step.message) && (
-                                            <pre className="max-h-64 overflow-auto border-t bg-muted/30 p-2 text-xs">
-                                                {step.message ? `${step.message}\n` : ""}
-                                                {step.log}
-                                            </pre>
-                                        )}
-                                    </li>
-                                );
-                            })}
-                        </ol>
+                        <PipelineSteps steps={selected.steps} openStep={openStep} onOpenStep={setOpenStep} />
                     )}
                 </div>
             </div>
@@ -204,37 +186,12 @@ function BuildFailure({ code, message }: { code?: string; message?: string }) {
  * attempt older than that this is the only surviving record of what each step
  * did. Loaded on demand: a log is only worth a request once someone opens it.
  */
-function ArchivedStepLogs({ projectId, buildId }: { projectId: string; buildId: string }) {
-    const [steps, setSteps] = useState<BuildLogStep[]>([]);
-    const [openStep, setOpenStep] = useState<string | null>(null);
-    const [logs, setLogs] = useState<Record<string, string>>({});
-
-    // Keyed on the build by its call site, so a different build is a different
-    // panel and starts empty without being emptied.
-    useEffect(() => {
-        let cancelled = false;
-        void api.listBuildLogs(projectId, buildId)
-            .then((index) => {
-                if (!cancelled) setSteps(index.steps ?? []);
-            })
-            .catch(() => {
-                // An attempt that predates log archiving simply has none.
-                if (!cancelled) setSteps([]);
-            });
-        return () => { cancelled = true; };
-    }, [projectId, buildId]);
-
-    const toggle = (stepId: string) => {
-        if (openStep === stepId) {
-            setOpenStep(null);
-            return;
-        }
-        setOpenStep(stepId);
-        if (logs[stepId] !== undefined) return;
-        void api.fetchBuildLog(projectId, buildId, stepId)
-            .then((text) => setLogs((current) => ({ ...current, [stepId]: text })))
-            .catch(() => setLogs((current) => ({ ...current, [stepId]: "" })));
-    };
+function ArchivedStepLogs({ projectId, buildId, startStep }: { projectId: string; buildId: string; startStep: string }) {
+    // An attempt that predates log archiving has no steps.
+    const { data } = useBuildLogs(projectId, buildId);
+    const [openStep, setOpenStep] = useState<string | null>(startStep || null);
+    const steps = data?.steps ?? [];
+    const names = new Map(data?.workflows?.flatMap((workflow) => workflow.steps.map((step) => [step.id, `${workflow.name}: ${step.name}`])));
 
     if (steps.length === 0) return null;
 
@@ -247,9 +204,12 @@ function ArchivedStepLogs({ projectId, buildId }: { projectId: string; buildId: 
                         <button
                             type="button"
                             className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm"
-                            onClick={() => toggle(step.step_id)}
+                            aria-expanded={openStep === step.step_id}
+                            onClick={() => setOpenStep(openStep === step.step_id ? null : step.step_id)}
                         >
-                            <span className="flex-1 font-mono">{step.step_id}</span>
+                            {names.has(step.step_id)
+                                ? <span className="flex-1 truncate">{names.get(step.step_id)}</span>
+                                : <span className="flex-1 font-mono">{step.step_id}</span>}
                             {step.skipped_reason
                                 ? <span className="text-xs text-muted-foreground">skipped</span>
                                 : typeof step.returncode === "number" && (
@@ -263,12 +223,7 @@ function ArchivedStepLogs({ projectId, buildId }: { projectId: string; buildId: 
                                 </span>
                             )}
                         </button>
-                        {openStep === step.step_id && (
-                            <pre className="max-h-64 overflow-auto border-t bg-muted/30 p-2 text-xs">
-                                {step.skipped_reason ? `${step.skipped_reason}\n` : ""}
-                                {logs[step.step_id] ?? "Loading…"}
-                            </pre>
-                        )}
+                        {openStep === step.step_id && <StepLog projectId={projectId} buildId={buildId} step={step} show={step.step_id === startStep} />}
                     </li>
                 ))}
             </ol>
@@ -276,20 +231,27 @@ function ArchivedStepLogs({ projectId, buildId }: { projectId: string; buildId: 
     );
 }
 
-function StatusIcon({ status }: { status: PipelineStepStatus }) {
-    if (status === "in_progress") {
-        return <Loader2 className="h-4 w-4 animate-spin text-warning" aria-label="in progress" />;
-    }
-    if (status === "success") {
-        return <Check className="h-4 w-4 text-success" aria-label="success" />;
-    }
-    if (status === "failure") {
-        return <X className="h-4 w-4 text-destructive" aria-label="failure" />;
-    }
-    if (status === "cancelled") {
-        return <Ban className="h-4 w-4 text-warning" aria-label="cancelled" />;
-    }
-    return <Circle className="h-3 w-3 text-muted-foreground" aria-label={status} />;
+function bringIntoView(log: HTMLElement | null) {
+    log?.scrollIntoView({ block: "center" });
+}
+
+function StepLog({ projectId, buildId, step, show }: {
+    projectId: string;
+    buildId: string;
+    step: BuildLogStep;
+    /** Scroll to it once it is there: a build has more steps than fit on the screen. */
+    show: boolean;
+}) {
+    const log = useBuildLog(projectId, buildId, step.step_id);
+    return (
+        <pre
+            ref={show && log.data !== undefined ? bringIntoView : undefined}
+            className="max-h-64 overflow-auto border-t bg-muted/30 p-2 text-xs"
+        >
+            {step.skipped_reason ? `${step.skipped_reason}\n` : ""}
+            {log.data ?? (log.loading ? "Loading…" : "")}
+        </pre>
+    );
 }
 
 function Duration({ steps }: { steps: PipelineStep[] }) {

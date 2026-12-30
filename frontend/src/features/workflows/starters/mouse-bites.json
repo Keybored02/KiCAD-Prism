@@ -1,0 +1,4 @@
+{
+    "tabs": { "type": "fixed", "hwidth": "5mm", "vwidth": "5mm" },
+    "cuts": { "type": "mousebites", "drill": "0.5mm", "spacing": "0.8mm" }
+}

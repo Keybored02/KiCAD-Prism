@@ -142,6 +142,35 @@ class ComposeEnvForwardingTests(unittest.TestCase):
         )
         self._assert_forwarded(rendered, names, "deploy/release/compose.yml")
 
+    def test_the_output_runner_gets_no_settings_and_no_way_out(self) -> None:
+        """It runs commands that people typed, so what forwards everything elsewhere must not reach it."""
+        release = REPO / "deploy" / "release"
+        for file, cwd in (("docker-compose.yml", REPO), ("compose.yml", release)):
+            example = cwd / ".env.example"
+            env_file = self._env_file(example, settings_env_names() | example_keys(example))
+            extra = {"POSTGRES_PASSWORD": "ci-release-validation", "COMPOSE_PROFILES": "workflows"}
+            with self.subTest(file):
+                rendered = render((file,), env_file, cwd, extra)
+                runner = rendered["services"]["output-runner"]
+                self.assertFalse(runner.get("environment"))
+                self.assertFalse(runner.get("env_file"))
+                self.assertEqual(runner["network_mode"], "none")
+                self.assertEqual(runner["cap_drop"], ["ALL"])
+                self.assertEqual(runner["security_opt"], ["no-new-privileges:true"])
+                self.assertIs(runner["read_only"], True)
+                self.assertNotIn(runner["user"].split(":")[0], ("", "0", "root"))
+                self.assertFalse(runner.get("privileged") or runner.get("devices") or runner.get("ports"))
+                mounts = {mount["target"]: mount for mount in runner["volumes"]}
+                self.assertEqual(set(mounts), {"/in", "/out"})
+                self.assertIs(mounts["/in"]["read_only"], True)
+                self.assertEqual({mount["type"] for mount in mounts.values()}, {"volume"})
+                holders = {
+                    name for name, service in rendered["services"].items()
+                    for mount in service.get("volumes") or [] if "output-runner" in str(mount.get("source"))
+                }
+                self.assertEqual(holders, {"output-runner", "prism-worker"})
+                self.assertNotIn("output-runner", render((file,), env_file, cwd, {**extra, "COMPOSE_PROFILES": ""})["services"])
+
     def test_the_named_import_allowlist_reaches_the_backend(self) -> None:
         """The concrete regression: the Git host allowlist never reached the API."""
         handle = tempfile.NamedTemporaryFile("w", suffix=".env", delete=False, encoding="utf-8")

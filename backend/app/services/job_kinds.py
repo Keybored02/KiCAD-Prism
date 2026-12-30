@@ -52,6 +52,8 @@ _CAPACITIES: Mapping[str, Callable[[], int]] = {
     "prism_worker": lambda: settings.PRISM_WORKER_CONCURRENCY,
     "design_compare": lambda: settings.PRISM_DESIGN_COMPARE_CONCURRENCY,
     "workflow": lambda: settings.PRISM_WORKFLOW_CONCURRENCY,
+    # The output runner is one container, so a second workflow waits in the queue.
+    "output_runner": lambda: 1,
     "import": lambda: settings.PRISM_IMPORT_CONCURRENCY,
     "semantic_compile": lambda: settings.PRISM_SEMANTIC_COMPILE_SLOTS,
     "design_bundle": lambda: settings.PRISM_DESIGN_BUNDLE_CONCURRENCY,

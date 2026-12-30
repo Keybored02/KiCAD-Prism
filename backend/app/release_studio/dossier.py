@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from app.release_studio.canonical import (
+    AS_IS,
     CANONICALIZER_REGISTRY_NAME,
     CANONICALIZER_REGISTRY_VERSION,
     canonicalize,
@@ -93,6 +94,9 @@ _MEDIA_TYPES: Mapping[str, str] = {
     "board_stats_json": "application/json",
 }
 
+#: Only for a file released as it is: Prism's own files are never of these types.
+_PICTURE_TYPES: Mapping[str, str] = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
+
 
 class DossierError(RuntimeError):
     """A dossier could not be assembled deterministically."""
@@ -138,16 +142,31 @@ class Dossier:
         return next((member for member in self.members if member.path == path), None)
 
 
+def _known_suffix(relative_path: str) -> str:
+    """The canonicalizer that Prism's own files with this extension have, or an empty string."""
+
+    suffix = Path(relative_path).suffix.lower()
+    if _INNER_COPPER_SUFFIX.match(suffix):
+        return "gerber"
+    return _SUFFIX_CANONICALIZERS.get(suffix, "")
+
+
+def _media_type(relative_path: str, canonicalizer: str) -> str:
+    if canonicalizer == AS_IS:
+        picture = _PICTURE_TYPES.get(Path(relative_path).suffix.lower())
+        if picture:
+            return picture
+        canonicalizer = _known_suffix(relative_path)
+    return _MEDIA_TYPES.get(canonicalizer, "application/octet-stream")
+
+
 def canonicalizer_for(relative_path: str, spec_canonicalizer: str) -> str:
     """Pick the canonicalizer for one produced file."""
 
     if spec_canonicalizer:
         return spec_canonicalizer
-    suffix = Path(relative_path).suffix.lower()
-    resolved = _SUFFIX_CANONICALIZERS.get(suffix)
-    if resolved is None and _INNER_COPPER_SUFFIX.match(suffix):
-        resolved = "gerber"
-    if resolved is None:
+    resolved = _known_suffix(relative_path)
+    if not resolved:
         raise DossierError(
             f"no canonicalizer registered for {relative_path!r}; add one to the "
             "R4 registry before releasing this member type"
@@ -180,12 +199,12 @@ def build_members(outputs: Sequence[StepOutput]) -> tuple[Member, ...]:
                 Member(
                     path=relative,
                     member_kind=output.spec.member_kind,
-                    media_type=_MEDIA_TYPES.get(canonicalizer, "application/octet-stream"),
+                    media_type=_media_type(relative, canonicalizer),
                     size_bytes=len(canonical),
                     released_digest=hashlib.sha256(canonical).hexdigest(),
                     source_raw_digest=hashlib.sha256(raw).hexdigest(),
                     canonicalizer=canonicalizer,
-                    domains=output.spec.domains,
+                    domains=output.file_domains.get(relative, output.spec.domains),
                     step_id=output.step_id,
                 )
             )
@@ -339,6 +358,7 @@ def build_manifest(
     build_key: str,
     fingerprints: Mapping[str, dict[str, Any]],
     projections: Mapping[str, Any] | None = None,
+    workflows: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
     """The manifest never contains its own digest, and never governance data."""
 
@@ -366,6 +386,9 @@ def build_manifest(
         # facts themselves are in build-evidence.tar.gz.
         "projection_digests": projection_digests(projections),
     }
+    # Absent without workflows, so those builds keep the manifest they always had.
+    if workflows:
+        manifest["workflows"] = [dict(workflow) for workflow in workflows]
     assert_no_governance_leak(manifest)
     return manifest
 
@@ -386,8 +409,12 @@ def assemble(
     archive_mtime: int = 0,
     timings: Sequence[Mapping[str, Any]] | None = None,
     extra_evidence: Mapping[str, bytes] | None = None,
+    workflows: Sequence[Mapping[str, Any]] = (),
 ) -> Dossier:
-    """Canonicalize, fingerprint, and package one build's outputs."""
+    """Canonicalize, fingerprint, and package one build's outputs.
+
+    ``workflows`` is the manifest's record of the workflows whose files are in ``outputs``.
+    """
 
     members = build_members(outputs)
     if not members:
@@ -421,6 +448,7 @@ def assemble(
         build_key=build_key,
         fingerprints=fingerprints,
         projections=projections,
+        workflows=workflows,
     )
     manifest_digest = sha256_canonical(manifest)
 
@@ -468,6 +496,7 @@ def assemble(
                 }
                 for output in outputs
             },
+            **({"workflows": [dict(workflow) for workflow in workflows]} if workflows else {}),
             # Wall clock of pipeline phases. Evidence only — never hashed into
             # a fingerprint or the manifest.
             "timings": [dict(item) for item in (timings or ())],
@@ -542,13 +571,16 @@ def _canonical_bytes_by_path(
 def _raw_bytes_by_path(
     outputs: Sequence[StepOutput], members: Sequence[Member]
 ) -> dict[str, bytes]:
+    # The dossier already holds the raw bytes of a file that is released as it is.
+    unchanged = {member.path for member in members if member.canonicalizer == AS_IS}
     by_path: dict[str, bytes] = {}
     for output in outputs:
         if not output.ran:
             continue
         for path in output.files:
             relative = path.relative_to(output.root).as_posix()
-            by_path[relative] = path.read_bytes()
+            if relative not in unchanged:
+                by_path[relative] = path.read_bytes()
     return by_path
 
 

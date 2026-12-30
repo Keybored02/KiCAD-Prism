@@ -16,11 +16,13 @@ import { useCommittedRef } from "@/hooks/use-committed-ref";
 import type { UserRole } from "@/types/auth";
 
 import * as api from "./api";
+import { FilesDeleted } from "./FilesDeleted";
 import { IdentityStrip } from "./IdentityStrip";
 import { RunList } from "./RunList";
 import { IdentityDetails, LockedStage, ManufacturingDetails, SourceDetails } from "./RunSnapshot";
 import { StageRail } from "./StageRail";
 import { useCollapsed } from "./use-collapsed";
+import { useReleaseWorkflows } from "./use-release-workflows";
 import { InspectOutputsStep } from "./steps/InspectOutputsStep";
 import { ObserveBuildStep } from "./steps/ObserveBuildStep";
 import { PublishStep } from "./steps/PublishStep";
@@ -142,6 +144,9 @@ export function ReleaseStudioPanel({
         via_treatment: "",
         vendors: [],
     });
+    const workflows = useReleaseWorkflows(projectId, canMutate && drafting, variant, source?.variants ?? []);
+    // The step whose log the Build stage opens, from a failed check in Outputs.
+    const [logStep, setLogStep] = useState("");
     const [impedanceCsv, setImpedanceCsv] = useState("");
     const [stackupName, setStackupName] = useState("");
     // The stackup upload is read only when a build starts, never on screen.
@@ -400,6 +405,7 @@ export function ReleaseStudioPanel({
         async (label: string, action: () => Promise<unknown>, success = "") => {
             const buildId = selectedBuildIdRef.current;
             let completed = false;
+            let failure = "";
             setBusy(label);
             setError("");
             try {
@@ -410,7 +416,7 @@ export function ReleaseStudioPanel({
                 completed = true;
                 if (success) toast.success(success);
             } catch (cause) {
-                setError(cause instanceof Error ? cause.message : String(cause));
+                failure = cause instanceof Error ? cause.message : String(cause);
             } finally {
                 // A queued build can fail before a job update reaches us. Its
                 // attempt must still enter history and become the selected log.
@@ -418,6 +424,8 @@ export function ReleaseStudioPanel({
                 if (!completed && buildId && selectedBuildIdRef.current === buildId) {
                     await refreshDetail(buildId).catch(() => undefined);
                 }
+                // After the refresh, which clears the error.
+                if (failure) setError(failure);
                 setBusy("");
             }
         },
@@ -457,6 +465,12 @@ export function ReleaseStudioPanel({
                 manufacturing,
                 impedance_csv: impedanceCsv,
                 stackup_pdf_b64: stackupB64Ref.current,
+                ...(workflows.request.length ? { workflows: workflows.request } : {}),
+            }).catch((cause: unknown) => {
+                // Refused before it started: the release is still being written.
+                setDrafting(true);
+                setStage("manufacturing");
+                throw cause;
             });
             setActiveJobId(job.job_id);
             const finished = await watchPrismJob(job.job_id, {
@@ -683,7 +697,9 @@ export function ReleaseStudioPanel({
                                         summaries={stageSummaries}
                                         supply={supplyAvailable() && selectedDetail?.build.status === "succeeded" ? { projectId, buildId: selectedDetail.build.id } : undefined}
                                         onSelect={(next) => {
-                                            if (stageStates[next] !== "locked") setStage(next);
+                                            if (stageStates[next] === "locked") return;
+                                            setLogStep("");
+                                            setStage(next);
                                         }}
                                     />
                                 </div>
@@ -743,6 +759,7 @@ export function ReleaseStudioPanel({
                                             manufacturing={manufacturing}
                                             ipc={ipc}
                                             profiles={profiles}
+                                            workflows={workflows}
                                             canMutate={canStartBuild}
                                             busy={busy}
                                             identityComplete={identityComplete}
@@ -792,15 +809,20 @@ export function ReleaseStudioPanel({
                                             percent={jobPercent}
                                             projectId={projectId}
                                             buildId={selectedBuildId}
+                                            startStep={logStep}
                                             liveLogs={liveLogs}
                                             errorCode={selectedDetail?.build.error_code ?? ""}
                                             errorMessage={selectedDetail?.build.error_message ?? ""}
+                                            filesDeletedAt={selectedDetail?.build.files_removed_at}
                                             canCancel={Boolean(activeJobId ?? selectedDetail?.build.job_id) && canMutate && (jobStatus || selectedDetail?.build.status) !== "cancel_requested" && selectedDetail?.build.status !== "succeeded" && selectedDetail?.build.status !== "failed" && selectedDetail?.build.status !== "cancelled"}
                                             cancelling={busy === "cancel-build"}
                                             onCancel={() => void handleCancel()}
                                         />
                                     )}
-                                    {stage === "outputs" && selectedDetail && (
+                                    {stage === "outputs" && selectedDetail?.build.files_removed_at && (
+                                        <FilesDeleted at={selectedDetail.build.files_removed_at} className="flex-1" />
+                                    )}
+                                    {stage === "outputs" && selectedDetail && !selectedDetail.build.files_removed_at && (
                                         <InspectOutputsStep
                                             projectId={projectId}
                                             detail={selectedDetail}
@@ -808,6 +830,10 @@ export function ReleaseStudioPanel({
                                             busy={busy}
                                             active={active}
                                             onContinue={() => setStage("publish")}
+                                            onOpenLog={(stepId) => {
+                                                setLogStep(stepId);
+                                                setStage("build");
+                                            }}
                                             onRun={run}
                                             onRefresh={() => selectedBuildId ? refreshDetail(selectedBuildId) : undefined}
                                         />

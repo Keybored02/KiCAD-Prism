@@ -11,13 +11,14 @@ import asyncio
 import logging
 import re
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api import release_studio_models as models
+from app.api.workflow_definitions import RunRequest
 from app.api._helpers import (
     SANDBOXED_CONTENT_HEADERS,
     accel_file_response,
@@ -42,6 +43,7 @@ from app.services.job_kinds import JobSubject
 from app.services.release_studio_build_service import RELEASE_BUILD
 from app.core.policy import supply_enabled
 from app.services.supply.publish_hook import queue_snapshot
+from app.services.workflows import release as release_workflows
 
 router = APIRouter(dependencies=[Depends(require_viewer)])
 logger = logging.getLogger(__name__)
@@ -57,6 +59,23 @@ PUBLISHER = ReleasePublisher(archives=ARCHIVES)
 # ---------------------------------------------------------------------------
 
 
+class CandidateWorkflow(RunRequest):
+    """One workflow of the Workflows page, to run in the build."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    workflow: str = Field(max_length=64)
+    variants: list[Annotated[str, Field(max_length=200)]] = Field(
+        default_factory=list,
+        max_length=20,
+        description="For the steps that run for each variant. The release's own unless others are given",
+    )
+    makes: list[Literal["gerbers", "drill", "bom", "positions"]] = Field(
+        default_factory=list, max_length=4, description="The release's own files to take from it, in place of Prism's"
+    )
+    more_files: bool = Field(True, description="Keep its other files too, under outputs/. Never for Prism's own workflows")
+
+
 class CandidateRequest(BaseModel):
     config_key: str = Field("release", max_length=200)
     commit_sha: str = Field(..., pattern=r"^[0-9a-fA-F]{40}$")
@@ -68,6 +87,11 @@ class CandidateRequest(BaseModel):
     manufacturing: dict[str, Any] = Field(default_factory=dict)
     impedance_csv: str = Field("", max_length=200_000)
     stackup_pdf_b64: str = Field("", max_length=20_000_000)
+    workflows: list[CandidateWorkflow] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Who makes the release's files in place of Prism, and more files. A step that fails doesn't fail the build",
+    )
 
 
 class SourceDefaultsRequest(BaseModel):
@@ -284,8 +308,10 @@ def _create_candidate(
     # An organization preset is resolved now and travels with the job, so the
     # build exports the layout that was chosen even if the preset changes later.
     bom_definition = bom_preset_store.snapshot(request.bom_preset) if request.bom_preset.strip() else None
+    workflows = release_workflows.choose(project, [choice.model_dump() for choice in request.workflows])
     job = RELEASE_BUILD.enqueue(
         {
+            **({"workflows": workflows} if workflows else {}),
             **({"bom_definition": bom_definition} if bom_definition else {}),
             "project_id": project_id,
             "config_key": request.config_key,

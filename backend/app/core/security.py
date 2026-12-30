@@ -318,6 +318,11 @@ async def require_designer(user: AuthenticatedUser = Depends(get_current_user)) 
     return policy.authorize(user, "design")
 
 
+async def require_workflow_editor(user: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
+    """Permit writing a workflow's commands. An agent may start a workflow, not write one."""
+    return policy.authorize(user, "workflow_edit")
+
+
 async def require_comment_writer(user: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
     """Permit project participants to comment, but refuse read-only tokens."""
     return policy.authorize(user, "comment")

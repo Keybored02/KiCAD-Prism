@@ -217,9 +217,9 @@ you selected. There, the banner says which revision the section uses.
 | **History** | Releases (tags) and commits, with the files each commit changed, every file of the project at a revision, and the entry point to [Design Comparison](/KiCAD-Prism/use/design-comparison/) |
 | **Visualizers** | Schematic, PCB, 3D, BOM, Stackup and Assembly Assistant; see [View a design](/KiCAD-Prism/use/viewing-designs/) |
 | **Review** | Every comment thread of the project, on the design and on comparisons; see [Review with comments](/KiCAD-Prism/use/comments/#go-through-every-thread) |
-| **Workflows** | The **Design Outputs**, **Manufacturing Outputs** and **3D Renders** jobs, run from the project's KiCad jobset, with their live log. They run on Prism's checkout, then commit the generated files and push them. If the push fails, a warning says so |
+| **Workflows** | What makes the project's files: **Design Outputs**, **Manufacturing Outputs**, **3D Renders** and the workflows added to the project; see [Run a workflow](#run-a-workflow) |
 | **Release Studio** | Builds and sign-off of a release; see [Release Studio](/KiCAD-Prism/use/release-studio/) |
-| **Assets Portal** | Files the workflow jobs produced and committed 3D models. Select the name of a PDF, an image or an HTML page to open it in a new tab, or of a Markdown file or a 3D model to see it in the page |
+| **Assets Portal** | Files the workflows produced and committed 3D models. Select a name to open it: a PDF, an image or an HTML page in a new tab, a Markdown file or a 3D model in the page, and Gerbers or a `.kicad_pcb` such as a panel in a viewer |
 | **Documentation** | Markdown and other documents from the project's documentation folder, with the images they show. Select the name of a Markdown document, a PDF or an image to see it in the page, or of an HTML page to open it in a new tab |
 
 <video autoplay loop muted playsinline poster="/KiCAD-Prism/media/project-tour-poster.jpg">
@@ -229,7 +229,7 @@ you selected. There, the banner says which revision the section uses.
 
 ![The Overview page: the project name, its description, the README text and a rendered board image](../../../assets/screenshots/project-overview.jpg)
 
-![The Workflows page: the Design Outputs, Manufacturing Outputs and 3D Renders jobs, each with a short description](../../../assets/screenshots/workflows.jpg)
+![The Workflows page: the Design Outputs, Manufacturing Outputs and 3D Renders workflows, each with a short description](../../../assets/screenshots/workflows.jpg)
 
 ![The Assets Portal: Design Outputs and Manufacturing Outputs listed with their files, sizes and download actions](../../../assets/screenshots/assets-portal.jpg)
 
@@ -261,12 +261,6 @@ Settings**, under **ERC and DRC**. To change them, edit the project in KiCad.
 An admin can turn ERC and DRC off for a project in the same place. They are then
 hidden in **Overview** and **Visualizers**, and cannot be run through the API or
 MCP. **Release Studio** still runs its own checks for a build.
-
-A workflow job commits what it changed in the project's folder, including the
-generated files, and pushes the commit to the remote. The **Assets Portal**
-lists those files. In a repository that holds several projects, the commit
-contains only the project's own folder.
-Select the name of a Gerber or drill file to open it in the Gerber viewer.
 
 In the **Assets Portal**, each file shows the commit it comes from. Select the
 commit to open the project as it was then. A file is marked **Outdated** when a
@@ -302,6 +296,121 @@ The **History** of a board in a subfolder lists:
 
 It leaves out the tags of the other boards: on a commit that changed a folder
 that has, or once had, a `.kicad_pro` file, or a schematic or layout elsewhere.
+
+## Run a workflow
+
+Designers and administrators run workflows. Everyone who sees the project can
+read their logs and download their files.
+
+1. Open **Workflows** and select a card.
+2. If the workflow has options, optional steps or steps that run per variant,
+   choose them and select **Run**.
+3. Follow the steps under the cards. Select a step to read its log.
+
+When every step succeeds, the files are committed to the project's folder and
+pushed to the remote, and the **Assets Portal** lists them. If the push fails, a
+message says so. When a step fails,
+nothing is committed: **Download** and **Commit** act on the files the other
+steps made. The files of a run are kept for seven days; **⋯ → Last run** shows
+it again.
+
+**Design Outputs**, **Manufacturing Outputs** and **3D Renders** come with Prism
+and run the project's KiCad jobset. Until someone changes one of them, it shows
+one log, and its commit holds everything that changed in the project's folder.
+
+The **⋯** menu of a card has:
+
+- **Edit**, or **View steps** for who can't change it; see
+  [Write a workflow](#write-a-workflow).
+- **Options**: what this project starts the workflow with, whether a run
+  commits its files or only keeps them for download, and whether new releases
+  include it; see
+  [Workflows in a release](/KiCAD-Prism/use/release-studio/#workflows-in-a-release).
+- **Duplicate**: a copy in this project.
+- **Export**: the workflow as a file. **New workflow → Import a file** adds it to
+  another project or another Prism.
+- **Hide**, for Prism's own and shared workflows. **Hidden**, above the cards,
+  shows them again.
+- **Reset to default**, for one of Prism's that was changed in this project.
+- **Share with all projects** and **Stop sharing**, for administrators.
+- **Remove**, for the project's own.
+
+## Write a workflow
+
+Designers write the workflows of a project. An administrator can keep that to
+administrators, under **Settings → Access control**.
+
+1. Select **New workflow**. **Empty** starts with a step to fill in. The others
+   work as they are: **Archive for the fab**, **Interactive BOM** and
+   [**KiKit panel**](#make-a-panel).
+2. In **Details**, give it a name and choose the folder its files go to. Design
+   and manufacturing outputs are the folders of the project's settings.
+3. Write the **Command** of each step as you would in a terminal. **Insert**
+   adds the project's files, Prism's own exports, the files of an earlier step
+   and the options.
+4. In **Files to keep**, name the files the step makes, such as `*.gbr`. The
+   others are dropped, and the step's log lists them. **In a release** says what
+   they can be there: one more file, or the release's own **Gerbers**, **Drill
+   files**, **BOM** or **Positions**; see
+   [Workflows in a release](/KiCAD-Prism/use/release-studio/#workflows-in-a-release).
+   **Attach** publishes them on their own too, beside the release's zip.
+5. Select **Try workflow**. It runs what is in the editor on the commit you
+   choose, and commits nothing.
+6. Select **Save**. Every save is a version, and the clock beside **Save** shows
+   what each one changed.
+
+A command starts in an empty folder, `{out}`, without network. If it writes
+beside the project, choose **Starts in → A copy of the project**. For pipes and
+`&&`, write `bash -c '...'`.
+
+Besides `kicad-cli` and Python, a command can be one of a plugin, such as
+`kikit`. An administrator [installs plugins](/KiCAD-Prism/admin/plugins/).
+
+**Options** are what whoever runs the workflow can choose: a text, a number, one
+of several choices, or something to turn on. The command reads one as
+`{option.name}`. Don't put a password in an option: anyone who sees the project
+can read it.
+
+**Files** are what the commands need besides the project, such as a preset or a
+script. They are in the `{files}` folder, up to 5 MB each and 20 MB in all.
+
+**Design Outputs**, **Manufacturing Outputs** and **3D Renders** can be edited
+too, for one project. With a jobset they have one step, where you choose the
+jobset's destination. **Use separate steps** replaces it with a step for each
+file.
+
+A changed or new workflow runs in the workflow container, which an
+administrator turns on.
+
+### Make a panel
+
+**New workflow → KiKit panel** repeats the board on a panel. It needs the KiKit
+plugin, which an administrator [installs](/KiCAD-Prism/admin/plugins/#choose-a-plugin-that-has-a-command).
+
+Whoever runs it chooses the rows, the columns, the space between the boards,
+**V-cuts** or **Mouse bites**, and whether there are rails above and below. The
+files go to the `Panel` folder of the manufacturing outputs:
+
+- The panel's board. In **Assets Portal**, select it to open it in the PCB viewer.
+- Its Gerbers and drill files, which open in the Gerber viewer, and a zip with
+  both.
+- `drc.md`, which compares KiCad's DRC of the panel with the DRC of the board. For
+  each rule it shows what the board has, what that many boards would have and
+  what the panel has. Rules that only the panel breaks are listed with their
+  positions.
+
+:::caution
+Read `drc.md` before you order. The panel can break a rule on purpose, such as a
+connector that overhangs the next board, so a difference doesn't stop the
+workflow.
+:::
+
+The BOM, the positions and the packages for a manufacturer stay those of one
+board.
+
+For a panel that the options can't describe, change the **Panel** step. The files
+`vcuts.json` and `mouse-bites.json` are KiKit presets: replace them with your
+own.
 
 ## Organize projects in folders
 
@@ -346,7 +455,6 @@ description and the file paths.
 3. Change the fields you need:
    - **Project name** and **Project description**, shown in the workspace and
      used by search.
-   - **Workflows (JSON Array)**, the definitions behind the Workflows section.
    - **Schematic**, **PCB**, **Subsheets Folder**, **Design Outputs**,
      **Manufacturing Outputs**, **Documentation**, **Thumbnail**, **README**
      and **Jobset File**. Each field shows the path Prism resolved under

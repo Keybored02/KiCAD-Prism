@@ -234,6 +234,7 @@ describe("ReleaseStudioPanel", () => {
             },
             forge: { kind: "github", name: "GitHub", host: "github.com", owner_repo: "org/repo", token_configured: true, token_hint: "" },
         });
+
         vi.mocked(api.listCandidates).mockResolvedValue([candidate]);
         vi.mocked(api.getBuild).mockResolvedValue(detail);
         vi.mocked(api.listDocumentSheets).mockResolvedValue([]);
@@ -252,6 +253,20 @@ describe("ReleaseStudioPanel", () => {
         fireEvent.click(screen.getByRole("button", { name: "Use psu-v2.1" }));
         expect(tag).toHaveValue("psu-v2.1");
         expect(screen.queryByText(/Tags are shared/)).not.toBeInTheDocument();
+});
+
+    it("says that the files of an old build were deleted, where they were", async () => {
+        const build = { ...detail.build, files_removed_at: "2026-12-29T10:00:00Z" };
+        vi.mocked(api.listCandidates).mockResolvedValue([{ ...candidate, latest_build: { ...candidate.latest_build!, ...build } }]);
+        vi.mocked(api.getBuild).mockResolvedValue({ ...detail, build });
+        renderPanel(<ReleaseStudioPanel projectId="project-1" canMutate />);
+        await openOutputs();
+        expect(await screen.findByText(/^The files of this build were deleted on/)).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Dossier" })).not.toBeInTheDocument();
+        expect(screen.getByText("no files")).toBeVisible();
+        fireEvent.click(within(screen.getByRole("navigation", { name: "Run stages" })).getByRole("button", { name: /Build/ }));
+        expect(await screen.findByText("Build the release again to get them.")).toBeVisible();
+        expect(api.listDocumentSheets).not.toHaveBeenCalled();
     });
 
     it("keeps a viewer out of the New release wizard", async () => {

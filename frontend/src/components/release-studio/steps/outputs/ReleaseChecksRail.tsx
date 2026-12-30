@@ -20,6 +20,7 @@ import { VendorPackCard, type RunFn } from "../../shared";
 import type { BuildDetail, VendorProfile } from "../../types";
 import { PackRequirementTiles } from "./PackRequirements";
 import { SignOffCards } from "./SignOff";
+import { useBuildWorkflows, WorkflowChecks } from "./WorkflowChecks";
 
 /** Below this window width the rail starts as its icon strip, so the preview keeps the room. */
 const COLLAPSE_BELOW = 1280;
@@ -36,6 +37,7 @@ export function ReleaseChecksRail({
     busy,
     active,
     onContinue,
+    onOpenLog,
     onRun,
     onRefresh,
 }: {
@@ -46,6 +48,7 @@ export function ReleaseChecksRail({
     /** Release Studio is the section on screen. */
     active: boolean;
     onContinue: () => void;
+    onOpenLog: (stepId: string) => void;
     onRun: RunFn;
     onRefresh?: () => Promise<unknown> | void;
 }) {
@@ -57,7 +60,9 @@ export function ReleaseChecksRail({
     const published = Boolean(approvals?.published);
     const canApprove = Boolean(approvals?.can_approve_designer || approvals?.can_approve_qa);
     const approved = Number(Boolean(approvals?.designer)) + Number(Boolean(approvals?.qa));
-    const errors = detail.evidence.reduce((sum, item) => sum + (item.counts.error ?? 0), 0);
+    const workflows = useBuildWorkflows(projectId, detail);
+    const failures = detail.evidence.reduce((sum, item) => sum + (item.counts.error ?? 0), 0)
+        + workflows.reduce((sum, item) => sum + item.failed.length, 0);
     const selectedProfile = profiles.find((profile) => profile.id === vendorId) ?? profiles[0];
     const selectedReadiness = detail.vendor_readiness?.find(
         (item) => (item.vendor_id || item.profile_id) === selectedProfile?.id,
@@ -69,7 +74,7 @@ export function ReleaseChecksRail({
                 <Button size="icon-sm" variant="ghost" aria-label="Show release checks" title="Show release checks" onClick={() => toggle(false)}>
                     <PanelRightOpen className="h-4 w-4" />
                 </Button>
-                <StripButton icon={ShieldAlert} label="Checks" count={errors ? String(errors) : ""} tone="destructive" onClick={() => toggle(false)} />
+                <StripButton icon={ShieldAlert} label="Checks" count={failures ? String(failures) : ""} tone="destructive" onClick={() => toggle(false)} />
                 <StripButton icon={ShieldCheck} label="Approvals" count={published ? "" : `${approved}/2`} tone="warning" onClick={() => toggle(false)} />
                 <StripButton icon={PackageCheck} label="Manufacturer" count="" tone="warning" onClick={() => toggle(false)} />
             </aside>
@@ -106,6 +111,7 @@ export function ReleaseChecksRail({
                             )}
                         </div>
                     ))}
+                    <WorkflowChecks workflows={workflows} onOpenLog={onOpenLog} />
                     {/* Today's threads say nothing about a release that is already out. */}
                     {!published && <OpenCommentsCheck projectId={projectId} watch={active} />}
                     {unpinned.length > 0 && (

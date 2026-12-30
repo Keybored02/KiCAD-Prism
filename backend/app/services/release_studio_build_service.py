@@ -15,7 +15,7 @@ from __future__ import annotations
 import logging
 import subprocess
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from app.release_studio import bundle_design, dossier as dossier_module
 from app.release_studio.canonical import (
@@ -45,6 +45,7 @@ from app.services import release_build_attempts as attempts
 from app.services import release_build_failure_evidence as failure_evidence
 from app.services import release_studio_model_inputs as model_inputs
 from app.services import release_studio_service as store
+from app.services.workflows import release as release_workflows
 from app.release_studio.bundle_errors import BundleFailed, BundlePending
 from app.services.job_artifact_service import JobArtifactService
 from app.services.job_kinds import JobKind, memory_units
@@ -186,12 +187,14 @@ def prepare_candidate(
     created_by: str = "",
     project_relpath: str = ".",
     configuration: Mapping[str, Any] | None = None,
+    workflows: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
     """Materialize the closure and register (or reuse) a candidate.
 
     Idempotent on ``build_key``: asking twice for the same commit, variant,
     configuration and toolchain returns the same candidate rather than a
-    duplicate.
+    duplicate. With ``workflows``, whose files may differ each time, that holds
+    until a build succeeds.
     """
 
     if configuration is not None:
@@ -208,6 +211,14 @@ def prepare_candidate(
                 f"variant {selected_variant!r} is not declared by committed configuration "
                 f"{config_key!r}"
             )
+    if workflows:
+        # From the request only: a commit can't make a release run commands.
+        config = store.next_attempt(
+            project_id=project_id,
+            commit_sha=commit_sha,
+            variant=selected_variant,
+            config={**config, "workflows": {"chosen": list(workflows)}},
+        )
     config_digest = technical_config_digest(config)
 
     # One readiness answer for the whole build.  A pending or failed bundle
@@ -393,10 +404,12 @@ def execute_build(
         output_root.mkdir(parents=True, exist_ok=True)
         vendor_ids = resolve_vendor_ids(config)
         include_schematic = bool(str(config.get("schematic") or "").strip())
+        workflows = release_workflows.included(config, str(candidate.get("variant") or ""))
         tracker = PipelineTracker(
             context.progress,
             vendor_ids=vendor_ids,
             include_schematic=include_schematic,
+            workflows=[workflow.pipeline for workflow in workflows],
         )
         tracker.succeed("closure", percent=8)
 
@@ -413,12 +426,24 @@ def execute_build(
             candidate=candidate,
             design=design,
         )
-        build_warnings = _gerber_set_warnings(waves.by_step)
         if not include_schematic:
             tracker.skip("schematic_pdf", reason="no schematic in the configuration")
+        # Before the documents, which show the BOM and the positions the release has in the end.
+        made = release_workflows.run_all(
+            workflows,
+            candidate=candidate,
+            config=config,
+            design=design,
+            by_step=waves.by_step,
+            staging=context.staging_dir / "workflows",
+            output_root=output_root,
+            cancel=context.check_cancelled,
+            show=tracker.show,
+        )
+        build_warnings = _gerber_set_warnings(made.by_step)
         tracker.start("documents-cover", message="Composing documentation", percent=70)
         outputs, document_warnings, projections = with_documents(
-            waves.outputs,
+            made.released,
             closure_root=closure_root,
             config=config,
             candidate=candidate,
@@ -452,9 +477,10 @@ def execute_build(
                 "document composition produced no sheets: "
                 f"{composed.skipped_reason or 'compose failed'}"
             )
-        outputs = (*outputs, *waves.vendor_outputs)
+        build_warnings += made.warnings
+        outputs = (*outputs, *waves.vendor_outputs, *made.outputs)
 
-        tracker.start("package", message="Canonicalizing and packaging", percent=75)
+        tracker.start("package", message="Canonicalizing and packaging", percent=80)
 
         toolchain, toolchain_digest = toolchain_identity(
             bundle_generator=design.generator,
@@ -476,7 +502,8 @@ def execute_build(
                 repo_root, str(candidate.get("commit_sha") or "")
             ),
             timings=timings,
-            extra_evidence=waves.extra_evidence,
+            extra_evidence={**waves.extra_evidence, **made.evidence},
+            workflows=made.record,
         )
 
         # DRC/ERC are evidence, not a gate -- a release is allowed to carry
@@ -748,6 +775,7 @@ def run_release_studio_build_job(context: JobContext) -> JobResult:
             created_by=author,
             project_relpath=relative_path,
             configuration=synthesized,
+            workflows=payload.get("workflows") or (),
         )
     except JobCancelled:
         # Cancellation is a terminal worker decision, never a failed

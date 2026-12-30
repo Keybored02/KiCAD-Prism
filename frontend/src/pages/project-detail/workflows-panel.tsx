@@ -1,47 +1,36 @@
-import { useEffect, useState, type ComponentType } from "react";
-import { FileText, Image as ImageIcon, Loader2, Package, TriangleAlert } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
-import { fetchApi, readApiError } from "@/lib/api";
-import { watchPrismJob, type PrismJobStatus } from "@/lib/jobs";
-import { invalidateServerState } from "@/lib/server-state";
+import { LoadError } from "@/components/ui/load-error";
+import { LoadingState } from "@/components/ui/loading-state";
+import * as api from "@/features/workflows/api";
+import type { Editing } from "@/features/workflows/editor/use-editor";
+import { WorkflowEditor } from "@/features/workflows/editor/workflow-editor";
+import { NewWorkflowButton } from "@/features/workflows/new-workflow-button";
+import { hasChoices } from "@/features/workflows/run-choices";
+import { RunForm } from "@/features/workflows/run-form";
+import type { RunChoices, Workflow } from "@/features/workflows/types";
+import { WorkflowActions } from "@/features/workflows/workflow-actions";
+import { WorkflowCard } from "@/features/workflows/workflow-card";
+import { WorkflowRun } from "@/features/workflows/workflow-run";
 import { outputOriginsKey } from "@/components/output-provenance";
+import { invalidateServerState, useServerState } from "@/lib/server-state";
 import type { User } from "@/types/auth";
 
 import { projectBranchesKey } from "./project-branches";
 
-interface WorkflowJobResponse {
-    job_id: string;
+interface ShownRun {
+    job: string;
+    name: string;
+    /** Whether it was still going when this page last heard of it. */
+    active: boolean;
 }
 
-const WORKFLOW_NAMES = {
-    design: "Design Outputs",
-    manufacturing: "Manufacturing Outputs",
-    render: "3D Renders",
-};
+const ENDED = ["completed", "failed", "cancelled"];
 
-type WorkflowType = keyof typeof WORKFLOW_NAMES;
-
-type SyncProblem = {
-    /** The commit that holds the generated files, when it was made. */
-    commit: string;
-    reason: string;
-};
-
-/** Why a completed workflow left its files off the remote. The job itself reports this only as a warning. */
-function syncProblem(job: PrismJobStatus): SyncProblem | null {
-    const result = job.result_metadata as { generated_commit?: string; warnings?: string[] } | undefined;
-    if (job.status !== "completed" || !result?.warnings?.length) return null;
-    return {
-        commit: result.generated_commit ?? "",
-        reason: result.warnings.join("\n").replace(/^Git sync warning: /gm, ""),
-    };
-}
-
-/** Run the project's design, manufacturing and render workflows and follow their logs. */
+/** The project's workflows: run one, follow it, and find the files of its last run. */
 export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
     projectId: string;
     user: User | null;
@@ -49,174 +38,123 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
     /** The branch Prism has checked out, when it is known. */
     checkoutBranch: string | null;
 }) {
-    const [runningJob, setRunningJob] = useState<{ id: string, type: WorkflowType } | null>(null);
-    const [logs, setLogs] = useState<string[]>([]);
-    const [status, setStatus] = useState<string>("idle");
-    const [problem, setProblem] = useState<SyncProblem | null>(null);
+    const list = useServerState(["project", projectId, "workflows"], (signal) => api.listWorkflows(projectId, signal));
+    const [run, setRun] = useState<ShownRun | null>(null);
+    const [editing, setEditing] = useState<Editing | null>(null);
+    const [asking, setAsking] = useState<string | null>(null);
+    const [starting, setStarting] = useState(false);
+    const [showHidden, setShowHidden] = useState(false);
+    const workflows = list.data?.workflows ?? [];
+    const nameOf = (id: string) => workflows.find((workflow) => workflow.id === id)?.definition.name ?? "Workflow";
+    const runs = useServerState(["project", projectId, "workflow-runs"], (signal) => api.listLastRuns(projectId, signal));
+    // After a reload, or when someone else started one, the page picks up the run that is still going.
+    const going = runs.data?.find((last) => !ENDED.includes(last.status));
+    const shown = run ?? (going && list.data ? { job: going.job_id, name: nameOf(going.workflow), active: true } : null);
+    const busy = starting || Boolean(shown?.active);
+    // A run can commit its files and move the branch: Assets Portal shows them from there.
+    const committed = () => {
+        void invalidateServerState(outputOriginsKey(projectId));
+        void invalidateServerState(projectBranchesKey(projectId));
+    };
+    const ended = () => {
+        committed();
+        if (shown) setRun({ ...shown, active: false });
+        void runs.refresh();
+    };
 
-    useEffect(() => {
-        if (!runningJob) return;
-        const controller = new AbortController();
-        void watchPrismJob(runningJob.id, {
-            signal: controller.signal,
-            includeLogs: true,
-            onUpdate: (job, nextLogs) => {
-                setLogs(nextLogs);
-                setStatus(job.status);
-                setProblem(syncProblem(job));
-            },
-        }).then((job) => {
-            if (job.status !== "completed") return;
-            // The run can have moved the branch: Assets Portal shows its files from there.
-            void invalidateServerState(outputOriginsKey(projectId));
-            void invalidateServerState(projectBranchesKey(projectId));
-        }).catch((error: unknown) => {
-            if (error instanceof DOMException && error.name === "AbortError") return;
-            setStatus("failed");
-            setLogs((current) => [
-                ...current,
-                error instanceof Error ? error.message : "Failed to poll workflow",
-            ]);
-        });
-        return () => controller.abort();
-    }, [runningJob, projectId]);
-
-    const runWorkflow = async (type: WorkflowType) => {
-        if (!canRun) {
-            toast.error("Your role does not allow you to run workflows.");
-            return;
-        }
-        setLogs([]);
-        setProblem(null);
-        setStatus("running");
+    const start = async (workflow: Workflow, choices?: RunChoices) => {
+        setStarting(true);
         try {
-            const res = await fetchApi(`/api/projects/${projectId}/workflows`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    type,
-                    author: user?.name || "anonymous"
-                })
-            });
-
-            if (res.ok) {
-                const data = (await res.json()) as WorkflowJobResponse;
-                setRunningJob({ id: data.job_id, type });
-            } else {
-                const message = await readApiError(res, "Failed to start workflow");
-                toast.error(message);
-                setStatus("idle");
-            }
-        } catch (e) {
-            const message = e instanceof Error ? e.message : "Failed to start workflow";
-            toast.error(message);
-            setStatus("idle");
+            const job = await api.runWorkflow(projectId, workflow.id, choices);
+            setAsking(null);
+            setRun({ job, name: workflow.definition.name, active: true });
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Failed to start workflow");
+        } finally {
+            setStarting(false);
         }
     };
 
+    const hidden = workflows.filter((workflow) => workflow.settings.hidden).length;
+    const asked = workflows.find((workflow) => workflow.id === asking);
+    if (editing && list.data) {
+        return (
+            <WorkflowEditor
+                projectId={projectId}
+                list={list.data}
+                editing={editing}
+                onSaved={list.refresh}
+                onClose={() => setEditing(null)}
+            />
+        );
+    }
     return (
         <div className="max-w-5xl">
-            <Heading as="h2" level="section">Workflows</Heading>
+            <div className="flex min-h-8 flex-wrap items-center gap-2">
+                <Heading as="h2" level="section" className="flex-1">Workflows</Heading>
+                {hidden > 0 && (
+                    <Button size="sm" variant={showHidden ? "secondary" : "ghost"} aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)}>
+                        Hidden ({hidden})
+                    </Button>
+                )}
+                {list.data?.can_create && (
+                    <NewWorkflowButton
+                        projectId={projectId}
+                        workflows={workflows}
+                        onNew={(definition) => setEditing({ workflow: null, definition })}
+                        onImported={list.refresh}
+                    />
+                )}
+            </div>
             <p className="mb-6 mt-1 text-sm text-muted-foreground">
                 Workflows run on {checkoutBranch
                     ? <>the checkout of <span className="font-medium text-foreground">{checkoutBranch}</span></>
                     : "Prism's checkout"}.
-                {" "}The files they generate are committed there and pushed to the remote.
             </p>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                <WorkflowCard
-                    title={WORKFLOW_NAMES.design}
-                    desc="Schematics, netlists and BOMs"
-                    icon={FileText}
-                    onClick={() => runWorkflow("design")}
-                    disabled={status === "running" || !canRun}
-                />
-                <WorkflowCard
-                    title={WORKFLOW_NAMES.manufacturing}
-                    desc="Gerbers, drill files and part positions"
-                    icon={Package}
-                    onClick={() => runWorkflow("manufacturing")}
-                    disabled={status === "running" || !canRun}
-                />
-                <WorkflowCard
-                    title={WORKFLOW_NAMES.render}
-                    desc="Ray-traced images of the board"
-                    icon={ImageIcon}
-                    onClick={() => runWorkflow("render")}
-                    disabled={status === "running" || !canRun}
-                />
+            {list.error && <LoadError className="mb-4" error={list.error.message} onRetry={() => void list.refresh()} />}
+            {list.loading && <LoadingState label="Loading workflows" />}
+            <div className="mb-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+                {workflows.map((workflow) => {
+                    if (workflow.settings.hidden && !showHidden) return null;
+                    const last = runs.data?.find((candidate) => candidate.workflow === workflow.id);
+                    return (
+                        <WorkflowCard
+                            key={workflow.id}
+                            workflow={workflow}
+                            disabled={busy || !canRun}
+                            onRun={() => { if (hasChoices(workflow.definition)) setAsking(workflow.id); else void start(workflow); }}
+                        >
+                            <WorkflowActions
+                                projectId={projectId}
+                                workflow={workflow}
+                                workflows={workflows}
+                                canChoose={canRun}
+                                canCreate={Boolean(list.data?.can_create)}
+                                isAdmin={user?.role === "admin"}
+                                onOpen={() => setEditing({ workflow, definition: workflow.definition })}
+                                onLastRun={last && !shown?.active
+                                    ? () => {
+                                        setAsking(null);
+                                        setRun({ job: last.job_id, name: workflow.definition.name, active: !ENDED.includes(last.status) });
+                                    }
+                                    : undefined}
+                                onChanged={list.refresh}
+                            />
+                        </WorkflowCard>
+                    );
+                })}
             </div>
-
-            {problem && <SyncProblemAlert problem={problem} />}
-
-            {runningJob && <WorkflowLog name={WORKFLOW_NAMES[runningJob.type]} status={status} lines={logs} />}
+            {asked && !busy ? (
+                <RunForm
+                    key={`${asked.id}:${asked.etag}:${asked.settings_etag}`}
+                    projectId={projectId}
+                    workflow={asked}
+                    onRun={(choices) => void start(asked, choices)}
+                    onCancel={() => setAsking(null)}
+                />
+            ) : shown && (
+                <WorkflowRun key={shown.job} projectId={projectId} jobId={shown.job} name={shown.name} canRun={canRun} onEnd={ended} onCommitted={committed} />
+            )}
         </div>
-    );
-}
-
-function SyncProblemAlert({ problem }: { problem: SyncProblem }) {
-    return (
-        <Alert variant="warning" className="mb-6">
-            <TriangleAlert />
-            <AlertTitle>{problem.commit ? "The generated files were not pushed" : "The generated files were not committed"}</AlertTitle>
-            <AlertDescription>
-                <p>
-                    {problem.commit
-                        ? `They are in commit ${problem.commit.substring(0, 7)}, only in Prism's copy of the repository.`
-                        : "They are only in Prism's copy of the repository."}
-                </p>
-                <p className="whitespace-pre-wrap break-all font-mono">{problem.reason}</p>
-            </AlertDescription>
-        </Alert>
-    );
-}
-
-function WorkflowLog({ name, status, lines }: { name: string; status: string; lines: string[] }) {
-    return (
-        <div className="overflow-hidden rounded-md border bg-muted/30">
-            <div className="flex h-10 items-center justify-between gap-2 border-b px-3">
-                <Heading level="group">{name}</Heading>
-                <WorkflowStatus status={status} />
-            </div>
-            <pre aria-label="Workflow log" className="themed-scrollbar h-96 overflow-auto whitespace-pre-wrap break-all p-3 font-mono text-xs leading-5">
-                {lines.join("\n")}
-            </pre>
-        </div>
-    );
-}
-
-function WorkflowStatus({ status }: { status: string }) {
-    if (status === "completed") return <Badge variant="success">Completed</Badge>;
-    if (status === "failed") return <Badge variant="destructive">Failed</Badge>;
-    if (status === "cancelled") return <Badge variant="outline">Cancelled</Badge>;
-    return (
-        <span role="status">
-            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />
-            <span className="sr-only">Running</span>
-        </span>
-    );
-}
-
-interface WorkflowCardProps {
-    title: string;
-    desc: string;
-    icon: ComponentType<{ className?: string }>;
-    onClick: () => void;
-    disabled: boolean;
-}
-
-function WorkflowCard({ title, desc, icon: Icon, onClick, disabled }: WorkflowCardProps) {
-    return (
-        <button
-            onClick={onClick}
-            disabled={disabled}
-            className="flex flex-col items-start p-6 rounded-lg border bg-card text-card-foreground shadow-sm hover:border-primary/50 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-            <div className="p-2 bg-primary/10 rounded-md mb-4 text-primary">
-                <Icon className="h-6 w-6" />
-            </div>
-            <Heading level="group" className="mb-1">{title}</Heading>
-            <p className="text-sm text-muted-foreground">{desc}</p>
-        </button>
     );
 }

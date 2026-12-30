@@ -31,6 +31,7 @@ CANONICALIZER_REGISTRY_NAME = "release-studio"
 # previous version left every job file volatile and no build was reproducible.
 CANONICALIZER_REGISTRY_VERSION = "r4.3"
 CANONICALIZER_VERSION = "1"
+AS_IS = "as_is"
 
 STEP_FILE_NAME_SENTINEL = "PRISM-RELEASE-STUDIO"
 SVG_PRECISION = 6
@@ -431,7 +432,14 @@ def canonicalize_json(data: bytes) -> bytes:
     return canonical_json_bytes(_json.loads(_as_text(data)))
 
 
+def keep_as_is(data: bytes) -> bytes:
+    """The bytes a workflow's command wrote. Prism doesn't know which of them may change."""
+
+    return bytes(data)
+
+
 REGISTRY: dict[str, Canonicalizer] = {
+    AS_IS: keep_as_is,
     "gerber": canonicalize_gerber,
     "gbrjob": canonicalize_gbrjob,
     "excellon": canonicalize_excellon,
@@ -635,6 +643,7 @@ def _ensure_final_newline(text: str) -> str:
 
 
 __all__ = [
+    "AS_IS",
     "CANONICALIZER_REGISTRY_NAME",
     "CANONICALIZER_REGISTRY_VERSION",
     "CANONICALIZER_VERSION",

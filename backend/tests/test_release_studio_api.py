@@ -325,6 +325,19 @@ class ReleaseStudioBuildLogsApiTests(unittest.TestCase):
                 },
                 "skipped": {"step_type": "documents", "elapsed_ms": 0, "status": "skipped"},
             },
+            "workflows": [
+                {
+                    "name": "Panel",
+                    "workflow": "wf-1",
+                    "version": 2,
+                    "folder": "outputs/Panel",
+                    "steps": [{"id": "workflow-1-1-panel", "name": "Panel", "status": "done", "reason": "", "files": 1}],
+                    "repeatable": "unknown",
+                    "replaces": ["gerbers"],
+                    "not_in_packs": {},
+                    "attached": ["outputs/Panel/panel.zip"],
+                }
+            ],
         }
         with (
             patch.object(api, "get_project_for_role_or_404"),
@@ -333,6 +346,7 @@ class ReleaseStudioBuildLogsApiTests(unittest.TestCase):
         ):
             payload = _run(api.list_build_logs("proj", "build-1", user=user))
         self.assertEqual([step["step_id"] for step in payload["steps"]], ["build", "skipped"])
+        self.assertEqual(payload["workflows"], index["workflows"])
         self.assertEqual(
             models.BuildLogs.model_validate(payload).model_dump(mode="json"),
             jsonable_encoder(payload),

@@ -22,7 +22,8 @@ class WorkflowAuditActorTests(unittest.TestCase):
     def _queued(self, request: projects.WorkflowRequest):
         row = {"id": "prj_1", "name": "Board", "project_file_rel": "board.kicad_pro"}
         with (
-            patch.object(projects, "get_project_for_role_or_404", return_value=SimpleNamespace(id="prj_1")),
+            patch.object(projects, "authorized_project", return_value=row),
+            patch.object(projects.workflow_jobs, "runs_as_before", return_value=True),
             patch.object(project_service.workspace, "get_project_by_id", return_value=row),
             patch.object(project_service, "KICAD_WORKFLOW") as workflow_kind,
         ):

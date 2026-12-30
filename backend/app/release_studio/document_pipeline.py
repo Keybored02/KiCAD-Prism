@@ -23,7 +23,7 @@ from app.release_studio.documents.fonts import DEFAULT_TYPOGRAPHY
 from app.release_studio.documents.style import DEFAULT_SHEET_STYLE
 from app.release_studio.documents.inputs import DocumentInputs
 from app.release_studio.pipeline import PipelineTracker
-from app.release_studio.steps import DOCUMENT_STEP_SPEC, StepOutput
+from app.release_studio.steps import DOCUMENT_STEP_SPEC, WORKFLOW_SOURCE, StepOutput
 from app.services import placement_service
 from app.services.design_bundle import stage_models
 from app.services.kicad_tools import KicadTool
@@ -351,7 +351,9 @@ def _gather_document_inputs(
         stackup_pdf=stackup_pdf if isinstance(stackup_pdf, (bytes, bytearray)) else None,
         bom_headers=bom_headers,
         bom_rows=bom_rows,
-        bom_as_exported=bool(config.get("bom_definition")),
+        # A workflow chooses its own columns, as a BOM preset does.
+        bom_as_exported=bool(config.get("bom_definition"))
+        or any(output.step_id == "bom" and output.step_type == WORKFLOW_SOURCE for output in outputs),
         sheet_size=artwork_sheet_size,
         artwork_paper_scale=artwork_paper_scale,
         board=board if board and board.is_file() else None,

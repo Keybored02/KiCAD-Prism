@@ -30,7 +30,8 @@ import threading
 import time
 from collections import OrderedDict
 from functools import lru_cache
-from pathlib import Path
+from itertools import chain, count
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from app.core import errors
@@ -119,6 +120,8 @@ class BuildArchives:
         artifact = self.records.get_artifact(artifact_id)
         if artifact is None:
             raise errors.NotFound("Artifact metadata is no longer present")
+        if artifact.get("readiness") == "removed":
+            raise errors.NotFound(store.FILES_REMOVED, code="files_removed")
         path = Path(str(artifact["object_path"]))
         if not path.is_file():
             raise errors.NotFound("Artifact object is no longer present")
@@ -176,6 +179,18 @@ class BuildArchives:
             ) from exc
         return files
 
+    def attached_files(self, build: Mapping[str, Any]) -> dict[str, bytes]:
+        """The files of its workflows that a release has on their own too, by their path in the dossier."""
+
+        payload = self.artifact_bytes(build.get("dossier_artifact_id"))
+        with tarfile.open(fileobj=io.BytesIO(payload), mode="r:gz") as archive:
+            files = {member.name: member for member in archive.getmembers()}
+            if "manifest.json" not in files:
+                return {}
+            manifest = json.loads(archive.extractfile(files["manifest.json"]).read())
+            paths = [path for workflow in manifest.get("workflows") or [] for path in workflow.get("attached") or []]
+            return {path: archive.extractfile(files[path]).read() for path in paths}
+
     def evidence_member(self, build: Mapping[str, Any], path: str) -> bytes | None:
         """One file out of build-evidence.tar.gz, or ``None`` when it is absent.
 
@@ -228,6 +243,7 @@ class BuildArchives:
                 }
                 for step_id, entry in sorted(steps.items())
             ],
+            "workflows": list(evidence_index.get("workflows") or []),
         }
 
     def log(self, project_id: str, build_id: str, step_id: str) -> bytes:
@@ -265,6 +281,8 @@ class BuildArchives:
     ) -> list[dict[str, Any]]:
         """Exact pack readiness; the publish packaging uses the same predicate."""
 
+        if build.get("files_removed_at"):
+            return []
         return list(
             self._readiness(
                 str(build.get("dossier_artifact_id") or ""),
@@ -412,6 +430,8 @@ class ReleasePublisher:
         """
 
         build = self.archives.build(project_id, build_id)
+        if build.get("files_removed_at"):
+            raise errors.Conflict(store.FILES_REMOVED, code="files_removed")
         candidate = self.records.get_candidate(str(build["candidate_id"])) or {}
         acknowledged: list[str] = []
         if decision == "approved":
@@ -463,7 +483,7 @@ class ReleasePublisher:
         attach: Callable[[str], Sequence[tuple[str, bytes]]] | None = None,
         after: Callable[[str, str], None] | None = None,
     ) -> dict[str, Any]:
-        """Zip the dossier, attach ready vendor packs, create the forge Release, record it.
+        """Zip the dossier, attach ready vendor packs and single files, create the forge Release, record it.
 
         ``attach`` is asked for more assets given the zip's file name; ``after`` is told the tag and commit once the publish is
         recorded and must not raise (supply uses them for the compliance draft and its snapshot).
@@ -504,6 +524,7 @@ class ReleasePublisher:
         extras = self._vendor_pack_assets(build, configuration, filename)
         if attach is not None:
             extras = [*extras, *attach(filename)]
+        extras += _single_files(self.archives.attached_files(build), [filename, *(name for name, _payload in extras)])
 
         # Forge. The Release name is the tag, never a browser-supplied title.
         # A tag this publish creates is deleted again by any rollback below.
@@ -651,6 +672,20 @@ class ReleasePublisher:
                 raise errors.Conflict(f"Selected vendor pack {vendor_id} is not ready.") from exc
             assets.append((f"{stem}-{profile.pack_filename}", pack))
         return assets
+
+
+def _single_files(files: Mapping[str, bytes], taken: Sequence[str]) -> list[tuple[str, bytes]]:
+    """Each file with the name it has on the forge. A name already taken gets the file's folders in front."""
+
+    used = {name.casefold() for name in taken}
+    assets = []
+    for path, payload in files.items():
+        parts = PurePosixPath(path).parts[1:]
+        names = chain([parts[-1], "-".join(parts)], (f"{number}-{parts[-1]}" for number in count(2)))
+        name = next(name for name in map(forge_publish.asset_name, names) if name.casefold() not in used)
+        used.add(name.casefold())
+        assets.append((name, payload))
+    return assets
 
 
 def _tag_is_new(forge: forge_publish.Forge, tag: str) -> bool:

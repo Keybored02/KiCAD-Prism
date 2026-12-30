@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 
 import * as api from "../api";
 import type { IpcOption, ManufacturingChoices, ReleaseManufacturing, VendorProfile } from "../types";
+import type { ReleaseWorkflows } from "../use-release-workflows";
+import { WorkflowChoices } from "./WorkflowChoices";
 
 const OTHER = "other";
 
@@ -70,6 +72,7 @@ export function ManufacturingStep({
     manufacturing,
     ipc,
     profiles,
+    workflows,
     canMutate,
     busy,
     impedanceCsv,
@@ -84,6 +87,7 @@ export function ManufacturingStep({
     manufacturing: ReleaseManufacturing;
     ipc: ManufacturingChoices;
     profiles: VendorProfile[];
+    workflows: ReleaseWorkflows;
     canMutate: boolean;
     busy: string;
     impedanceCsv: string;
@@ -95,6 +99,10 @@ export function ManufacturingStep({
     identityComplete?: boolean;
 }) {
     const activeVendors = new Set(manufacturing.vendors);
+    const workflowsForm = useRef<HTMLFormElement>(null);
+    const start = () => {
+        if (workflowsForm.current?.reportValidity() ?? true) onBuild();
+    };
     return (
         <div className="space-y-5">
             <Heading level="section">Manufacturing and assembly</Heading>
@@ -202,8 +210,9 @@ export function ManufacturingStep({
                     </a>
                 </div>
             </div>
+            <WorkflowChoices workflows={workflows} disabled={!canMutate} formRef={workflowsForm} />
             {canMutate && (
-                <Button disabled={!identityComplete || Boolean(busy)} onClick={onBuild}>
+                <Button disabled={!identityComplete || !workflows.ready || Boolean(busy)} onClick={start}>
                     Start build
                 </Button>
             )}

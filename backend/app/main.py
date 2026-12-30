@@ -17,6 +17,8 @@ from app.api.mcp_oauth import router as mcp_oauth_router
 from app.api.mcp_settings import admin_router as mcp_audit_router
 from app.api.mcp_settings import router as mcp_settings_router
 from app.api.kicad_libraries_settings import router as kicad_libraries_settings_router
+from app.api.plugin_repositories import router as plugin_repositories_router
+from app.api.plugins_settings import router as plugins_settings_router
 from app.api.bom_presets_settings import router as bom_presets_settings_router
 from app.api.webhook_settings import router as webhook_settings_router
 from app.api.ops import router as ops_router
@@ -40,6 +42,7 @@ from app.api.project_files import router as project_files_router
 from app.api.project_search import router as project_search_router
 from app.api.project_properties import router as project_properties_router
 from app.api.project_viewer_sources import router as project_viewer_sources_router
+from app.api.workflow_definitions import router as workflow_definitions_router, settings_router as workflow_settings_router
 from app.api.repository_models import router as repository_models_router
 from app.api.project_variants import router as project_variants_router
 from app.api.project_design_query import router as project_design_query_router
@@ -62,6 +65,7 @@ from app.api.release_studio import router as release_studio_router
 from app.api.sim_studio import router as sim_studio_router
 from app.api.folders import router as folders_router
 from app.api.settings import router as settings_router
+from app.api.storage_settings import router as storage_settings_router
 from app.api.workspace import router as workspace_router
 from app.api.remote_provider import router as remote_provider_router
 from app.api.provider_oauth import router as provider_oauth_router
@@ -422,7 +426,11 @@ app.include_router(mcp_clients_settings_router)
 app.include_router(mcp_settings_router)
 app.include_router(webhook_settings_router)
 app.include_router(kicad_libraries_settings_router)
+app.include_router(plugins_settings_router)
+app.include_router(plugin_repositories_router)
+app.include_router(storage_settings_router)
 app.include_router(bom_presets_settings_router)
+app.include_router(workflow_settings_router)
 app.include_router(ops_router)
 app.include_router(ops_jobs_router)
 app.include_router(ops_runtime_router)
@@ -443,6 +451,7 @@ app.include_router(project_files_router, prefix="/api/projects", tags=["projects
 app.include_router(project_search_router, prefix="/api/projects", tags=["projects"])
 app.include_router(project_properties_router, prefix="/api/projects", tags=["projects"])
 app.include_router(project_viewer_sources_router, prefix="/api/projects", tags=["projects"])
+app.include_router(workflow_definitions_router, prefix="/api/projects", tags=["projects"])
 app.include_router(repository_models_router, prefix="/api/projects", tags=["projects"])
 app.include_router(model_previews_router, prefix="/api/model-previews", tags=["projects"])
 app.include_router(

@@ -4,6 +4,7 @@ import type {
     ApprovalState,
     BuildDetail,
     BuildLogIndex,
+    CandidateWorkflow,
     DocumentSheet,
     ReleaseCandidate,
     ManufacturingChoices,
@@ -76,6 +77,7 @@ export async function startBuild(
         manufacturing?: Record<string, unknown>;
         impedance_csv?: string;
         stackup_pdf_b64?: string;
+        workflows?: CandidateWorkflow[];
         config_key?: string;
     },
 ): Promise<{ job: { job_id: string } }> {
@@ -310,10 +312,11 @@ export async function listProjectCommits(
 export async function listBuildLogs(
     projectId: string,
     buildId: string,
+    signal?: AbortSignal,
 ): Promise<BuildLogIndex> {
     return fetchJson<BuildLogIndex>(
         `${base(projectId)}/builds/${encodeURIComponent(buildId)}/logs`,
-        undefined,
+        { signal },
         "Could not load build logs",
     );
 }
@@ -327,9 +330,11 @@ export async function fetchBuildLog(
     projectId: string,
     buildId: string,
     stepId: string,
+    signal?: AbortSignal,
 ): Promise<string> {
     const response = await fetchApi(
         `${base(projectId)}/builds/${encodeURIComponent(buildId)}/logs/${encodeURIComponent(stepId)}`,
+        { signal },
     );
     if (response.status === 404) return "";
     if (!response.ok) throw new Error("Could not load the step log");

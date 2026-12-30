@@ -71,6 +71,10 @@ OWN: dict[str, tuple[str, ...]] = {
         "backend/tests/test_kicad_footprint_normalizer_kicad.py",
         "backend/tests/fixtures/footprint_normalizer/*",
         "backend/app/services/kicad_tools.py",
+        # The output runner's escape tests need its container, as Compose defines it.
+        "backend/app/services/output_runner/*",
+        "backend/tests/test_output_runner_live.py",
+        "docker-compose.yml",
     ),
 }
 
