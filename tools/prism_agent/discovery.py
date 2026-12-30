@@ -72,8 +72,6 @@ def write_endpoint(port: int, token: str, version: str = "") -> Path:
     detached; without knowing what version the incumbent is, the newcomer can only
     defer to it, and the old code serves forever.
     """
-    path = endpoint_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "port": port,
         "token": token,
@@ -81,6 +79,13 @@ def write_endpoint(port: int, token: str, version: str = "") -> Path:
         "version": version,
         "exe": _own_exe(),
     }
+    return write_private(ENDPOINT_FILE, payload)
+
+
+def write_private(name: str, payload: dict) -> Path:
+    """Write a small JSON file only this user can read."""
+    path = config_dir() / name
+    path.parent.mkdir(parents=True, exist_ok=True)
     # Write-then-replace so a reader never sees a half-written file.
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(payload), encoding="utf-8")

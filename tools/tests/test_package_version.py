@@ -10,7 +10,9 @@ with each other before anything is built.
 """
 
 import importlib.util
+import json
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -77,6 +79,49 @@ def test_a_missing_version_is_an_error_not_a_blank(packager, tmp_path, monkeypat
 
     with pytest.raises(SystemExit, match="couldn't find VERSION"):
         packager.resolve_version()
+
+
+@pytest.fixture
+def packages(packager, tmp_path):
+    """{file name: ZipFile} from one agent binary per platform."""
+    for artifact, (_platform, name, _label) in packager.PLATFORMS.items():
+        (tmp_path / "binaries" / artifact).mkdir(parents=True)
+        (tmp_path / "binaries" / artifact / name).write_bytes(b"agent")
+    out = [
+        packager.build_package("1.2.3", tmp_path / "binaries", tmp_path / "dist", artifact, kicad_11)
+        for artifact in packager.PLATFORMS
+        for kicad_11 in (False, True)
+    ]
+    return {path.name: zipfile.ZipFile(path) for path in out}
+
+
+def test_kicad_11_gets_only_the_agent_and_its_button(packager, packages):
+    new = {name: zf for name, zf in packages.items() if "-kicad11-" in name}
+    assert len(new) == len(packager.PLATFORMS)
+    for name, zf in new.items():
+        binary = "prism-agent.exe" if "windows" in name else "prism-agent"
+        assert set(zf.namelist()) == {
+            "metadata.json",
+            "plugins/icon.png",
+            "plugins/plugin.json",
+            f"plugins/{binary}",
+            "resources/icon.png",
+        }
+        plugin = json.loads(zf.read("plugins/plugin.json"))
+        action = plugin["actions"][0]
+        assert plugin["runtime"] == {"type": "exec"}
+        assert (action["entrypoint"], action["args"]) == (binary, ["--window"])
+        assert zf.getinfo(f"plugins/{binary}").external_attr >> 16 == 0o100755
+
+
+def test_no_kicad_is_offered_both(packages):
+    """KiCad picks a version by its number alone, so the two must never overlap."""
+    for name, zf in packages.items():
+        version = json.loads(zf.read("metadata.json"))["versions"][0]
+        if "-kicad11-" in name:
+            assert (version["kicad_version"], version["runtime"]) == ("10.99", "ipc")
+        else:
+            assert (version["kicad_version"], version["kicad_version_max"]) == ("8.0", "10.0")
 
 
 if __name__ == "__main__":

@@ -117,6 +117,29 @@ def _prefers_dark() -> bool:
     return False  # Linux has no single answer worth guessing at
 
 
+def dark_title_bar(window) -> None:
+    """Darken the title bar on Windows, so a dark dialog isn't capped in white.
+
+    tkinter draws the body; the frame is the OS's. Without this the two disagree and
+    the dialog looks broken rather than themed. Windows 10 1809+ only, via DWM, and
+    entirely optional: an older build just keeps its light bar.
+    """
+    if sys.platform != "win32" or not _prefers_dark():
+        return
+    try:
+        import ctypes
+
+        window.update_idletasks()  # the HWND does not exist until now
+        hwnd = ctypes.windll.user32.GetParent(window.winfo_id())
+        # 20 on current builds; 19 on 1809..1903. Try both, ignore the miss.
+        for attribute in (20, 19):
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                hwnd, attribute, ctypes.byref(ctypes.c_int(1)), 4
+            )
+    except Exception:
+        log.debug("couldn't darken the title bar", exc_info=True)
+
+
 class _Dialog:
     """One themed modal. Returns whatever the chosen button carries."""
 
@@ -135,7 +158,7 @@ class _Dialog:
         self.root.resizable(False, False)
         # Otherwise it can open behind KiCad and look like nothing happened.
         self.root.attributes("-topmost", True)
-        self._dark_title_bar()
+        dark_title_bar(self.root)
 
         body = tk.Frame(self.root, bg=self.pal["background"])
         body.pack(fill="both", expand=True, padx=self.PAD, pady=self.PAD)
@@ -176,28 +199,6 @@ class _Dialog:
         self.root.bind("<Escape>", lambda _e: self._choose(None))
         self.root.protocol("WM_DELETE_WINDOW", lambda: self._choose(None))
         self._centre()
-
-    def _dark_title_bar(self) -> None:
-        """Darken the title bar on Windows, so a dark dialog isn't capped in white.
-
-        tkinter draws the body; the frame is the OS's. Without this the two disagree and
-        the dialog looks broken rather than themed. Windows 10 1809+ only, via DWM, and
-        entirely optional: an older build just keeps its light bar.
-        """
-        if sys.platform != "win32" or not _prefers_dark():
-            return
-        try:
-            import ctypes
-
-            self.root.update_idletasks()  # the HWND does not exist until now
-            hwnd = ctypes.windll.user32.GetParent(self.root.winfo_id())
-            # 20 on current builds; 19 on 1809..1903. Try both, ignore the miss.
-            for attribute in (20, 19):
-                ctypes.windll.dwmapi.DwmSetWindowAttribute(
-                    hwnd, attribute, ctypes.byref(ctypes.c_int(1)), 4
-                )
-        except Exception:
-            log.debug("couldn't darken the title bar", exc_info=True)
 
     def _button(self, parent, label, value, kind):
         import tkinter as tk

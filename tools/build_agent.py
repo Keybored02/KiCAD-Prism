@@ -129,8 +129,7 @@ def build(clean: bool = True, console: bool = False) -> Path:
         "--add-data",
         f"{assets}{_sep()}prism_agent/assets",
         # The palette, for the agent's own dialogs. It lives in the plugin package (which
-        # is what ships to KiCad), but the plugin's __init__ imports pcbnew, so a frozen
-        # agent cannot import its way to it: dialogs.py loads this file by path, from
+        # is what ships to KiCad), and dialogs.py loads this file by path, from
         # sys._MEIPASS when frozen. Without it the prism:// popups silently fall back to
         # light-mode defaults on a dark desktop.
         "--add-data",

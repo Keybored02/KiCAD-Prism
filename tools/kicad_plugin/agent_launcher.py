@@ -44,6 +44,8 @@ def find_binary() -> Path | None:
     Checked in the order a real install is laid out: beside the plugin (which is how
     the Plugin Manager zip ships it), then the dev build output.
     """
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable)  # the KiCad 11 window: the agent is this same program
     here = Path(__file__).resolve().parent
     name = _binary_name()
     candidates = [
@@ -220,6 +222,9 @@ def _env() -> dict:
     p = profile()
     if p:
         env["PRISM_PROFILE"] = p
+    # Started by the frozen window, the agent would otherwise share the window's unpacked
+    # files, which go away when the window closes.
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
     # The one piece of the AppImage worth passing on: the .AppImage file itself, a
     # stable way to launch this KiCad after the mount is gone. The agent records it
     # (prism_agent/linux_env.remember_kicad_appimage) to open projects with.
