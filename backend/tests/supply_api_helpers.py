@@ -42,6 +42,7 @@ def request(app, method: str, path: str, *, user, body=None, raw: bytes | None =
     return SimpleNamespace(
         status=start["status"],
         headers=headers,
+        body=data,
         text=data.decode("utf-8", "replace"),
         json=json.loads(data) if data and headers.get("content-type", "").startswith("application/json") else None,
     )

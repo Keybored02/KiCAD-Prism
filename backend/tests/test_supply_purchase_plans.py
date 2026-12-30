@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import itertools
 import json
 import os
@@ -9,9 +11,11 @@ import random
 import sys
 import unittest
 import uuid
+import zipfile
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -193,6 +197,37 @@ class ProjectPlanTests(unittest.TestCase):
         found = self.plans("plan_a").json
         self.assertEqual({row["connector_name"] for row in found["preferred"]["distributors"]}, {"First", "Second"})
         self.assertEqual({row["delivery"] for row in found["preferred"]["distributors"]}, {None}, "no cost is set, so it is not known")
+
+    def plan_files(self, project: str, plan: str, query: str = "build_quantity=10") -> dict[str, list[list[str]]]:
+        """The rows of each CSV in a plan's zip."""
+
+        with mock.patch("app.api.supply_release.get_project_for_role_or_404", return_value=SimpleNamespace(name="Board: A")):
+            answer = _request(self.app, "GET", f"/api/supply/projects/{project}/purchase-plans/{plan}.zip", user=self.users["designer"], query=query)
+        if answer.status != 200:
+            return {}
+        with zipfile.ZipFile(io.BytesIO(answer.body)) as archive:
+            return {name: list(csv.reader(io.StringIO(archive.read(name).decode()))) for name in archive.namelist()}
+
+    def test_a_plans_files_say_what_to_buy_where_and_what_is_not_bought(self) -> None:
+        self.offer("FILE-1", self.first, [[1, "1.00"], [12, "0.80"]])
+        self.offer("FILE-2", self.second, [[1, "2.00"]])
+        self.bom("plan_files", "FILE-1", "FILE-1", "FILE-2", "FILE-2", "FILE-9")
+        self.settings(delivery={self.first: {"cost": "10", "free_from": None, "currency": "EUR"}})
+        files = self.plan_files("plan_files", "lowest_total", "build_quantity=5")
+        self.assertEqual(sorted(files), ["by-distributor/First.csv", "by-distributor/No distributor.csv", "by-distributor/Second.csv", "plan.csv"])
+        rows = [dict(zip(files["plan.csv"][0], row)) for row in files["plan.csv"][1:4]]
+        self.assertEqual(
+            [(row["Part number"], row["For the build"], row["To buy"], row["Distributor"], row["Cost for the build"]) for row in rows],
+            [("FILE-1", "10", "12", "First", "9.6"), ("FILE-2", "10", "10", "Second", "20"), ("FILE-9", "5", "", "", "")])
+        ends = {row[0]: row[-1] for row in files["plan.csv"][5:]}
+        self.assertEqual((ends["Parts"], ends["Delivery, First"], ends["Delivery, Second"], ends["Total"]), ("29.60", "10.00", "not set", "39.60"))
+        self.assertEqual(files["by-distributor/First.csv"][3][-1], "9.6")
+
+        # With one distributor the other's line is with those nobody has.
+        alone = self.plan_files("plan_files", "1", "build_quantity=5")
+        self.assertEqual(len(alone["by-distributor/No distributor.csv"]), 3, "the heading and two lines")
+        self.assertEqual((self.plan_files("plan_files", "2"), self.plan_files("plan_none", "fewest")), ({}, {}))
+        self.settings(delivery={})
 
     def test_a_project_without_a_bom_and_a_viewer_get_no_plans(self) -> None:
         self.assertEqual(self.plans("plan_none").status, 404)

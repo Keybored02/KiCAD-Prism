@@ -30,7 +30,10 @@ export function PreferredDistributors({ draft, onChange }: { draft: AssessmentSe
     <fieldset className="space-y-2">
       <legend className="text-sm font-medium">Preferred distributors</legend>
       <span className="flex items-center gap-2">
-        <Checkbox id="prefer-distributors" checked={draft.prefer_distributors ?? false} onCheckedChange={(on) => onChange({ ...draft, prefer_distributors: on === true })} />
+        <Checkbox id="prefer-distributors" checked={draft.prefer_distributors ?? false} onCheckedChange={(on) => onChange({
+          // The order on screen is the order kept, also when nobody moves anything.
+          ...draft, prefer_distributors: on === true, distributor_order: on === true ? connectors.map((item) => item.id) : order,
+        })} />
         <Label htmlFor="prefer-distributors" className="font-normal">Use a preferred distributor when it has the stock</Label>
       </span>
       <p className="text-xs text-muted-foreground">

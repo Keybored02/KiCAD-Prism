@@ -23,6 +23,7 @@ import { ProjectReadNow } from "./project-read-now";
 import { getProjectSupply } from "./supply-api";
 import { keepUsualBuild } from "./tracking-api";
 import { SettleBadge } from "./settle-badge";
+import { PurchasePlans } from "./purchase-plans";
 import { TrackProjectButton } from "./track-project-dialog";
 import { useLoaded } from "./use-loaded";
 import { OutOfDateChip } from "./out-of-date-chip";
@@ -103,6 +104,7 @@ export function ProjectSupplyTab({ projectId, user, actionsSlot }: { projectId: 
           />
           <ProjectCostCards supply={supply} boards={boards} onOpenPart={open} />
           <ProjectCostHistory supply={supply} />
+          <PurchasePlans projectId={projectId} variant={variant} boards={boards} parts={supply.parts ?? []} />
         </div>
       ) : null}
       {supply.available ? null : supply.has_schematic === false ? (

@@ -546,7 +546,7 @@ def overview(
 
 
 COST_HEADER = (
-    "Manufacturer", "Part number", "References", "Per board", "For the build", "Status", "In stock", "Lead time (days)",
+    "Manufacturer", "Part number", "References", "Per board", "For the build", "To buy", "Status", "In stock", "Lead time (days)",
     "Distributor", "Distributor part number", "Unit price", "Currency", "Cost for the build",
 )
 NO_VENDOR = "No distributor"
@@ -564,19 +564,19 @@ def _costed(conn, project_id: str, variant: str, build_quantity: int, attrition_
     return rows, bom_lookup.lookup(conn, lines, build_quantity, attrition_percent, **bom_lookup.library_readers(conn))
 
 
-def _cost_line(row: dict[str, Any], entry: dict[str, Any]) -> list[Any]:
+def cost_line(row: dict[str, Any], entry: dict[str, Any]) -> list[Any]:
     from app.services.supply.csv_cells import safe_cell
 
     buy = entry.get("buy") or {}
     return [
-        safe_cell(row["manufacturer"]), safe_cell(row["mpn"]), safe_cell(row["references"]), row["quantity"], entry["need"],
+        safe_cell(row["manufacturer"]), safe_cell(row["mpn"]), safe_cell(row["references"]), row["quantity"], entry["need"], buy.get("quantity", ""),
         entry.get("status") or "not tracked", "" if entry.get("stock") is None else entry["stock"], entry.get("lead_time_days") or "",
         safe_cell(buy.get("connector_name", "")), safe_cell(buy.get("sku", "")), buy.get("unit_price", ""), buy.get("currency", ""),
         buy.get("extended", "") if not entry.get("bought_with") else "with another line",
     ]
 
 
-def _csv_text(rows: list[list[Any]], footer: list[list[Any]] | None = None) -> str:
+def csv_text(rows: list[list[Any]], footer: list[list[Any]] | None = None) -> str:
     import csv
     import io
 
@@ -597,16 +597,16 @@ def _whole_csv(rows: list[dict[str, Any]], result: dict[str, Any]) -> str:
     rollup = result["rollup"]
     footer: list[list[Any]] = []
     if rollup["cost_build"] is not None:
-        blank = [""] * 10
+        blank = [""] * (len(COST_HEADER) - 3)
         footer = [
             ["Total", *blank, rollup["currency"], rollup["cost_build"]],
             ["Per board", *blank, rollup["currency"], rollup["cost_per_board"]],
             ["Prices are list prices without VAT or shipping." + (" Converted at the rates of %s." % rollup["rates_day"] if rollup["converted"] else "")],
         ]
-    return _csv_text([_cost_line(row, result["lines"][row["key"]]) for row in rows], footer)
+    return csv_text([cost_line(row, result["lines"][row["key"]]) for row in rows], footer)
 
 
-def _vendor_csvs(rows: list[dict[str, Any]], result: dict[str, Any]) -> dict[str, str]:
+def vendor_csvs(rows: list[dict[str, Any]], result: dict[str, Any]) -> dict[str, str]:
     """The same costing split by the distributor each line is priced at, one CSV a distributor, each with what it adds up to. A line
     bought with another line goes with that line; lines with no price are together under ``NO_VENDOR``."""
 
@@ -622,13 +622,13 @@ def _vendor_csvs(rows: list[dict[str, Any]], result: dict[str, Any]) -> dict[str
             buy = entry.get("buy")
             if buy and not entry.get("bought_with"):
                 totals[buy["currency"]] = totals.get(buy["currency"], Decimal(0)) + Decimal(buy["extended"])
-        blank = [""] * 10
+        blank = [""] * (len(COST_HEADER) - 3)
         footer = [["Total", *blank, currency, format(total.normalize(), "f")] for currency, total in sorted(totals.items())]
-        files[vendor] = _csv_text([_cost_line(row, entry) for row, entry in pairs], footer)
+        files[vendor] = csv_text([cost_line(row, entry) for row, entry in pairs], footer)
     return files
 
 
-def _file_name(text: str) -> str:
+def file_name(text: str) -> str:
     return "".join(ch if ch.isalnum() or ch in "-_ ." else "_" for ch in text).strip(" .")[:60] or "file"
 
 
@@ -648,8 +648,8 @@ def costing_zip(conn, project_id: str, variant: str = "", build_quantity: int = 
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("costing.csv", _whole_csv(rows, result))
-        for vendor, text in _vendor_csvs(rows, result).items():
-            archive.writestr(f"costing-by-distributor/{_file_name(vendor)}.csv", text)
+        for vendor, text in vendor_csvs(rows, result).items():
+            archive.writestr(f"costing-by-distributor/{file_name(vendor)}.csv", text)
         archive.writestr("compliance.csv", compliance_draft.to_csv(compliance_draft.build(conn, rows)))
         archive.writestr("trade-classification.csv", trade.to_csv(trade.build(conn, rows)))
     return out.getvalue()

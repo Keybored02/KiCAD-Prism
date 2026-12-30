@@ -190,10 +190,17 @@ and **Limiting the build** narrow the list. Some lines carry a marker:
 **Costing** downloads CSVs for the build size shown: the full costing with each
 line's distributor and SKU, one file per distributor to turn into a quote
 request or cart, a draft RoHS and REACH declaration, and the export and tariff
-codes. Prices are list prices without VAT or shipping. An administrator sets
-the currency, price quantity, spares and preferred distributors in
+codes. **To buy** is what to order: more than the build needs for a minimum
+order or a cheaper price break. Prices are list prices without VAT or shipping.
+An administrator sets the currency, price quantity, spares, preferred
+distributors and delivery costs in
 [Supply settings](/KiCAD-Prism/admin/supply/#supply-settings); a tracked
 project can use its own spares.
+
+**Purchase plans** compares ways to buy the whole build: the lowest total, the
+fewest distributors and your preferred ones, with delivery. Open a plan to see
+its lines, or download it as one CSV per distributor. See
+[Purchase plans](/KiCAD-Prism/use/supply-figures/#purchase-plans).
 
 The tab reads the BOM on the default branch, not a checked-out commit. Your own
 stock counts only when it is available, not held or at a vendor. The rules are
