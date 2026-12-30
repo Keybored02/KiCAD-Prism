@@ -47,7 +47,7 @@ describe("project sections", () => {
     it("leaves out the sections a user does not have", () => {
         const ids = (...args: Parameters<typeof availableSections>) => availableSections(...args).map((section) => section.id);
         expect(ids("admin", true)).toEqual([
-            "overview", "history", "visualizers", "workflows", "release-studio", "simulation-studio", "supply", "assets", "documentation",
+            "overview", "history", "visualizers", "review", "workflows", "release-studio", "simulation-studio", "supply", "assets", "documentation",
         ]);
         expect(ids("admin", false)).not.toContain("simulation-studio");
         expect(ids(null, true)).not.toContain("supply");

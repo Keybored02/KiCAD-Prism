@@ -1,12 +1,14 @@
 import { useMemo, useRef } from "react";
-import { CircleAlert, FilterX, Loader2, MessagesSquare, RefreshCw } from "lucide-react";
+import { FilterX, Loader2, MessagesSquare } from "lucide-react";
 
 import { CommentAuthorKindBadge } from "@/components/comment-author-kind-badge";
 import { CommentClassIcon } from "@/components/comment-class-icon";
 import { CommentSeverityBadge } from "@/components/comment-severity-badge";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
+import { LoadingState } from "@/components/ui/loading-state";
 import { fetchJson } from "@/lib/api";
 import { formatDate } from "@/lib/format-date";
 import { useServerState } from "@/lib/server-state";
@@ -181,33 +183,24 @@ export function ReviewSection({ projectId, isAdmin }: { projectId: string; isAdm
         <div className="flex h-full min-h-0 flex-col bg-background">
             <ReviewFilterBar projectId={projectId} isAdmin={isAdmin} run={run} listing={listing} onRefresh={refresh} />
             <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
-                {error && (
-                    <Alert variant="destructive" className="w-full max-w-xl self-center">
-                        <CircleAlert />
-                        <AlertTitle>Review not loaded</AlertTitle>
-                        <AlertDescription className="flex items-center justify-between gap-3">
-                            <span className="truncate" title={error}>{error}</span>
-                            <Button size="sm" variant="outline" onClick={run.refresh}><RefreshCw /> Retry</Button>
-                        </AlertDescription>
-                    </Alert>
-                )}
+                {error && <LoadError error={error} onRetry={run.refresh} className="w-full max-w-xl self-center" />}
                 {loading ? (
-                    <div className="flex min-h-64 flex-1 items-center justify-center text-muted-foreground" role="status" aria-label="Loading the review">
-                        <Loader2 className="size-4 animate-spin" />
-                    </div>
+                    <LoadingState label="Loading the review" className="min-h-64 flex-1" />
                 ) : !empty ? (
                     <ReviewList projectId={projectId} run={run} listing={listing} repositoryIssues={repositoryIssues} />
                 ) : !error && (
-                    <div className="flex min-h-64 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
-                        <MessagesSquare className="size-6" aria-hidden />
-                        {isNarrowed(filters) ? "No matches" : filters.status === "all" ? "No threads" : `No ${filters.status} threads`}
+                    <EmptyState
+                        icon={MessagesSquare}
+                        title={isNarrowed(filters) ? "No matches" : filters.status === "all" ? "No threads" : `No ${filters.status} threads`}
+                        className="min-h-64"
+                    >
                         {isNarrowed(filters) && (
                             <Button size="sm" variant="outline" onClick={() => run.setFilters(clearedReviewFilters(filters))}>
                                 <FilterX /> Clear filters
                             </Button>
                         )}
                         {listing && <RepositoryIssuesNote listing={listing} />}
-                    </div>
+                    </EmptyState>
                 )}
             </div>
         </div>

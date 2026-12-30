@@ -3,9 +3,8 @@ import { Download, FilterX, Link2, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { SEGMENT_GROUP, segmentItem } from "@/components/ui/studio-tabs";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import { providerName } from "@/features/code-hosts/code-host-meta";
-import { cn } from "@/lib/utils";
 import { COMMENT_CLASSES, COMMENT_SEVERITIES, commentClassLabel, commentSeverityLabel } from "@/types/comments";
 
 import type { ReviewRun } from "./review-run-context";
@@ -112,23 +111,11 @@ export function ReviewFilterBar({ projectId, isAdmin, run, listing, onRefresh }:
     }
     return (
         <header className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-card px-3 py-2">
-            <div role="group" aria-label="Status" className={SEGMENT_GROUP}>
+            <ViewSwitch accent label="Status">
                 {STATUSES.map(({ value, label }) => (
-                    <button
-                        key={value}
-                        type="button"
-                        aria-pressed={filters.status === value}
-                        className={cn(
-                            segmentItem(filters.status === value),
-                            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            filters.status === value && "bg-primary text-primary-foreground",
-                        )}
-                        onClick={() => change({ status: value })}
-                    >
-                        {label}
-                    </button>
+                    <ViewSwitchItem key={value} active={filters.status === value} onClick={() => change({ status: value })}>{label}</ViewSwitchItem>
                 ))}
-            </div>
+            </ViewSwitch>
             {(listing || filters.source) && (
                 <FilterSelect
                     name="Source"

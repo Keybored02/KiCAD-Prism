@@ -88,19 +88,19 @@ it("opens the page with the commit that the address names, and pages on from the
             </TooltipProvider>
         </MemoryRouter>,
     );
-    expect(await screen.findByText("Page 3")).toBeInTheDocument();
+    expect(await screen.findByText("101–150")).toBeInTheDocument();
     expect(screen.getByText("Commit 120")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(await screen.findByText("Page 4")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(await screen.findByText("151–200")).toBeInTheDocument();
     expect(asked.at(-1)?.get("offset")).toBe("150");
 
     // One of this page stays here; one of another page is gone to.
     const before = asked.length;
     act(() => go(`/?commit=${hash(160)}`));
-    expect(screen.getByText("Page 4")).toBeInTheDocument();
+    expect(screen.getByText("151–200")).toBeInTheDocument();
     expect(asked).toHaveLength(before);
     act(() => go(`/?commit=${hash(10)}`));
-    expect(await screen.findByText("Page 1")).toBeInTheDocument();
+    expect(await screen.findByText("1–50")).toBeInTheDocument();
     act(() => go("/"));
-    expect(screen.getByText("Page 1")).toBeInTheDocument();
+    expect(screen.getByText("1–50")).toBeInTheDocument();
 });
