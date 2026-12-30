@@ -281,7 +281,9 @@ class Workflow:
         """What the runner said about the current step, or None when it is gone."""
 
         runner = self._runner
-        while time.monotonic() < deadline and runner.silence() < SILENCE_SECONDS:
+        heard = time.monotonic()
+        while (now := time.monotonic()) < deadline and now - heard < SILENCE_SECONDS:
+            heard = max(heard, now - runner.silence())  # The command can take the heartbeat away for a moment.
             self._cancel()
             answer = _read_json(runner.outbox / "ended.json")
             if answer.get("boot") == self._boot and answer.get("number") == self._number:
