@@ -164,7 +164,8 @@ describe("the files of History", () => {
         const [url, name] = api.startBrowserDownload.mock.calls[0];
         expect(name).toBe("lid.step");
         expect(Object.fromEntries(new URL(url, "http://x").searchParams)).toEqual({ path: "case/lid.step", commit: HEAD });
-        expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+        // Models open in Prism's own viewer.
+        expect(screen.getByRole("button", { name: "Open" })).toBeTruthy();
     });
 
     it("opens the selected file, now or at one of its commits", async () => {

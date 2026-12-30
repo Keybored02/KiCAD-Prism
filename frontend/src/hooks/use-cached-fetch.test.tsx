@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { useCachedFetch } from "./use-cached-fetch";
@@ -44,4 +44,12 @@ it("reads nothing while the page is hidden, and keeps what it showed", async () 
     expect(api.fetchJson).toHaveBeenCalledTimes(1);
     rerender({ url: "/b", active: true });
     await waitFor(() => expect(result.current.data).toBe("read /b"));
+});
+
+it("reads the same address again when asked to", async () => {
+    api.fetchJson.mockRejectedValueOnce(new Error("No answer"));
+    const { result } = read("/a");
+    await waitFor(() => expect(result.current.error).toBe("No answer"));
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current).toMatchObject({ data: "read /a", error: undefined, busy: false }));
 });
