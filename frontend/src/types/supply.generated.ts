@@ -177,6 +177,36 @@ export interface BackInStock {
   state: ForecastModelState;
 }
 
+/** One thing that differs from the reading before. */
+export interface BomCheckChange {
+  after: string;
+  before: string;
+  currency?: string | null;
+  what: "found" | "status" | "lifecycle" | "short" | "covered" | "price" | "lead_time";
+}
+
+export interface BomCheckReading {
+  checked_at: string;
+  checked_by_name: string;
+  id: string;
+  /** False while the distributors are being asked. */
+  settled: boolean;
+}
+
+export interface BomCheckReadingDetail {
+  /** By line key; only the lines that changed. */
+  changes: Record<string, BomCheckChange[]>;
+  checked_at: string;
+  checked_by_name: string;
+  /** When the reading it is compared with was taken; null for the first. */
+  compared_to: string | null;
+  id: string;
+  lookup: SupplyBomLookup;
+  progress: CheckProgress | null;
+  /** False while the distributors are being asked. */
+  settled: boolean;
+}
+
 export interface BomRead {
   /** When done: whether the project's parts differ from before. */
   changed?: boolean | null;
@@ -1184,6 +1214,22 @@ export interface NativePrice {
   price: string;
 }
 
+export interface NewBomCheck {
+  build_quantity: number;
+  file_name?: string;
+  lines: NewBomCheckLine[];
+  name: string;
+}
+
+export interface NewBomCheckLine {
+  key: string;
+  lcsc?: string;
+  manufacturer?: string;
+  mpn?: string;
+  quantity?: number;
+  references?: string[];
+}
+
 export interface NewCheck {
   kind: "bom" | "component";
   lines: CheckLine[];
@@ -1444,13 +1490,6 @@ export interface PartHistory {
 export interface PartLookup {
   followed: boolean;
   part_id: string | null;
-}
-
-export interface PartName {
-  first_seen: string | null;
-  id: string;
-  manufacturer: string;
-  mpn: string;
 }
 
 /** Picks made on this part, and the distributors where it still waits for one. */
@@ -2231,6 +2270,45 @@ export interface Runway {
   steady: number;
 }
 
+/** A saved check in the list, with the totals of its last finished reading. */
+export interface SavedBomCheck {
+  build_quantity: number;
+  checked_at: string | null;
+  created_at: string;
+  created_by_name: string;
+  file_name: string;
+  id: string;
+  line_count: number;
+  name: string;
+  rollup: SupplyBomRollup | null;
+  /** The distributors are being asked now. */
+  running: boolean;
+}
+
+export interface SavedBomCheckDetail {
+  build_quantity: number;
+  can_delete: boolean;
+  created_at: string;
+  created_by_name: string;
+  file_name: string;
+  id: string;
+  line_count: number;
+  lines: SavedBomLine[];
+  name: string;
+  reading: BomCheckReadingDetail;
+  /** Newest first. */
+  readings: BomCheckReading[];
+}
+
+export interface SavedBomLine {
+  key: string;
+  lcsc: string;
+  manufacturer: string;
+  mpn: string;
+  quantity: number;
+  references: string[];
+}
+
 export interface ScatterMissing {
   no_lead_time: number;
   no_rate: number;
@@ -2513,6 +2591,8 @@ export interface SupplyBomLineResult {
   /** How the manufacturer matched: missing and unmatched mean the part number alone found it; lcsc the symbol's LCSC number. */
   manufacturer_match: "exact" | "missing" | "unmatched" | "lcsc" | null;
   need: number;
+  /** In a saved check: the stock and prices are gone, because the distributor's terms limit storage. */
+  not_kept?: boolean | null;
   part_id: string | null;
   /** What the whole part needs when it is on several lines. */
   part_need?: number | null;
@@ -3070,7 +3150,7 @@ export interface SupplyPartDetail {
   outlook: SupplyOutlook;
   packaging: PartPackaging;
   parameters: SupplyParameter[];
-  part: PartName;
+  part: SupplyPartName;
   /** The distributor a person prefers for this part: shown first. */
   preferred_connector_id: string | null;
   price: PartPrice;
@@ -3103,6 +3183,13 @@ export interface SupplyPartGroup {
 export interface SupplyPartGroups {
   items: SupplyPartGroup[];
   total: number;
+}
+
+export interface SupplyPartName {
+  first_seen: string | null;
+  id: string;
+  manufacturer: string;
+  mpn: string;
 }
 
 export interface SupplyPartRow {

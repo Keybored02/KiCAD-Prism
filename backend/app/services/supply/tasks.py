@@ -129,11 +129,12 @@ def _rollups(conn, now: datetime, store: SupplyStore) -> None:
 
 
 def _retention(conn, now: datetime, store: SupplyStore) -> None:
-    from app.services.supply import oneoff, retention
+    from app.services.supply import bom_checks, oneoff, retention
 
     retention.compact_samples(conn, now)
     retention.drop_expired(conn, now)
     retention.drop_unused(conn, now)
+    bom_checks.drop_unkept(conn, now)
     retention.trim_summaries(conn, now)
     oneoff.expire(conn, now)
 

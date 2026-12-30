@@ -7,7 +7,8 @@ import type { User, UserRole } from "@/types/auth";
 vi.mock("./dashboard-view", () => ({ DashboardView: () => <div>Dashboard content</div> }));
 vi.mock("./insights-view", () => ({ InsightsView: () => <div>Insights content</div> }));
 vi.mock("./parts-view", () => ({ PartsView: () => <div>Parts content</div> }));
-vi.mock("./bom-file-view", () => ({ BomFileView: () => <p>BOM file content</p> }));
+vi.mock("./bom-file-view", () => ({ BomFileView: ({ onOpenCheck }: { onOpenCheck: (id: string) => void }) => <button type="button" onClick={() => onOpenCheck("s1")}>BOM file content</button> }));
+vi.mock("./saved-bom-check-view", () => ({ SavedBomCheckView: ({ id, reading }: { id: string; reading: string | null }) => <p>Check {id}, reading {reading ?? "last"}</p> }));
 const getLibraryComponentOf = vi.fn();
 vi.mock("./supply-api", () => ({ getLibraryComponentOf: (id: string) => getLibraryComponentOf(id) }));
 vi.mock("./projects-view", () => ({ ProjectsView: () => <div>Projects content</div> }));
@@ -66,6 +67,18 @@ describe("the Supply section", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back to Tracking" }));
     expect(await screen.findByText("Parts content")).toBeTruthy();
     expect(screen.getByLabelText("location").textContent).not.toContain("bom-file");
+  });
+
+  it("keeps the open saved check and its reading in the address", async () => {
+    renderAt("qa", "/?section=supply&supplyView=tracking&tool=bom-file");
+    fireEvent.click(await screen.findByText("BOM file content"));
+    expect(await screen.findByText("Check s1, reading last")).toBeTruthy();
+    expect(screen.getByLabelText("location").textContent).toContain("check=s1");
+    fireEvent.click(screen.getByRole("button", { name: "Back to BOM File" }));
+    expect(await screen.findByText("BOM file content")).toBeTruthy();
+    cleanup();
+    renderAt("qa", "/?section=supply&supplyView=tracking&tool=bom-file&check=s1&reading=r2");
+    expect(await screen.findByText("Check s1, reading r2")).toBeTruthy();
   });
 
   it("opens Sources for an old Connectors address, keeping a sign-in result", async () => {

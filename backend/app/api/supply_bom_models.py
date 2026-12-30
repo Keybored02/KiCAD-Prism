@@ -199,6 +199,8 @@ class SupplyBomLineResult(SupplyModel):
     bought_with: Optional[str] = Field(default=None, description="On the later lines of a part: the key of the line that carries the purchase.")
     preferred: Optional[PreferredStanding] = None
     assessment: Optional[LineAssessment] = None
+    not_kept: Optional[bool] = Field(
+        default=None, description="In a saved check: the stock and prices are gone, because the distributor's terms limit storage.")
 
 
 class SupplyBomRollup(SupplyModel):

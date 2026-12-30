@@ -49,6 +49,7 @@ function LineCell({ column, result }: { column: string; result: SupplyBomLineRes
       );
     }
     case "Stock":
+      if (result.not_kept) return <span className="text-muted-foreground" title="The distributor's terms limit how long stock and prices are kept">Not kept</span>;
       return result.stock === null || result.stock === undefined ? (
         <span className="text-muted-foreground">{formatStock(null)}</span>
       ) : (

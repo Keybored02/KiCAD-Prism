@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetServerState } from "@/lib/server-state";
 import type { User } from "@/types/auth";
 import type { SupplyBomLookup } from "@/types/supply";
+import type { SavedBomCheckDetail } from "@/types/supply.generated";
 import { buildFileLines, guessMapping, parseTable } from "./bom-file-model";
 
 vi.mock("./supply-api", async (importOriginal) => ({
@@ -15,8 +16,10 @@ vi.mock("./tracking-api", async (importOriginal) => ({
   startCheck: vi.fn(),
   getCheck: vi.fn(),
 }));
+vi.mock("./bom-checks-api", () => ({ listBomChecks: vi.fn(), getBomCheck: vi.fn(), saveBomCheck: vi.fn(), checkBomAgain: vi.fn(), deleteBomCheck: vi.fn() }));
 vi.mock("./part-sheet", () => ({ PartSheet: ({ partId }: { partId: string | null }) => (partId ? <p>Sheet of {partId}</p> : null) }));
 
+import { listBomChecks, saveBomCheck } from "./bom-checks-api";
 import { BomFileView } from "./bom-file-view";
 import * as api from "./supply-api";
 import { bomBuyFixture, bomLineFixture, bomRollupFixture } from "./supply-test-fixtures";
@@ -29,7 +32,11 @@ const rollup = bomRollupFixture({
   cost_build: "5.00", cost_per_board: "5.00", can_build: 10, limited_by: null, without_stock_data: 0, unchecked: 0, health: 8, health_status: "ok", health_assessed: 1, health_parts: 1,
 });
 
-beforeEach(() => vi.clearAllMocks());
+const onOpenCheck = vi.fn();
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(listBomChecks).mockResolvedValue([]);
+});
 afterEach(() => { cleanup(); forgetServerState([]); });
 
 const QA = { email: "qa@example.com", name: "Qa", role: "qa" } as User;
@@ -77,7 +84,7 @@ describe("the BOM file view", () => {
       lines: { "acme | r10k": bomLineFixture({ state: "tracked", part_id: "p1", manufacturer_match: "exact", need: 10, watched: true, status: "ok", stock: 500, short: false, buy: null }) },
     };
     mocked.lookupSupplyBom.mockResolvedValue(lookup);
-    render(<BomFileView user={QA} />);
+    render(<BomFileView user={QA} onOpenCheck={onOpenCheck} />);
     const file = new File([CSV], "bom.csv", { type: "text/csv" });
     Object.defineProperty(file, "text", { value: () => Promise.resolve(CSV) });
     fireEvent.change(screen.getByLabelText(/BOM file/), { target: { files: [file] } });
@@ -102,7 +109,7 @@ describe("the BOM file view", () => {
       lines: { "acme | r10k": bomLineFixture({ state: "tracked", part_id: "p1", manufacturer_match: "exact", need: 10, watched: true, status: "ok", stock: 500, short: false, buy: null }) },
     };
     mocked.lookupSupplyBom.mockResolvedValue(lookup);
-    render(<BomFileView user={QA} />);
+    render(<BomFileView user={QA} onOpenCheck={onOpenCheck} />);
     const file = new File([CSV], "bom.csv", { type: "text/csv" });
     Object.defineProperty(file, "text", { value: () => Promise.resolve(CSV) });
     fireEvent.change(screen.getByLabelText(/BOM file/), { target: { files: [file] } });
@@ -125,7 +132,7 @@ describe("the BOM file view", () => {
         "globex | lm,358": bomLineFixture({ part_id: "p2", watched: false, status: "error", stock: 0, short: true, lifecycle: "obsolete", buy: null }),
       },
     });
-    render(<BomFileView user={QA} />);
+    render(<BomFileView user={QA} onOpenCheck={onOpenCheck} />);
     await choose(CSV);
     fireEvent.click(screen.getByRole("button", { name: "Check 2 distinct parts" }));
     await screen.findByText("Mouser");
@@ -155,7 +162,7 @@ describe("the BOM file view", () => {
     const progress = { id: "c1", kind: "bom", project_id: "", created_at: "2026-01-01T00:00:00Z", state: "running", done: 0, total: 1, failed: 0, reason: "" } as const;
     vi.mocked(startCheck).mockResolvedValue({ id: "c1", parts: 1, already_tracked: 0, skipped: [], progress });
     vi.mocked(getCheck).mockResolvedValue(progress);
-    render(<BomFileView user={QA} />);
+    render(<BomFileView user={QA} onOpenCheck={onOpenCheck} />);
     await choose("Manufacturer,MPN\nAcme,R-10K\n,TPS-1\n");
     fireEvent.click(screen.getByRole("button", { name: "Check 2 distinct parts" }));
     fireEvent.click(await screen.findByRole("button", { name: "Check once (1)" }));
@@ -166,8 +173,42 @@ describe("the BOM file view", () => {
     expect(screen.getByText("1 unchecked without a manufacturer")).toBeTruthy();
   });
 
+  it("saves the lines under the file's name, never the file", async () => {
+    mocked.lookupSupplyBom.mockResolvedValue({ build_quantity: 3, attrition_percent: 0, attrition_by_part: null, rollup, lines: {} });
+    vi.mocked(saveBomCheck).mockResolvedValue({ id: "s1" } as SavedBomCheckDetail);
+    render(<BomFileView user={QA} onOpenCheck={onOpenCheck} />);
+    await choose(CSV, "Customer quote.csv");
+    fireEvent.change(screen.getByLabelText("Boards to build"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Check 2 distinct parts" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save check" }));
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Customer quote");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onOpenCheck).toHaveBeenCalledWith("s1"));
+    expect(vi.mocked(saveBomCheck).mock.calls[0][0]).toEqual({
+      name: "Customer quote", file_name: "Customer quote.csv", build_quantity: 3,
+      lines: [
+        { key: "acme | r10k", manufacturer: "Acme", mpn: "R-10K", lcsc: "", quantity: 2, references: ["R1", "R2"] },
+        { key: "globex | lm,358", manufacturer: "Globex", mpn: "LM,358", lcsc: "", quantity: 2, references: ["U1"] },
+      ],
+    });
+  });
+
+  it("lists the saved checks until a file is read", async () => {
+    vi.mocked(listBomChecks).mockResolvedValue([{
+      id: "s1", name: "Quote 12", file_name: "q.csv", build_quantity: 10, line_count: 2, created_by_name: "Ann", created_at: "2026-01-01T10:00:00Z",
+      checked_at: "2026-01-08T10:00:00Z", running: false, rollup: { ...rollup, unchecked: 1 },
+    }]);
+    render(<BomFileView user={QA} onOpenCheck={onOpenCheck} />);
+    const row = await screen.findByRole("button", { name: /Quote 12/ });
+    expect(row.textContent).toContain("2 parts · 10 boards · €5.00 · 1 unchecked");
+    fireEvent.click(row);
+    expect(onOpenCheck).toHaveBeenCalledWith("s1");
+    await choose(CSV);
+    expect(screen.queryByText("Quote 12")).toBeNull();
+  });
+
   it("reads a file dropped on the zone", async () => {
-    render(<BomFileView user={QA} />);
+    render(<BomFileView user={QA} onOpenCheck={onOpenCheck} />);
     const file = new File([CSV], "dropped.csv", { type: "text/csv" });
     Object.defineProperty(file, "text", { value: () => Promise.resolve(CSV) });
     fireEvent.drop(screen.getByTestId("bom-drop-zone"), { dataTransfer: { files: [file] } });

@@ -14,7 +14,7 @@ A distributor whose terms forbid keeping its data as a database (``ProviderSpec.
 only for parts in use: followed at a tier (a tracked project, a watch) or held in stock by an inventory source. Any other
 part's offer and history go ``READ_WINDOW`` after its last read (``drop_unused``); its listings stay, since a distributor's
 part numbers are identifiers, not its price data. A connector whose administrator holds the distributor's written leave to
-keep more says so (``keep_unused``).
+keep more says so (``keep_unused``). A saved BOM check follows the same rule (``bom_checks.drop_unkept``).
 
 Call counts are operational: they are kept ``CALL_COUNT_DAYS``, well past the four weeks any view reads.
 """
@@ -113,6 +113,15 @@ def in_use(conn, part_ids) -> set[str]:
         return set()
     rows = conn.execute(f"SELECT l.part_id FROM unnest(%s::text[]) AS l(part_id) WHERE {_in_use(conn)}", (wanted,)).fetchall()
     return {row["part_id"] for row in rows}
+
+
+def unkept_connectors(conn) -> set[str]:
+    """The connectors whose prices and stock may be kept only for parts in use: the distributor limits storage and no
+    administrator said otherwise (``keep_unused``)."""
+
+    limited = [spec.key for spec in registry.list_specs(include_dev=True) if spec.limits_storage]
+    rows = conn.execute("SELECT id FROM supply_connectors WHERE provider = ANY(%s) AND NOT keep_unused", (limited,)).fetchall()
+    return {row["id"] for row in rows}
 
 
 def drop_unused(conn, now: datetime) -> int:

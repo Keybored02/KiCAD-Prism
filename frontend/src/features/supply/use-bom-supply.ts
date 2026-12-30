@@ -53,6 +53,49 @@ export function useBomSupply(fitted: readonly SemanticComponent[], user: User | 
   return useBomLinesSupply(lines, user, { projectId });
 }
 
+/** Watches BOM lines, then reads the figures again. */
+function useWatchLines(refresh: () => Promise<void>) {
+  return useCallback(async (subset: readonly BomLineDetail[]) => {
+    const batches: BomLineDetail[][] = [];
+    for (let start = 0; start < subset.length; start += WATCH_BATCH) batches.push(subset.slice(start, start + WATCH_BATCH));
+    // Each part is on exactly one line, so the batches do not overlap and can run together.
+    const results = await Promise.all(
+      batches.map((batch) => watchSupplyBomLines(batch.map(lineInput))),
+    );
+    const totals: SupplyBomWatchResult = { watched: 0, already_watched: 0, lcsc_linked: 0, skipped: [] };
+    for (const result of results) {
+      totals.watched += result.watched;
+      totals.already_watched += result.already_watched;
+      totals.lcsc_linked = (totals.lcsc_linked ?? 0) + (result.lcsc_linked ?? 0);
+      totals.skipped.push(...result.skipped);
+    }
+    await refresh();
+    return totals;
+  }, [refresh]);
+}
+
+/** The figures a saved check holds, in the shape of a live lookup. */
+export function useFixedBomSupply(lines: BomLineDetail[], lookup: SupplyBomLookup, user: User | null, refresh: () => Promise<void>): BomSupply {
+  const watchLines = useWatchLines(refresh);
+  const fittedKeys = useMemo(() => new Set(lines.map((line) => line.key)), [lines]);
+  return {
+    enabled: canOpenSupply(user?.role),
+    canWatch: canFollowSupply(user?.role),
+    buildQuantity: lookup.build_quantity,
+    attritionPercent: lookup.attrition_percent,
+    projectId: "",
+    lines,
+    fittedKeys,
+    truncated: false,
+    status: "ready",
+    lookup,
+    error: "",
+    retry: () => void refresh(),
+    watchLines,
+    refresh,
+  };
+}
+
 /** Supply figures for the lines of a BOM, looked up once per change of lines or build size. */
 export function useBomLinesSupply(
   allLines: BomLineDetail[], user: User | null, { projectId = "", buildQuantity: boards, attritionPercent: spares }: BomSupplyOptions = {},
@@ -75,23 +118,7 @@ export function useBomLinesSupply(
   const buildQuantity = data?.build_quantity ?? BUILD_QUANTITY;
   const attritionPercent = data?.attrition_percent ?? null;
 
-  const watchLines = useCallback(async (subset: readonly BomLineDetail[]) => {
-    const batches: BomLineDetail[][] = [];
-    for (let start = 0; start < subset.length; start += WATCH_BATCH) batches.push(subset.slice(start, start + WATCH_BATCH));
-    // Each part is on exactly one line, so the batches do not overlap and can run together.
-    const results = await Promise.all(
-      batches.map((batch) => watchSupplyBomLines(batch.map(lineInput))),
-    );
-    const totals: SupplyBomWatchResult = { watched: 0, already_watched: 0, lcsc_linked: 0, skipped: [] };
-    for (const result of results) {
-      totals.watched += result.watched;
-      totals.already_watched += result.already_watched;
-      totals.lcsc_linked = (totals.lcsc_linked ?? 0) + (result.lcsc_linked ?? 0);
-      totals.skipped.push(...result.skipped);
-    }
-    await refresh();
-    return totals;
-  }, [refresh]);
+  const watchLines = useWatchLines(refresh);
 
   const status = requestKey === null ? "idle" : loadStatus;
   return {

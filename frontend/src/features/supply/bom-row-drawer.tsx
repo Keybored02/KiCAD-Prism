@@ -122,7 +122,7 @@ function Tracked({ result }: { result: SupplyBomLineResult }) {
         {result.watched ? null : <Badge variant="outline">Not watched</Badge>}
       </div>
       <dl className="flex flex-wrap gap-x-4 gap-y-0.5 tabular-nums">
-        <div className="flex gap-1.5"><dt className="text-muted-foreground">Distributors</dt><dd>{result.stock === null || result.stock === undefined ? "Not read" : formatStock(result.stock)}</dd></div>
+        <div className="flex gap-1.5"><dt className="text-muted-foreground">Distributors</dt><dd>{result.not_kept ? "Not kept" : result.stock === null || result.stock === undefined ? "Not read" : formatStock(result.stock)}</dd></div>
         <div className="flex gap-1.5"><dt className="text-muted-foreground">Stores</dt><dd><StoresCell stores={result.stores} /></dd></div>
         <div className="flex gap-1.5"><dt className="text-muted-foreground">Need</dt><dd className={result.short ? "text-destructive" : undefined}>{need}</dd></div>
       </dl>

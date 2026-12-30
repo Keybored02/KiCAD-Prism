@@ -2378,6 +2378,151 @@
         "title": "Body_upload_project_thumbnail",
         "type": "object"
       },
+      "BomCheckChange": {
+        "additionalProperties": true,
+        "description": "One thing that differs from the reading before.",
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "what": {
+            "enum": [
+              "found",
+              "status",
+              "lifecycle",
+              "short",
+              "covered",
+              "price",
+              "lead_time"
+            ],
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "what",
+          "before",
+          "after"
+        ],
+        "title": "BomCheckChange",
+        "type": "object"
+      },
+      "BomCheckReading": {
+        "additionalProperties": true,
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "checked_by_name": {
+            "title": "Checked By Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "settled": {
+            "description": "False while the distributors are being asked.",
+            "title": "Settled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "checked_at",
+          "checked_by_name",
+          "settled"
+        ],
+        "title": "BomCheckReading",
+        "type": "object"
+      },
+      "BomCheckReadingDetail": {
+        "additionalProperties": true,
+        "properties": {
+          "changes": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/BomCheckChange"
+              },
+              "type": "array"
+            },
+            "description": "By line key; only the lines that changed.",
+            "title": "Changes",
+            "type": "object"
+          },
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "checked_by_name": {
+            "title": "Checked By Name",
+            "type": "string"
+          },
+          "compared_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the reading it is compared with was taken; null for the first.",
+            "title": "Compared To"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lookup": {
+            "$ref": "#/components/schemas/SupplyBomLookup"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "settled": {
+            "description": "False while the distributors are being asked.",
+            "title": "Settled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "checked_at",
+          "checked_by_name",
+          "settled",
+          "progress",
+          "lookup",
+          "changes",
+          "compared_to"
+        ],
+        "title": "BomCheckReadingDetail",
+        "type": "object"
+      },
       "BomLineOut": {
         "properties": {
           "fields": {
@@ -18417,6 +18562,23 @@
         "title": "Items[PackagingSeveral]",
         "type": "object"
       },
+      "Items_SavedBomCheck_": {
+        "additionalProperties": true,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SavedBomCheck"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Items[SavedBomCheck]",
+        "type": "object"
+      },
       "Items_SupplyAlert_": {
         "additionalProperties": true,
         "properties": {
@@ -28592,6 +28754,96 @@
         "title": "NeededFor",
         "type": "object"
       },
+      "NewBomCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "build_quantity": {
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Build Quantity",
+            "type": "integer"
+          },
+          "file_name": {
+            "default": "",
+            "maxLength": 255,
+            "title": "File Name",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/NewBomCheckLine"
+            },
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "build_quantity",
+          "lines"
+        ],
+        "title": "NewBomCheck",
+        "type": "object"
+      },
+      "NewBomCheckLine": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "lcsc": {
+            "default": "",
+            "maxLength": 14,
+            "pattern": "^(C\\d{1,12})?$",
+            "title": "Lcsc",
+            "type": "string"
+          },
+          "manufacturer": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Manufacturer",
+            "type": "string"
+          },
+          "mpn": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Mpn",
+            "type": "string"
+          },
+          "quantity": {
+            "default": 1,
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "references": {
+            "items": {
+              "maxLength": 20000,
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "title": "References",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "NewBomCheckLine",
+        "type": "object"
+      },
       "NewCheck": {
         "additionalProperties": false,
         "properties": {
@@ -30310,6 +30562,62 @@
           "assets"
         ],
         "title": "PartManifest",
+        "type": "object"
+      },
+      "PartName": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "default": 1,
+            "title": "Count",
+            "type": "integer"
+          },
+          "package": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package"
+          },
+          "part_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Number"
+          },
+          "rail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rail"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "PartName",
         "type": "object"
       },
       "PartPackaging": {
@@ -38737,6 +39045,192 @@
         "title": "SaveImportDraftsRequest",
         "type": "object"
       },
+      "SavedBomCheck": {
+        "additionalProperties": true,
+        "description": "A saved check in the list, with the totals of its last finished reading.",
+        "properties": {
+          "build_quantity": {
+            "title": "Build Quantity",
+            "type": "integer"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_name": {
+            "title": "Created By Name",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "line_count": {
+            "title": "Line Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rollup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplyBomRollup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "running": {
+            "description": "The distributors are being asked now.",
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "file_name",
+          "build_quantity",
+          "line_count",
+          "created_by_name",
+          "created_at",
+          "checked_at",
+          "running",
+          "rollup"
+        ],
+        "title": "SavedBomCheck",
+        "type": "object"
+      },
+      "SavedBomCheckDetail": {
+        "additionalProperties": true,
+        "properties": {
+          "build_quantity": {
+            "title": "Build Quantity",
+            "type": "integer"
+          },
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_name": {
+            "title": "Created By Name",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "line_count": {
+            "title": "Line Count",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/SavedBomLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/BomCheckReadingDetail"
+          },
+          "readings": {
+            "description": "Newest first.",
+            "items": {
+              "$ref": "#/components/schemas/BomCheckReading"
+            },
+            "title": "Readings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "file_name",
+          "build_quantity",
+          "line_count",
+          "created_by_name",
+          "created_at",
+          "can_delete",
+          "lines",
+          "readings",
+          "reading"
+        ],
+        "title": "SavedBomCheckDetail",
+        "type": "object"
+      },
+      "SavedBomLine": {
+        "additionalProperties": true,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "lcsc": {
+            "title": "Lcsc",
+            "type": "string"
+          },
+          "manufacturer": {
+            "title": "Manufacturer",
+            "type": "string"
+          },
+          "mpn": {
+            "title": "Mpn",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "references": {
+            "items": {
+              "type": "string"
+            },
+            "title": "References",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "manufacturer",
+          "mpn",
+          "lcsc",
+          "quantity",
+          "references"
+        ],
+        "title": "SavedBomLine",
+        "type": "object"
+      },
       "SavedImportDrafts": {
         "additionalProperties": true,
         "properties": {
@@ -39650,7 +40144,7 @@
           },
           "parts": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/app__sim_studio__readiness__PartName"
+              "$ref": "#/components/schemas/PartName"
             },
             "title": "Parts",
             "type": "object"
@@ -41879,6 +42373,18 @@
           "need": {
             "title": "Need",
             "type": "integer"
+          },
+          "not_kept": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In a saved check: the stock and prices are gone, because the distributor's terms limit storage.",
+            "title": "Not Kept"
           },
           "part_id": {
             "anyOf": [
@@ -45019,7 +45525,7 @@
             "type": "array"
           },
           "part": {
-            "$ref": "#/components/schemas/app__api__supply_parts_models__PartName"
+            "$ref": "#/components/schemas/SupplyPartName"
           },
           "preferred_connector_id": {
             "anyOf": [
@@ -45217,6 +45723,42 @@
           "total"
         ],
         "title": "SupplyPartGroups",
+        "type": "object"
+      },
+      "SupplyPartName": {
+        "additionalProperties": true,
+        "properties": {
+          "first_seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Seen"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "manufacturer": {
+            "title": "Manufacturer",
+            "type": "string"
+          },
+          "mpn": {
+            "title": "Mpn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "mpn",
+          "manufacturer",
+          "first_seen"
+        ],
+        "title": "SupplyPartName",
         "type": "object"
       },
       "SupplyPartRow": {
@@ -51687,98 +52229,6 @@
           "warnings"
         ],
         "title": "PlacementView",
-        "type": "object"
-      },
-      "app__api__supply_parts_models__PartName": {
-        "additionalProperties": true,
-        "properties": {
-          "first_seen": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "First Seen"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "manufacturer": {
-            "title": "Manufacturer",
-            "type": "string"
-          },
-          "mpn": {
-            "title": "Mpn",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "mpn",
-          "manufacturer",
-          "first_seen"
-        ],
-        "title": "PartName",
-        "type": "object"
-      },
-      "app__sim_studio__readiness__PartName": {
-        "additionalProperties": false,
-        "properties": {
-          "count": {
-            "default": 1,
-            "title": "Count",
-            "type": "integer"
-          },
-          "package": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Package"
-          },
-          "part_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Part Number"
-          },
-          "rail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rail"
-          },
-          "value": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Value"
-          }
-        },
-        "title": "PartName",
         "type": "object"
       }
     }
@@ -72500,6 +72950,202 @@
           }
         },
         "summary": "Snooze Alert",
+        "tags": [
+          "supply"
+        ]
+      }
+    },
+    "/api/v1/supply/bom/checks": {
+      "get": {
+        "operationId": "list_checks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Items_SavedBomCheck_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Checks",
+        "tags": [
+          "supply"
+        ]
+      },
+      "post": {
+        "description": "Save the lines of a BOM file and what Prism holds about them now. The file itself is never sent.",
+        "operationId": "save",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewBomCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedBomCheckDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save",
+        "tags": [
+          "supply"
+        ]
+      }
+    },
+    "/api/v1/supply/bom/checks/{check_id}": {
+      "delete": {
+        "operationId": "remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove",
+        "tags": [
+          "supply"
+        ]
+      },
+      "get": {
+        "description": "A saved check as one of its readings found it (the last, or ``reading``), with what changed since the one before.",
+        "operationId": "open_check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reading",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reading"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedBomCheckDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Check",
+        "tags": [
+          "supply"
+        ]
+      }
+    },
+    "/api/v1/supply/bom/checks/{check_id}/again": {
+      "post": {
+        "description": "Ask the distributors once about the lines nobody read in the last day, and add a reading.",
+        "operationId": "check_again",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedBomCheckDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Again",
         "tags": [
           "supply"
         ]
