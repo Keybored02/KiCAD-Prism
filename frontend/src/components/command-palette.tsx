@@ -26,6 +26,7 @@ import {
 
 import { toast } from "sonner";
 import { followNumber } from "@/features/supply/tracking-api";
+import { useProjectCommands } from "@/components/command-palette-project";
 import { partCommand, projectSupplyCommand, supplyCommands, supplyPartPath, trackCommand } from "@/components/command-palette-supply";
 import { usePartSearch } from "@/components/use-part-search";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -83,11 +84,12 @@ export const PALETTE_SEARCH_OPTIONS = {
 /**
  * ⌘K palette.
  *
- * It offers four kinds of entry: navigation that is always valid, the project
+ * It offers five kinds of entry: navigation that is always valid, the project
  * list (shared with the workspace bootstrap cache so it costs nothing when the
  * workspace already loaded, and nothing at all for users who never press ⌘K),
- * live component search against the catalog, and whatever the mounted screen
- * has published to the command registry.
+ * live component search against the catalog, whatever the mounted screen
+ * has published to the command registry, and, on a project page, the sections,
+ * releases, components, nets, files, commits and comments of that project.
  */
 // Rows carry their group heading with them so grouping survives ranked search
 // results, where a group's entries are no longer contiguous by construction.
@@ -128,6 +130,7 @@ export function CommandPalette({ open, onOpenChange, user, onShowShortcuts, onLo
     onOpenChange(next);
   }, [onOpenChange]);
   const close = useCallback(() => handleOpenChange(false), [handleOpenChange]);
+  const inProject = useProjectCommands(open, query, close);
 
   const commands = useMemo<PaletteCommand[]>(() => {
     const run = (action: () => void) => () => {
@@ -232,6 +235,8 @@ export function CommandPalette({ open, onOpenChange, user, onShowShortcuts, onLo
     [canSearchCatalog, close, navigate, partRows],
   );
 
+  const searching = searchingComponents || (inProject.searching && query.trim() !== "");
+
   const trackCommands = useMemo<PaletteCommand[]>(
     () =>
       searchingComponents
@@ -250,17 +255,23 @@ export function CommandPalette({ open, onOpenChange, user, onShowShortcuts, onLo
 
   const fuse = useMemo(
     () =>
-      new Fuse(commands, PALETTE_SEARCH_OPTIONS),
-    [commands],
+      new Fuse([...inProject.sections, ...inProject.releases, ...commands], PALETTE_SEARCH_OPTIONS),
+    [commands, inProject.releases, inProject.sections],
   );
 
   const results = useMemo(() => {
     const trimmed = query.trim();
-    if (!trimmed) return commands;
+    // On a project page, its own sections come before the way out of it.
+    if (!trimmed) return [...inProject.sections, ...commands];
     // Navigation and actions first: they are few, and a query that matches one
-    // is almost always aimed at it. Part hits follow, in server rank.
-    return [...fuse.search(trimmed).map((match) => match.item), ...componentCommands, ...trackCommands];
-  }, [commands, componentCommands, fuse, query, trackCommands]);
+    // is almost always aimed at it. Only the exact name of a component or a net
+    // of the open project beats them. Its other hits and parts follow, each in
+    // its own rank.
+    return [
+      ...inProject.exact, ...fuse.search(trimmed).map((match) => match.item), ...inProject.design, ...inProject.found,
+      ...componentCommands, ...trackCommands,
+    ];
+  }, [commands, componentCommands, fuse, inProject.design, inProject.exact, inProject.found, inProject.sections, query, trackCommands]);
 
   // A result list that has shrunk past the highlight takes it back to the top
   // during render, not after a commit that showed the wrong row.
@@ -324,7 +335,7 @@ export function CommandPalette({ open, onOpenChange, user, onShowShortcuts, onLo
       >
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <DialogDescription className="sr-only">
-          Search for a project, a part, a library view, or an action. Ctrl or Command and Enter opens a part's other place. Use the arrow keys to choose and
+          Search for a project, a part, a library view, or an action, and on a project page for what is in the project. Ctrl or Command and Enter opens the other place of a row that has one. Use the arrow keys to choose and
           Enter to run.
         </DialogDescription>
         <div className="flex items-center gap-2 border-b px-3">
@@ -335,23 +346,28 @@ export function CommandPalette({ open, onOpenChange, user, onShowShortcuts, onLo
               setQuery(event.target.value);
               setActiveIndex(0);
             }}
-            placeholder={canSearchCatalog || canSearchSupply ? "Search projects, parts, views, and actions…" : "Search projects, views, and actions…"}
+            placeholder={`Search ${inProject.inProject ? "this project" : "projects"}, ${canSearchCatalog || canSearchSupply ? "parts, " : ""}views, and actions…`}
             aria-label="Search commands"
             aria-controls="command-palette-results"
             className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
-          {searchingComponents ? (
+          {searching ? (
             <LoaderCircle className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
           ) : null}
         </div>
-        <div id="command-palette-results" ref={listRef} role="listbox" className="max-h-80 overflow-y-auto p-1">
+        <div id="command-palette-results" ref={listRef} role="listbox" className="themed-scrollbar max-h-80 overflow-y-auto p-1">
           {rows.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-              {searchingComponents ? "Searching…" : `No matches for \u201C${query}\u201D`}
+              {searching && !inProject.preparing ? "Searching…" : `No matches for \u201C${query}\u201D`}
             </p>
           ) : (
             <PaletteRows rows={rows} activeIndex={activeIndex} onActivate={setActiveIndex} />
           )}
+          {inProject.preparing && query.trim() ? (
+            <p role="status" className="px-2 py-1.5 text-xs text-muted-foreground">
+              Components and nets are not ready yet. Prism is preparing the design data.
+            </p>
+          ) : null}
         </div>
       </DialogContent>
     </Dialog>

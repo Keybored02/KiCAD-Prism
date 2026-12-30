@@ -3125,6 +3125,36 @@ class ForgeSummary(TypedDict, total=True):
     token_hint: str
 
 
+class FoundComment(TypedDict, total=False):
+    """The thread that has the words, in its text or in a reply."""
+    author: str
+    baseCommit: str | None
+    compareCommit: str | None
+    comparisonDomain: str | None
+    content: str
+    contentFormat: str
+    context: str
+    id: str
+    scope: str | None
+    status: str
+    timestamp: str
+
+
+class FoundCommit(TypedDict, total=True):
+    author: str
+    date: str
+    earlier_project_file: str | None
+    hash: str
+    message: str
+
+
+class FoundFile(TypedDict, total=True):
+    available: bool
+    earlier_name: str | None
+    outside_design: bool
+    path: str
+
+
 class FreeNow(TypedDict, total=True):
     """What scheduled work still needs before the reset, what is kept for people, and what is free to spend now."""
     free: int
@@ -6223,6 +6253,15 @@ class ProjectReleasesOnForge(TypedDict, total=True):
 class ProjectSavedWith(TypedDict, total=True):
     formats: list[int]
     versions: list[str]
+
+
+class ProjectSearch(TypedDict, total=True):
+    comments: list[FoundComment]
+    commits: list[FoundCommit]
+    files: list[FoundFile]
+    folder: str
+    project_file: str | None
+    resolved_commit: str
 
 
 class ProjectSearchHit(TypedDict, total=True):
@@ -11297,13 +11336,13 @@ class GeneratedClient:
             query={"ref": ref},
         )
 
-    def get_project_commits(self, project_id: str, *, limit: int = 50, offset: int = 0, ref: str | None = None, include_total: bool = True, folder: str | None = None) -> ProjectCommits:
+    def get_project_commits(self, project_id: str, *, limit: int = 50, offset: int = 0, ref: str | None = None, include_total: bool = True, folder: str | None = None, containing: str | None = None) -> ProjectCommits:
         """Paginated commit history of the project"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/commits",
             path_params={"project_id": project_id},
-            query={"limit": limit, "offset": offset, "ref": ref, "include_total": include_total, "folder": folder},
+            query={"limit": limit, "offset": offset, "ref": ref, "include_total": include_total, "folder": folder, "containing": containing},
         )
 
     def get_project_config(self, project_id: str) -> ProjectPathConfig:
@@ -13548,6 +13587,15 @@ class GeneratedClient:
             "GET",
             "/api/v1/search/parts",
             query={"q": q, "limit": limit},
+        )
+
+    def search_project(self, project_id: str, *, q: str, commit: str | None = None, ref: str | None = None, limit: int = 8) -> ProjectSearch:
+        """Search the files, commits and comments of a project"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/search",
+            path_params={"project_id": project_id},
+            query={"q": q, "commit": commit, "ref": ref, "limit": limit},
         )
 
     def search_projects(self, *, q: str = '', limit: int = 100) -> ProjectSearchResults:

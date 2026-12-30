@@ -19,6 +19,15 @@ from app.services.trackers.projections import issue_filter_sql, publishes_issues
 #: Comments from before accounts were kept have no user, so their name stands for them.
 _AUTHOR_KEY = "COALESCE(author_user_id, author)"
 
+_HAS_WORD = """(
+    STRPOS(LOWER(content), %s) > 0 OR STRPOS(LOWER(author), %s) > 0 OR LOWER(element_ref) = %s
+    OR EXISTS (
+        SELECT 1 FROM comment_replies reply
+        WHERE reply.comment_id = comments.id AND reply.deleted_at IS NULL
+          AND (STRPOS(LOWER(reply.content), %s) > 0 OR STRPOS(LOWER(reply.author), %s) > 0)
+    )
+)"""
+
 #: The last thread of a page: the next page starts after it.
 Position = Tuple[datetime, str]
 
@@ -34,10 +43,13 @@ class ReviewFilters:
     authors: Tuple[str, ...] = ()
     #: "linked", "none" or "failed" (it has an issue, but they are out of step).
     issue: Optional[str] = None
+    #: In lower case. Each one is somewhere in the thread: its text, its author, a reply, or the part it is on.
+    words: Tuple[str, ...] = ()
 
     def fingerprint(self) -> str:
         """The same for the same filters, whatever the order they were given in."""
-        parts = [self.status, self.scope, self.issue, *(sorted(set(v)) for v in (self.classes, self.severities, self.authors))]
+        lists = (self.classes, self.severities, self.authors, self.words)
+        parts = [self.status, self.scope, self.issue, *(sorted(set(v)) for v in lists)]
         return hashlib.sha256(json.dumps(parts).encode("utf-8")).hexdigest()[:16]
 
     def describe(self) -> str:
@@ -73,6 +85,9 @@ class ReviewFilters:
             if values:
                 clauses.append(f"{column} = ANY(%s)")
                 params.append(list(values))
+        for word in self.words:
+            clauses.append(_HAS_WORD)
+            params += [word] * _HAS_WORD.count("%s")
         return " AND ".join(clauses), params
 
 

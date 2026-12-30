@@ -22,6 +22,7 @@ from app.api.pagination import encode_cursor  # noqa: E402
 from app.core.errors import install_error_handlers  # noqa: E402
 from app.core.security import AuthenticatedUser, require_viewer  # noqa: E402
 from app.services import comment_attachments  # noqa: E402
+from app.services.comments_store_review import ReviewFilters  # noqa: E402
 from support.postgres import (  # noqa: E402
     comments_store_on,
     requires_scratch_postgres,
@@ -79,6 +80,29 @@ class ReviewThreadsTests(unittest.TestCase):
     def ids(self, **params) -> list[str]:
         return [thread["id"] for thread in self.ask(**params)["threads"]]
 
+    def test_finds_threads_by_their_words(self) -> None:
+        self.add("text", 0, content="The 100% Voltage drop")
+        self.add("reply", 1)
+        self.add("part", 2, element_ref="U1", status="RESOLVED")
+        self.add("other-part", 3, element_ref="U10")
+        with self.store._connect() as conn:
+            for reply, deleted in (("On the voltage", None), ("Forget the ripple", START)):
+                conn.execute(
+                    "INSERT INTO comment_replies (id, comment_id, project_id, author, timestamp, content, deleted_at)"
+                    " VALUES (%s, 'reply', 'prj', 'Grace', %s, %s, %s)", (reply, START, reply, deleted),
+                )
+
+        def find(*words: str) -> list[str]:
+            filters = ReviewFilters(status="all", words=words)
+            found, _next = self.store.get_review_threads("prj", self.project.path, filters, limit=10)
+            return [thread["id"] for thread in found["threads"]]
+
+        self.assertEqual(find("voltage"), ["reply", "text"])
+        self.assertEqual(find("voltage", "100%"), ["text"])
+        self.assertEqual(find("grace", "about"), ["reply"])
+        self.assertEqual(find("ripple"), [])
+        self.assertEqual(find("u1"), ["part"])
+
     def test_lists_the_open_threads_of_the_design_and_of_comparisons_newest_first(self) -> None:
         self.add("design", 0)
         self.add("compared", 1, scope="comparison", context="SCH")
@@ -88,7 +112,7 @@ class ReviewThreadsTests(unittest.TestCase):
         with self.store._connect() as conn:
             conn.execute(
                 "INSERT INTO comment_replies (id, comment_id, project_id, author, timestamp, content)"
-                " VALUES ('r', 'compared', 'prj', 'Bo', %s, 'Agreed')", (START,)
+                " VALUES ('r', 'compared', 'prj', 'Grace', %s, 'Agreed')", (START,)
             )
 
         listing = self.ask()

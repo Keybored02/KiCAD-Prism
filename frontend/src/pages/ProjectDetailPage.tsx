@@ -43,6 +43,7 @@ import { RevisionBanner } from "./project-detail/revision-banner";
 import { documentationLinkPath, projectFileUrl, readmeLinkUrl } from "@/components/documentation-links";
 import { opensInDialog } from "@/components/history-file-open";
 import { FileDialog } from "@/components/file-dialog";
+import { PaletteProject } from "./project-detail/palette-project";
 
 const WorkflowsPanel = lazy(() =>
     import("./project-detail/workflows-panel").then((module) => ({ default: module.WorkflowsPanel }))
@@ -525,6 +526,16 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
 
                 <HelpMenu />
             </header>
+
+            <PaletteProject
+                projectId={projectId}
+                commit={viewerCommit}
+                branch={activeBranchRef}
+                sections={navItems}
+                active={activeSection}
+                search={searchParams}
+                onSection={handleSectionChange}
+            />
 
             {(currentCommit || selectedBranch) && (
                 <RevisionBanner

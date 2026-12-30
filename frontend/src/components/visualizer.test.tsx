@@ -86,7 +86,7 @@ describe("Visualizer opened on a comment", () => {
         live.comments = [comment];
         open("comment=c1");
         expect(await screen.findByText("Move J4 away from the edge")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: /^PCB/ })).toHaveClass("bg-secondary");
+        expect(screen.getByRole("button", { name: /^PCB/, pressed: true })).toBeInTheDocument();
         expect(screen.getAllByText("Move J4 away from the edge")).toHaveLength(1);
         expect(screen.getAllByRole("button", { name: /^Comments/, pressed: true })).not.toHaveLength(0);
     });

@@ -234,14 +234,15 @@ function CommitItem({
     files,
 }: CommitItemProps) {
     const rowRef = useRef<HTMLDivElement | null>(null);
-    // Bring the URL-named commit into view once, when it first mounts as highlighted.
+    // Bring the URL-named commit into view once, when it becomes the highlighted one.
     // Not tied to every render: re-scrolling as the user reads the list would fight them.
+    // A row in view stays where it is: the reader may have just clicked it.
     useEffect(() => {
-        if (highlighted) {
+        const box = highlighted ? rowRef.current?.getBoundingClientRect() : undefined;
+        if (box && (box.top < 0 || box.bottom > window.innerHeight)) {
             rowRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [highlighted]);
     const [copied, setCopied] = useState(false);
     const saved = commitUi.get(commit.full_hash);
     const [expanded, setExpanded] = useState(saved?.expanded ?? false);
@@ -530,11 +531,13 @@ export function HistoryViewer({
     const folder = (filesView && !file && searchParams.get("folder")) || null;
     const selectedPath = file ?? folder;
     const listRef = (selectedPath && highlightedCommit) || branchRef;
-    const [commitsPage, setCommitsPage] = useState(0);
+    // Null is the page with the highlighted commit, which the server knows.
+    const [chosenPage, setCommitsPage] = useState<number | null>(null);
+    const [soughtCommit, setSoughtCommit] = useState(highlightedCommit);
     const [pagedPath, setPagedPath] = useState(selectedPath);
     if (pagedPath !== selectedPath) {
         setPagedPath(selectedPath);
-        setCommitsPage(0);
+        setCommitsPage(null);
     }
     const [commitsPageSize, setCommitsPageSize] = useState(DEFAULT_COMMITS_PAGE_SIZE);
     const [releasesPage, setReleasesPage] = useState(0);
@@ -665,7 +668,8 @@ export function HistoryViewer({
     const commitQuery = new URLSearchParams();
     if (listRef) commitQuery.set("ref", listRef);
     commitQuery.set("limit", String(commitsPageSize));
-    commitQuery.set("offset", String(commitsPage * commitsPageSize));
+    if (chosenPage === null && highlightedCommit && !selectedPath) commitQuery.set("containing", highlightedCommit);
+    else commitQuery.set("offset", String((chosenPage ?? 0) * commitsPageSize));
     if (file) commitQuery.set("path", file);
     else commitQuery.set("include_total", "false");
     if (folder) commitQuery.set("folder", folder);
@@ -675,6 +679,13 @@ export function HistoryViewer({
     const page = commitsRead.data;
     const commits = useMemo(() => page?.commits ?? [], [page]);
     const commitsHasMore = Boolean(page?.has_more);
+    const commitsPage = chosenPage ?? (page && !selectedPath ? Math.floor((page.offset ?? 0) / commitsPageSize) : 0);
+    if (soughtCommit !== highlightedCommit) {
+        setSoughtCommit(highlightedCommit);
+        // Another commit is highlighted: go to its page, unless it is on this one.
+        if (highlightedCommit && !commits.some((commit) => commit.full_hash === highlightedCommit)) setCommitsPage(null);
+        else if (chosenPage === null) setCommitsPage(commitsPage);
+    }
     // The revision the list resolved to, and the checkout's HEAD, which rides
     // along with every page: it need not be listed at all.
     const historySha = page?.resolved_ref_sha ?? null;
