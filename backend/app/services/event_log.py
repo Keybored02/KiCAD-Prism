@@ -1,8 +1,8 @@
 """The append-only event log behind ``GET /api/v1/events`` (ADR §3.10).
 
 One row is one thing that happened: a revision synced, a bundle built or failed,
-job progress, a comparison finished, a comment changed, a release candidate built
-or approved. Producers append with :func:`record`; readers poll with
+job progress, a comparison finished, a comment changed, a release candidate
+built, approved or published. Producers append with :func:`record`; readers poll with
 :func:`list_after`. The table is the record, so a reader that reconnects replays
 from its cursor. ``NOTIFY prism_events`` is only a wake-up hint for the live
 socket (MCP-08b), never the delivery itself: workers write from other processes.
@@ -39,6 +39,7 @@ EVENT_KINDS: tuple[str, ...] = (
     "comment.changed",
     "release.candidate_built",
     "release.approved",
+    "release.published",
 )
 
 #: The channel the live socket listens on. Payload: JSON with id/topic/projectId
