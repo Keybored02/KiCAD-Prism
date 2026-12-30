@@ -3,6 +3,7 @@ import { Box, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -199,7 +200,7 @@ export function ModelsPanel({ componentId, canMutate }: { componentId: string; c
     <section className="space-y-4 border p-4" aria-label="3D models">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="flex items-center gap-2 text-sm font-semibold" title="Converted from STEP for the system 3D view"><Box className="h-4 w-4" /> 3D models</h3>
+          <Heading level="group" className="flex items-center gap-2" title="Converted from STEP for the system 3D view"><Box className="h-4 w-4" /> 3D models</Heading>
         </div>
         {canMutate && pending && (
           <Button size="sm" variant="outline" disabled={converting} onClick={() => void convert()}>

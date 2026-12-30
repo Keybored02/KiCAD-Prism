@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { Heading } from "@/components/ui/heading";
 import type { SupplyInsight } from "@/types/supply";
 import { confidenceLabel, insightBasis, insightLines } from "./insight-text";
 
@@ -9,7 +10,7 @@ export function InsightDetails({ insight }: { insight: SupplyInsight }) {
   return (
     <div aria-label="Stock trend" className="space-y-2">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Trend</h3>
+        <Heading level="block">Trend</Heading>
         <Badge variant="outline">{confidenceLabel(insight)}</Badge>
       </div>
       {lines.map((line) => <p key={line} className="text-sm">{line}</p>)}

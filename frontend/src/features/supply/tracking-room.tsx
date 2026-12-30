@@ -4,6 +4,8 @@ import { useCallback, useState } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 
+import { Heading } from "@/components/ui/heading";
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import type { TrackingRoom, TrackingRoomAccount } from "@/types/supply";
 import { getTrackingRoom } from "./tracking-api";
 import { useLoaded } from "./use-loaded";
@@ -82,7 +84,7 @@ export function TrackingRoomSection() {
   const spend = first ? spendSentence(first) : null;
   return (
     <section aria-label="Daily call limit" className="space-y-2">
-      <h3 className="text-sm font-semibold">Daily call limit{first ? <span className="ml-2 text-xs font-normal text-muted-foreground">{first.name}</span> : null}</h3>
+      <Heading level="group">Daily call limit{first ? <span className="ml-2 text-xs font-normal text-muted-foreground">{first.name}</span> : null}</Heading>
       {first && daily && weekly ? (
         <div className="space-y-2">
           <TierProgress label="Tier 1" calls={first.by_tier["1"].calls} parts={first.by_tier["1"].parts} capacity={first.capacity} room={daily.room} />
@@ -96,17 +98,15 @@ export function TrackingRoomSection() {
         </CollapsibleTrigger>
         <CollapsibleContent>
           <table className="mt-2 w-full text-xs">
-            <thead>
-              <tr className="text-muted-foreground">
-                <th scope="col" className="pb-1 pr-3 text-left font-normal">Distributor</th>
-                <th scope="col" className="pb-1 pr-3 text-right font-normal">Tier 1 parts</th>
-                <th scope="col" className="pb-1 pr-3 text-right font-normal">Tier 2 parts</th>
-                <th scope="col" className="pb-1 pr-3 text-right font-normal">Calls a day</th>
-                <th scope="col" className="pb-1 pr-3 text-right font-normal">Room for tier 1</th>
-                <th scope="col" className="pb-1 pr-3 text-right font-normal">Room for tier 2</th>
-                <th scope="col" className="pb-1 text-left font-normal">Based on</th>
-              </tr>
-            </thead>
+            <TableHeader>
+              <TableHead className="pb-1 pr-3">Distributor</TableHead>
+              <TableHead numeric className="pb-1 pr-3">Tier 1 parts</TableHead>
+              <TableHead numeric className="pb-1 pr-3">Tier 2 parts</TableHead>
+              <TableHead numeric className="pb-1 pr-3">Calls a day</TableHead>
+              <TableHead numeric className="pb-1 pr-3">Room for tier 1</TableHead>
+              <TableHead numeric className="pb-1 pr-3">Room for tier 2</TableHead>
+              <TableHead className="pb-1">Based on</TableHead>
+            </TableHeader>
             <tbody>
               {data.accounts.map((item) => <RoomRow key={item.connector_ids.join(",")} item={item} />)}
             </tbody>

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
+import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
@@ -119,7 +120,7 @@ export function PersonalAccessTokens() {
 
     return (
         <div className="space-y-4">
-            <h3 className="text-lg font-medium">Personal access tokens</h3>
+            <Heading level="section">Personal access tokens</Heading>
 
             <form
                 className="space-y-3 rounded-lg border p-4"

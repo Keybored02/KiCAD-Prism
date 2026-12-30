@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 
+import { Heading, headingVariants } from "@/components/ui/heading";
+import { cn } from "@/lib/utils";
 import type { ProjectSupply } from "@/types/supply";
 import { partHref } from "./supply-views";
 import { releaseComplianceCsvUrl } from "./release-check-api";
@@ -9,14 +11,14 @@ import { formatDay, STATUS_LABEL } from "./supply-format";
 /** A folded section with its count in the summary; an empty one has a summary and nothing to open. */
 const section = (title: string, children: React.ReactNode, count?: number) => (
   <details>
-    <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wider text-muted-foreground">{count === undefined ? title : `${title} (${count})`}</summary>
+    <summary className={cn(headingVariants({ level: "block" }), "cursor-pointer")}>{count === undefined ? title : `${title} (${count})`}</summary>
     <section aria-label={title} className="mt-2 space-y-2">{children}</section>
   </details>
 );
 
 /** Each release's supply when it was published, and the parts that were fine then and are not now. */
 export function ProjectSupplyReleases({ projectId, releases }: { projectId: string; releases: ProjectSupply["releases"] }) {
-  if (releases.length === 0) return <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Releases: no release has a supply snapshot</p>;
+  if (releases.length === 0) return <Heading as="p" level="block">Releases: no release has a supply snapshot</Heading>;
   return section("Releases", (
     <ul className="divide-y border text-sm">
       {releases.map((release) => (

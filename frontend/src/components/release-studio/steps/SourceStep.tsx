@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -53,7 +54,7 @@ export function SourceStep({
     const organizationPresets = new Set(source?.organization_bom_presets);
     return (
         <div className="space-y-5">
-            <h3 className="text-lg font-semibold">Source</h3>
+            <Heading level="section">Source</Heading>
             <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Revision" htmlFor="rs-source-commit">
                     <select

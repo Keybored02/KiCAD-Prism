@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { Heading } from "@/components/ui/heading";
+
 interface SectionProps {
     step: number;
     title: string;
@@ -18,7 +20,7 @@ export function SectionHeading({ step, title, description, trailing }: SectionPr
             </span>
             <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
-                    <h4 className="text-sm font-medium">{title}</h4>
+                    <Heading as="h4" level="group">{title}</Heading>
                     {trailing}
                 </div>
                 {description ? <p className="text-[11px] text-muted-foreground">{description}</p> : null}

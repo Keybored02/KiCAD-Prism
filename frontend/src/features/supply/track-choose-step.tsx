@@ -1,4 +1,5 @@
 import { Checkbox } from "@/components/ui/checkbox";
+import { Heading } from "@/components/ui/heading";
 import { Label } from "@/components/ui/label";
 import type { SupplyConnector, TrackingPreview } from "@/types/supply";
 import { WholeInput } from "./settings-group";
@@ -53,7 +54,7 @@ export function TrackChooseStep(props: ChooseProps) {
     <div className="space-y-4">
       {designs.length > 1 ? (
         <section aria-label="Designs" className="space-y-1">
-          <h3 className="text-xs font-medium text-muted-foreground">Designs</h3>
+          <Heading level="block">Designs</Heading>
           <div className="divide-y border">
             {designs.map((name) => (
               <Row key={name || "base"} id={`var-${name || "base"}`} label={name || "Base design"} checked={allDesigns || followed.has(name)} disabled={allDesigns} onChange={(on) => props.onDesign(name, on)} />
@@ -64,7 +65,7 @@ export function TrackChooseStep(props: ChooseProps) {
       ) : null}
 
       <section aria-label="Bought from" className="space-y-1">
-        <h3 className="text-xs font-medium text-muted-foreground">Bought from</h3>
+        <Heading level="block">Bought from</Heading>
         <div className="divide-y border">
           {regular.map((item) => <Row key={item.id} id={`con-${item.id}`} label={item.display_name} checked={bought.has(item.id)} onChange={(on) => props.onConnector(item.id, on)} />)}
           {assembly.map((item) => <Row key={item.id} id={`con-${item.id}`} label={`Built at ${item.display_name}`} checked={bought.has(item.id)} onChange={(on) => props.onConnector(item.id, on)} note="assembly" />)}
@@ -91,7 +92,7 @@ export function TrackChooseStep(props: ChooseProps) {
 
       {preview ? (
         <section aria-label="Cost" className="space-y-1">
-          <h3 className="text-xs font-medium text-muted-foreground">Daily call limit</h3>
+          <Heading level="block">Daily call limit</Heading>
           <TrackCostBars connectors={preview.connectors} onRaise={props.onRaise} />
           {preview.fits_nowhere ? <p className="text-sm text-destructive">Nothing fits at any distributor.</p> : null}
         </section>

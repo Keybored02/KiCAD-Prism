@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -96,7 +97,7 @@ export function ManufacturingStep({
     const activeVendors = new Set(manufacturing.vendors);
     return (
         <div className="space-y-5">
-            <h3 className="text-lg font-semibold">Manufacturing and assembly</h3>
+            <Heading level="section">Manufacturing and assembly</Heading>
             <div className="grid gap-3 sm:grid-cols-2">
                 <IpcSelect
                     label="Manufacturing IPC class"

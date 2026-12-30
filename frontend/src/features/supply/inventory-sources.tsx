@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Heading } from "@/components/ui/heading";
 import type { InventorySource } from "@/types/supply";
 import { formatDateTime } from "@/lib/format-date";
 import { deleteInventorySource, listInventorySources, syncInventorySource, updateInventorySource } from "./inventory-api";
@@ -73,7 +74,7 @@ export function InventorySourcesSection({ isAdmin }: { isAdmin: boolean }) {
   return (
     <section className="space-y-3" aria-label="Local inventory">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-semibold"><Warehouse className="h-4 w-4 text-muted-foreground" />Local inventory</h3>
+        <Heading level="group" className="flex items-center gap-2"><Warehouse className="h-4 w-4 text-muted-foreground" />Local inventory</Heading>
         {isAdmin ? <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "create" })}><Plus className="h-4 w-4" />Add source</Button> : null}
       </div>
       {failed ? <p className="text-sm text-destructive">{failed}</p> : null}
@@ -150,7 +151,7 @@ function SourceCard({ source, isAdmin, busy, onRead, onToggle, onOpen }: {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h4 className="truncate text-sm font-semibold">{source.display_name}</h4>
+            <Heading as="h4" level="group" className="truncate">{source.display_name}</Heading>
             <Badge variant={state.tone}>{state.label}</Badge>
           </div>
           <p className="mt-0.5 truncate text-xs text-muted-foreground" title={source.base_url}>{[host, server].filter(Boolean).join(" · ")}</p>

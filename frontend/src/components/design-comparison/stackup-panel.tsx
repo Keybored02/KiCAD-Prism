@@ -1,3 +1,4 @@
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { cn } from "@/lib/utils";
 import { NM_PER_MM } from "./design-compare-result";
 import type { StackupDiff, StackupLayer, StackupSettings } from "./types";
@@ -69,20 +70,18 @@ function StackupTable({
             </div>
             <div className="min-h-0 flex-1 overflow-auto">
                 <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-xs">
-                    <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground shadow-[0_1px_0_0_hsl(var(--border))]">
-                        <tr>
-                            <th className="w-10 border-b bg-muted px-3 py-2 text-left font-medium">#</th>
-                            <th className="border-b bg-muted px-3 py-2 text-left font-medium">Layer</th>
-                            <th className="border-b bg-muted px-3 py-2 text-left font-medium">Type</th>
-                            <th className="whitespace-nowrap border-b bg-muted px-3 py-2 text-right font-medium">
-                                Thickness (mm)
-                            </th>
-                            <th className="border-b bg-muted px-3 py-2 text-left font-medium">Material</th>
-                            <th className="border-b bg-muted px-3 py-2 text-right font-medium">Dk</th>
-                            <th className="border-b bg-muted px-3 py-2 text-right font-medium">Df</th>
-                            <th className="border-b bg-muted px-3 py-2 text-left font-medium">Color</th>
-                        </tr>
-                    </thead>
+                    <TableHeader variant="sticky">
+                        <TableHead className="w-10 px-3 py-2">#</TableHead>
+                        <TableHead className="px-3 py-2">Layer</TableHead>
+                        <TableHead className="px-3 py-2">Type</TableHead>
+                        <TableHead numeric className="whitespace-nowrap px-3 py-2">
+                            Thickness (mm)
+                        </TableHead>
+                        <TableHead className="px-3 py-2">Material</TableHead>
+                        <TableHead numeric className="px-3 py-2">Dk</TableHead>
+                        <TableHead numeric className="px-3 py-2">Df</TableHead>
+                        <TableHead className="px-3 py-2">Color</TableHead>
+                    </TableHeader>
                     <tbody>
                         {Array.from({ length: rowCount }, (_, idx) => {
                             const layer = layers[idx];

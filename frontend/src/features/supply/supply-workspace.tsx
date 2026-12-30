@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Boxes, FolderKanban, LayoutDashboard, LineChart, ListChecks, Plug, ShieldAlert, type LucideIcon } from "lucide-react";
 
+import { Heading } from "@/components/ui/heading";
 import { StudioTabsList, StudioTabsTrigger } from "@/components/ui/studio-tabs";
 import { Tabs } from "@/components/ui/tabs";
 import { canOpenSupply } from "@/lib/roles";
@@ -104,7 +105,7 @@ export function SupplyWorkspace({ user }: { user: User | null }) {
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-3">
         <div className="flex items-center gap-2">
           <current.icon className="h-5 w-5 text-primary" />
-          <h2 className="text-lg font-semibold">{current.title}</h2>
+          <Heading as="h2" level="section">{current.title}</Heading>
         </div>
         <div className="flex items-center gap-2">
           <OutOfDateChip />

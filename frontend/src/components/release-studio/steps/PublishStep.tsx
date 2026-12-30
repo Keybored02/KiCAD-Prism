@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ExternalLink, Loader2, Upload } from "lucide-react";
 
+import { Heading } from "@/components/ui/heading";
 import { HoldToConfirmButton } from "@/components/ui/hold-to-confirm-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -56,7 +57,7 @@ export function PublishStep({
     if (publishedUrl || gates?.published) {
         return (
             <div className="space-y-3">
-                <h3 className="text-lg font-semibold">Published to {forgeName}</h3>
+                <Heading level="section">Published to {forgeName}</Heading>
                 {forgeUrl ? (
                     <a href={forgeUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm underline">
                         <ExternalLink className="h-3 w-3" /> {forgeUrl}
@@ -96,7 +97,7 @@ export function PublishStep({
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-4">
             <div className="space-y-1">
-                <h3 className="text-lg font-semibold">Publish to {forgeName}</h3>
+                <Heading level="section">Publish to {forgeName}</Heading>
                 {forge?.owner_repo && (
                     <p className="font-mono text-xs text-muted-foreground">{forge.host}/{forge.owner_repo}</p>
                 )}

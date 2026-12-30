@@ -3,6 +3,7 @@ import { memo, useMemo, useReducer, type KeyboardEvent, type ReactNode } from "r
 import { Button } from "@/components/ui/button";
 import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import { Input } from "@/components/ui/input";
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { cn } from "@/lib/utils";
 
 import { STATUS_COLOUR, STATUS_HINT, STATUS_LABEL } from "./part-status";
@@ -148,18 +149,17 @@ export const PlacementPanel = memo(function PlacementPanel({ view, selected, onS
             )}
             <div className="themed-scrollbar min-h-0 flex-1 overflow-auto rounded border">
                 <table className="w-full text-left text-xs">
-                    <thead className="sticky top-0 bg-background text-[10px] uppercase tracking-wider text-muted-foreground">
-                        <tr>
-                            {["Ref", "Value", "Package", "Side", "X", "Y", "Rot", "Check"].map((heading) => (
-                                <th
-                                    key={heading}
-                                    className={cn("px-3 py-1.5 font-semibold", ["X", "Y", "Rot"].includes(heading) && "text-right")}
-                                >
-                                    {heading}
-                                </th>
-                            ))}
-                        </tr>
-                    </thead>
+                    <TableHeader variant="sticky">
+                        {["Ref", "Value", "Package", "Side", "X", "Y", "Rot", "Check"].map((heading) => (
+                            <TableHead
+                                key={heading}
+                                numeric={["X", "Y", "Rot"].includes(heading)}
+                                className="px-3 py-1.5"
+                            >
+                                {heading}
+                            </TableHead>
+                        ))}
+                    </TableHeader>
                     <tbody>
                         {rows.slice(0, ROW_LIMIT).map((row) => {
                             const placed = isPlaced(row);

@@ -1,5 +1,6 @@
 import { Clock } from "lucide-react";
 
+import { Heading } from "@/components/ui/heading";
 import type { RestockRecord } from "@/types/supply";
 import { restockItems } from "./restock-items";
 import { formatLeadTime } from "./supply-format";
@@ -18,7 +19,7 @@ export function RestockRecordDetails({ record }: { record: RestockRecord[] }) {
   if (shown.length === 0) return null;
   return (
     <div aria-label="Restock promises" className="space-y-1">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Restock promises</h3>
+      <Heading level="block">Restock promises</Heading>
       <ul className="space-y-0.5 text-sm">
         {shown.map((item) => (
           <li key={item.connector_id} className="flex flex-wrap items-center gap-x-2">

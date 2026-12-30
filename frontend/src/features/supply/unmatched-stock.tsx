@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { AsyncSearchPicker } from "@/components/workspace/async-search-picker";
 import { listComponents } from "@/components/workspace/catalog-client";
 import { CreateComponentDialog } from "@/components/workspace/create-component-dialog";
@@ -62,9 +63,7 @@ function LinkCheck({ part, component, busy, onCancel, onConfirm }: {
           <DialogDescription className="sr-only">The stores item and the component, side by side</DialogDescription>
         </DialogHeader>
         <table className="w-full text-sm">
-          <thead className="text-left text-xs text-muted-foreground">
-            <tr><th className="w-20 py-1 font-normal" /><th className="py-1 font-normal">Stores</th><th className="py-1 font-normal">Component</th></tr>
-          </thead>
+          <TableHeader><TableHead className="w-20 py-1"><span className="sr-only">Field</span></TableHead><TableHead className="py-1">Stores</TableHead><TableHead className="py-1">Component</TableHead></TableHeader>
           <tbody className="divide-y">
             {rows.map(([label, left, right]) => {
               const differs = label === "MPN" || label === "SAP" ? Boolean(left && right && numberKey(left) !== numberKey(right)) : false;

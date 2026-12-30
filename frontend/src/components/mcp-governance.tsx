@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
 import { formatTimestamp } from "@/lib/format-date";
 
@@ -150,7 +152,7 @@ export function McpGovernanceSettings() {
     return (
         <div className="space-y-6">
             <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium">MCP</h3>
+                <Heading level="section">MCP</Heading>
                 <Button size="sm" onClick={() => void save()} disabled={loading || saving}>
                     {saving ? "Saving…" : "Save"}
                 </Button>
@@ -335,18 +337,16 @@ function AuditTable({ projects, tools }: AuditTableProps) {
                         <col className="w-20" />
                         <col className="w-20" />
                     </colgroup>
-                    <thead className="border-b bg-muted/30 text-left text-muted-foreground">
-                        <tr>
-                            <th scope="col" className="px-2 py-1.5 font-medium">Time</th>
-                            <th scope="col" className="px-2 py-1.5 font-medium">User</th>
-                            <th scope="col" className="px-2 py-1.5 font-medium">Client</th>
-                            <th scope="col" className="px-2 py-1.5 font-medium">Token</th>
-                            <th scope="col" className="px-2 py-1.5 font-medium">Tool</th>
-                            <th scope="col" className="px-2 py-1.5 font-medium">Project</th>
-                            <th scope="col" className="px-2 py-1.5 font-medium">Revision</th>
-                            <th scope="col" className="px-2 py-1.5 font-medium">Outcome</th>
-                        </tr>
-                    </thead>
+                    <TableHeader variant="framed">
+                        <TableHead className="px-2 py-1.5">Time</TableHead>
+                        <TableHead className="px-2 py-1.5">User</TableHead>
+                        <TableHead className="px-2 py-1.5">Client</TableHead>
+                        <TableHead className="px-2 py-1.5">Token</TableHead>
+                        <TableHead className="px-2 py-1.5">Tool</TableHead>
+                        <TableHead className="px-2 py-1.5">Project</TableHead>
+                        <TableHead className="px-2 py-1.5">Revision</TableHead>
+                        <TableHead className="px-2 py-1.5">Outcome</TableHead>
+                    </TableHeader>
                     <tbody className="divide-y">
                         {rows.length === 0 ? (
                             <tr>

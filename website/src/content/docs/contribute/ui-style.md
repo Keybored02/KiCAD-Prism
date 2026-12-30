@@ -36,6 +36,8 @@ these fits, and don't restyle one per screen.
 | Picking one value | `Select`; `AsyncSearchPicker` when the list is long or comes from the server |
 | A small form or picker anchored to a control | `Popover` |
 | Optional detail inside a panel | `Collapsible` |
+| The title of a section, of a group on a page or of a block in a panel | `Heading` with the matching `level` |
+| The column names of a table | `TableHeader` with `TableHead`, `numeric` for numbers |
 | Status of an item (released, failed, stale) | `Badge` with `success`, `warning`, `destructive`, `info` or `outline` |
 | An error or warning about the whole view | `Alert` with the matching variant |
 | The result of an action | a `sonner` toast |

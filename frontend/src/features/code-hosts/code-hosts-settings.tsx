@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronRight, Plus, RefreshCw } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConnectorSettings } from "@/features/tracker-integration/connector-settings";
 import { getOAuthCallbackUrl, listConnectors, TrackerApiError } from "@/lib/trackers-client";
@@ -115,7 +116,7 @@ export function CodeHostsSettings() {
         return (
             <div className="space-y-4">
                 {back}
-                <h3 className="text-lg font-medium">Add a code host</h3>
+                <Heading level="section">Add a code host</Heading>
                 <div className="grid gap-3">
                     {CODE_HOST_PROVIDERS.map((provider) => (
                         <button
@@ -156,7 +157,7 @@ export function CodeHostsSettings() {
     return (
         <div className="space-y-6">
             <div>
-                <h3 className="text-lg font-medium">Code hosts</h3>
+                <Heading level="section">Code hosts</Heading>
                 <p className="text-sm text-muted-foreground">Where issues are published and people link accounts.</p>
             </div>
 

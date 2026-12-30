@@ -3,6 +3,7 @@ import { Bell, Calculator, Database, Link2, RefreshCw, ShieldCheck, type LucideI
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/types/auth";
 import type { AssessmentSettingsView } from "@/types/supply";
@@ -73,10 +74,10 @@ function Body({ user }: { user: User | null }) {
   return (
     <>
       <nav className="flex w-60 shrink-0 flex-col gap-4 border-r bg-muted/30 p-4" aria-label="Settings groups">
-        <h2 className="px-2 text-lg font-semibold tracking-tight">Supply settings</h2>
+        <Heading as="h2" level="section" className="px-2">Supply settings</Heading>
         {NAV.map((part) => (
           <div key={part.title} className="flex flex-col gap-1">
-            <p className="px-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{part.title}</p>
+            <Heading as="p" level="block" className="px-2">{part.title}</Heading>
             {part.ids.map((id) => {
               const item = GROUPS.find((entry) => entry.id === id) ?? GROUPS[0];
               return (
@@ -92,7 +93,7 @@ function Body({ user }: { user: User | null }) {
         ))}
       </nav>
       <section aria-label={current.label} className="themed-scrollbar min-w-0 flex-1 space-y-4 overflow-y-auto p-6">
-        <h3 className="text-lg font-medium">{current.label}</h3>
+        <Heading level="section">{current.label}</Heading>
         <div className="max-w-2xl">
           <Group key={`${group}:${JSON.stringify(view.settings)}`} id={group} view={view} readOnly={user?.role !== "admin"} onSaved={setSaved} />
         </div>

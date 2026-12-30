@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Heading } from "@/components/ui/heading";
 import type { ForecastModelState, PartForecast } from "@/types/supply";
 import { ModelChip } from "./forecast-chip";
 import { chanceText, dateText, isGrey, priceRange, rangeText, whenText } from "./forecast-text";
@@ -48,7 +49,7 @@ export function ForecastSection({ forecast, currency, titled = true }: {
 }) {
   if (!forecast) return null;
   // It is made for the part's price quantity (the pencil beside the price); there is no second counter here.
-  const header = titled ? <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Forecast</h3> : null;
+  const header = titled ? <Heading level="block">Forecast</Heading> : null;
   if (!forecast.available) {
     return (
       <section aria-label="Forecast" className="space-y-1">
