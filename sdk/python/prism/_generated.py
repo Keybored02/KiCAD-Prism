@@ -1027,12 +1027,24 @@ class ChangePasswordRequest(TypedDict, total=True):
     new_password: str
 
 
+class ChangedFile(TypedDict, total=True):
+    change: str
+    earlier_path: str | None
+    path: str
+
+
 class ChangedPart(TypedDict, total=True):
     manufacturer: str
     mpn: str
     now: str
     part_id: str
     was: str | None
+
+
+class ChangesSinceComment(TypedDict, total=True):
+    changes: int
+    comment_id: str
+    path: str
 
 
 class Check(TypedDict, total=False):
@@ -1374,10 +1386,11 @@ class CommitDistance(TypedDict, total=True):
     commits_behind: int
 
 
-class CommitFileChange(TypedDict, total=True):
+class CommitFileChange(TypedDict, total=False):
     additions: int | None
     deletions: int | None
     filename: str
+    outside_design: bool
     path: str
     status: str
 
@@ -2037,6 +2050,12 @@ class DeletedCommentView(TypedDict, total=True):
     deleted: str
 
 
+class DeletedProjectFiles(TypedDict, total=True):
+    files: list[str]
+    folder: str
+    resolved_commit: str
+
+
 class DeliveryCharge(TypedDict, total=False):
     """What a distributor charges to deliver."""
     cost: str
@@ -2227,6 +2246,11 @@ class DesignComponentsOut(TypedDict, total=False):
     components: list[DesignComponent]
     missing: list[str]
     revision: DesignRevisionOut
+
+
+class DesignFileHistory(TypedDict, total=True):
+    comments: list[ChangesSinceComment]
+    project_file: str
 
 
 class DesignFloatingPin(TypedDict, total=False):
@@ -2464,9 +2488,27 @@ class DistributorSuggestion(TypedDict, total=True):
     tracked: bool
 
 
+class DocFileChange(TypedDict, total=True):
+    """The newest commit that changed a document."""
+    author: str
+    date: str
+    full_hash: str
+    path: str
+
+
 class DocFileContent(TypedDict, total=True):
     content: str
     path: str
+
+
+class DocFileItem(TypedDict, total=True):
+    is_dir: bool
+    last_change: DocFileChange | None
+    modified_date: str
+    name: str
+    path: str
+    size: int
+    type: str
 
 
 class DocumentReadiness(TypedDict, total=True):
@@ -2750,6 +2792,27 @@ class FieldRunRequest(TypedDict, total=True):
     f_hz: float
 
 
+class FileHistoryCommit(TypedDict, total=True):
+    author: str
+    date: str
+    earlier_project_file: str | None
+    email: str
+    full_hash: str
+    hash: str
+    message: str
+    path: str
+    project_present: bool
+    removed: bool
+
+
+class FileHistoryLink(TypedDict, total=True):
+    """The commit in which ``old`` became ``new``."""
+    commit: str
+    new: str
+    old: str
+    reason: str
+
+
 class FileItem(TypedDict, total=True):
     is_dir: bool
     modified_date: str
@@ -2757,6 +2820,11 @@ class FileItem(TypedDict, total=True):
     path: str
     size: int
     type: str
+
+
+class FileVersion(TypedDict, total=True):
+    commit: str
+    path: str
 
 
 class FillCandidate(TypedDict, total=True):
@@ -5782,14 +5850,16 @@ class ProjectCommentsSourceUrls(TypedDict, total=True):
     reply_url_template: str
 
 
-class ProjectCommit(TypedDict, total=True):
+class ProjectCommit(TypedDict, total=False):
     author: str
     date: str
+    earlier_project_file: str | None
     email: str
     full_hash: str
     hash: str
     kicad_changes: CommitKicadChanges
     message: str
+    project_folder: str | None
 
 
 class ProjectCommitSummary(TypedDict, total=True):
@@ -5855,6 +5925,51 @@ class ProjectDescriptionRequest(TypedDict, total=True):
 class ProjectDescriptionUpdated(TypedDict, total=True):
     description: str
     message: str
+
+
+class ProjectFile(TypedDict, total=True):
+    available: bool
+    commit: str | None
+    kind: str
+    outside_design: bool
+    path: str
+    size: int | None
+
+
+class ProjectFileChanges(TypedDict, total=True):
+    files: list[ChangedFile]
+    folder: str
+    resolved_commit: str
+    since: str
+    since_project_folder: str
+
+
+class ProjectFileCommit(TypedDict, total=True):
+    author: str
+    date: str
+    hash: str
+    message: str
+
+
+class ProjectFileHistory(TypedDict, total=True):
+    commits: list[FileHistoryCommit]
+    has_more: bool
+    in_other_project: bool
+    last_version: FileVersion | None
+    limit: int
+    links: list[FileHistoryLink]
+    offset: int
+    path: str
+    resolved_ref_sha: str
+    total: int
+
+
+class ProjectFiles(TypedDict, total=True):
+    commits: list[ProjectFileCommit]
+    files: list[ProjectFile]
+    folder: str
+    project_folder: str
+    resolved_commit: str
 
 
 class ProjectImportRequest(TypedDict, total=False):
@@ -7206,6 +7321,17 @@ class SheetRequest(TypedDict, total=True):
 
 class SheetRows(TypedDict, total=True):
     rows: list[list[str]]
+
+
+class SiblingBoard(TypedDict, total=True):
+    at_commit: bool
+    folder: str
+    id: str
+    name: str
+
+
+class SiblingBoards(TypedDict, total=True):
+    boards: list[SiblingBoard]
 
 
 class Side(TypedDict, total=False):
@@ -10730,6 +10856,15 @@ class GeneratedClient:
             query={"reference": reference, "pin_name": pin_name, "pin_type": pin_type, "net": net, "sheet": sheet, "floating_only": floating_only, "limit": limit, "cursor": cursor, "revision": revision},
         )
 
+    def get_doc_file(self, project_id: str, *, path: str, commit: str | None = None) -> Any:
+        """Serve one documentation file as it is"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/docs/file",
+            path_params={"project_id": project_id},
+            query={"path": path, "commit": commit},
+        )
+
     def get_doc_file_content(self, project_id: str, *, path: str, commit: str | None = None) -> DocFileContent:
         """Read one documentation file"""
         return self._request(
@@ -10739,7 +10874,7 @@ class GeneratedClient:
             query={"path": path, "commit": commit},
         )
 
-    def get_docs_files(self, project_id: str, *, commit: str | None = None) -> list[FileItem]:
+    def get_docs_files(self, project_id: str, *, commit: str | None = None) -> list[DocFileItem]:
         """List the documentation folder"""
         return self._request(
             "GET",
@@ -11045,30 +11180,31 @@ class GeneratedClient:
             query={"commit": commit, "ref": ref},
         )
 
-    def get_project_commit_file(self, project_id: str, commit_hash: str, *, path: str) -> Any:
+    def get_project_commit_file(self, project_id: str, commit_hash: str, *, path: str, ref: str | None = None) -> Any:
         """Serve one file from a commit"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/commits/{commit_hash}/file",
             path_params={"project_id": project_id, "commit_hash": commit_hash},
-            query={"path": path},
+            query={"path": path, "ref": ref},
         )
 
-    def get_project_commit_summary(self, project_id: str, commit_hash: str) -> ProjectCommitSummary:
+    def get_project_commit_summary(self, project_id: str, commit_hash: str, *, ref: str | None = None) -> ProjectCommitSummary:
         """Files changed in one commit"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/commits/{commit_hash}/summary",
             path_params={"project_id": project_id, "commit_hash": commit_hash},
+            query={"ref": ref},
         )
 
-    def get_project_commits(self, project_id: str, *, limit: int = 50, offset: int = 0, ref: str | None = None, include_total: bool = True) -> ProjectCommits:
+    def get_project_commits(self, project_id: str, *, limit: int = 50, offset: int = 0, ref: str | None = None, include_total: bool = True, folder: str | None = None) -> ProjectCommits:
         """Paginated commit history of the project"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/commits",
             path_params={"project_id": project_id},
-            query={"limit": limit, "offset": offset, "ref": ref, "include_total": include_total},
+            query={"limit": limit, "offset": offset, "ref": ref, "include_total": include_total, "folder": folder},
         )
 
     def get_project_config(self, project_id: str) -> ProjectPathConfig:
@@ -11079,12 +11215,48 @@ class GeneratedClient:
             path_params={"project_id": project_id},
         )
 
+    def get_project_design_file_history(self, project_id: str, *, ref: str | None = None) -> DesignFileHistory:
+        """How often sheets and board changed since each comment"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/file-history/design",
+            path_params={"project_id": project_id},
+            query={"ref": ref},
+        )
+
     def get_project_detail(self, project_id: str) -> Project:
         """Get Project Detail"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}",
             path_params={"project_id": project_id},
+        )
+
+    def get_project_file_content(self, project_id: str, *, path: str, commit: str | None = None, folder: str | None = None) -> Any:
+        """Serve one file of a project"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/project-files/content",
+            path_params={"project_id": project_id},
+            query={"path": path, "commit": commit, "folder": folder},
+        )
+
+    def get_project_file_history(self, project_id: str, *, path: str, ref: str | None = None, limit: int = 50, offset: int = 0) -> ProjectFileHistory:
+        """History of one project file"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/file-history",
+            path_params={"project_id": project_id},
+            query={"path": path, "ref": ref, "limit": limit, "offset": offset},
+        )
+
+    def get_project_file_history_content(self, project_id: str, *, commit: str, path: str, ref: str | None = None) -> Any:
+        """Serve a file as it was in a commit"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/file-history/content",
+            path_params={"project_id": project_id},
+            query={"commit": commit, "path": path, "ref": ref},
         )
 
     def get_project_files(self, project_id: str, *, type: str = 'design', commit: str | None = None) -> list[FileItem]:
@@ -11131,13 +11303,13 @@ class GeneratedClient:
             query={"commit": commit},
         )
 
-    def get_project_pcb(self, project_id: str, *, commit: str | None = None) -> Any:
+    def get_project_pcb(self, project_id: str, *, commit: str | None = None, early: bool = False) -> Any:
         """The revision's board file"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/pcb",
             path_params={"project_id": project_id},
-            query={"commit": commit},
+            query={"commit": commit, "early": early},
         )
 
     def get_project_properties(self, project_id: str) -> ProjectPropertiesResponse:
@@ -11166,22 +11338,31 @@ class GeneratedClient:
             query={"ref": ref},
         )
 
-    def get_project_schematic(self, project_id: str, *, commit: str | None = None) -> Any:
+    def get_project_schematic(self, project_id: str, *, commit: str | None = None, early: bool = False) -> Any:
         """The revision's root schematic"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/schematic",
             path_params={"project_id": project_id},
+            query={"commit": commit, "early": early},
+        )
+
+    def get_project_siblings(self, project_id: str, *, commit: str | None = None) -> SiblingBoards:
+        """The projects of the same repository, this one included"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/siblings",
+            path_params={"project_id": project_id},
             query={"commit": commit},
         )
 
-    def get_project_subsheets(self, project_id: str, *, commit: str | None = None, include: str | None = None) -> Subsheets:
+    def get_project_subsheets(self, project_id: str, *, commit: str | None = None, include: str | None = None, early: bool = False) -> Subsheets:
         """The schematics below the root, optionally with their text"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/schematic/subsheets",
             path_params={"project_id": project_id},
-            query={"commit": commit, "include": include},
+            query={"commit": commit, "include": include, "early": early},
         )
 
     def get_project_thumbnail(self, project_id: str) -> Any:
@@ -11217,13 +11398,13 @@ class GeneratedClient:
             query={"commit": commit},
         )
 
-    def get_project_viewer_support_files(self, project_id: str, *, commit: str | None = None) -> ViewerSupportFiles:
+    def get_project_viewer_support_files(self, project_id: str, *, commit: str | None = None, early: bool = False) -> ViewerSupportFiles:
         """The project file and drawing sheet the viewer needs"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/viewer/support-files",
             path_params={"project_id": project_id},
-            query={"commit": commit},
+            query={"commit": commit, "early": early},
         )
 
     def get_reply_history(self, project_id: str, comment_id: str, reply_id: str) -> list[CommentHistoryEntry]:
@@ -11717,6 +11898,15 @@ class GeneratedClient:
             "/api/v1/admin/trackers/connectors",
         )
 
+    def list_deleted_project_files(self, project_id: str, *, commit: str | None = None, folder: str | None = None) -> DeletedProjectFiles:
+        """List the files that were deleted from a project"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/project-files/deleted",
+            path_params={"project_id": project_id},
+            query={"commit": commit, "folder": folder},
+        )
+
     def list_document_sheets(self, project_id: str, build_id: str) -> DocumentSheetList:
         """List the composed documentation sheets of a build"""
         return self._request(
@@ -11871,6 +12061,24 @@ class GeneratedClient:
         return self._request(
             "GET",
             "/api/v1/settings/bom-presets",
+        )
+
+    def list_project_file_changes(self, project_id: str, *, since: str, commit: str | None = None, folder: str | None = None) -> ProjectFileChanges:
+        """List the files that changed since a revision"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/project-files/changes",
+            path_params={"project_id": project_id},
+            query={"since": since, "commit": commit, "folder": folder},
+        )
+
+    def list_project_files(self, project_id: str, *, commit: str | None = None, folder: str | None = None) -> ProjectFiles:
+        """List every file of a project"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/project-files",
+            path_params={"project_id": project_id},
+            query={"commit": commit, "folder": folder},
         )
 
     def list_project_import_proposals(self, session_id: str) -> ImportProposalPage:

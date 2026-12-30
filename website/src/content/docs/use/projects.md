@@ -305,6 +305,14 @@ system. The choice applies at once and to every open tab. It is kept in that
 browser, so another browser or computer starts in dark. The panel inside KiCad is
 always dark.
 
+## Move to another board of the same repository
+
+When a repository holds several projects, the project name in the header opens
+**Boards in this repository**. It lists the projects you can see, with
+their folders. The page stays in the same section, on the same branch or
+commit. A board that did not exist at that commit opens on its latest version,
+and Prism says so.
+
 ## Open a project in desktop KiCad
 
 **⋯ → Open in KiCad** in the project header opens the project in desktop

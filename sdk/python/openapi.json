@@ -5874,6 +5874,42 @@
         "title": "ChangePasswordRequest",
         "type": "object"
       },
+      "ChangedFile": {
+        "properties": {
+          "change": {
+            "enum": [
+              "added",
+              "modified",
+              "renamed",
+              "removed"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "earlier_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earlier Path"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "change",
+          "earlier_path"
+        ],
+        "title": "ChangedFile",
+        "type": "object"
+      },
       "ChangedPart": {
         "additionalProperties": true,
         "properties": {
@@ -5927,6 +5963,29 @@
           "now"
         ],
         "title": "ChangedPart",
+        "type": "object"
+      },
+      "ChangesSinceComment": {
+        "properties": {
+          "changes": {
+            "title": "Changes",
+            "type": "integer"
+          },
+          "comment_id": {
+            "title": "Comment Id",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "comment_id",
+          "path",
+          "changes"
+        ],
+        "title": "ChangesSinceComment",
         "type": "object"
       },
       "Check": {
@@ -8056,6 +8115,11 @@
           "filename": {
             "title": "Filename",
             "type": "string"
+          },
+          "outside_design": {
+            "default": false,
+            "title": "Outside Design",
+            "type": "boolean"
           },
           "path": {
             "title": "Path",
@@ -11375,6 +11439,32 @@
         "title": "DeletedCommentView",
         "type": "object"
       },
+      "DeletedProjectFiles": {
+        "properties": {
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "resolved_commit": {
+            "title": "Resolved Commit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resolved_commit",
+          "folder",
+          "files"
+        ],
+        "title": "DeletedProjectFiles",
+        "type": "object"
+      },
       "DeliveryCharge": {
         "additionalProperties": false,
         "description": "What a distributor charges to deliver.",
@@ -12494,6 +12584,27 @@
           "components"
         ],
         "title": "DesignComponentsOut",
+        "type": "object"
+      },
+      "DesignFileHistory": {
+        "properties": {
+          "comments": {
+            "items": {
+              "$ref": "#/components/schemas/ChangesSinceComment"
+            },
+            "title": "Comments",
+            "type": "array"
+          },
+          "project_file": {
+            "title": "Project File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_file",
+          "comments"
+        ],
+        "title": "DesignFileHistory",
         "type": "object"
       },
       "DesignFloatingPin": {
@@ -13772,6 +13883,35 @@
         "title": "DistributorSuggestion",
         "type": "object"
       },
+      "DocFileChange": {
+        "description": "The newest commit that changed a document.",
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "full_hash": {
+            "title": "Full Hash",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "full_hash",
+          "author",
+          "date"
+        ],
+        "title": "DocFileChange",
+        "type": "object"
+      },
       "DocFileContent": {
         "additionalProperties": true,
         "properties": {
@@ -13789,6 +13929,55 @@
           "path"
         ],
         "title": "DocFileContent",
+        "type": "object"
+      },
+      "DocFileItem": {
+        "properties": {
+          "is_dir": {
+            "title": "Is Dir",
+            "type": "boolean"
+          },
+          "last_change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocFileChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "modified_date": {
+            "title": "Modified Date",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "size",
+          "modified_date",
+          "type",
+          "is_dir",
+          "last_change"
+        ],
+        "title": "DocFileItem",
         "type": "object"
       },
       "DocumentReadiness": {
@@ -15329,6 +15518,107 @@
         "title": "FieldRunRequest",
         "type": "object"
       },
+      "FileHistoryCommit": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "earlier_project_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earlier Project File"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "full_hash": {
+            "title": "Full Hash",
+            "type": "string"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "project_present": {
+            "title": "Project Present",
+            "type": "boolean"
+          },
+          "removed": {
+            "title": "Removed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hash",
+          "full_hash",
+          "author",
+          "email",
+          "date",
+          "message",
+          "path",
+          "removed",
+          "project_present",
+          "earlier_project_file"
+        ],
+        "title": "FileHistoryCommit",
+        "type": "object"
+      },
+      "FileHistoryLink": {
+        "description": "The commit in which ``old`` became ``new``.",
+        "properties": {
+          "commit": {
+            "title": "Commit",
+            "type": "string"
+          },
+          "new": {
+            "title": "New",
+            "type": "string"
+          },
+          "old": {
+            "title": "Old",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "renamed",
+              "kicad5",
+              "restored",
+              "same_content",
+              "probable"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "commit",
+          "old",
+          "new",
+          "reason"
+        ],
+        "title": "FileHistoryLink",
+        "type": "object"
+      },
       "FileItem": {
         "properties": {
           "is_dir": {
@@ -15365,6 +15655,24 @@
           "is_dir"
         ],
         "title": "FileItem",
+        "type": "object"
+      },
+      "FileVersion": {
+        "properties": {
+          "commit": {
+            "title": "Commit",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "commit",
+          "path"
+        ],
+        "title": "FileVersion",
         "type": "object"
       },
       "FillCandidate": {
@@ -32897,6 +33205,17 @@
             "title": "Date",
             "type": "string"
           },
+          "earlier_project_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earlier Project File"
+          },
           "email": {
             "title": "Email",
             "type": "string"
@@ -32915,6 +33234,17 @@
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "project_folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Folder"
           }
         },
         "required": [
@@ -32924,7 +33254,8 @@
           "email",
           "date",
           "message",
-          "kicad_changes"
+          "kicad_changes",
+          "earlier_project_file"
         ],
         "title": "ProjectCommit",
         "type": "object"
@@ -33255,6 +33586,236 @@
           "message"
         ],
         "title": "ProjectDescriptionUpdated",
+        "type": "object"
+      },
+      "ProjectFile": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "kind": {
+            "enum": [
+              "file",
+              "link",
+              "submodule"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "outside_design": {
+            "title": "Outside Design",
+            "type": "boolean"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          }
+        },
+        "required": [
+          "path",
+          "kind",
+          "size",
+          "commit",
+          "available",
+          "outside_design"
+        ],
+        "title": "ProjectFile",
+        "type": "object"
+      },
+      "ProjectFileChanges": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ChangedFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "resolved_commit": {
+            "title": "Resolved Commit",
+            "type": "string"
+          },
+          "since": {
+            "title": "Since",
+            "type": "string"
+          },
+          "since_project_folder": {
+            "title": "Since Project Folder",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "since_project_folder",
+          "resolved_commit",
+          "folder",
+          "files"
+        ],
+        "title": "ProjectFileChanges",
+        "type": "object"
+      },
+      "ProjectFileCommit": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hash",
+          "author",
+          "date",
+          "message"
+        ],
+        "title": "ProjectFileCommit",
+        "type": "object"
+      },
+      "ProjectFileHistory": {
+        "properties": {
+          "commits": {
+            "items": {
+              "$ref": "#/components/schemas/FileHistoryCommit"
+            },
+            "title": "Commits",
+            "type": "array"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "in_other_project": {
+            "title": "In Other Project",
+            "type": "boolean"
+          },
+          "last_version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileVersion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/FileHistoryLink"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "resolved_ref_sha": {
+            "title": "Resolved Ref Sha",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "resolved_ref_sha",
+          "last_version",
+          "commits",
+          "links",
+          "total",
+          "limit",
+          "offset",
+          "has_more",
+          "in_other_project"
+        ],
+        "title": "ProjectFileHistory",
+        "type": "object"
+      },
+      "ProjectFiles": {
+        "properties": {
+          "commits": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectFileCommit"
+            },
+            "title": "Commits",
+            "type": "array"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "project_folder": {
+            "title": "Project Folder",
+            "type": "string"
+          },
+          "resolved_commit": {
+            "title": "Resolved Commit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resolved_commit",
+          "folder",
+          "project_folder",
+          "files",
+          "commits"
+        ],
+        "title": "ProjectFiles",
         "type": "object"
       },
       "ProjectImportRequest": {
@@ -40745,6 +41306,50 @@
           "rows"
         ],
         "title": "SheetRows",
+        "type": "object"
+      },
+      "SiblingBoard": {
+        "properties": {
+          "at_commit": {
+            "title": "At Commit",
+            "type": "boolean"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "folder",
+          "at_commit"
+        ],
+        "title": "SiblingBoard",
+        "type": "object"
+      },
+      "SiblingBoards": {
+        "properties": {
+          "boards": {
+            "items": {
+              "$ref": "#/components/schemas/SiblingBoard"
+            },
+            "title": "Boards",
+            "type": "array"
+          }
+        },
+        "required": [
+          "boards"
+        ],
+        "title": "SiblingBoards",
         "type": "object"
       },
       "Side": {
@@ -62823,7 +63428,7 @@
     },
     "/api/v1/projects/{project_id}/commits": {
       "get": {
-        "description": "Get paginated commits for a project.\nFor Type-2 projects, shows only commits affecting the subproject.\n``head`` is the checkout's HEAD, which a filtered or ``ref`` page may not list.",
+        "description": "Get paginated commits for a project.\nFor Type-2 projects, shows only commits affecting the subproject.\nThe list goes on through renames and moves of the project file: a commit from\nbefore one has ``earlier_project_file``, and the project cannot be opened there.\n``head`` is the checkout's HEAD, which a filtered or ``ref`` page may not list.\nWith ``folder``, only the commits that changed it, under the name it has now.\nIt can be outside the project's, without what the caller cannot see there.",
         "operationId": "get_project_commits",
         "parameters": [
           {
@@ -62882,6 +63487,24 @@
               "default": true,
               "title": "Include Total",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "A folder, from the top of the repository",
+            "in": "query",
+            "name": "folder",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A folder, from the top of the repository",
+              "title": "Folder"
             }
           }
         ],
@@ -62983,7 +63606,7 @@
     },
     "/api/v1/projects/{project_id}/commits/{commit_hash}/file": {
       "get": {
-        "description": "Serve one file from a commit as inline content, keyed by the repo-relative\npath the commit summary returns. Used to open non-CAD files (PDFs, images)\nin the browser's own viewer rather than routing them to the visualizer.\n\nThe mime type is guessed from the name, so a PDF is served as\napplication/pdf and the browser opens it inline. History only opens this\nendpoint for PDF, CSV, text, and markdown; CAD files go to the visualizer.",
+        "description": "Serve one file from a commit as inline content, keyed by the repo-relative\npath the commit summary returns for the same ``ref``. Used to open non-CAD files (PDFs, images)\nin the browser's own viewer rather than routing them to the visualizer.\n\nThe mime type is guessed from the name, so a PDF is served as\napplication/pdf and the browser opens it inline. History only opens this\nendpoint for PDF, CSV, text, and markdown; CAD files go to the visualizer.",
         "operationId": "get_project_commit_file",
         "parameters": [
           {
@@ -63011,6 +63634,22 @@
             "schema": {
               "title": "Path",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref"
             }
           }
         ],
@@ -63043,7 +63682,7 @@
     },
     "/api/v1/projects/{project_id}/commits/{commit_hash}/summary": {
       "get": {
-        "description": "Return files changed in a commit using Git's exact line statistics and\nexplicit first-parent semantics.\nFor Type-2 projects, the file list is scoped to the subproject path.",
+        "description": "Return files changed in a commit using Git's exact line statistics and\nexplicit first-parent semantics.\nFor Type-2 projects, the file list is scoped to the subproject path. With\n``ref``, the revision whose history lists the commit, it also has the files\nof a project that was in another folder then.",
         "operationId": "get_project_commit_summary",
         "parameters": [
           {
@@ -63062,6 +63701,22 @@
             "schema": {
               "title": "Commit Hash",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref"
             }
           }
         ],
@@ -65099,7 +65754,7 @@
     },
     "/api/v1/projects/{project_id}/docs": {
       "get": {
-        "description": "List all files in the documentation folder.",
+        "description": "List all files in the documentation folder, each with the commit that last changed it.",
         "operationId": "get_docs_files",
         "parameters": [
           {
@@ -65134,7 +65789,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/FileItem"
+                    "$ref": "#/components/schemas/DocFileItem"
                   },
                   "title": "Response Get Docs Files",
                   "type": "array"
@@ -65216,6 +65871,73 @@
           }
         },
         "summary": "Read one documentation file",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/docs/file": {
+      "get": {
+        "description": "Serve a file for download, or an image a document shows.\n\n`path` starts from the documentation folder, or from the repository when it\nbegins with `/`. It may leave the folder (`../images/board.png`) but not the\nproject.",
+        "operationId": "get_doc_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "commit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {},
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "The requested documentation file."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Serve one documentation file as it is",
         "tags": [
           "projects"
         ]
@@ -65468,6 +66190,238 @@
         "summary": "One layer of an output folder's package as SVG",
         "tags": [
           "fabrication-view"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/file-history": {
+      "get": {
+        "description": "The commits that changed a file, newest first, through renames, folder\nmoves, merges and deletions. ``ref`` is the checkout's HEAD by default.",
+        "operationId": "get_project_file_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The file at ``ref``, from the top of the repository",
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "description": "The file at ``ref``, from the top of the repository",
+              "minLength": 1,
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectFileHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "History of one project file",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/file-history/content": {
+      "get": {
+        "description": "The file under the name it had then. A commit that does not have it is a 404.",
+        "operationId": "get_project_file_history_content",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "commit",
+            "required": true,
+            "schema": {
+              "title": "Commit",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The file at ``ref``, from the top of the repository",
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "description": "The file at ``ref``, from the top of the repository",
+              "minLength": 1,
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {},
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "The file's bytes at that commit."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Serve a file as it was in a commit",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/file-history/design": {
+      "get": {
+        "description": "Changes are counted up to ``ref``, the checkout's HEAD by default. A comment\nwithout a revision, or on one that is not in the history of ``ref``, is not listed.",
+        "operationId": "get_project_design_file_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignFileHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "How often sheets and board changed since each comment",
+        "tags": [
+          "projects"
         ]
       }
     },
@@ -66407,6 +67361,345 @@
         "summary": "Placed parts of a folder's position files, checked against its BOM",
         "tags": [
           "fabrication-view"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/project-files": {
+      "get": {
+        "description": "The files in the project's folder, or in a folder around it. Those of\nanother project are left out when the caller cannot see that project.",
+        "operationId": "list_project_files",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A commit or a branch. The checkout's HEAD by default",
+            "in": "query",
+            "name": "commit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A commit or a branch. The checkout's HEAD by default",
+              "title": "Commit"
+            }
+          },
+          {
+            "description": "Start from this folder of the repository, which has the project's in it. Empty for the top",
+            "in": "query",
+            "name": "folder",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start from this folder of the repository, which has the project's in it. Empty for the top",
+              "title": "Folder"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List every file of a project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/project-files/changes": {
+      "get": {
+        "description": "The files whose content or name is different. A file that changed and went\nback is not listed, nor one that only moved with the project's folder.",
+        "operationId": "list_project_file_changes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The earlier commit, tag or branch",
+            "in": "query",
+            "name": "since",
+            "required": true,
+            "schema": {
+              "description": "The earlier commit, tag or branch",
+              "minLength": 1,
+              "title": "Since",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A commit or a branch. The checkout's HEAD by default",
+            "in": "query",
+            "name": "commit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A commit or a branch. The checkout's HEAD by default",
+              "title": "Commit"
+            }
+          },
+          {
+            "description": "Start from this folder of the repository, which has the project's in it. Empty for the top",
+            "in": "query",
+            "name": "folder",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start from this folder of the repository, which has the project's in it. Empty for the top",
+              "title": "Folder"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectFileChanges"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List the files that changed since a revision",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/project-files/content": {
+      "get": {
+        "description": "A file that the listing leaves out is a 404.",
+        "operationId": "get_project_file_content",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The file, from the project's folder or from `folder`",
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "description": "The file, from the project's folder or from `folder`",
+              "minLength": 1,
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A commit or a branch. The checkout's HEAD by default",
+            "in": "query",
+            "name": "commit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A commit or a branch. The checkout's HEAD by default",
+              "title": "Commit"
+            }
+          },
+          {
+            "description": "Start from this folder of the repository, which has the project's in it. Empty for the top",
+            "in": "query",
+            "name": "folder",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start from this folder of the repository, which has the project's in it. Empty for the top",
+              "title": "Folder"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {},
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "The file's bytes at that commit."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Serve one file of a project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/project-files/deleted": {
+      "get": {
+        "description": "A renamed file is not deleted. Files from where the project was before are\nlisted too. The file history serves the versions of each.",
+        "operationId": "list_deleted_project_files",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A commit or a branch. The checkout's HEAD by default",
+            "in": "query",
+            "name": "commit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A commit or a branch. The checkout's HEAD by default",
+              "title": "Commit"
+            }
+          },
+          {
+            "description": "Start from this folder of the repository, which has the project's in it. Empty for the top",
+            "in": "query",
+            "name": "folder",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start from this folder of the repository, which has the project's in it. Empty for the top",
+              "title": "Folder"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedProjectFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List the files that were deleted from a project",
+        "tags": [
+          "projects"
         ]
       }
     },
@@ -68419,6 +69712,65 @@
           }
         },
         "summary": "Whether the revision's semantic index is ready",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/siblings": {
+      "get": {
+        "description": "Only the projects the caller can see. Without ``commit``, every board is at it.",
+        "operationId": "get_project_siblings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "commit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiblingBoards"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The projects of the same repository, this one included",
         "tags": [
           "projects"
         ]
