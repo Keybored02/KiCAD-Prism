@@ -704,8 +704,8 @@ class PrismDialog(wx.Dialog):
         card.row("Plugin", version.VERSION, tone="muted_fg")
         card.body.Add(
             card.label(
-                "The Prism server needs a newer plugin. Download it and install\n"
-                "it through KiCad's Plugin Manager.",
+                "The Prism server needs a newer plugin. Update it in KiCad's\n"
+                "Plugin and Content Manager, or download it and install the file.",
                 tone="muted_fg",
             ),
             0,

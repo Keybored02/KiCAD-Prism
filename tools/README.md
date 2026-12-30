@@ -27,8 +27,13 @@ plugin depends on nothing but the standard library and KiCad's bundled wxPython.
 
 ## Installing
 
-Download the zip for your platform from the [releases][releases], then in KiCad:
-**Plugin and Content Manager → Install from File…**
+Add your Prism server to KiCad: **Plugin and Content Manager → Manage… → +**, with
+`https://<your server>/api/plugin/repository.json`. Then install **Prism** from its list.
+KiCad offers the updates from there too.
+
+The server offers the zips its operator put in
+`data/projects/.kicad-prism/kicad-plugin`. Without them, download the zip for your
+platform from the [releases][releases] and use **Install from File…**.
 
 That's it. **No Python installation is required** — the agent ships as a
 self-contained binary inside the zip. The first time you open the plugin
