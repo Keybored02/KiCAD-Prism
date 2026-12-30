@@ -12,6 +12,16 @@ from app.services.supply import settings as workspace
 AssessmentSeverity = Literal["ok", "warning", "error", "fatal"]
 
 
+class DeliveryCharge(BaseModel):
+    """What a distributor charges to deliver."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    cost: str
+    free_from: Optional[str] = Field(default=None, description="Delivery is free when the parts cost at least this; null when it never is.")
+    currency: str = Field(description="Of both amounts.")
+
+
 class AssessmentSettingsBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -28,6 +38,7 @@ class AssessmentSettingsBody(BaseModel):
     price_quantity: int = 100
     prefer_distributors: bool = False
     distributor_order: list[str] = []
+    delivery: Dict[str, DeliveryCharge] = {}
     severity: Dict[str, str]
 
 
@@ -63,6 +74,7 @@ class AssessmentSettings(SupplyModel):
     price_quantity: int = Field(description="Lists and price history price at this quantity, unless a part has its own.")
     prefer_distributors: bool = Field(description="Price the BOM at a preferred distributor with enough stock, else the cheapest.")
     distributor_order: list[str] = Field(description="Connector ids, the most preferred first.")
+    delivery: dict[str, DeliveryCharge] = Field(description="By connector id. A distributor that is not here has an unknown delivery cost.")
     severity: dict[str, AssessmentSeverity]
 
 

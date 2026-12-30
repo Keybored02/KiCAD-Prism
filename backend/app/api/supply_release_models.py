@@ -130,6 +130,68 @@ class ProjectSupply(SupplyModel):
     notes: list[SupplyBomComment]
 
 
+class PlanDistributor(SupplyModel):
+    connector_id: str
+    connector_name: str
+    provider: str
+    parts: int = Field(description="How many of the parts it is the one to buy from.")
+    goods: str
+    delivery: Optional[str] = Field(description="Null when no delivery cost is set for it, so the total leaves it out.")
+    to_free_delivery: Optional[str] = Field(description="How much more the parts would have to cost for delivery to be free.")
+
+
+class PlanLine(SupplyModel):
+    key: str = Field(description="The BOM line. A part on several lines is under the first one.")
+    part_id: str = Field(description="The part bought: the line's own, or an approved alternate.")
+    connector_id: str
+    sku: str
+    packaging: str
+    need: int = Field(description="Pieces the build needs, spares included.")
+    quantity: int = Field(description="Pieces to order: more than the need for a minimum order, a multiple or a price break that costs less.")
+    unit_price: str = Field(description="In the distributor's currency, currency.")
+    currency: str
+    cost: str = Field(description="In the plans' currency.")
+
+
+class PurchasePlan(SupplyModel):
+    """Which distributor to buy each part from, and what that costs. Amounts are in the plans' currency, without VAT and duties."""
+
+    total: str
+    goods: str
+    delivery: str
+    distributors: list[PlanDistributor]
+    lines: list[PlanLine]
+    extra_pieces: int = Field(description="Pieces beyond the need, over all lines.")
+    extra_cost: str = Field(description="What those pieces cost. It is part of the total.")
+    missing: list[str] = Field(description="Lines that other distributors have and this plan's don't.")
+    oldest_read: Optional[str] = Field(description="When the oldest of the plan's prices was read.")
+    test_data: bool
+
+
+class PlanLineLeftOut(SupplyModel):
+    key: str
+    manufacturer: str
+    mpn: str
+    reason: Literal["not_tracked", "no_price", "no_stock"] = Field(description="no_stock: no distributor has enough for the whole order.")
+
+
+class ProjectPurchasePlans(SupplyModel):
+    """Ways to buy a build's parts. The three plans are null when no distributor has any of them."""
+
+    variant: str
+    build_quantity: int
+    attrition_percent: Optional[float] = Field(description="The spares, in percent; null is by kind of part.")
+    currency: str
+    rates_day: Optional[str]
+    lowest_total: Optional[PurchasePlan] = Field(description="The parts and their delivery cost the least.")
+    fewest: Optional[PurchasePlan] = Field(description="The fewest distributors that have every part any of them has.")
+    preferred: Optional[PurchasePlan] = Field(description="Each part at the first preferred distributor that has it; null when none is preferred.")
+    fewer: list[PurchasePlan] = Field(description="The best plan with one distributor, with two and so on, below the count of fewest.")
+    not_bought: list[PlanLineLeftOut] = Field(description="Lines no plan can buy.")
+    without_rate: list[str] = Field(description="Currencies with no exchange rate. Offers in them are not looked at.")
+    left_out: list[str] = Field(description="Connector ids the plans do not look at, because there are too many distributors.")
+
+
 class ProjectChip(SupplyModel):
     key: Literal["unchecked", "out", "short", "limiting", "not_priced", "end_of_life", "alerts"]
     count: int

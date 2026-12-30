@@ -155,10 +155,14 @@ def resolve_lines(lines: Sequence[BomLine], conn) -> dict[str, tuple[str, str | 
 
 
 def _preferred_for(part_id: str, own: Mapping[str, str], settings) -> list[str]:
-    """The distributors to price a part at first: its own preferred one, then the workspace's order. Empty while the option is off."""
+    """The distributors to price a part at first. Empty while the option is off."""
 
-    if not settings.pricing.prefer_distributors:
-        return []
+    return preferred_order(part_id, own, settings) if settings.pricing.prefer_distributors else []
+
+
+def preferred_order(part_id: str, own: Mapping[str, str], settings) -> list[str]:
+    """A part's own preferred distributor, then the workspace's order."""
+
     return list(dict.fromkeys([*([own[part_id]] if part_id in own else []), *settings.pricing.distributor_order]))
 
 
@@ -167,6 +171,15 @@ def _preferred_standing(offers: Sequence[Mapping[str, Any]], connector_id: str |
     if not mine:
         return None
     return {"connector_id": connector_id, "connector_name": mine[0]["connector_name"], "provider": mine[0]["provider"], "stock": sum(int(o["stock"] or 0) for o in mine)}
+
+
+def ways_to_buy(
+    offers: Sequence[Mapping[str, Any]], need: int, currency: str, rates: fx.Rates | None
+) -> tuple[list[pricing.Quote], list[pricing.Quote]]:
+    """Each offer priced for ``need`` pieces, and at the higher price breaks where a larger order costs less."""
+
+    quotes = [found for found in (pricing.quote(offer, need, currency, rates) for offer in offers) if found is not None]
+    return quotes, [more for found in quotes for more in pricing.higher_breaks(found.offer, found, currency, rates)]
 
 
 def _best_purchase(
@@ -183,9 +196,8 @@ def _best_purchase(
     compared_in = next(iter(currencies)) if len(currencies) == 1 else base
     if pricing.unrated(offers, compared_in, rates):
         return None
-    quotes = [found for found in (pricing.quote(offer, need, compared_in, rates) for offer in offers) if found is not None]
+    quotes, larger = ways_to_buy(offers, need, compared_in, rates)
     at_need, _kind = pricing.best_offer(quotes, preferred)
-    larger = [more for found in quotes for more in pricing.higher_breaks(found.offer, found, compared_in, rates)]
     # Those for the need come first, so on a tie nothing more is bought.
     chosen, _kind = pricing.best_offer([*quotes, *larger], preferred)
     if at_need is None or chosen is None:
@@ -389,6 +401,19 @@ def _stores_of_lines(
             component_of[line.key] = holders[part_id][0]
     states = levels.stores_state(conn, sorted(set(component_of.values())))
     return {key: states[component] for key, component in component_of.items() if component in states}
+
+
+def needs_of(loaded: Loaded, build_quantity: int, attrition_percent: float | None) -> dict[str, int]:
+    """The pieces of each part a build needs, spares included."""
+
+    percents = _percents(loaded, attrition_percent)
+    return {part_id: needed(count, build_quantity, percents[part_id]) for part_id, count in loaded.per_board.items()}
+
+
+def offers_of(loaded: Loaded, part_id: str) -> list[Mapping[str, Any]]:
+    """The offers a line's part can be bought with: its own and those of its approved alternates."""
+
+    return [offer for other in _counted(loaded, part_id) for offer in loaded.offers.get(other, [])]
 
 
 def _counted(loaded: Loaded, part_id: str) -> list[str]:
