@@ -16,6 +16,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { StudioTabsList, StudioTabsTrigger } from "@/components/ui/studio-tabs";
 import { Tabs } from "@/components/ui/tabs";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ReleaseSupplyCheck, ReleaseSupplySummary } from "@/features/supply/release-supply-check";
 import { useServerState } from "@/lib/server-state";
 import { cn } from "@/lib/utils";
@@ -161,7 +163,7 @@ export function InspectOutputsStep({
                     sheets.length > 0 ? (
                         <div className="flex min-h-0 flex-1 overflow-hidden">
                             <nav aria-label="Documents" className="w-44 shrink-0 overflow-y-auto border-r p-1.5">
-                                <div className="flex h-7 items-center gap-1.5 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                                <div className="flex h-7 items-center gap-1.5 px-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                                     <FileText className="size-3" aria-hidden />
                                     Drawings
                                     <span className="ml-auto font-medium normal-case tracking-normal">{sheets.length}</span>
@@ -222,16 +224,9 @@ export function InspectOutputsStep({
                             ) : null}
                         </div>
                     ) : sheetsRead.error ? (
-                        <div className="flex items-center gap-2 p-3 text-sm">
-                            <span className="min-w-0 truncate text-destructive" title={sheetsRead.error.message}>
-                                Documents not loaded
-                            </span>
-                            <Button size="xs" variant="outline" className="shrink-0" onClick={() => void sheetsRead.refresh()}>
-                                Retry
-                            </Button>
-                        </div>
+                        <LoadError error={`Could not load the documents: ${sheetsRead.error.message}`} onRetry={() => void sheetsRead.refresh()} className="m-3 w-auto" />
                     ) : sheetsRead.loading ? null : (
-                        <p className="p-3 text-sm text-muted-foreground">No documents</p>
+                        <EmptyState icon={FileText} title="No documents" />
                     )
                 )}
                 {outputView === "fabrication" && hasFabrication && (

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { History, ListRestart, PanelLeftOpen, Settings2 } from "lucide-react";
+import { History, ListRestart, PanelLeftOpen, Settings2, CircleAlert, Package } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { StudioTabsList, StudioTabsTrigger } from "@/components/ui/studio-tabs";
 import { Tabs } from "@/components/ui/tabs";
+import { AlertStrip } from "@/components/ui/alert";
+import { EmptyState } from "@/components/ui/empty-state";
 import { cancelPrismJob, jobPipeline, throwIfJobFailed, watchPrismJob } from "@/lib/jobs";
 import { usePoll } from "@/lib/server-state";
 import { cn } from "@/lib/utils";
@@ -622,9 +624,7 @@ export function ReleaseStudioPanel({
             </header>
 
             {error && (
-                <div className="shrink-0 border-b border-destructive/40 bg-destructive/10 px-3 py-1.5 text-sm text-destructive">
-                    {error}
-                </div>
+                <AlertStrip variant="destructive"><CircleAlert />{error}</AlertStrip>
             )}
             {view === "settings" ? null : (
                 <div className="flex min-h-0 min-w-0 flex-1">
@@ -662,9 +662,7 @@ export function ReleaseStudioPanel({
                     ))}
 
                     {!selectedBuildId && !building && !drafting ? (
-                        <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
-                            No run selected
-                        </div>
+                        <EmptyState icon={Package} title="No run selected" className="flex-1" />
                     ) : (
                         <div className="flex min-h-0 min-w-0 flex-1">
                             <ResizablePanel
