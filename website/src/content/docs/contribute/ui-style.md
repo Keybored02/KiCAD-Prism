@@ -29,9 +29,11 @@ these fits, and don't restyle one per screen.
 | A focused task or form that blocks the page | `Dialog` |
 | Detail for a row while the list stays visible | `Sheet` |
 | A side panel next to a canvas or list | `ResizablePanel` (the user sets the width, not the content) |
-| Top-level sections of a studio (Release, Simulation) | `StudioTabsList` and `StudioTabsTrigger` |
+| Top-level sections of a studio or workspace (Release Studio, Library Manager, Supply) | `StudioTabsList` and `StudioTabsTrigger` |
+| Another view of the same content (settled or over time) | a [segmented group](#switching-views) |
 | Sections inside a panel or dialog | `Tabs` |
 | Choices that act on the current item | `DropdownMenu` |
+| Picking one value | `Select`; `AsyncSearchPicker` when the list is long or comes from the server |
 | A small form or picker anchored to a control | `Popover` |
 | Optional detail inside a panel | `Collapsible` |
 | Status of an item (released, failed, stale) | `Badge` with `success`, `warning`, `destructive`, `info` or `outline` |
@@ -50,6 +52,85 @@ these fits, and don't restyle one per screen.
   renders only the visible rows with `use-virtual-viewport`. Shorter lists
   paginate or filter instead.
 
+### Switching views
+
+A segmented group shows two to five short options in one outlined row, with the
+active one filled. Build it with `SEGMENT_GROUP` and `segmentItem` from
+`components/ui/studio-tabs.tsx`, as the Thermal results do for **Settled** and
+**Over time**.
+
+- The active option has a neutral fill. When the choice filters a list, and so
+  hides part of it, fill it with the primary colour, like **All**, **Open** and
+  **Resolved** in Comments.
+- The primary colour is also an option for an editing mode or a tool that is on,
+  and for legends, states and units. Use it as well where similar controls sit
+  close together and this one has to stand out. Keep one meaning for the colour
+  within a toolbar or panel.
+- The group has `role="group"` and an `aria-label`, and each option sets
+  `aria-pressed`.
+- With more options, or long names, use `Select`.
+- Options that can be on together are separate buttons, not a segmented group.
+- A single on/off control is a `Button` with `aria-pressed`: `secondary` when
+  on, `ghost` when off, like **Comments** in Visualizers. In the cases above it
+  can be `default` when on, like **Show DNP** in the 3D view.
+
+### Buttons
+
+| Variant | Use for |
+| --- | --- |
+| `default` (filled) | the one main action of the view, last in its toolbar or footer |
+| `outline` | the view's other actions, and **Cancel** in a dialog |
+| `ghost` | actions on a row, toolbar icons, clearing a filter |
+| `secondary` | a toggle that is on |
+| `destructive` | the button that confirms, not the one that opens the confirmation |
+
+- **One filled button per view**, not counting a toggle that is on. An action
+  repeated on every row is `ghost` or `outline`.
+- **Sizes:** the default size in dialogs and forms, `sm` and `icon-sm` in
+  toolbars, panels and rows, `xs` and `icon-xs` only where a row is too dense
+  for `sm`. Pick a size instead of setting a height with `h-*`.
+
+### Titles
+
+| Level | Style | Example |
+| --- | --- | --- |
+| A section of the app | `text-lg font-semibold` | **Tracking** in Supply |
+| A group on a page | `text-sm font-semibold`, with its count | **Folders** in the workspace (`WorkspaceSectionHeading`) |
+| A block in a sheet or panel | `text-xs font-semibold uppercase tracking-wider text-muted-foreground` | a part's sheet in Supply (`FoldSection`) |
+
+A section that is all canvas or all list, such as Visualizers or the catalog,
+has no title. The navigation already names it.
+
+### Lists and tables
+
+The catalog in Library Manager is the model for a list.
+
+- **Toolbar:** one row, in this order: search, filters, a clear button while a
+  filter is on. At the right, refresh and then the main action.
+- **Search:** the field has `data-shortcut-search`, so `/` reaches it.
+- **Header:** `text-xs font-medium text-muted-foreground`. It stays in place
+  while the rows scroll, and `useScrollBelowHead` starts the scrollbar under it.
+- **Numbers** are right-aligned with `tabular-nums`. The unit is in the header
+  or in the cell, not in both.
+- **Names for everyone:** a column of icons keeps an `sr-only` name, and a
+  sortable header sets `aria-sort`.
+- **Opening a row:** a click anywhere on the row opens its detail, and the name
+  in it is a real button or link, so the keyboard can open it too.
+- **Pages:** a paged list ends with the range shown and the page buttons, like
+  `LibraryPager`.
+
+### Values
+
+- **Nothing to show:** leave the cell empty, or leave out the row in a list of
+  labels and values. If an empty cell could pass for zero, say what is missing:
+  Supply shows **Not read** as the stock of a part no distributor was read for.
+  Don't fill the gap with a dash, `0` or `n/a`.
+- **Dates:** `1 Mar 2026, 10:00`. Use an age ("3 days ago") only where it
+  matters more than the date, and put the full date in `title`.
+- **Sizes and numbers:** `1.4 MB`, `3,000`, `30 s`.
+- **Formatters:** use the one in `lib/` or in the feature's format module. Don't
+  write one inside a component.
+
 ## Colour, type and spacing
 
 - **Colour comes from tokens.** Use the Tailwind names backed by the CSS
@@ -61,7 +142,8 @@ these fits, and don't restyle one per screen.
   open the pull request.
 - **Type:** Inter for interface text, at the sizes the surrounding screen
   uses: `text-sm` for body and rows, `text-xs` for labels, badges and
-  secondary values. Use monospace only for identifiers, paths and numbers that
+  secondary values. Nothing is smaller, except a count inside a button or badge
+  (`text-[10px]`). Use monospace only for identifiers, paths and numbers that
   need to line up.
 - **Spacing and radius:** use the Tailwind scale and `rounded-md` (from
   `--radius`). Match the gaps of the nearest similar screen rather than
@@ -93,6 +175,19 @@ Every view that loads data has four states. Build all of them.
 A dialog that already collects input, such as release notes, is the
 confirmation. Don't add a second one on top.
 
+## Keyboard and narrow windows
+
+- **Reach:** anything a click does outside a canvas works from the keyboard.
+  Use a real button or link, never a clickable `<div>`.
+- **Focus** is always visible. The shared components have a focus ring; a plain
+  `<button>` needs its own `focus-visible:ring-*`.
+- **`Esc`** closes one thing at a time, the topmost first.
+- **Shortcuts** go through `useHotkeys`, which stays quiet while the user types,
+  and are listed in `SHORTCUT_REFERENCE` (`lib/shortcuts.ts`).
+- **Narrow windows:** the page never scrolls sideways. Toolbars wrap, a table
+  scrolls inside its own box with columns that keep a minimum width, and side
+  panels start collapsed, as `useCollapsed` does in Release Studio.
+
 ## Interface text
 
 Most interface text should not exist. For each string, check these in order
@@ -121,10 +216,29 @@ Wording:
   **OK** or **Submit**.
 - Use the product's own nouns (revision, component, variant, design bundle)
   and KiCad's terms for KiCad things. Parts are placed *in* KiCad.
+- Work in progress is a verb and one ellipsis character: `Saving…`, not
+  `Saving...`.
 - Dialog descriptions are `sr-only` unless the dialog has to state a
   consequence.
 - Read each string next to what is on screen. Redundancy is invisible when
   you read a string alone.
+
+### Terms
+
+[Concepts](/KiCAD-Prism/get-started/concepts/) defines projects, revisions,
+design data and jobs. These are the words that get mixed up:
+
+| Word | Means |
+| --- | --- |
+| **Revision** | the state of a project that a view shows |
+| **Commit** | the Git record itself: its hash, author and message |
+| **Component revision** | a version of a component in the catalog. Write it in full where a project revision is also on screen |
+| **Release** | a tagged package with its documents and sign-offs, made in Release Studio. In the catalog, a component revision that can be placed in KiCad |
+| **Build** | one run of Release Studio. Failed and cancelled runs count too |
+| **Tag** | a Git tag. On its own it is not a release |
+| **Component** | an entry in the catalog |
+| **Part** | a manufacturer's part number that a component can be built with |
+| **Output** | a file written by a workflow job. Files in a release are release files |
 
 ## Walk through it with agents
 
@@ -168,6 +282,8 @@ explaining, propose a change to the UI instead.
 - Loading, empty, error and no-permission states seen in the browser.
 - No new hint sentences, no palette colours, no new icon for an existing
   meaning.
+- One filled button per view, and the main task done once with the keyboard
+  only.
 - `npm run lint`, `npm test` and `npm run build` pass in `frontend/`.
 - For a new screen, dialog, view or large feature: walkthrough reports from at
   least two approved models are attached.
