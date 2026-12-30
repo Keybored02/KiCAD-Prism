@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import type { ProjectSupplyPart } from "@/types/supply";
 import { AlternatesNote } from "./alternates-note";
 import { PriceAtQuantity } from "./price-at-quantity";
+import { breakSaving } from "./price-text";
 import { StoresCell } from "./stores-cell";
 import { formatPrice, formatStock } from "./supply-format";
 import { TestDataChip } from "./test-data-chip";
@@ -80,6 +81,7 @@ export function CostCell({ line, lines }: { line: ProjectSupplyPart | undefined;
     <td className="px-3 py-2 text-right tabular-nums">
       {formatPrice(line.line_cost, lines.currency)}<TestDataChip show={line.test_data} />
       {line.buy_quantity && unitShown(line, lines) ? <div className="text-xs text-muted-foreground"><PriceAtQuantity price={unitShown(line, lines)?.text} quantity={line.buy_quantity} quantityFirst /></div> : null}
+      {line.saving && line.buy_quantity ? <div className="whitespace-nowrap text-xs text-muted-foreground">{breakSaving(line.saving, line.buy_quantity)}</div> : null}
     </td>
   );
 }

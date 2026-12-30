@@ -8,7 +8,8 @@ in different currencies compare. The figure is, in order of preference:
 * ``last_seen``: no lead time either, so the price when the part was last in stock;
 * ``listed``: nothing was ever seen in stock, so the cheapest list price.
 
-The choice is ``pricing.best_offer``, the BOM's purchase rule too: cheapest is what the order costs, so a listing whose
+The choice is ``pricing.best_offer``, the BOM's purchase rule too. The BOM also weighs higher price breaks; a list price is for the
+part's quantity, like its history. Cheapest is what the order costs, so a listing whose
 minimum order is above the quantity (a full reel) wins only when the reel costs less than the pieces wanted. The range and median are over distributors, each at its own cheapest, so a pile of
 listings at one distributor does not move them. A mean is never shown: one pack price would move it.
 """

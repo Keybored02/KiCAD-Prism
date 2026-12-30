@@ -490,6 +490,12 @@ class BomWatched(TypedDict, total=True):
     watched: int
 
 
+class BreakSaving(TypedDict, total=True):
+    amount: str
+    currency: str
+    needed: int
+
+
 class BudgetCall(TypedDict, total=False):
     calls: int
     day: str | None
@@ -6001,6 +6007,7 @@ class ProjectSupplyPart(TypedDict, total=True):
     prism_id: str
     quantity: int
     references: str
+    saving: BreakSaving | None
     short: bool
     state: str
     status: str | None
@@ -7376,6 +7383,7 @@ class SupplyBomBuy(TypedDict, total=True):
     product_url: str
     provider: str
     quantity: int
+    saving: BreakSaving | None
     sku: str
     test_data: bool
     unit_price: str

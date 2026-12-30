@@ -86,6 +86,7 @@ def _parts_with_ids(
             "unit_price_in_total": _unit_in_total(buy) if converted else buy.get("unit_price"), "buy_quantity": buy.get("quantity"), "test_data": bool(buy.get("test_data")), "notes": notes.get(row["key"], 0), "need": entry.get("need"),
             # The line's cost for the build, in the total's currency; none for a line bought with another line or not priced.
             "line_cost": None if entry.get("bought_with") or not buy else (buy.get("in_base") if converted else buy.get("extended")),
+            "saving": buy.get("saving"),
             "alerts": alerts.get(part_id, 0),
             "prism_id": row.get("prism_id") or "", "in_library": entry.get("in_library"),
             "alternates": entry.get("alternates") or [], "status_from": entry.get("status_from"),

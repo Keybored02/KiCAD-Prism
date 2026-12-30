@@ -1,4 +1,4 @@
-import type { SupplyHeadlinePrice, SupplyListing, SupplyPartRow } from "@/types/supply";
+import type { BreakSaving, SupplyHeadlinePrice, SupplyListing, SupplyPartRow } from "@/types/supply";
 import { formatPrice } from "./supply-format";
 
 export function daysSince(day: string, now: number): number {
@@ -19,6 +19,11 @@ export function noPriceReason(part: Pick<SupplyPartRow, "stock" | "price_unrated
   if (part.stock === null) return "Not read yet";
   if (part.price_unrated && part.price_unrated.length > 0) return `No exchange rate for ${part.price_unrated.join(", ")}`;
   return "No distributor lists a price for it";
+}
+
+/** "10 instead of 8, saves €0.20": what buying up to a cheaper price break saves. */
+export function breakSaving(saving: BreakSaving, quantity: number): string {
+  return `${quantity.toLocaleString()} instead of ${saving.needed.toLocaleString()}, saves ${formatPrice(saving.amount, saving.currency)}`;
 }
 
 export interface PriceAt {

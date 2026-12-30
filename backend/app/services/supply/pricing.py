@@ -7,6 +7,7 @@ price quantity (``price_quantity``), or ``REFERENCE_QUANTITY`` where there is no
 
 * ``unit_price_at``: the unit price of a set of breaks when buying a quantity.
 * ``quote``: one offer priced at a quantity, in the base currency, with what must be ordered.
+* ``higher_breaks``: the same offer at each higher break where buying more costs less.
 * ``best_offer``: which quote to buy, for the list price and the BOM's purchase alike.
 """
 
@@ -109,6 +110,13 @@ def quote(offer: Mapping[str, Any], wanted: int, base: str, rates: Rates | None)
         price=converted, native=native, currency=offer["currency"], quantity=quantity, within=offer["moq"] <= wanted,
         holds=int(offer["stock"] or 0) >= max(int(offer["moq"] or 1), 1), covers=int(offer["stock"] or 0) >= quantity, lead_days=int(lead) if lead else None, connector_id=offer["connector_id"], offer=offer,
     )
+
+
+def higher_breaks(offer: Mapping[str, Any], needed: Quote, base: str, rates: Rates | None) -> list[Quote]:
+    """The offer at each price break above what ``needed`` orders, where the larger order costs less in total and the stock covers it."""
+
+    larger = (quote(offer, quantity, base, rates) for quantity, _price in breaks_of(offer) if quantity > needed.quantity)
+    return [found for found in larger if found is not None and found.covers and found.cost < needed.cost]
 
 
 ORDERABLE, BACKORDER, LISTED = "orderable", "backorder", "listed"

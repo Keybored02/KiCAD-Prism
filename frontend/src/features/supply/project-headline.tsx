@@ -77,7 +77,7 @@ function CostTile({ supply, boards }: { supply: ProjectSupply; boards: number })
   if (!rollup.cost_build || !currency) {
     return <Tile label="Cost"><p className={big(false)}>No total</p></Tile>;
   }
-  const waste = rollup.waste_cost && Number(rollup.waste_cost) > 0 ? `${formatPrice(rollup.waste_cost, currency, 2)} left over from minimum orders` : "";
+  const waste = rollup.waste_cost && Number(rollup.waste_cost) > 0 ? `${formatPrice(rollup.waste_cost, currency, 2)} left over` : "";
   const spares = supply.attrition_percent === null ? "spares by package" : supply.attrition_percent ? `${supply.attrition_percent}% spares` : "";
   const notes = [waste, spares, rollup.lines_priced < rollup.lines ? `${rollup.lines_priced} of ${rollup.lines} lines priced` : ""].filter(Boolean);
   return (
