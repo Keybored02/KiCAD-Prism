@@ -9,6 +9,7 @@ async function unpack(bytes: Uint8Array<ArrayBuffer>, format: CompressionFormat)
         chunks.push(next.value);
         size += next.value.length;
         if (size > MAX_UNPACKED_BYTES) {
+            // react-doctor-disable-next-line async-await-in-loop - the loop ends here
             await reader.cancel();
             throw new Error("This model is too large to show. Download it to open it.");
         }

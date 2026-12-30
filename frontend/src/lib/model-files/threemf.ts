@@ -89,6 +89,7 @@ export async function readThreemf(bytes: Uint8Array<ArrayBuffer>): Promise<Trian
         const object = part.objects.get(id);
         if (!object || depth > MAX_DEPTH) throw new Error("This 3MF file names an object it does not have.");
         addTriangles(mesh, part, object, place);
+        // react-doctor-disable-next-line async-await-in-loop - the triangles are added in the order of the file
         for (const component of all(object, "component")) await addReferred(component, path, place, depth + 1);
     };
     const addReferred = (element: Element, path: string, place: Place, depth: number) => {
@@ -96,6 +97,7 @@ export async function readThreemf(bytes: Uint8Array<ArrayBuffer>): Promise<Trian
         const other = Array.from(element.attributes).find((attribute) => attribute.localName === "path")?.value;
         return addObject(other ?? path, element.getAttribute("objectid") ?? "", placeOf(element, place), depth);
     };
+    // react-doctor-disable-next-line async-await-in-loop - the triangles are added in the order of the file
     for (const item of all((await partAt(start)).root, "item")) await addReferred(item, start, (point) => point, 0);
     return mesh;
 }
