@@ -167,7 +167,7 @@ class WorkflowTests(unittest.TestCase):
         secret.write_text("key")
         with self.runner.workflow(self.project) as workflow:
             for name, command in {
-                "folder": f"rm {out}/alive.json; mkdir {out}/alive.json {out}/ended.json; sleep 1.5",
+                "folder": f"rm {out}/alive.json; sleep 0.3; mkdir {out}/alive.json {out}/ended.json; sleep 1.5",
                 "link": f"ln -sf {secret} {out}/alive.json; ln -s {secret} {out}/ended.json",
                 "list": f"rm {out}/alive.json; echo '[1]' > {out}/ended.json; echo '[' > {out}/alive.json",
                 "log": f"rm {out}/log.txt; ln -s {secret} {out}/log.txt",
@@ -195,6 +195,21 @@ class WorkflowTests(unittest.TestCase):
             with mock.patch.object(self.runner, "order", side_effect=full):
                 self.assertIn("no room", workflow.step(Step("one", ("true",))).reason)
             self.assertTrue(workflow.step(Step("two", ("true",))).ok)
+
+    def test_plugins_are_written_in_the_runners_memory(self) -> None:
+        def write(folder: Path) -> None:
+            (folder / "bin").mkdir(parents=True)
+            (folder / "bin" / "tool").write_text("a tool")
+
+        def fill(folder: Path) -> None:
+            write(folder)
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        with self.assertRaisesRegex(DoesNotFit, "the plugins don't fit"), self.runner.workflow(self.project, plugins=fill):
+            self.fail("it started")
+        self.assertFalse((self.root / "in" / "plugins").exists())
+        with self.runner.workflow(self.project, plugins=write) as workflow:
+            self.assertEqual(workflow.step(self.shell("one", f"cat {self.root}/in/plugins/bin/tool")).log, "a tool")
 
     def test_a_failure_leaves_no_files_and_the_next_step_runs(self) -> None:
         with self.runner.workflow(self.project) as workflow:
