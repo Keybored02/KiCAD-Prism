@@ -52,7 +52,9 @@ class Repository(unittest.TestCase):
 
     def merge(self, name: str, branch: str, **files: str) -> None:
         self.clock += 60
-        subprocess.run(["git", "-C", str(self.repo), "merge", "-q", "--no-commit", "--no-ff", branch], capture_output=True)
+        # A conflict is expected: the caller gives the content.
+        subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=T", "-c", "user.email=t@example.com",
+                        "merge", "-q", "--no-commit", "--no-ff", branch], capture_output=True)
         self.commit(name, files)
 
     def origins(self, project: str = "", ref: str = "HEAD", **scope) -> dict[str, tuple[str | None, str | None]]:
