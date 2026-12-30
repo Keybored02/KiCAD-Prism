@@ -110,7 +110,7 @@ all use what you choose.
 - **Manufacturing Outputs** makes them with the settings of the project's KiCad
   jobset. Choose it when the release must have the same files as the Workflows page.
 - Another workflow is in the list if one of its steps has that file under **In a
-  release** (see [Write a workflow](/KiCAD-Prism/use/projects/#write-a-workflow)).
+  release** (see [Write a workflow](/KiCAD-Prism/use/workflows/#write-a-workflow)).
   release** (see [Write a workflow](/KiCAD-Prism/use/workflows/#write-a-workflow)).
 - If the step fails, the release has Prism's own files and a warning says so.
 - The Gerbers need their usual file extensions, the drill files must be Excellon,
