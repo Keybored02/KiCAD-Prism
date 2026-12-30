@@ -269,7 +269,7 @@ class FakeRunner:
                 (info / "METADATA").write_text(f"Name: {name}\nVersion: {version}\nRequires-Dist: late\n")
 
 
-SHOW = "import lib\ndef main():\n    print('NAME', lib.VERSION)\n"
+SHOW = "import shared_lib\ndef main():\n    print('NAME', shared_lib.VERSION)\n"
 
 
 def user(role: str) -> AuthenticatedUser:
@@ -307,7 +307,7 @@ class PluginCase(OnlineCase):
         for name in ("pip", "setuptools", "wheel"):
             self.internet.wheel(name, "1")
         for version in ("1.0", "2.0"):
-            self.internet.wheel("lib", version, files={"lib.py": f"VERSION = '{version}'\n"})
+            self.internet.wheel("lib", version, files={"shared_lib.py": f"VERSION = '{version}'\n"})
         for name, needs in (("one", "lib<2"), ("two", "lib")):
             files = {f"{name}.py": SHOW.replace("NAME", name)}
             self.internet.wheel(name, "1.0", needs, files=files, scripts=f"{name} = {name}:main")
