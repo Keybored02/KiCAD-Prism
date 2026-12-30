@@ -167,7 +167,7 @@ class WorkflowTests(unittest.TestCase):
         secret.write_text("key")
         with self.runner.workflow(self.project) as workflow:
             for name, command in {
-                "folder": f"rm {out}/alive.json; mkdir {out}/alive.json {out}/ended.json; sleep 1.5",
+                "folder": f"rm {out}/alive.json; sleep 0.3; mkdir {out}/alive.json {out}/ended.json; sleep 1.5",
                 "link": f"ln -sf {secret} {out}/alive.json; ln -s {secret} {out}/ended.json",
                 "list": f"rm {out}/alive.json; echo '[1]' > {out}/ended.json; echo '[' > {out}/alive.json",
                 "log": f"rm {out}/log.txt; ln -s {secret} {out}/log.txt",
