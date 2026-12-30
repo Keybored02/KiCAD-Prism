@@ -1,4 +1,4 @@
-import { openZip } from "./archive";
+import { openZip } from "@/lib/archive";
 import { TriangleMesh, type Point } from "./triangle-mesh";
 
 type Color = Parameters<TriangleMesh["add"]>[3];

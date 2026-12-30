@@ -19,7 +19,8 @@ project they have access to.
 
 Prism reads projects from Git. You cannot upload files or edit a board in
 Prism: engineers keep working in their own clones and push to the remote as
-usual, and Prism follows the remote.
+usual, and Prism follows the remote. For a quick look at files that are not in
+Git, [preview them without importing](/KiCAD-Prism/use/viewing-designs/#preview-files-from-your-computer).
 
 1. In the workspace, select **Import Project**.
 2. In **Repository**, enter the clone URL, either HTTPS

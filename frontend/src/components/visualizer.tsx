@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, useCallback, useRef, useMemo, useReducer, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, useCallback, useRef, useMemo, useReducer } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Cpu, MessageSquare } from "lucide-react";
@@ -8,6 +8,7 @@ import { SelectionInspector, type HighlightedNetEntry } from "./selection-inspec
 import { filterLabelInstances, netLabelInstances, type LabelInstanceRef } from "@/lib/label-instances";
 import { WebGpu3dTab } from "./webgpu-3d-tab";
 import { PrismInsetScene3D } from "@/lib/inset-scene-3d";
+import { CanvasBar } from "./canvas-bar";
 import { EcadViewerHost } from "./ecad-viewer-host";
 import { EcadViewerPair, useEcadViewer, type EcadSource, type EcadViewer, type EcadViewerState } from "@/lib/ecad-viewer";
 import { MeasureReadout } from "./pcb-measure";
@@ -214,26 +215,6 @@ function useViewerVariant(
  * failure: it keeps its own state so a screen can offer "Check again" instead
  * of claiming the build failed.
  */
-/**
- * A bar floating over a canvas, centred in the part the side panels leave
- * visible rather than under them.
- */
-function CanvasBar({ edge, left, right, children }: {
-    edge: "top" | "bottom";
-    left: number;
-    right: number;
-    children: ReactNode;
-}) {
-    return (
-        <div
-            className={`pointer-events-none absolute z-20 flex justify-center px-2 ${edge === "top" ? "top-2" : "bottom-3"}`}
-            style={{ left, right }}
-        >
-            {children}
-        </div>
-    );
-}
-
 type DesignDataReadFailure =
     | { kind: "pending" }
     | { kind: "failed"; detail: string };
