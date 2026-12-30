@@ -5396,13 +5396,13 @@ function renderStackupWorkspace() {
   });
 
   sortedLayers.forEach((layer) => {
-    let layerHeight = 12;
+    let layerHeight = 16;
     if (layer.role === "dielectric") {
       layerHeight = Math.max(160, Math.min(360, (layer.thickness_mm || 0.1) * 140));
     } else if (layer.role === "copper") {
       layerHeight = 22;
     } else if (layer.role === "soldermask") {
-      layerHeight = 14;
+      layerHeight = 16;
     }
     svgLayersData.push({
       ...layer,
@@ -5435,7 +5435,7 @@ function renderStackupWorkspace() {
     const layerId = escapeHtml(layer.id);
     const layerName = escapeHtml(layer.name);
     const hasThickness = Number.isFinite(Number(layer.thickness_mm)) && Number(layer.thickness_mm) > 0;
-    const thickness = escapeHtml(hasThickness ? layerThicknessLabel(layer) : "—");
+    const thickness = escapeHtml(hasThickness ? layerThicknessLabel(layer) : "");
     const fullDescription = escapeHtml([
       details.primary,
       details.secondary,
@@ -5446,17 +5446,17 @@ function renderStackupWorkspace() {
       <g class="stackup-svg-layer" data-layer-id="${layerId}" data-layer-name="${layerName}">
         <title>${fullDescription}</title>
         <rect x="${boardX}" y="${layer.svgY}" width="${boardWidth}" height="${layer.svgHeight}" fill="${color}" opacity="0.85" rx="1"/>
-        <text x="${boardX - 8}" y="${layer.svgY + layer.svgHeight / 2 + 3}" fill="var(--muted)" font-size="9px" text-anchor="end" font-weight="700">
+        <text x="${boardX - 8}" y="${layer.svgY + layer.svgHeight / 2 + 3}" fill="var(--muted)" font-size="11px" text-anchor="end">
           ${layer.role === "copper" ? (copperIdx + 1) : ""}
         </text>
         <path class="stackup-layer-dimension" d="M ${dimensionX + 6} ${layer.svgY + 1} H ${dimensionX} V ${layer.svgY + layer.svgHeight - 1} H ${dimensionX + 6}" />
-        <text class="stackup-layer-thickness" x="${dimensionX + 10}" y="${centerY + 3}" fill="var(--muted)" font-size="8.5px" font-weight="650">
+        <text class="stackup-layer-thickness" x="${dimensionX + 10}" y="${centerY + 3}" fill="var(--muted)" font-size="11px">
           ${thickness}
         </text>
-        <text class="stackup-layer-name" x="${labelX}" y="${primaryY}" fill="var(--foreground)" font-size="9px" font-weight="650">
+        <text class="stackup-layer-name" x="${labelX}" y="${primaryY}" fill="var(--foreground)" font-size="11px" font-weight="500">
           ${escapeHtml(details.primary)}
         </text>
-        ${showSecondary ? `<text class="stackup-layer-metadata" x="${labelX}" y="${centerY + 10}" fill="var(--muted)" font-size="8px">${escapeHtml(details.secondary)}</text>` : ""}
+        ${showSecondary ? `<text class="stackup-layer-metadata" x="${labelX}" y="${centerY + 11}" fill="var(--muted)" font-size="11px">${escapeHtml(details.secondary)}</text>` : ""}
       </g>
     `;
   });
@@ -5495,7 +5495,7 @@ function renderStackupWorkspace() {
     <svg class="stackup-visual-svg" viewBox="0 0 ${svgWidth} ${svgHeight + 10}" width="${svgWidth}" height="${svgHeight + 10}">
       <g class="stackup-svg-column-headings" aria-hidden="true">
         <text x="${dimensionX + 10}" y="15">Thickness</text>
-        <text x="${labelX}" y="15">Layer / material properties</text>
+        <text x="${labelX}" y="15">Layer and material</text>
       </g>
       <g class="stackup-total-dimension" aria-label="Total board thickness ${totalThickness.toFixed(4)} millimetres">
         <path d="M 76 ${svgTopPadding} H 68 V ${svgHeight} H 76" />
@@ -5513,6 +5513,8 @@ function renderStackupWorkspace() {
 
   // --- Layers table ---
   let tableRowsHtml = "";
+  const materialCell = (layer, value, digits) =>
+    layer.role === "dielectric" ? displayMaterialFloat(value, digits).replace(/^-$/, "") : "";
   sortedLayers.forEach((layer) => {
     let badgeClass = "silk";
     if (layer.role === "copper") badgeClass = "copper";
@@ -5529,11 +5531,11 @@ function renderStackupWorkspace() {
       <tr data-layer-id="${layerId}" data-layer-name="${layerName}" tabindex="0" aria-label="${escapeHtml(`${graphicDetails.primary}; thickness ${layerThicknessLabel(layer)}`)}">
         <td><strong>${layerName}</strong></td>
         <td><span class="stackup-badge ${badgeClass}">${layer.role}</span></td>
-        <td>${dielectricType || "-"}</td>
-        <td>${escapeHtml(layer.material || "-")}</td>
-        <td>${layer.role === "dielectric" ? displayMaterialFloat(layer.epsilon_r, 3) : "-"}</td>
-        <td>${layer.role === "dielectric" ? displayMaterialFloat(layer.loss_tangent, 4) : "-"}</td>
-        <td>${layer.thickness_mm ? layer.thickness_mm.toFixed(4) + " mm" : "-"}</td>
+        <td>${dielectricType || ""}</td>
+        <td>${escapeHtml(layer.material || "")}</td>
+        <td>${materialCell(layer, layer.epsilon_r, 3)}</td>
+        <td>${materialCell(layer, layer.loss_tangent, 4)}</td>
+        <td>${layer.thickness_mm ? layer.thickness_mm.toFixed(4) + " mm" : ""}</td>
       </tr>
     `;
   });
@@ -5547,7 +5549,7 @@ function renderStackupWorkspace() {
   });
   const displayRuleMm = (value) => {
     const formatted = displayMm(value);
-    return formatted === "-" ? formatted : `${formatted} mm`;
+    return formatted === "-" ? "" : `${formatted} mm`;
   };
 
   if (netClasses.length) {
@@ -5559,88 +5561,78 @@ function renderStackupWorkspace() {
           <td>${displayRuleMm(nc.clearance)}</td>
           <td>${displayRuleMm(nc.diff_pair_width)}</td>
           <td>${displayRuleMm(nc.diff_pair_gap)}</td>
-          <td>${nc.via_diameter != null && Number.isFinite(Number(nc.via_diameter)) ? `${displayMm(nc.via_drill)}/${displayMm(nc.via_diameter)} mm` : "-"}</td>
+          <td>${nc.via_diameter != null && Number.isFinite(Number(nc.via_diameter)) ? `${displayMm(nc.via_drill)}/${displayMm(nc.via_diameter)} mm` : ""}</td>
         </tr>
       `;
     });
   } else {
     impedanceRowsHtml = `
       <tr>
-        <td colspan="6" class="selection-empty" style="text-align: center;">No design rules or impedance classes defined.</td>
+        <td colspan="6" class="selection-empty" style="text-align: center;">No net classes</td>
       </tr>
     `;
   }
 
   // --- Build full-screen layout ---
   stackupWorkspaceViewEl.innerHTML = `
-    <div class="stackup-header">
-      <div class="stackup-header-title">
-        <h1>Layer Stackup</h1>
-        <p>Board cross-section profile, layer properties & design rules</p>
-      </div>
-    </div>
-
     <div class="stackup-workspace-body">
       <div class="stackup-diagram-card">
-        <span class="stackup-section-title">Cross-Section Profile</span>
+        <h2 class="stackup-section-title">Cross-section</h2>
         ${svgMarkup}
       </div>
       <aside class="stackup-side-panel">
       <div class="stackup-summary-grid">
         <div class="stackup-summary-card">
-          <label>Total Thickness</label>
+          <label>Total thickness</label>
           <span>${totalThickness.toFixed(4)} mm</span>
         </div>
         <div class="stackup-summary-card">
-          <label>Copper Layers</label>
-          <span>${copperLayers.length} (${signalCount} Sig / ${planeCount} Plane)</span>
+          <label>Copper layers</label>
+          <span>${copperLayers.length} (${signalCount} signal, ${planeCount} plane)</span>
         </div>
         <div class="stackup-summary-card">
           <label>Dielectrics</label>
-          <span>${dielectricCount} Layers</span>
+          <span>${dielectricCount}</span>
         </div>
         <div class="stackup-summary-card">
-          <label>Thru Vias</label>
+          <label>Thru vias</label>
           <span>${displayViaCount(thruCount)}</span>
         </div>
         <div class="stackup-summary-card">
-          <label>Blind Vias</label>
+          <label>Blind vias</label>
           <span>${displayViaCount(blindCount)}</span>
         </div>
         <div class="stackup-summary-card">
-          <label>Buried Vias</label>
+          <label>Buried vias</label>
           <span>${displayViaCount(buriedCount)}</span>
         </div>
       </div>
-      <span class="stackup-section-title stackup-section-heading">Fabrication</span>
+      <h2 class="stackup-section-title">Fabrication</h2>
       <div class="stackup-summary-grid">
         <div class="stackup-summary-card">
-          <label>Copper Finish</label>
+          <label>Copper finish</label>
           <span>${escapeHtml(fabrication.copperFinish)}</span>
         </div>
         <div class="stackup-summary-card">
-          <label>Edge Connector</label>
+          <label>Edge connector</label>
           <span>${escapeHtml(fabrication.edgeConnector)}</span>
         </div>
         <div class="stackup-summary-card">
-          <label>Castellated Holes</label>
+          <label>Castellated holes</label>
           <span>${escapeHtml(fabrication.castellatedPads)}</span>
         </div>
         <div class="stackup-summary-card">
-          <label>Edge Plating</label>
+          <label>Edge plating</label>
           <span>${escapeHtml(fabrication.edgePlating)}</span>
         </div>
         <div class="stackup-summary-card">
-          <label>Impedance Control</label>
+          <label>Impedance control</label>
           <span>${escapeHtml(fabrication.impedanceControl)}</span>
         </div>
       </div>
       <div class="stackup-tables-container">
         <div class="stackup-table-section">
-          <div class="stackup-section-title stackup-section-heading">
-            <span>Layers Stackup</span>
-            <small>Hover or focus a row to locate it</small>
-          </div>
+          <h2 class="stackup-section-title">Layers</h2>
           <div class="stackup-table-wrapper">
             <table class="stackup-table">
               <thead>
@@ -5662,7 +5654,7 @@ function renderStackupWorkspace() {
         </div>
 
         <div class="stackup-table-section">
-          <span class="stackup-section-title stackup-section-heading">Impedance Net Classes</span>
+          <h2 class="stackup-section-title">Net classes</h2>
           <div class="stackup-table-wrapper">
             <table class="stackup-table">
               <thead>
@@ -5670,9 +5662,9 @@ function renderStackupWorkspace() {
                   <th>Class</th>
                   <th>Width</th>
                   <th>Clearance</th>
-                  <th>Diff W</th>
-                  <th>Diff Gap</th>
-                  <th>Drill/Dia</th>
+                  <th>Diff. width</th>
+                  <th>Diff. gap</th>
+                  <th>Via drill/size</th>
                 </tr>
               </thead>
               <tbody>

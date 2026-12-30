@@ -13,8 +13,7 @@ import { formatBytes } from "@/lib/file-utils";
 import type { CatalogAsset, CatalogComponent, CatalogRepresentation } from "@/types/catalog";
 import { createRepresentation, deleteRepresentation, updateRepresentation } from "./catalog-client";
 import type { AssetType } from "./library-component-asset-dialog";
-import { EmptyState, PanelCard, shortHash } from "./library-component-chrome";
-import { PanelCard, formatBytes, shortHash } from "./library-component-chrome";
+import { PanelCard, shortHash } from "./library-component-chrome";
 import { LibraryPreviewPair } from "./library-preview-inspector";
 import { resolveLibraryPreviewPairAssetIds } from "./library-preview-pair";
 
