@@ -21,6 +21,8 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
+import { Alert, AlertStrip, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { downloadCsv } from "@/lib/csv";
 import { cn } from "@/lib/utils";
 import { DifferencesPane } from "./differences-pane";
@@ -750,7 +752,7 @@ export function DesignComparisonWorkspace({
                                 </span>
                             </span>
                             {branchTipLabel && (
-                                <span className="rounded-full bg-primary/10 px-2 py-1 text-[10px] text-primary">
+                                <span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">
                                     {branchTipLabel}
                                 </span>
                             )}
@@ -796,15 +798,12 @@ export function DesignComparisonWorkspace({
                         </nav>
 
                         {error && (
-                            <div
-                                role="alert"
-                                className="flex shrink-0 items-center gap-2 border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-xs text-destructive"
-                            >
-                                <AlertCircle className="h-4 w-4 shrink-0" />
+                            <AlertStrip variant="destructive">
+                                <AlertCircle />
                                 <span>
                                     Schematic and BOM remain available, but the background comparison failed: {error}
                                 </span>
-                            </div>
+                            </AlertStrip>
                         )}
 
                         <div className="flex min-h-0 flex-1">
@@ -914,13 +913,13 @@ export function DesignComparisonWorkspace({
                                                     discussion={(
                                                         <>
                                                         {(commentConnection.error || !commentConnection.hasLoaded || commentConnection.status === "reconnecting") && (
-                                                            <div className="border-b px-3 py-2 text-xs text-muted-foreground" aria-live="polite">
+                                                            <AlertStrip variant={commentConnection.error ? "destructive" : "default"} role="status" className="px-3">
                                                                 {commentConnection.error
                                                                     ? `${commentConnection.error}${commentConnection.hasLoaded ? " Showing the last loaded comments." : ""}`
                                                                     : !commentConnection.hasLoaded
                                                                         ? "Loading comments…"
                                                                         : "Live comments reconnecting; updates may be delayed."}
-                                                            </div>
+                                                            </AlertStrip>
                                                         )}
                                                         <ComparisonDiscussionRail
                                                     projectId={projectId}
@@ -982,11 +981,11 @@ export function DesignComparisonWorkspace({
                 ) : (
                     <div className="flex min-h-0 flex-1 items-center justify-center p-8">
                         {error ? (
-                            <div className="max-w-md text-center text-destructive">
-                                <AlertCircle className="mx-auto mb-4 h-10 w-10" />
-                                <h3 className="text-base font-semibold">Semantic comparison failed</h3>
-                                <p className="mt-2 text-sm">{error}</p>
-                            </div>
+                            <Alert variant="destructive" className="w-full max-w-xl">
+                                <AlertCircle />
+                                <AlertTitle>Comparison failed</AlertTitle>
+                                <AlertDescription className="break-words">{error}</AlertDescription>
+                            </Alert>
                         ) : (
                             <div className="flex flex-col items-center gap-4 text-center">
                                 <Loader2 className="h-9 w-9 animate-spin text-primary" />
@@ -999,12 +998,7 @@ export function DesignComparisonWorkspace({
                                     </p>
                                 </div>
                                 {jobStatus?.percent != null && (
-                                    <div className="h-1.5 w-64 overflow-hidden rounded-full bg-muted">
-                                        <div
-                                            className="h-full bg-primary transition-[width]"
-                                            style={{ width: `${jobStatus.percent}%` }}
-                                        />
-                                    </div>
+                                    <ProgressBar value={jobStatus.percent} label="Comparison progress" className="w-64" />
                                 )}
                             </div>
                         )}

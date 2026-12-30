@@ -10,7 +10,10 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { OptionSelect } from "@/components/ui/option-select";
 import { csvCell, downloadCsv } from "@/lib/csv";
 import { useWindowedRows } from "@/lib/use-windowed-rows";
 import { cn } from "@/lib/utils";
@@ -31,6 +34,20 @@ const STATUS_OPTIONS: Array<{
     { id: "removed", label: "Removed", marker: "bg-destructive" },
     { id: "changed", label: "Modified", marker: "bg-warning" },
 ];
+
+const STATUS_LABEL: Record<BomRowStatus, string> = {
+    added: "Added",
+    removed: "Removed",
+    changed: "Modified",
+    unchanged: "Unchanged",
+};
+
+const STATUS_BADGE: Record<BomRowStatus, "success" | "destructive" | "warning" | "secondary"> = {
+    added: "success",
+    removed: "destructive",
+    changed: "warning",
+    unchanged: "secondary",
+};
 
 function rowValue(row: BomChangeRow, field: string, view: BomView) {
     if (view === "base") return row.old?.[field] ?? "";
@@ -210,46 +227,35 @@ export function BomPanel({ bom }: BomPanelProps) {
                             className="pl-8"
                         />
                     </div>
-                    <div className="relative">
-                        <Button
-                            variant={showColumns ? "secondary" : "outline"}
-                            size="sm"
-                            className="h-8"
-                            onClick={() => setShowColumns((value) => !value)}
-                            aria-expanded={showColumns}
-                        >
-                            <Columns3 className="mr-2 h-3.5 w-3.5" />
-                            Columns
-                        </Button>
-                        {showColumns && (
-                            <div className="absolute right-0 top-9 z-30 max-h-72 w-64 overflow-auto rounded-md border bg-popover p-2 text-popover-foreground shadow-lg">
-                                <div className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                                    Detected fields
-                                </div>
-                                {bom.fields.map((field) => (
-                                    <label
-                                        key={field}
-                                        className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs hover:bg-accent"
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={visibleFields.has(field)}
-                                            onChange={() => {
-                                                setVisibleFields((current) => {
-                                                    const next = new Set(current);
-                                                    if (next.has(field)) next.delete(field);
-                                                    else next.add(field);
-                                                    return next;
-                                                });
-                                            }}
-                                            className="accent-primary"
-                                        />
-                                        <span className="truncate">{field}</span>
-                                    </label>
-                                ))}
-                            </div>
-                        )}
-                    </div>
+                    <Popover open={showColumns} onOpenChange={setShowColumns}>
+                        <PopoverTrigger asChild>
+                            <Button variant={showColumns ? "secondary" : "outline"} size="sm" className="h-8">
+                                <Columns3 className="mr-2 h-3.5 w-3.5" />
+                                Columns
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent align="end" className="max-h-72 w-64 gap-0 overflow-auto p-1">
+                            {bom.fields.map((field) => (
+                                <label
+                                    key={field}
+                                    className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs hover:bg-accent"
+                                >
+                                    <Checkbox
+                                        checked={visibleFields.has(field)}
+                                        onCheckedChange={() => {
+                                            setVisibleFields((current) => {
+                                                const next = new Set(current);
+                                                if (next.has(field)) next.delete(field);
+                                                else next.add(field);
+                                                return next;
+                                            });
+                                        }}
+                                    />
+                                    <span className="truncate">{field}</span>
+                                </label>
+                            ))}
+                        </PopoverContent>
+                    </Popover>
                     <Button variant="outline" size="sm" className="h-8" onClick={exportCsv}>
                         <Download className="mr-2 h-3.5 w-3.5" />
                         Export filtered CSV
@@ -278,25 +284,18 @@ export function BomPanel({ bom }: BomPanelProps) {
                         </Button>
                     ))}
                     <label className="ml-1 flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-                        <input
-                            type="checkbox"
-                            checked={showUnchanged}
-                            onChange={(event) => setShowUnchanged(event.target.checked)}
-                            className="accent-primary"
-                        />
+                        <Checkbox checked={showUnchanged} onCheckedChange={(checked) => setShowUnchanged(checked === true)} />
                         Include unchanged
                     </label>
                     <span className="h-5 w-px bg-border" />
-                    <select
+                    <OptionSelect
+                        size="sm"
+                        className="max-w-52"
+                        label="Engineering field"
                         value={filterField}
-                        onChange={(event) => setFilterField(event.target.value)}
-                        className="h-7 max-w-52 rounded border bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        aria-label="Engineering field"
-                    >
-                        {bom.fields.map((field) => (
-                            <option key={field} value={field}>{field}</option>
-                        ))}
-                    </select>
+                        options={bom.fields.map((field) => ({ value: field, label: field }))}
+                        onChange={setFilterField}
+                    />
                     <Input
                         value={fieldFilter}
                         onChange={(event) => setFieldFilter(event.target.value)}
@@ -397,15 +396,7 @@ function BomTableRow({
                     </button>
                 </td>
                 <td className="border-r px-3 py-2">
-                    <span className={cn(
-                        "rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
-                        row.status === "added" && "bg-success/15 text-success",
-                        row.status === "removed" && "bg-destructive/15 text-destructive",
-                        row.status === "changed" && "bg-warning/15 text-warning",
-                        row.status === "unchanged" && "bg-muted text-muted-foreground",
-                    )}>
-                        {row.status === "changed" ? "modified" : row.status}
-                    </span>
+                    <Badge variant={STATUS_BADGE[row.status]}>{STATUS_LABEL[row.status]}</Badge>
                 </td>
                 {fields.map((field) => {
                     const diff = row.diffs?.[field];
@@ -461,7 +452,7 @@ function BomDetail({
     return (
         <section>
             <h3 className="mb-2 text-xs font-semibold">{title}</h3>
-            <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-3 gap-y-1 text-[11px]">
+            <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-3 gap-y-1 text-xs">
                 {fields.map((field) => (
                     <div key={field} className="contents">
                         <dt className="text-muted-foreground">{field}</dt>

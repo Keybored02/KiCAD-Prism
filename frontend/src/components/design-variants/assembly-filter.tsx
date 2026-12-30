@@ -66,7 +66,7 @@ export function BomAssemblyFilterControl({
             {options.map((option) => (
                 <ViewSwitchItem key={option.value} active={value === option.value} onClick={() => onChange(option.value)}>
                     {option.label}
-                    <span className="text-[10px] tabular-nums opacity-70">{option.count}</span>
+                    <span className="text-[10px] tabular-nums">{option.count}</span>
                 </ViewSwitchItem>
             ))}
         </ViewSwitch>

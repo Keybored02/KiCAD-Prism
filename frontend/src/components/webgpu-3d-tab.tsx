@@ -17,6 +17,8 @@ import {
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
+import { LoadError } from "@/components/ui/load-error";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
 import { ensureSemanticViewerLoaded } from "@/lib/viewer-scripts";
 import { isAbortError, watchPrismJob, type PrismJobStatus } from "@/lib/jobs";
@@ -494,7 +496,7 @@ export function WebGpu3dTab({
                     </CardHeader>
                     <CardContent className="space-y-3">
                         {status?.generator && (
-                            <div className="grid gap-1 rounded-none border bg-muted/30 p-3 text-xs sm:grid-cols-2">
+                            <div className="grid gap-1 rounded-md border bg-muted/30 p-3 text-xs sm:grid-cols-2">
                                 <span className="text-muted-foreground">Source revision</span>
                                 <span className="truncate font-mono">{status.sourceRevisionKey}</span>
                                 <span className="text-muted-foreground">Generator</span>
@@ -504,12 +506,10 @@ export function WebGpu3dTab({
                             </div>
                         )}
                         {error && (
-                            <p className="border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-                                {error}
-                            </p>
+                            <LoadError error={error} />
                         )}
                         {status?.status === "building" && !job && (
-                            <div className="space-y-2 border bg-muted/30 p-3" role="status">
+                            <div className="space-y-2 rounded-md border bg-muted/30 p-3" role="status">
                                 <div className="flex items-center justify-between gap-3 text-xs">
                                     <span className="flex items-center gap-2 font-medium">
                                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -517,16 +517,11 @@ export function WebGpu3dTab({
                                     </span>
                                     <span className="shrink-0 tabular-nums text-muted-foreground">{Math.round(status.readiness?.progress ?? 0)}%</span>
                                 </div>
-                                <div className="h-1.5 overflow-hidden bg-muted">
-                                    <div
-                                        className="h-full bg-primary transition-[width] duration-300"
-                                        style={{ width: `${Math.max(0, Math.min(100, status.readiness?.progress ?? 0))}%` }}
-                                    />
-                                </div>
+                                <ProgressBar value={status.readiness?.progress ?? 0} label="Design data progress" />
                             </div>
                         )}
                         {job && (
-                            <div className="space-y-2 border bg-muted/30 p-3">
+                            <div className="space-y-2 rounded-md border bg-muted/30 p-3">
                                 <div className="flex items-center justify-between text-xs">
                                     <span className="font-medium">{job.message || job.status}</span>
                                     <span className="text-muted-foreground">{job.percent ?? 0}%</span>
@@ -732,24 +727,12 @@ export function WebGpu3dTab({
                 />
             )}
             {(jobId || status?.status === "building") && (
-                <div className="pointer-events-none absolute bottom-3 left-3 right-3 mx-auto max-w-xl border bg-background/95 p-3 shadow-sm backdrop-blur-sm">
+                <div className="pointer-events-none absolute bottom-3 left-3 right-3 mx-auto max-w-xl rounded-md border bg-background/95 p-3 shadow-sm backdrop-blur-sm">
                     <div className="mb-2 flex items-center justify-between gap-3 text-xs">
                         <span className="font-medium text-foreground">{job?.message || stageLabel}</span>
                         <span className="shrink-0 tabular-nums text-muted-foreground">{Math.round(readinessProgress)}%</span>
                     </div>
-                    <div
-                        className="h-1.5 overflow-hidden bg-muted"
-                        role="progressbar"
-                        aria-label="3D asset generation progress"
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={Math.round(readinessProgress)}
-                    >
-                        <div
-                            className="h-full bg-primary transition-[width] duration-300"
-                            style={{ width: `${Math.max(0, Math.min(100, readinessProgress))}%` }}
-                        />
-                    </div>
+                    <ProgressBar value={readinessProgress} label="3D asset generation progress" />
                 </div>
             )}
         </div>

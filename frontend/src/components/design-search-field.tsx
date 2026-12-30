@@ -11,6 +11,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Search } from "lucide-react";
+import { LoadingState } from "@/components/ui/loading-state";
+import { POPUP_SURFACE } from "@/components/ui/popup-surface";
 
 import { useHotkeys } from "@/hooks/use-hotkeys";
 import {
@@ -47,7 +49,7 @@ function ShortcutCaps({ combo }: { combo: string }) {
             {shortcutKeys(combo).map((key) => (
                 <kbd
                     key={key}
-                    className="inline-flex h-5 min-w-[1.25rem] items-center justify-center border bg-muted px-1 font-sans text-[11px] font-medium text-muted-foreground"
+                    className="inline-flex h-5 min-w-[1.25rem] items-center justify-center border bg-muted px-1 font-sans text-xs font-medium text-muted-foreground"
                 >
                     {key}
                 </kbd>
@@ -268,13 +270,14 @@ export function DesignSearchField({
                     role="listbox"
                     aria-label="Design search results"
                     className={cn(
-                        "absolute inset-x-0 top-full z-popover mt-1 max-h-80 overflow-y-auto border border-border bg-popover text-popover-foreground shadow-md",
+                        "absolute inset-x-0 top-full z-popover mt-1 max-h-80 overflow-y-auto",
+                        POPUP_SURFACE,
                         // Inline (the System 3D tab), hits carry board names: give them room past a narrow field.
                         inline && "right-auto min-w-full w-[28rem] max-w-[calc(100vw-2rem)]",
                     )}
                 >
                     {showLoading ? (
-                        <p className="px-3 py-6 text-center text-sm text-muted-foreground">Loading design index…</p>
+                        <LoadingState label="Loading design index" className="min-h-16" />
                     ) : null}
                     {showHint ? (
                         <p className="px-3 py-6 text-center text-sm text-muted-foreground">{DESIGN_SEARCH_HINT}</p>
@@ -327,7 +330,7 @@ function ResultList({
                 return (
                     <div key={hit.id} data-active={isActive ? "true" : undefined}>
                         {heading ? (
-                            <p className="px-2 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            <p className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                                 {heading}
                             </p>
                         ) : null}

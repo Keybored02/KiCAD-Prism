@@ -14,9 +14,12 @@ import {
     Maximize2,
     ZoomIn,
     ZoomOut,
+    Layers3,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
+import { Checkbox } from "@/components/ui/checkbox";
+import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import { ChangeStatusDot, CHANGE_KIND_LABEL } from "./change-status";
 import type { ComparisonPresentationMode } from "./comparison-url";
@@ -228,7 +231,7 @@ export function Pane({
 
     return (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
-            <span className="px-1 text-[10px] uppercase tracking-wider text-muted-foreground">
+            <span className="px-1 text-xs uppercase tracking-wider text-muted-foreground">
                 {label}
             </span>
             <div
@@ -361,14 +364,13 @@ export function FabricationPanel({
 
     if (!fabrication?.present) {
         return (
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 p-8 text-center">
-                <p className="text-sm font-medium">No fabrication output</p>
+            <EmptyState icon={Layers3} title="No fabrication output" className="flex-1">
                 {warnings.length > 0 && (
                     <p className="max-w-md text-xs text-muted-foreground">
                         {warnings.join(" · ")}
                     </p>
                 )}
-            </div>
+            </EmptyState>
         );
     }
 
@@ -389,27 +391,20 @@ export function FabricationPanel({
         <div className="flex min-h-0 min-w-0 flex-1">
             <aside className="flex w-72 shrink-0 flex-col border-r">
                 <div className="space-y-2 border-b p-2">
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                         {summary
                             ? `${summary.changedLayers}/${summary.layers} layers · `
                               + `${summary.regions} difference${summary.regions === 1 ? "" : "s"}`
                             : "Comparing…"}
                     </p>
                     <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground hover:text-foreground">
-                        <input
-                            type="checkbox"
-                            checked={showUnchanged}
-                            onChange={(event) => setShowUnchanged(event.target.checked)}
-                            className="accent-primary"
-                        />
+                        <Checkbox checked={showUnchanged} onCheckedChange={(checked) => setShowUnchanged(checked === true)} />
                         Show unchanged layers
                     </label>
                 </div>
                 <div className="min-h-0 flex-1 overflow-auto p-1">
                     {!listed.length ? (
-                        <p className="px-3 py-10 text-center text-xs text-muted-foreground">
-                            No differences
-                        </p>
+                        <EmptyState icon={Layers3} title="No differences" />
                     ) : listed.map((layer) => {
                         const active = current?.name === layer.name;
                         const open = expanded.has(layer.name) && layer.regions.length > 0;
@@ -443,7 +438,7 @@ export function FabricationPanel({
                                     </span>
                                     <span
                                         className={cn(
-                                            "shrink-0 text-[10px]",
+                                            "shrink-0 text-xs",
                                             STATUS_TONE[layer.status],
                                         )}
                                     >
@@ -463,7 +458,7 @@ export function FabricationPanel({
                                                     select(region);
                                                 }}
                                                 className={cn(
-                                                    "flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground",
+                                                    "flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs text-muted-foreground hover:bg-accent hover:text-foreground",
                                                     active && selectedRegion === region.index
                                                         && "bg-primary/10 text-primary",
                                                 )}
@@ -496,7 +491,7 @@ export function FabricationPanel({
                         <p className="truncate text-sm font-medium">
                             {current?.name ?? "Fabrication"}
                         </p>
-                        <p className="truncate text-[11px] text-muted-foreground">
+                        <p className="truncate text-xs text-muted-foreground">
                             {current?.function}
                         </p>
                     </div>
@@ -512,7 +507,7 @@ export function FabricationPanel({
                             >
                                 <ChevronLeft className="h-3.5 w-3.5" />
                             </Button>
-                            <span className="min-w-10 text-center text-[10px] tabular-nums text-muted-foreground">
+                            <span className="min-w-10 text-center text-xs tabular-nums text-muted-foreground">
                                 {selected
                                     ? `${selected.index}/${regions.length}`
                                     : regions.length}
@@ -628,7 +623,7 @@ export function FabricationPanel({
                     )}
                 </div>
 
-                <div className="flex items-center justify-between gap-3 border-t px-3 py-1.5 text-[11px] text-muted-foreground">
+                <div className="flex items-center justify-between gap-3 border-t px-3 py-1.5 text-xs text-muted-foreground">
                     <span className="truncate">
                         {selected
                             ? `#${selected.index} · ${CHANGE_KIND_LABEL[selected.kind]} · `
@@ -641,7 +636,7 @@ export function FabricationPanel({
                     </span>
                 </div>
                 {warnings.length > 0 && (
-                    <div className="border-t px-3 py-1.5 text-[11px] text-muted-foreground">
+                    <div className="border-t px-3 py-1.5 text-xs text-muted-foreground">
                         {warnings.join(" · ")}
                     </div>
                 )}

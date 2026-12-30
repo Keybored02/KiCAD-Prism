@@ -58,7 +58,7 @@ function BoardAppearance({
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="-mr-2 h-6 px-2 text-[11px]"
+                    className="-mr-2 h-6 px-2 text-xs"
                     disabled={APPEARANCE_PARTS.every(([part]) => appearance[part].value === null)}
                     onClick={() => viewer?.setBoardAppearance?.(null)}
                 >
@@ -144,7 +144,7 @@ export function Semantic3dControls({
                     <Button
                         variant="outline"
                         size="sm"
-                        className="h-7 text-[11px]"
+                        className="h-7 text-xs"
                         disabled={!viewState?.hasNet}
                         onClick={() => viewer?.showNetLayers?.()}
                         title="Show only the layers the selected net uses"
@@ -154,7 +154,7 @@ export function Semantic3dControls({
                     <Button
                         variant={viewState?.isolateNet ? "secondary" : "outline"}
                         size="sm"
-                        className="h-7 text-[11px]"
+                        className="h-7 text-xs"
                         disabled={!viewState?.hasNet}
                         aria-pressed={Boolean(viewState?.isolateNet)}
                         onClick={() => viewer?.setNetIsolation?.(!viewState?.isolateNet)}

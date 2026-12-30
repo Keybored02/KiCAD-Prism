@@ -509,7 +509,7 @@ export function SelectionInspector({
                     <div className="min-w-0 flex-1 leading-tight">
                         <h2 className={cn("truncate text-base font-semibold", !sheet && "font-mono")} title={title}>{title}</h2>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                            <Badge variant="outline" className="px-2 py-0 text-[11px] font-medium">
+                            <Badge variant="outline" className="px-2 py-0 text-xs font-medium">
                                 {capitalizeFirst(resolvedItemType(selection, viewContext))}
                             </Badge>
                         </div>

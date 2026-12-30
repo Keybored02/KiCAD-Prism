@@ -383,7 +383,7 @@ export function RailSlider({
         <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
                 <span>{label}</span>
-                <span className="font-mono text-[10px] text-muted-foreground">
+                <span className="font-mono text-xs text-muted-foreground">
                     {Math.round(value * 100)}%
                 </span>
             </div>
@@ -420,7 +420,7 @@ export function RailCheckbox({
 }
 
 export function ControlHeading({ children }: { children: ReactNode }) {
-    return <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{children}</h3>;
+    return <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{children}</h3>;
 }
 
 /**
@@ -553,7 +553,7 @@ export function PcbLayerList({
                         <div className="group/heading flex items-center gap-1 px-1 py-1">
                             <button
                                 type="button"
-                                className="flex min-w-0 flex-1 items-center gap-1 rounded-sm py-0.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
+                                className="flex min-w-0 flex-1 items-center gap-1 rounded-sm py-0.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
                                 onClick={() => toggleOpen(group.id)}
                                 aria-expanded={open}
                             >
@@ -602,7 +602,7 @@ export function PcbLayerList({
                                         {label}
                                     </span>
                                     {canonical && (
-                                        <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">
+                                        <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground">
                                             {canonical}
                                         </span>
                                     )}
@@ -730,10 +730,10 @@ export function SchematicPageTree({
                     >
                         <Undo2 className="mr-2 size-3.5 shrink-0" />
                         <span className="truncate">Parent sheet</span>
-                        <span className="ml-auto text-[10px] text-muted-foreground">⌥⌫</span>
+                        <span className="ml-auto text-xs text-muted-foreground">⌥⌫</span>
                     </Button>
                     <span
-                        className="shrink-0 text-[10px] tabular-nums text-muted-foreground"
+                        className="shrink-0 text-xs tabular-nums text-muted-foreground"
                         aria-live="polite"
                     >
                         {visiblePages.length}/{pages.length}
@@ -758,7 +758,7 @@ export function SchematicPageTree({
                             onClick={() => onNavigate?.(page)}
                             aria-current={page.active ? "page" : undefined}
                         >
-                            <span className="min-w-6 shrink-0 font-mono text-[10px] text-muted-foreground">
+                            <span className="min-w-6 shrink-0 font-mono text-xs text-muted-foreground">
                                 {page.page || "—"}
                             </span>
                             <span className="min-w-0 flex-1 truncate text-foreground">
@@ -772,7 +772,7 @@ export function SchematicPageTree({
                                 />
                             )}
                             {page.statusLabel && (
-                                <span className="shrink-0 rounded-sm border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                                <span className="shrink-0 rounded-sm border bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                                     {page.statusLabel}
                                 </span>
                             )}

@@ -9,6 +9,7 @@ import {
     ListFilter,
     MessageSquare,
     Search,
+    SearchX,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,8 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from "@/components/ui/popover";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useCommittedRef } from "@/hooks/use-committed-ref";
 import { useWindowedRows } from "@/lib/use-windowed-rows";
 import { cn } from "@/lib/utils";
@@ -134,7 +137,7 @@ function SheetPicker({
                                 {basename(entry.documentPath)}
                             </span>
                             {entry.count > 1 && (
-                                <span className="shrink-0 rounded bg-muted px-1 text-[9px] text-muted-foreground">
+                                <span className="shrink-0 rounded bg-muted px-1 text-[10px] text-muted-foreground">
                                     {entry.count}
                                 </span>
                             )}
@@ -293,7 +296,7 @@ const QueueRow = memo(function QueueRow({
                                     type="button"
                                     data-change-id={change.id}
                                     className={cn(
-                                        "rounded bg-muted px-1 font-mono text-[9px] transition-colors hover:bg-primary hover:text-primary-foreground",
+                                        "rounded bg-muted px-1 font-mono text-xs transition-colors hover:bg-primary hover:text-primary-foreground",
                                         selectedReference === reference
                                             && "bg-primary text-primary-foreground",
                                     )}
@@ -309,7 +312,7 @@ const QueueRow = memo(function QueueRow({
                         {group.references.length > 4 && (
                             <button
                                 type="button"
-                                className="shrink-0 rounded px-1 text-[9px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                className="shrink-0 rounded px-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                                 onClick={(event) => {
                                     event.stopPropagation();
                                     onToggleExpanded(group.id);
@@ -323,7 +326,7 @@ const QueueRow = memo(function QueueRow({
                     </span>
                 )}
                 {group.unresolvedCount > 0 && (
-                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-muted px-1 text-[9px] text-muted-foreground">
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-muted px-1 text-xs text-muted-foreground">
                         <MessageSquare className="h-2.5 w-2.5" />
                         {group.unresolvedCount}
                     </span>
@@ -346,7 +349,7 @@ const QueueRow = memo(function QueueRow({
                             type="button"
                             data-change-id={member.change.id}
                             className={cn(
-                                "flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[10px] transition-colors hover:bg-accent",
+                                "flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-xs transition-colors hover:bg-accent",
                                 (member.reference
                                     ? selectedReference === member.reference
                                     : selectedChangeId === member.change.id)
@@ -419,7 +422,7 @@ function DifferencesFilterPopover({
             </PopoverTrigger>
             <PopoverContent align="end" className="w-72 space-y-3">
                 <div className="space-y-1.5">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                         Status
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -440,7 +443,7 @@ function DifferencesFilterPopover({
                 </div>
                 {impactCounts.length > 1 && (
                     <div className="space-y-1.5">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                             Review owner
                         </p>
                         <div className="flex flex-wrap gap-1.5">
@@ -449,7 +452,7 @@ function DifferencesFilterPopover({
                                     key={impact}
                                     variant={impacts.has(impact) ? "secondary" : "outline"}
                                     size="sm"
-                                    className="h-6 px-1.5 text-[10px]"
+                                    className="h-6 px-1.5 text-xs"
                                     onClick={() => onToggleImpact(impact)}
                                     aria-pressed={impacts.has(impact)}
                                 >
@@ -460,12 +463,7 @@ function DifferencesFilterPopover({
                     </div>
                 )}
                 <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground hover:text-foreground">
-                    <input
-                        type="checkbox"
-                        checked={showSecondary}
-                        onChange={(event) => onShowSecondaryChange(event.target.checked)}
-                        className="accent-primary"
-                    />
+                    <Checkbox checked={showSecondary} onCheckedChange={(checked) => onShowSecondaryChange(checked === true)} />
                     {`Show layout and documentation${
                         secondaryGroupCount > 0 ? ` (${secondaryGroupCount})` : ""
                     }`}
@@ -747,9 +745,7 @@ export const DifferencesPane = memo(function DifferencesPane({
                 onMouseLeave={() => onPreviewChange(null)}
             >
                 {!visibleGroups.length ? (
-                    <p className="px-3 py-10 text-center text-xs text-muted-foreground">
-                        No differences match these filters.
-                    </p>
+                    <EmptyState icon={SearchX} title="No differences match" />
                 ) : (
                     <div ref={listRef}>
                         {shown.before > 0 ? (
@@ -762,7 +758,7 @@ export const DifferencesPane = memo(function DifferencesPane({
                                         key={`section:${row.section}`}
                                         data-row
                                         type="button"
-                                        className="sticky top-0 z-10 flex w-full items-center gap-1 border-b bg-background/95 px-2 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur transition-colors hover:text-foreground"
+                                        className="sticky top-0 z-10 flex w-full items-center gap-1 border-b bg-background/95 px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur transition-colors hover:text-foreground"
                                         onClick={() => setCollapsedSections((current) => {
                                             const next = new Set(current);
                                             if (next.has(row.section)) next.delete(row.section);
