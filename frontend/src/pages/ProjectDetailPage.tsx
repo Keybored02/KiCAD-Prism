@@ -1,4 +1,4 @@
-import { Link, useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
@@ -37,7 +37,6 @@ import { RevisionBanner } from "./project-detail/revision-banner";
 import { documentationLinkPath, projectFileUrl, readmeLinkUrl } from "@/components/documentation-links";
 import { opensInDialog } from "@/components/history-file-open";
 import { FileDialog } from "@/components/file-dialog";
-import { projectFilesSearch } from "@/components/project-files/history-view-switch";
 
 const WorkflowsPanel = lazy(() =>
     import("./project-detail/workflows-panel").then((module) => ({ default: module.WorkflowsPanel }))
@@ -537,12 +536,6 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                                         <span>Last updated: {projectLastUpdated(project)}</span>
                                         {projectId && <KicadVersions projectId={projectId} commit={activeCommit} />}
-                                        <Link
-                                            to={projectFilesSearch(location.search)}
-                                            className="rounded text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                        >
-                                            Browse files
-                                        </Link>
                                     </div>
                                     {readme ? (
                                         <Suspense fallback={<LoadingState label="Loading README" />}>

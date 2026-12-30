@@ -9,15 +9,6 @@ export const FILES_PARAMS = ["file", "versions", "folder", "root", "since", "del
 /** Whether History shows the project's files beside the commits. */
 export const showsFiles = (params: URLSearchParams) => params.get("show") === "files";
 
-/** The address of the files, in the page the reader is on. */
-export function projectFilesSearch(search: string): string {
-    const params = new URLSearchParams(search);
-    params.set("section", "history");
-    params.set("show", "files");
-    for (const name of FILES_PARAMS) params.delete(name);
-    return `?${params}`;
-}
-
 /** The two views of History: every commit, or the files with the commits that changed them. */
 export function HistoryViewSwitch({ onFilesSoon }: {
     /** The pointer or the focus is on Files: what it shows can be read already. */
