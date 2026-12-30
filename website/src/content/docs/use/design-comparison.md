@@ -155,8 +155,8 @@ connection you had selected when you wrote them.
 3. Select **Add thread**.
 
 Replies, reactions, resolving and publishing as an issue work as in
-[Review with comments](/KiCAD-Prism/use/comments/). **Download discussion
-(Markdown + snips)** saves the whole discussion with its images.
+[Review with comments](/KiCAD-Prism/use/comments/). To download
+the discussion, use the download icon in **Review**.
 
 ## Share and export the review
 

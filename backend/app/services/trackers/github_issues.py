@@ -10,7 +10,7 @@ are dropped. Assignment failures do not fail issue creation.
 
 from __future__ import annotations
 
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 from app.services.trackers.capabilities import ProviderCapabilities, github_com_capabilities
 from app.services.trackers.contracts import (
@@ -252,6 +252,24 @@ class GitHubIssueAdapter:
         )
         return self._issue_from(self.client.json_object(response), dest, etag=response.etag)
 
+    def open_issue_pages(self, dest: Destination) -> Callable[[Optional[str]], tuple[list[RemoteIssue], Optional[str]]]:
+        """Pages of the repository's open issues, newest first; pull requests are dropped."""
+
+        owner, repo = _owner_repo(dest)
+        first_url = self.auth.url(f"/repos/{owner}/{repo}/issues")
+        params: dict[str, Any] = {"state": "open", "per_page": 100}
+
+        def fetch(cursor: Optional[str]) -> tuple[list[RemoteIssue], Optional[str]]:
+            response = self.client.request("GET", cursor or first_url, params=None if cursor else params)
+            issues = [
+                self._issue_from(item, dest, etag=None)
+                for item in self.client.json_list(response)
+                if isinstance(item, dict) and not _is_pull_request(item)
+            ]
+            return issues, response.next_page()
+
+        return fetch
+
     def list_updates(
         self, dest: Destination, since_cursor: UpdateCursor
     ) -> tuple[list[RemoteChange], UpdateCursor]:
@@ -382,6 +400,7 @@ class GitHubIssueAdapter:
             labels=labels,
             assignees=assignees,
             author=_forge_user(author_raw),
+            createdAt=str(payload.get("created_at") or "") or None,
             version=RemoteVersion(
                 updatedAt=str(payload.get("updated_at") or "") or None,
                 etag=etag,

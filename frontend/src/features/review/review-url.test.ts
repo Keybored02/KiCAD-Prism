@@ -5,7 +5,7 @@ import type { Comment } from "@/types/comments";
 import { comparisonThreadSelection, readReviewFilters, reviewListParams, reviewQuery, reviewThreadParams } from "./review-url";
 import { threadExcerpt } from "./thread-excerpt";
 
-const filters = { status: "all", scope: "comparison", commentClass: "task", severity: "major", author: "ada@prism.test" } as const;
+const filters = { status: "all", scope: "comparison", commentClass: "task", severity: "major", author: "ada@prism.test", issue: "failed", source: "host" } as const;
 const thread = (part: Partial<Comment>) => ({ id: "c1", context: "SCH", scope: "canvas", ...part }) as Comment;
 
 describe("review URL", () => {

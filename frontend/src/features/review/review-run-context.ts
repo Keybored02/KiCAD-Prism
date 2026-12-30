@@ -21,6 +21,8 @@ export interface ReviewRun {
     /** Threads under the filters, loaded or not. */
     total: number;
     authors: ReviewAuthor[];
+    /** The project publishes threads as issues, or has some that were. */
+    issues: boolean;
     /** Nothing to show yet for these filters. */
     loading: boolean;
     error: string | null;
@@ -37,7 +39,6 @@ export interface ReviewRun {
     open: (thread: Comment) => void;
     /** Moves to the thread before (-1) or after (1). */
     step: (by: -1 | 1) => Promise<void>;
-    backToList: () => void;
 }
 
 export const ReviewRunContext = createContext<ReviewRun | null>(null);

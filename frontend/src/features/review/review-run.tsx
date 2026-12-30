@@ -6,7 +6,7 @@ import { usePoll } from "@/lib/server-state";
 import type { Comment } from "@/types/comments";
 
 import { ReviewRunContext, type ReviewAuthor, type ReviewRun } from "./review-run-context";
-import { readReviewFilters, reviewListParams, reviewQuery, reviewThreadParams, type ReviewFilters } from "./review-url";
+import { readReviewFilters, reviewListParams, reviewThreadParams, threadsQuery, type ReviewFilters } from "./review-url";
 
 const PAGE_SIZE = 50;
 /** The most one request may ask for. */
@@ -17,6 +17,7 @@ interface ReviewPage {
     threads: Comment[];
     total: number;
     authors: ReviewAuthor[];
+    issues: boolean;
     nextCursor?: string;
 }
 
@@ -25,7 +26,7 @@ interface LoadedList extends ReviewPage {
     key: string;
 }
 
-const NOTHING: LoadedList = { key: "", threads: [], total: 0, authors: [] };
+const NOTHING: LoadedList = { key: "", threads: [], total: 0, authors: [], issues: false };
 const message = (error: unknown) => (error instanceof Error ? error.message : "Failed to load the review");
 
 /** Holds the review list for a project page, so the thread open on the design knows the next one. */
@@ -39,7 +40,7 @@ export function ReviewRunProvider({ projectId, listOpen, children }: {
     const filters = useMemo(() => readReviewFilters(searchParams), [searchParams]);
     const openId = searchParams.get("comment");
     const reviewing = !listOpen && Boolean(openId) && searchParams.has("review");
-    const query = reviewQuery(filters);
+    const query = threadsQuery(filters);
     const key = `${projectId}?${query}`;
 
     const [list, setList] = useState<LoadedList>(NOTHING);
@@ -86,6 +87,8 @@ export function ReviewRunProvider({ projectId, listOpen, children }: {
     usePoll(listOpen && list.threads.length <= MAX_LIMIT, refresh, { intervalMs: REFRESH_MS, onError: fail });
 
     const current = list.key === key ? list : NOTHING;
+    // The project's, whatever the filters: the menu stays while the list for other filters loads.
+    const issues = list.key.startsWith(`${projectId}?`) && Boolean(list.issues);
     const { threads, nextCursor } = current;
     const error = failure?.key === key ? failure.text : null;
 
@@ -121,6 +124,7 @@ export function ReviewRunProvider({ projectId, listOpen, children }: {
             threads,
             total: Math.max(current.total, threads.length),
             authors: current.authors,
+            issues,
             loading: current.key !== key && !error,
             error,
             refresh: () => setAttempt((count) => count + 1),
@@ -136,9 +140,8 @@ export function ReviewRunProvider({ projectId, listOpen, children }: {
                 const target = threads[index + by] ?? (by === 1 ? (await readMore())[0] : undefined);
                 if (target) show(target, true);
             },
-            backToList: () => setSearchParams((params) => reviewListParams(params, filters)),
         };
-    }, [current, error, filters, index, key, loadingMore, nextCursor, readMore, reviewing, setSearchParams, threads]);
+    }, [current, error, filters, index, issues, key, loadingMore, nextCursor, readMore, reviewing, setSearchParams, threads]);
 
     return <ReviewRunContext.Provider value={run}>{children}</ReviewRunContext.Provider>;
 }

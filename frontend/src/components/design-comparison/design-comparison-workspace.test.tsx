@@ -241,17 +241,16 @@ describe("design comparison workspace", () => {
         await waitFor(() => expect(new URLSearchParams(search).get("item")).toBe("p1"));
         expect(new URLSearchParams(search).get("diff")).toBe("pcb");
         expect(new URLSearchParams(search).get("comment")).toBe("asked");
-        const asked = screen.getByText("Why did this move?").closest("article")!;
-        const other = screen.getByText("Another thread").closest("article")!;
-        expect(asked).toHaveClass("ring-2");
-        expect(other).not.toHaveClass("ring-2");
+        const row = (name: string) => screen.queryByRole("button", { name });
+        // The open thread is no longer a row: it shows the whole discussion.
+        expect(screen.getByText("Why did this move?")).toBeInTheDocument();
+        expect(row("Why did this move?")).toBeNull();
 
         // Clicking another thread of the discussion goes to it.
-        fireEvent.click(other);
-        await waitFor(() => expect(other).toHaveClass("ring-2"));
-        expect(asked).not.toHaveClass("ring-2");
+        fireEvent.click(row("Another thread")!);
+        await waitFor(() => expect(row("Another thread")).toBeNull());
         expect(new URLSearchParams(search).get("comment")).not.toBe("asked");
-        fireEvent.click(asked);
+        fireEvent.click(row("Why did this move?")!);
         await waitFor(() => expect(new URLSearchParams(search).get("item")).toBe("p1"));
         expect(new URLSearchParams(search).get("comment")).toBe("asked");
         THREADS.list = [];

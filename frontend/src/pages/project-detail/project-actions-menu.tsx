@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState } from "react";
-import { ExternalLink, FolderGit2, Link2, MoreHorizontal, Settings, Download } from "lucide-react";
+import { ExternalLink, FolderGit2, MoreHorizontal, Settings, Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -18,14 +18,9 @@ const PathConfigDialog = lazy(() =>
 const DownloadProjectDialog = lazy(() =>
     import("./download-project-dialog").then((module) => ({ default: module.DownloadProjectDialog }))
 );
-const TrackerSettingsDialog = lazy(() =>
-    import("@/features/tracker-integration/tracker-settings-dialog")
-        .then((module) => ({ default: module.TrackerSettingsDialog }))
-);
-
 /**
  * The header's less frequent project actions behind one button: open in
- * KiCad or on the Git server, download, the issue tracker and project settings,
+ * KiCad or on the Git server, download and project settings,
  * with the dialogs they open. `revision` is the commit or branch the page shows.
  */
 export function ProjectActionsMenu({ projectId, revision, commit, canDownload, canManage, checks }: {
@@ -38,7 +33,7 @@ export function ProjectActionsMenu({ projectId, revision, commit, canDownload, c
     /** ERC and DRC of the project, for its settings. */
     checks: CheckSettingsProps;
 }) {
-    const [dialog, setDialog] = useState<"download" | "settings" | "tracker" | null>(null);
+    const [dialog, setDialog] = useState<"download" | "settings" | null>(null);
     const repository = useRepositoryFolder(projectId, revision);
     const close = (open: boolean) => { if (!open) setDialog(null); };
 
@@ -73,10 +68,6 @@ export function ProjectActionsMenu({ projectId, revision, commit, canDownload, c
                             Download Project
                         </DropdownMenuItem>
                     ) : null}
-                    <DropdownMenuItem onSelect={() => setDialog("tracker")}>
-                        <Link2 />
-                        Issue Tracker
-                    </DropdownMenuItem>
                     {canManage ? (
                         <DropdownMenuItem onSelect={() => setDialog("settings")}>
                             <Settings />
@@ -94,11 +85,6 @@ export function ProjectActionsMenu({ projectId, revision, commit, canDownload, c
             {dialog === "settings" ? (
                 <Suspense fallback={null}>
                     <PathConfigDialog projectId={projectId} checks={checks} open onOpenChange={close} />
-                </Suspense>
-            ) : null}
-            {dialog === "tracker" ? (
-                <Suspense fallback={null}>
-                    <TrackerSettingsDialog projectId={projectId} isAdmin={checks.isAdmin} open onOpenChange={close} />
                 </Suspense>
             ) : null}
         </>

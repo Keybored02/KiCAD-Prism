@@ -1309,6 +1309,11 @@
     "path": "/api/v1/supply/review",
     "typed": true
   },
+  "get_review_report": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/review-threads/report",
+    "typed": true
+  },
   "get_route_latency": {
     "method": "GET",
     "path": "/api/v1/ops/route-latency",
@@ -1742,6 +1747,11 @@
   "list_recent_requests": {
     "method": "GET",
     "path": "/api/v1/ops/requests",
+    "typed": true
+  },
+  "list_repository_issues": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/tracker/issues",
     "typed": true
   },
   "list_repository_models": {

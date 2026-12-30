@@ -39,6 +39,7 @@ function capitalize(text: string): string {
 }
 import { buildUpdatePayload, destinationChanged, draftFromSettings, type TrackerSettingsDraft } from "./project-tracker-settings-model";
 import { ProjectTrackerPolicySection } from "./project-tracker-policy";
+import { ProjectTrackerReviewIssues } from "./project-tracker-review-issues";
 
 export type ProjectTrackerSettingsPhase = "loading" | "ready" | "offline" | "unconfigured";
 
@@ -184,6 +185,10 @@ export function ProjectTrackerSettingsPanel({
 
     const handleSave = () => {
         if (!isAdmin || !settings || !draft) return;
+        if (draft.reviewIssues.mode === "label" && !draft.reviewIssues.label?.trim()) {
+            setFormError("Enter the label of the issues to show in Review.");
+            return;
+        }
         const payload = buildUpdatePayload(settings, draft);
         if (destinationChanged(settings, draft)) {
             pendingPayloadRef.current = payload;
@@ -279,6 +284,10 @@ export function ProjectTrackerSettingsPanel({
             <Separator />
             <FormSection step={3} title="Rules">
                 <ProjectTrackerPolicySection settings={settings} draft={draft} setDraft={setDraft} isAdmin={isAdmin} />
+            </FormSection>
+            <Separator />
+            <FormSection step={4} title="Review">
+                <ProjectTrackerReviewIssues draft={draft} setDraft={setDraft} provider={draftProvider ?? settings.provider} isAdmin={isAdmin} />
             </FormSection>
 
             {!isAdmin ? (

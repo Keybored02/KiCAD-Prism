@@ -1,8 +1,11 @@
 import { Badge, badgeVariants } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { CommentClassIcon } from "@/components/comment-class-icon";
 import {
     COMMENT_SEVERITIES,
+    commentClassLabel,
     commentSeverityLabel,
+    type CommentClass,
     type CommentSeverity,
 } from "@/types/comments";
 import type { VariantProps } from "class-variance-authority";
@@ -25,15 +28,19 @@ export function commentSeverityBadgeVariant(severity: CommentSeverity): BadgeVar
 
 interface CommentSeverityBadgeProps {
     severity: CommentSeverity;
+    /** Shown as an icon before the severity, so one badge says both. */
+    commentClass?: CommentClass;
     className?: string;
 }
 
-export function CommentSeverityBadge({ severity, className }: CommentSeverityBadgeProps) {
+export function CommentSeverityBadge({ severity, commentClass, className }: CommentSeverityBadgeProps) {
     return (
         <Badge
             variant={commentSeverityBadgeVariant(severity)}
-            className={cn("h-5 border-transparent text-[10px]", className)}
+            className={cn("border-transparent", className)}
+            title={commentClass && `${commentClassLabel(commentClass)}, ${commentSeverityLabel(severity)}`}
         >
+            {commentClass && <CommentClassIcon value={commentClass} labelled />}
             {commentSeverityLabel(severity)}
         </Badge>
     );

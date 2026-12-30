@@ -167,7 +167,9 @@ def schedule_due_tracker_jobs(
             if hints_applier_mounted()
             else []
         )
+        # A poll is also what reads the issues kept for Review.
         polls = _due_checkpoint_destinations(conn, comments_schema, workspace_schema, "poll")
+        polls += _due_issue_lists(conn, workspace_schema)
         sweeps = _due_checkpoint_destinations(conn, comments_schema, workspace_schema, "sweep")
         conn.commit()
     seen: set[tuple[str, str, str]] = set()
@@ -281,6 +283,18 @@ def _due_checkpoint_destinations(
         if connector_id and container_id and connector_id not in paused:
             out.append((connector_id, container_id))
     return out
+
+
+def _due_issue_lists(conn: Any, workspace_schema: str) -> list[tuple[str, str]]:
+    rows = conn.execute(
+        f"""
+        SELECT l.connector_id, l.remote_container_id
+        FROM {_qual(workspace_schema, 'repository_issue_lists')} l
+        JOIN {_qual(workspace_schema, 'tracker_connectors')} c ON c.id = l.connector_id
+        WHERE l.read_after <= NOW() AND c.paused = FALSE
+        """
+    ).fetchall()
+    return [(str(row["connector_id"]), str(row["remote_container_id"])) for row in rows]
 
 
 def _seed_destination_checkpoints(

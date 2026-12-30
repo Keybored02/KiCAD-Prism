@@ -125,7 +125,7 @@ Account linking reads only the user's Forgejo username so mentions become
 
 ## 5. Turn on publishing for a project
 
-1. Open the project, click **⋯** in its header, and choose **Issue Tracker**.
+1. Open the project's **Review** and select **Issue settings**.
 2. Choose **Forgejo Issues** and, if you have several, the connection.
 3. Choose either this project's repository or a separate issues repository the
    bot can reach.

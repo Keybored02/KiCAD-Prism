@@ -13,14 +13,16 @@ reference that does not survive that is replaced by its label.
 
 from __future__ import annotations
 
+import io
 import os
 import re
 import shutil
 import tempfile
 import uuid
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Iterable, List, Mapping, Optional
+from typing import BinaryIO, Dict, Iterable, List, Mapping, Optional
 
 from app.services import comment_attachments, comment_export
 
@@ -122,13 +124,18 @@ def _body_markdown(body: Mapping, files: Mapping[str, str]) -> str:
 
 def render_thread_markdown(comment: Mapping, files: Mapping[str, str]) -> str:
     location = comment.get("location") or {}
-    where = comment.get("elementRef") or f"({location.get('x', 0):.2f}, {location.get('y', 0):.2f}) mm"
+    compared = comment.get("scope") == "comparison"
+    # A thread on a whole comparison has no place on the design.
+    where = comment.get("elementRef") or (
+        "" if compared else f"({location.get('x', 0):.2f}, {location.get('y', 0):.2f}) mm")
     header = [
         f"# {comment.get('context', '')} review comment `{comment['id']}`",
         "",
         f"- **Status:** {comment.get('status', 'OPEN')}",
         f"- **Severity:** {comment.get('severity', 'info')} · **Class:** {comment.get('commentClass', 'general')}",
-        f"- **Where:** {where}" + (f" on {location['layer']}" if location.get("layer") else ""),
+        *([f"- **Comparison:** {str(comment.get('baseCommit') or '')[:10]} → {str(comment.get('compareCommit') or '')[:10]}"]
+          if compared else []),
+        *([f"- **Where:** {where}" + (f" on {location['layer']}" if location.get("layer") else "")] if where else []),
         f"- **Author:** {comment.get('author', '')} · {comment.get('timestamp', '')}",
         "",
         _body_markdown(comment, files),
@@ -249,14 +256,20 @@ def link_imported(conn, project_id: str, body: ImportedBody, *, comment_id: str,
 
 
 def discussion_report_zip(conn, project_id: str, comments: List[Dict], title: str) -> bytes:
-    """A review discussion as ``discussion.md`` plus its attachments, zipped.
+    """:func:`write_discussion_zip`, for a report that fits in memory."""
+    buffer = io.BytesIO()
+    write_discussion_zip(conn, project_id, comments, title, buffer)
+    return buffer.getvalue()
+
+
+def write_discussion_zip(
+    conn, project_id: str, comments: List[Dict], title: str, target: BinaryIO, note: str = "",
+) -> None:
+    """A review discussion as ``discussion.md`` plus its attachments, zipped into ``target``.
 
     Written for the reader outside Prism -- an ECO, a fab-house email -- so
     it is the same thread Markdown the bundle carries, with every snip beside it.
     """
-    import io
-    import zipfile
-
     ids = sorted({str(item["id"]) for body in _bodies(comments) for item in body.get("attachments") or []})
     rows = []
     if ids:
@@ -264,8 +277,7 @@ def discussion_report_zip(conn, project_id: str, comments: List[Dict], title: st
             "SELECT id, sha256, media_type, filename FROM comment_attachments WHERE project_id = %s AND id = ANY(%s)",
             (project_id, ids),
         ).fetchall()
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+    with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         files: Dict[str, str] = {}
         for row in rows:
             source = comment_attachments.blob_path(row["sha256"])
@@ -275,9 +287,8 @@ def discussion_report_zip(conn, project_id: str, comments: List[Dict], title: st
             if name not in files.values():
                 archive.write(source, f"{ATTACHMENTS_DIR}/{name}")
             files[row["id"]] = name
-        sections = [f"# {title}", ""]
+        sections = [f"# {title}", "", *([note, ""] if note else [])]
         for comment in comments:
             # Thread files live one level down in the bundle; the report is flat.
             sections.append(render_thread_markdown(comment, files).replace(f"](../{ATTACHMENTS_DIR}/", f"]({ATTACHMENTS_DIR}/"))
         archive.writestr("discussion.md", "\n".join(sections))
-    return buffer.getvalue()

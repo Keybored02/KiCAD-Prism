@@ -19,7 +19,7 @@ Maps Forgejo REST v1 issues onto the frozen tracker DTOs:
 
 from __future__ import annotations
 
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 from app.services.trackers.capabilities import ProviderCapabilities
 from app.services.trackers.contracts import (
@@ -250,6 +250,24 @@ class ForgejoIssueAdapter:
         )
         return self._issue_from(self.client.json_object(response), dest)
 
+    def open_issue_pages(self, dest: Destination) -> Callable[[Optional[str]], tuple[list[RemoteIssue], Optional[str]]]:
+        """Pages of the repository's open issues, newest first; pull requests are dropped."""
+
+        owner, repo = _owner_repo(dest)
+        first_url = self.auth.url(f"/repos/{owner}/{repo}/issues")
+        params: dict[str, Any] = {"state": "open", "type": "issues", "limit": FORGEJO_PAGE_LIMIT}
+
+        def fetch(cursor: Optional[str]) -> tuple[list[RemoteIssue], Optional[str]]:
+            response = self.client.request("GET", cursor or first_url, params=None if cursor else params)
+            issues = [
+                self._issue_from(item, dest)
+                for item in self.client.json_list(response)
+                if isinstance(item, dict) and not _is_pull_request(item)
+            ]
+            return issues, response.next_page()
+
+        return fetch
+
     def list_updates(
         self, dest: Destination, since_cursor: UpdateCursor
     ) -> tuple[list[RemoteChange], UpdateCursor]:
@@ -443,6 +461,7 @@ class ForgejoIssueAdapter:
             labels=labels,
             assignees=assignees,
             author=forgejo_user(author_raw),
+            createdAt=str(payload.get("created_at") or "") or None,
             version=RemoteVersion(
                 updatedAt=str(payload.get("updated_at") or "") or None,
                 etag=None,

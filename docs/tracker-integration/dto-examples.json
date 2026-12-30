@@ -185,6 +185,7 @@
       "assignees": [{ "id": "5550001", "login": "arjun-gh" }],
       "author": { "id": "199001", "login": "prism[bot]", "isBot": true },
       "version": { "updatedAt": "2026-09-20T15:42:11Z", "etag": "W/\"1c3e…\"" },
+      "createdAt": "2026-09-18T09:30:00Z",
       "container": { "remoteContainerId": "987654321", "path": "acme/openswitch" }
     },
     "RemoteComment": {
@@ -297,6 +298,7 @@
       "autoMinSeverity": "minor",
       "autoTaskClass": true,
       "promoteMinRole": "designer",
+      "reviewIssues": { "mode": "off", "label": null },
       "labels": { "base": "prism", "severityPrefix": "severity:", "classPrefix": "class:", "boardPrefix": "board:" }
     },
     "UserIdentity": {

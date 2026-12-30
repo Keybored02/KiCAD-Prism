@@ -152,20 +152,22 @@ describe("visualizer comment replies", () => {
             </MemoryRouter>,
         );
 
-        fireEvent.click(screen.getByRole("button", { name: /^reply$/i }));
-        const input = screen.getByLabelText("Reply") as HTMLTextAreaElement;
+        fireEvent.click(screen.getByRole("button", { name: "Check trace clearance" }));
+        markSeenMock.mockClear();
+        fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+        const input = screen.getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement;
         fireEvent.change(input, { target: { value: "Panel draft text" } });
 
         const sendButton = screen.getByRole("button", { name: "Send reply" });
         fireEvent.click(sendButton);
 
         await waitFor(() => expect(onReply).toHaveBeenCalledWith("c1", "Panel draft text"));
-        await waitFor(() => expect((screen.getByLabelText("Reply") as HTMLTextAreaElement).disabled).toBe(false));
-        expect((screen.getByLabelText("Reply") as HTMLTextAreaElement).value).toBe("Panel draft text");
+        await waitFor(() => expect((screen.getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement).disabled).toBe(false));
+        expect((screen.getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement).value).toBe("Panel draft text");
         expect(markSeenMock).not.toHaveBeenCalled();
 
         fireEvent.click(sendButton);
-        await waitFor(() => expect(screen.queryByLabelText("Reply")).toBeNull());
+        await waitFor(() => expect(screen.queryByRole("textbox", { name: "Reply" })).toBeNull());
         expect(markSeenMock).toHaveBeenCalledTimes(1);
     });
 

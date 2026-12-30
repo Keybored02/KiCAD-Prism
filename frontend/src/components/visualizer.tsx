@@ -1333,6 +1333,8 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
         }, { replace: true });
     }, [handleCommentClick, requestedCommentId, setSearchParams]);
 
+    const closePanelComment = useCallback(() => dispatchMode({ type: "select-comment", id: null }), []);
+
     const selectedComment = useMemo(
         () => comments.find((entry) => entry.id === selectedCommentId) ?? null,
         [comments, selectedCommentId],
@@ -1696,6 +1698,7 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                                 onReply={commentActions.reply}
                                 onDelete={commentActions.remove}
                                 onCommentClick={openPanelComment}
+                                onThreadClose={closePanelComment}
                                 canModify={canModifyComments}
                                 highlightedId={selectedCommentId}
                                 anchorStatuses={commentMarkerResolutions}
@@ -1758,8 +1761,8 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                 </Suspense>
             )}
 
-            {/* A thread opened by a link is read in the panel, not twice. */}
-            {selectedComment && !(rightRailTab === "comments" && selectedComment.id === requestedCommentId) && (
+            {/* With the comments panel open, a thread is read there, not twice. */}
+            {selectedComment && rightRailTab !== "comments" && (
                 <ThreadUpdateContext.Provider value={commentActions.applyThread}>
                 <Suspense fallback={null}>
                     <CommentCard

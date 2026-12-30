@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Callable, Optional, TypeVar
+from datetime import datetime
+from typing import Any, Callable, Literal, Optional, TypeVar
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api._helpers import get_project_for_role_or_404
 from app.core import errors
@@ -48,6 +49,40 @@ class LabelsBody(BaseModel):
     boardPrefix: str = "board:"
 
 
+class ReviewIssuesBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    #: Which open issues of the repository Prism keeps for Review.
+    mode: Literal["off", "all", "label"]
+    #: The label they need, for the mode "label".
+    label: Optional[str] = Field(default=None, max_length=255)
+
+
+class RepositoryIssue(BaseModel):
+    number: Optional[int]
+    url: str
+    title: str
+    labels: list[str]
+    #: Logins on the code host, as `author`.
+    assignees: list[str]
+    author: str
+    createdAt: Optional[datetime]
+
+
+class RepositoryIssues(BaseModel):
+    #: "off" when the project does not show them, which is the default.
+    mode: Literal["off", "all", "label"]
+    provider: Optional[str]
+    #: Open ones only, newest first, without the issues of this project's own threads.
+    issues: list[RepositoryIssue]
+    #: When the list was last read from the host; null before the first time.
+    readAt: Optional[datetime]
+    #: The repository has more; only the newest are kept.
+    truncated: bool
+    #: Why the last read failed. The list is the one before it.
+    error: Optional[str]
+
+
 class UpdateProjectTrackerRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -57,6 +92,8 @@ class UpdateProjectTrackerRequest(BaseModel):
     autoTaskClass: Optional[bool] = None
     promoteMinRole: Optional[str] = None
     labels: Optional[LabelsBody] = None
+    #: Kept as it is when absent, and turned off when the destination changes.
+    reviewIssues: Optional[ReviewIssuesBody] = None
 
 
 class AcknowledgeRequest(BaseModel):
@@ -107,6 +144,17 @@ async def get_project_tracker(
     return await _with_project_repo(payload, project.repo_url)
 
 
+@router.get("/{project_id}/tracker/issues", response_model=RepositoryIssues)
+async def list_repository_issues(
+    project_id: str,
+    user: AuthenticatedUser = Depends(require_viewer),
+) -> dict[str, Any]:
+    """The repository's open issues that this project shows in Review. Answered from Prism's own copy."""
+
+    await asyncio.to_thread(get_project_for_role_or_404, project_id, user.role)
+    return await _run_service(lambda: service.repository_issues(project_id))
+
+
 @router.put("/{project_id}/tracker")
 async def update_project_tracker(
     project_id: str,
@@ -125,6 +173,7 @@ async def update_project_tracker(
                 auto_task_class=body.autoTaskClass,
                 promote_min_role=body.promoteMinRole,
                 labels=body.labels.model_dump() if body.labels else None,
+                review_issues=body.reviewIssues.model_dump() if body.reviewIssues else None,
             )
         )
     except Exception as exc:
