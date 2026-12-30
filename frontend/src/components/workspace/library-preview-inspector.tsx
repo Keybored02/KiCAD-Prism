@@ -337,7 +337,7 @@ function LibraryPreviewPairSession({
           changed the badge on the page underneath. The dialog unmounts its
           children when closed, so nothing here is registered until it opens. */}
       <Dialog open={expanded} onOpenChange={setExpanded}>
-        <DialogContent className="flex h-[85vh] max-w-6xl flex-col overflow-hidden p-0">
+        <DialogContent size="viewer" className="overflow-hidden p-0">
           <LibraryCrossProbeProvider
             resetKey={resetKey}
             initialLatched={latchedProbe}
