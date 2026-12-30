@@ -41,7 +41,7 @@ built. Engineering records (ADRs, plans, reviews, handoffs) stay in `docs/`.
    for emphasis.
 9. **Screenshots show the current UI.** Use the ones in `src/assets/screenshots`
    and describe what the reader should look at in the alt text. Don't add a
-   screenshot of an old UI.
+   screenshot of an old UI. Take them in the dark theme, which is the default.
 10. **Say what Prism does not do** where a reader would expect it to, in one
     plain sentence.
 

@@ -67,7 +67,7 @@ export function ConnectorTokenSettings({
                     autoComplete="off"
                     spellCheck={false}
                 />
-                <p className="text-[11px] text-muted-foreground">{copy.hint}</p>
+                <p className="text-xs text-muted-foreground">{copy.hint}</p>
             </div>
             {connector?.id && stored ? (
                 <div className="flex flex-wrap items-center gap-2">

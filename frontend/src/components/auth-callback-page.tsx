@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { LoadError } from "@/components/ui/load-error";
+import { Button } from "@/components/ui/button";
 
 import { consumeStashedLoginNext, exchangeOidcAuthCode } from "@/lib/auth";
 import type { User } from "@/types/auth";
@@ -69,20 +71,20 @@ export function AuthCallbackPage({ onLoginSuccess }: AuthCallbackPageProps) {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="w-full max-w-md rounded-xl border bg-card p-8 text-center">
-        <h2 className="mb-3 text-xl font-semibold text-foreground">Authenticating...</h2>
+      <div className="w-full max-w-md rounded-lg border bg-card p-8 text-center">
+        <h2 className="mb-3 text-xl font-semibold text-foreground">Signing in…</h2>
         {error ? (
           <>
-            <p className="mb-4 text-sm text-destructive">{error}</p>
-            <button
-              className="rounded-md border px-4 py-2 text-sm text-foreground"
+            <LoadError error={error} className="mb-4 text-left" />
+            <Button
+              variant="outline"
               onClick={() => {
                 window.history.replaceState(null, "", "/");
                 window.location.reload();
               }}
             >
-              Return to Login
-            </button>
+              Back to sign in
+            </Button>
           </>
         ) : (
           <p className="text-sm text-muted-foreground">Exchanging OIDC authorization code.</p>

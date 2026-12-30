@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, Loader2, Search } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 import { inventoryWarnings } from "@/lib/inventory-presentation";
 
 import type { PanelComponent } from "@/panel/lib/panel-api";
@@ -119,7 +120,7 @@ export function CategoryListScreen({
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-sm font-semibold">{category || "Uncategorized"}</h2>
           {!loading && (
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {formatPanelLoadedCount(components.length, viewState.total, viewState.hasMore)}
             </p>
           )}
@@ -134,9 +135,7 @@ export function CategoryListScreen({
           ))}
         </div>
       ) : components.length === 0 ? (
-        <div className="rounded border border-dashed border-border/50 px-3 py-8 text-center text-xs text-muted-foreground">
-          No parts found in this category.
-        </div>
+        <EmptyState icon={Search} title="No parts" className="rounded-md border border-dashed" />
       ) : (
         <div className="flex flex-col gap-0.5">
           {components.map((comp) => {
@@ -151,7 +150,7 @@ export function CategoryListScreen({
                 <span className="block truncate text-xs font-medium text-foreground">
                   {comp.name}
                 </span>
-                <span className="block truncate text-[10px] text-muted-foreground">
+                <span className="block truncate text-xs text-muted-foreground">
                   {comp.manufacturer || "Unknown"} · {comp.package_name || "—"}
                 </span>
               </span>
@@ -197,8 +196,8 @@ function StockBadge({
   const inStock = known && !warning && quantity > 0;
   return (
     <Badge
-      variant={!known || warning ? "secondary" : inStock ? "default" : "destructive"}
-      className={`text-[9px] ${inStock ? "bg-emerald-600/90 text-white" : ""}`}
+      variant={!known || warning ? "secondary" : inStock ? "success" : "destructive"}
+      className="text-[10px]"
       title={warning || undefined}
     >
       {!known ? "?" : mixedUnits ? "mix" : warning ? "!" : inStock ? quantity : "0"}

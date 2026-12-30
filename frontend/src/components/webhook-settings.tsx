@@ -11,6 +11,8 @@ import {
     Power,
     PowerOff,
     Trash2,
+    History,
+    Webhook,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +23,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TableHead, TableHeader } from "@/components/ui/table-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
 import { formatTimestamp } from "@/lib/format-date";
 
@@ -513,11 +517,11 @@ function WebhookTable({
                 <tbody className="divide-y">
                     {loading ? (
                         <tr>
-                            <td colSpan={6} className="px-2 py-2 text-muted-foreground">Loading…</td>
+                            <td colSpan={6}><LoadingState label="Loading" className="min-h-16" /></td>
                         </tr>
                     ) : webhooks.length === 0 ? (
                         <tr>
-                            <td colSpan={6} className="px-2 py-2 text-muted-foreground">No webhooks.</td>
+                            <td colSpan={6}><EmptyState icon={Webhook} title="No webhooks" className="min-h-16" /></td>
                         </tr>
                     ) : webhooks.map((webhook) => {
                         const result = testResults[webhook.id];
@@ -686,11 +690,11 @@ function DeliveriesPanel({ rows, loading }: { rows: WebhookDelivery[]; loading: 
                 <tbody className="divide-y">
                     {loading ? (
                         <tr>
-                            <td colSpan={4} className="px-2 py-1.5 text-muted-foreground">Loading…</td>
+                            <td colSpan={4}><LoadingState label="Loading" className="min-h-16" /></td>
                         </tr>
                     ) : rows.length === 0 ? (
                         <tr>
-                            <td colSpan={4} className="px-2 py-1.5 text-muted-foreground">No deliveries.</td>
+                            <td colSpan={4}><EmptyState icon={History} title="No deliveries" className="min-h-16" /></td>
                         </tr>
                     ) : rows.map((row) => (
                         <tr key={row.id}>

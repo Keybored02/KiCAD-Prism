@@ -180,11 +180,11 @@ export function ProjectTrackerDestinationSection({ settings, draft, setDraft, pr
                                         </div>
                                     </div>
                                 ) : null}
-                                <p className="text-[11px] text-muted-foreground">
+                                <p className="text-xs text-muted-foreground">
                                     {repositoryState.status === "failed" ? words.listFailed : null}
                                     {repositoryState.status === "ready" && repositories.length === 0 ? words.listEmpty : null}
                                     {repositoryState.status === "ready" && repositories.length > 0 ? (
-                                        <Button type="button" variant="link" size="xs" className="h-auto p-0 text-[11px]" onClick={() => setManualRepository((value) => !value)}>
+                                        <Button type="button" variant="link" size="xs" className="h-auto p-0 text-xs" onClick={() => setManualRepository((value) => !value)}>
                                             {manualRepository ? "Choose from the list" : "Enter by hand"}
                                         </Button>
                                     ) : null}
@@ -276,7 +276,7 @@ function RepositoryOption({ value, selected, disabled = false, label, descriptio
                 <RadioGroupItem id={id} value={value} disabled={disabled} aria-label={label} className="mt-0.5" />
                 <Label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 font-normal">
                     <span className="text-sm font-medium">{label}</span>
-                    <span className="text-[11px] text-muted-foreground">{description}</span>
+                    <span className="text-xs text-muted-foreground">{description}</span>
                 </Label>
             </div>
             {children ? <div className="pl-6">{children}</div> : null}

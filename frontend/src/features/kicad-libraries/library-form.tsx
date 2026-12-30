@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { LoadError } from "@/components/ui/load-error";
 import type { KicadLibrary, NewKicadLibrary, UpdatePolicy } from "@/types/kicad-libraries";
 
 import { LibraryRefSelect } from "./library-ref-select";
@@ -167,7 +168,7 @@ export function LibraryForm({ library, preset = {}, intervals, pathLibrariesEnab
                 </Field>
             )}
 
-            {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+            {error && <LoadError error={error} />}
             <div className="flex gap-2">
                 <Button type="submit" disabled={busy || !complete}>{editing ? "Save" : "Add library"}</Button>
                 <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>

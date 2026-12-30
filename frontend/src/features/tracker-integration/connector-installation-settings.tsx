@@ -79,11 +79,11 @@ export function ConnectorInstallationSettings({
                         setCredentials((prev) => ({ ...prev, privateKey: event.target.value }))
                     }
                     placeholder={stored ? credentialRotationHint(true) : "Paste the downloaded .pem file"}
-                    className="min-h-24 font-mono text-[11px]"
+                    className="min-h-24 font-mono text-xs"
                     autoComplete="off"
                     spellCheck={false}
                 />
-                <p className="text-[11px] text-muted-foreground">Permissions: Issues read &amp; write · Metadata read</p>
+                <p className="text-xs text-muted-foreground">Permissions: Issues read &amp; write · Metadata read</p>
             </div>
             {connector?.id ? (
                 <div className="flex flex-wrap items-center gap-2">

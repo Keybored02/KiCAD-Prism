@@ -8,6 +8,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { TableHead, TableHeader } from "@/components/ui/table-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
+import { History } from "lucide-react";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
 import { formatTimestamp } from "@/lib/format-date";
 
@@ -350,9 +353,9 @@ function AuditTable({ projects, tools }: AuditTableProps) {
                     <tbody className="divide-y">
                         {rows.length === 0 ? (
                             <tr>
-                                <td colSpan={8} className="px-2 py-2 text-muted-foreground">
-                                    {loading ? "Loading…" : "No activity"}
-                                </td>
+                                <td colSpan={8}>{loading
+                                    ? <LoadingState label="Loading" className="min-h-16" />
+                                    : <EmptyState icon={History} title="No activity" className="min-h-16" />}</td>
                             </tr>
                         ) : rows.map((row) => (
                             <tr key={row.id}>

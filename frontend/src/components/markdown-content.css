@@ -1,0 +1,73 @@
+/* GitHub's stylesheet gives the layout; the colours are the app's, so a README
+   follows the theme like everything around it. */
+.markdown-body {
+  color-scheme: inherit;
+  color: hsl(var(--foreground));
+  background-color: transparent;
+}
+
+.markdown-body a,
+.markdown-body .markdown-alert.markdown-alert-note .markdown-alert-title {
+  color: hsl(var(--primary));
+}
+
+.markdown-body h1,
+.markdown-body h2 {
+  border-bottom-color: hsl(var(--border));
+}
+
+.markdown-body hr {
+  background-color: hsl(var(--border));
+  border-bottom-color: hsl(var(--border));
+}
+
+.markdown-body mark {
+  background-color: hsl(var(--warning) / 0.25);
+  color: hsl(var(--foreground));
+}
+
+.markdown-body h6,
+.markdown-body blockquote,
+.markdown-body .footnotes {
+  color: hsl(var(--muted-foreground));
+}
+
+.markdown-body blockquote {
+  border-left-color: hsl(var(--border));
+}
+
+.markdown-body .footnotes {
+  border-top-color: hsl(var(--border));
+}
+
+.markdown-body table th,
+.markdown-body table td {
+  border-color: hsl(var(--border));
+}
+
+.markdown-body table tr {
+  background-color: transparent;
+  border-top-color: hsl(var(--border));
+}
+
+.markdown-body table tr:nth-child(2n) {
+  background-color: hsl(var(--muted) / 0.5);
+}
+
+.markdown-body code,
+.markdown-body tt {
+  background-color: hsl(var(--muted));
+}
+
+.markdown-body kbd,
+.markdown-body .highlight pre,
+.markdown-body pre {
+  color: hsl(var(--foreground));
+  background-color: hsl(var(--muted) / 0.6);
+}
+
+/* The code inside a block has no background of its own. */
+.markdown-body pre code,
+.markdown-body pre tt {
+  background-color: transparent;
+}

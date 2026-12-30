@@ -228,14 +228,13 @@ describe("search pagination", () => {
 
     render(<FinderHarness initial={{ ...emptyFinderView(), query: "LM358" }} />);
 
-    expect(await screen.findByText("Search failed")).toBeInTheDocument();
-    expect(screen.getByText("Network error: 502")).toBeInTheDocument();
+    expect(await screen.findByText("Search failed: Network error: 502")).toBeInTheDocument();
     expect(screen.queryByText("No matching components found.")).not.toBeInTheDocument();
     expect(searchComponents).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: /retry/i }));
     expect(await screen.findByText("LM358 op-amp")).toBeInTheDocument();
-    expect(screen.queryByText("Search failed")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Search failed/)).not.toBeInTheDocument();
     expect(searchComponents).toHaveBeenCalledTimes(2);
     expect(searchComponents).toHaveBeenNthCalledWith(
       2,
@@ -334,7 +333,7 @@ describe("search cancellation", () => {
     const { unmount } = render(
       <FinderHarness initial={{ ...emptyFinderView(), query: "LM358" }} />,
     );
-    expect(await screen.findByText("Search failed")).toBeInTheDocument();
+    expect(await screen.findByText(/^Search failed: /)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /retry/i }));
     await waitFor(() => expect(searchComponents).toHaveBeenCalledTimes(2));
     unmount();

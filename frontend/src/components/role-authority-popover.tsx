@@ -80,7 +80,7 @@ export function RoleAuthorityPopover({ role }: RoleAuthorityPopoverProps) {
                   <tr key={authority.key} className="border-b last:border-b-0">
                     <th scope="row" className="px-3 py-1 align-middle font-normal">
                       {showCategory && (
-                        <span className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <span className="mb-0.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                           {authority.category}
                         </span>
                       )}
