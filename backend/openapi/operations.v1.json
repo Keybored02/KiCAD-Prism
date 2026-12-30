@@ -944,6 +944,11 @@
     "path": "/api/v1/projects/{project_id}/design/pins",
     "typed": true
   },
+  "get_doc_file": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/docs/file",
+    "typed": true
+  },
   "get_doc_file_content": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/docs/content",
@@ -1154,9 +1159,29 @@
     "path": "/api/v1/projects/{project_id}/config",
     "typed": true
   },
+  "get_project_design_file_history": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/file-history/design",
+    "typed": true
+  },
   "get_project_detail": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}",
+    "typed": true
+  },
+  "get_project_file_content": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/project-files/content",
+    "typed": true
+  },
+  "get_project_file_history": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/file-history",
+    "typed": true
+  },
+  "get_project_file_history_content": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/file-history/content",
     "typed": true
   },
   "get_project_files": {
@@ -1534,6 +1559,11 @@
     "path": "/api/v1/admin/trackers/connectors",
     "typed": true
   },
+  "list_deleted_project_files": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/project-files/deleted",
+    "typed": true
+  },
   "list_document_sheets": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/release-studio/builds/{build_id}/sheets",
@@ -1637,6 +1667,16 @@
   "list_presets": {
     "method": "GET",
     "path": "/api/v1/settings/bom-presets",
+    "typed": true
+  },
+  "list_project_file_changes": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/project-files/changes",
+    "typed": true
+  },
+  "list_project_files": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/project-files",
     "typed": true
   },
   "list_project_import_proposals": {

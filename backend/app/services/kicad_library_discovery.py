@@ -21,7 +21,7 @@ from app.services.kicad_library_reader import (
 
 DISCOVERY_SUFFIXES = {".kicad_sym", ".kicad_mod"}
 MODEL_SUFFIXES = frozenset({".step", ".stp", ".wrl"})
-SPICE_SUFFIXES = {".lib", ".mod", ".mdl", ".cir", ".sub", ".subckt", ".spice"}
+SPICE_SUFFIXES = {".lib", ".mod", ".mdl", ".sub", ".subckt", ".cir", ".ckt", ".sp", ".spice"}
 _DISCOVERY_CACHE_LIMIT = 8
 _discovery_cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
 _discovery_cache_lock = threading.Lock()

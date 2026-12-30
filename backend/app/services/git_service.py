@@ -2,19 +2,30 @@ from collections import OrderedDict
 import logging
 import hashlib
 import os
+import posixpath
+import re
 from pathlib import Path, PurePosixPath
 import subprocess
 import threading
 from fastapi import HTTPException
 from git import Repo
 from git.exc import BadName, GitCommandError
-from typing import Callable, Dict, Any
+from typing import Callable, Dict, Any, Sequence
 import datetime
 
 from app.services.git_read_cache_service import git_read_cache
-from app.services.project_history_scope import HistoryScope, ProjectHistory, history_scope
+from app.services.design_bundle.revision_key import RevisionKeyError
+from app.services.project_history_scope import (
+    HistoryScope,
+    ProjectHistory,
+    history_scope,
+    project_file_of,
+    with_earlier_names,
+)
 
 logger = logging.getLogger(__name__)
+
+_LOG_COMMIT = re.compile(r"@[0-9a-f]{40}")
 
 _BRANCHES_CACHE_MAX = 256
 _BRANCHES_CACHE: "OrderedDict[tuple[str, str, str, str], dict[str, Any]]" = OrderedDict()
@@ -25,11 +36,12 @@ def _project_history_key(history: ProjectHistory) -> dict[str, Any]:
     directory = history.relative_path.strip("/")
     if directory == ".":
         directory = ""
-    return {
+    key: dict[str, Any] = {
         "relative_path": directory,
         "anchor": history.anchor or "",
         "nested": list(history.nested),
     }
+    return {**key, "folder": history.folder} if history.folder else key
 
 
 def _cached_history_scope(
@@ -37,8 +49,11 @@ def _cached_history_scope(
     repo_key: str,
     resolved_ref_sha: str,
     effective_history: ProjectHistory,
+    follow_renames: bool,
 ) -> HistoryScope:
     history_params = _project_history_key(effective_history)
+    if follow_renames:
+        history_params["follow_renames"] = True
     cached_scope = git_read_cache.unwrap(
         git_read_cache.get(
             "history_scope",
@@ -55,8 +70,16 @@ def _cached_history_scope(
         return HistoryScope(
             tuple(str(item) for item in cached_scope["pathspecs"]),
             tuple(str(item) for item in cached_scope["before"]),
+            tuple((sha, name) for sha, name in cached_scope.get("commits", ())),
+            {name: tuple(specs) for name, specs in cached_scope.get("earlier", {}).items()},
         )
     scope = history_scope(repo, resolved_ref_sha, effective_history)
+    if follow_renames:
+        try:
+            scope = with_earlier_names(repo, resolved_ref_sha, effective_history, scope)
+        except (GitCommandError, RevisionKeyError):
+            logger.exception("Could not follow the project's earlier names; its history starts at the last rename")
+            return scope
     git_read_cache.put(
         "history_scope",
         repo_key,
@@ -65,9 +88,66 @@ def _cached_history_scope(
         {
             "pathspecs": list(scope.pathspecs),
             "before": list(scope.before),
+            "commits": [list(entry) for entry in scope.commits],
+            "earlier": {name: list(specs) for name, specs in scope.earlier.items()},
         },
     )
     return scope
+
+
+def project_history_at(repo_path: str, ref: str | None, history: ProjectHistory) -> tuple[str, HistoryScope]:
+    """The full SHA of ``ref`` (the checkout's HEAD without one), and the project's history there."""
+
+    repo = _open_repo(repo_path)
+    sha = _resolve_commit(repo, ref).hexsha
+    try:
+        return sha, _cached_history_scope(repo, os.path.realpath(repo_path), sha, history, True)
+    except GitCommandError as error:
+        raise HTTPException(status_code=500, detail=f"Git error: {str(error)}") from error
+
+
+def read_commits(repo_path: str, shas: Sequence[str], project_file: str) -> list[dict[str, Any]]:
+    """The commits, each with whether ``project_file`` is in it, so whether the project can be opened there."""
+
+    repo = _open_repo(repo_path)
+    commits = [repo.commit(sha) for sha in shas]
+    return [
+        {**_serialize_commit(commit), "project_present": _commit_has_path(commit, project_file)} for commit in commits
+    ]
+
+
+def last_changes(repo_path: str, commit: str | None, folder: str) -> dict[str, dict[str, str]]:
+    """The newest commit that changed each file of ``folder``, by the file's path from the top of the repository.
+
+    ``commit`` is the checkout's HEAD by default. Files deleted since are listed too.
+    """
+
+    repo = _open_repo(repo_path)
+    sha = _resolve_commit(repo, commit).hexsha
+    repo_key = os.path.realpath(repo_path)
+    cached = git_read_cache.unwrap(git_read_cache.get("last_changes", repo_key, sha, {"folder": folder}))
+    if isinstance(cached, dict):
+        return cached
+    # -c: a merge lists only the files that differ from all its parents.
+    fields = iter(repo.git.execute([
+        "git", "log", "-c", "--no-renames", "--name-only", "-z", "--format=@%H%x00%an%x00%ct", sha,
+        "--", f":(literal){folder}" if folder else ":/",
+    ]).split("\0"))
+    changes: dict[str, dict[str, str]] = {}
+    change: dict[str, str] = {}
+    for field in fields:
+        text = field.removeprefix("\n")
+        if _LOG_COMMIT.fullmatch(text):
+            author, seconds = next(fields), int(next(fields))
+            change = {
+                "full_hash": text[1:],
+                "author": author,
+                "date": datetime.datetime.fromtimestamp(seconds).isoformat(),
+            }
+        elif text:
+            changes.setdefault(text, change)
+    git_read_cache.put("last_changes", repo_key, sha, {"folder": folder}, changes)
+    return changes
 
 
 def _open_repo(repo_path: str) -> Repo:
@@ -133,6 +213,7 @@ def _get_commits(
     *,
     repo: Repo | None = None,
     resolved_ref_sha: str | None = None,
+    follow_renames: bool = False,
 ):
     repo = repo if repo is not None else _open_repo(repo_path)
     resolved_ref_sha = resolved_ref_sha or _resolve_commit(repo, ref).hexsha
@@ -146,6 +227,8 @@ def _get_commits(
         "offset": normalized_offset,
         "include_total": bool(include_total),
     }
+    if follow_renames:
+        cache_parameters["follow_renames"] = True
     cached = git_read_cache.unwrap(
         git_read_cache.get(
             "commits",
@@ -158,40 +241,32 @@ def _get_commits(
         return cached
 
     try:
-        scope = _cached_history_scope(repo, repo_key, resolved_ref_sha, effective_history)
+        scope = _cached_history_scope(repo, repo_key, resolved_ref_sha, effective_history, follow_renames)
     except GitCommandError as error:
         raise HTTPException(status_code=500, detail=f"Git error: {str(error)}") from error
 
-    iter_kwargs = {
-        "max_count": normalized_limit + (0 if include_total else 1),
-        "skip": normalized_offset,
-        "rev": scope.revs(resolved_ref_sha),
-    }
-    if scope.pathspecs:
-        iter_kwargs["paths"] = list(scope.pathspecs)
-
     try:
-        commits = [_serialize_commit(commit) for commit in repo.iter_commits(**iter_kwargs)]
-        has_more = len(commits) > normalized_limit
-        if has_more:
-            commits = commits[:normalized_limit]
-        total = None
-        if include_total:
-            count_args = ["rev-list", "--count", *scope.revs(resolved_ref_sha)]
-            if scope.pathspecs:
-                count_args.extend(["--", *scope.pathspecs])
-            total = int(repo.git.execute(["git", *count_args]))
-            has_more = normalized_offset + len(commits) < total
+        read = _listed_commits if scope.commits else _logged_commits
+        commits, total, has_more = read(
+            repo, resolved_ref_sha, scope, normalized_limit, normalized_offset, include_total
+        )
     except HTTPException:
         raise
     except Exception as error:
         raise HTTPException(status_code=500, detail=f"Git error: {str(error)}") from error
 
+    own_file = project_file_of(effective_history)
+    for c in commits:
+        c["project_folder"] = posixpath.dirname(c.get("earlier_project_file") or own_file) if own_file else None
+
     # Cheap enrichment: per-commit counts of which kinds of KiCad files were
     # touched (without running a full diff per commit). One `git log` call
     # covers the whole page. Best-effort — never blocks the commits list.
     try:
-        flags_by_hash = _kicad_change_flags(repo, [c["full_hash"] for c in commits], scope.pathspecs)
+        flags_by_hash: dict[str, dict[str, int]] = {}
+        for name, pathspecs in (("", scope.pathspecs), *scope.earlier.items()):
+            hashes = [c["full_hash"] for c in commits if (c.get("earlier_project_file") or "") == name]
+            flags_by_hash.update(_kicad_change_flags(repo, hashes, pathspecs))
         for c in commits:
             c["kicad_changes"] = flags_by_hash.get(
                 c["full_hash"], {"sch": 0, "pcb": 0, "pro": 0, "other": 0}
@@ -216,6 +291,43 @@ def _get_commits(
         result,
     )
     return result
+
+
+def _logged_commits(
+    repo: Repo, sha: str, scope: HistoryScope, limit: int, offset: int, include_total: bool
+) -> tuple[list[dict[str, Any]], int | None, bool]:
+    """One page of ``scope``, its total when asked for, and whether more follow."""
+
+    iter_kwargs = {
+        "max_count": limit + (0 if include_total else 1),
+        "skip": offset,
+        "rev": scope.revs(sha),
+    }
+    if scope.pathspecs:
+        iter_kwargs["paths"] = list(scope.pathspecs)
+    commits = [
+        {**_serialize_commit(commit), "earlier_project_file": None} for commit in repo.iter_commits(**iter_kwargs)
+    ]
+    if not include_total:
+        return commits[:limit], None, len(commits) > limit
+    count_args = ["rev-list", "--count", *scope.revs(sha)]
+    if scope.pathspecs:
+        count_args.extend(["--", *scope.pathspecs])
+    total = int(repo.git.execute(["git", *count_args]))
+    return commits, total, offset + len(commits) < total
+
+
+def _listed_commits(
+    repo: Repo, _sha: str, scope: HistoryScope, limit: int, offset: int, include_total: bool
+) -> tuple[list[dict[str, Any]], int | None, bool]:
+    """``_logged_commits`` for a project that had other names: its history is already listed."""
+
+    commits = [
+        {**_serialize_commit(repo.commit(commit)), "earlier_project_file": name or None}
+        for commit, name in scope.commits[offset:offset + limit]
+    ]
+    total = len(scope.commits)
+    return commits, total if include_total else None, offset + len(commits) < total
 
 
 def get_commits_page_with_head(
@@ -244,9 +356,9 @@ def get_commits_page_with_head(
     normalized_offset = max(0, int(offset))
     etag_material = hashlib.sha256(
         (
-            f"{os.path.realpath(repo_path)}|{resolved_ref_sha}|{head or ''}|"
+            f"follow-renames|{os.path.realpath(repo_path)}|{resolved_ref_sha}|{head or ''}|"
             f"{effective_history.relative_path.strip('/')}|{effective_history.anchor or ''}|"
-            f"{','.join(effective_history.nested)}|{normalized_limit}|{normalized_offset}|{int(bool(include_total))}"
+            f"{','.join(effective_history.nested)}|{effective_history.folder}|{normalized_limit}|{normalized_offset}|{int(bool(include_total))}"
         ).encode("utf-8")
     ).hexdigest()[:24]
     etag = f'"commits-{etag_material}"'
@@ -262,6 +374,7 @@ def get_commits_page_with_head(
         effective_history,
         repo=repo,
         resolved_ref_sha=resolved_ref_sha,
+        follow_renames=True,
     )
     return etag, {**page, "head": head}
 
@@ -298,11 +411,11 @@ def _kicad_change_flags(
             continue
         if not current or not line.strip():
             continue
-        if line.endswith(".kicad_sch"):
+        if line.endswith((".kicad_sch", ".sch")):
             out[current]["sch"] += 1
         elif line.endswith(".kicad_pcb"):
             out[current]["pcb"] += 1
-        elif line.endswith(".kicad_pro"):
+        elif line.endswith((".kicad_pro", ".pro")):
             out[current]["pro"] += 1
         else:
             out[current]["other"] += 1
@@ -794,7 +907,7 @@ def resolve_commit_sha(repo_path: str, commit_hash: str) -> str:
 
 
 def get_commit_file_summary(
-    repo_path: str, commit_hash: str, relative_path: str = None
+    repo_path: str, commit_hash: str, relative_path: str = None, moved_from: Sequence[str] = ()
 ) -> dict[str, Any]:
     """
     Return a commit's changed files with explicit first-parent context.
@@ -802,13 +915,18 @@ def get_commit_file_summary(
     Merge commits intentionally compare against their first parent, matching
     the file list and GitHub's default commit view. Root commits compare with
     Git's empty tree.
+
+    ``moved_from`` is where the project was at that commit, as pathspecs, when
+    that is outside ``relative_path`` (``HistoryScope.moved_from``).
     """
     try:
         repo = _open_repo(repo_path)
         commit = repo.commit(commit_hash)
         commit_sha = commit.hexsha
         repo_key = os.path.realpath(repo_path)
-        cache_parameters = {"relative_path": relative_path or ""}
+        cache_parameters: dict[str, Any] = {"relative_path": relative_path or ""}
+        if moved_from:
+            cache_parameters["moved_from"] = list(moved_from)
         cached = git_read_cache.unwrap(
             git_read_cache.get(
                 "commit_file_summary",
@@ -830,10 +948,15 @@ def get_commit_file_summary(
         )
         line_stats = _diff_line_stats_map(repo, base_sha, commit_sha)
 
+        moved = set(
+            repo.git.execute(["git", "diff", "--name-only", "--no-renames", "-z", base_sha, commit_sha, "--", *moved_from])
+            .split("\0")
+        ) if moved_from else set()
+
         result = []
         for d in diffs:
             path = d.b_path or d.a_path
-            if not path or not _path_is_within(path, relative_path):
+            if not path or not (path in moved or _path_is_within(path, relative_path)):
                 continue
             if d.change_type == "A":
                 status = "added"

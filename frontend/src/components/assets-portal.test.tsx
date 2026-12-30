@@ -6,6 +6,8 @@ import { AssetsPortal } from "./assets-portal";
 
 const api = vi.hoisted(() => ({ fetchJson: vi.fn(), fetchApi: vi.fn(), readApiError: vi.fn() }));
 vi.mock("@/lib/api", () => api);
+const download = vi.hoisted(() => ({ startBrowserDownload: vi.fn() }));
+vi.mock("@/lib/browser-download", () => download);
 vi.mock("@/components/repository-models/model-viewport", () => ({ ModelViewport: () => null }));
 function Location() { return <output data-testid="location">{useLocation().search}</output>; }
 const file = (path: string) => ({ name: path.split("/").pop(), path, size: 10, is_dir: false, type: path.split(".").pop(), modified_date: "" });
@@ -117,4 +119,55 @@ it("isolates a rejection or malformed JSON in one pane without clobbering the ot
     const alerts = screen.getAllByRole("alert");
     expect(alerts).toHaveLength(1);
     expect(alerts[0]?.textContent).toContain("Unexpected token < in JSON");
+});
+
+it("opens a PDF, an image or an HTML page from its name", async () => {
+    api.fetchJson.mockResolvedValue({ commit: "c".repeat(40), outputFolders: {}, items: [] });
+    api.fetchApi.mockImplementation(async (url: string) => ({
+        ok: true,
+        json: async () => url.includes("type=design") ? ["fab.pdf", "top.png", "ibom.html", "pos.csv", "board.step"].map(file) : [],
+    }));
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    render(<MemoryRouter><AssetsPortal projectId="p1" commit="c0ffee" /></MemoryRouter>);
+
+    for (const name of ["fab.pdf", "top.png", "ibom.html"]) {
+        fireEvent.click(await screen.findByRole("button", { name }));
+        expect(open).toHaveBeenLastCalledWith(
+            `/api/projects/p1/download?path=${name}&type=design&inline=true&commit=c0ffee`, "_blank", "noopener,noreferrer",
+        );
+    }
+    expect(screen.queryByRole("button", { name: "board.step" })).toBeNull();
+
+    api.fetchApi.mockResolvedValue({ ok: true, arrayBuffer: async () => new TextEncoder().encode("Ref,Side\nR1,top").buffer });
+    fireEvent.click(screen.getByRole("button", { name: "pos.csv" }));
+    expect(await screen.findByRole("cell", { name: "R1" })).toBeTruthy();
+    expect(open).toHaveBeenCalledTimes(3);
+    open.mockRestore();
+});
+
+it("saves a file under its own name, without opening a tab", async () => {
+    api.fetchJson.mockResolvedValue({ commit: "c".repeat(40), outputFolders: {}, items: [] });
+    api.fetchApi.mockImplementation(async (url: string) => ({
+        ok: true, json: async () => url.includes("type=design") ? [file("ibom.html")] : [],
+    }));
+    const open = vi.spyOn(window, "open");
+    render(<MemoryRouter><AssetsPortal projectId="p1" /></MemoryRouter>);
+    fireEvent.click(await screen.findByTitle("Download"));
+    expect(download.startBrowserDownload).toHaveBeenCalledWith("/api/projects/p1/download?path=ibom.html&type=design", "ibom.html");
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
+});
+
+it("reads a Markdown file in the page", async () => {
+    api.fetchJson.mockResolvedValue({ commit: "c".repeat(40), outputFolders: {}, items: [] });
+    api.fetchApi.mockImplementation(async (url: string) => {
+        if (url.includes("/download?")) return { ok: true, text: async () => "# Notes" };
+        return { ok: true, json: async () => url.includes("type=design") ? [file("sub/notes.md")].map((f) => ({ ...f, path: "notes.md" })) : [] };
+    });
+    render(<MemoryRouter><AssetsPortal projectId="p1" /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: "notes.md" }));
+    expect(await screen.findByRole("heading", { name: "Notes" })).toBeTruthy();
+    expect(api.fetchApi).toHaveBeenLastCalledWith(
+        "/api/projects/p1/download?path=notes.md&type=design&inline=true", expect.anything(),
+    );
 });

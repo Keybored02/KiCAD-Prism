@@ -12,7 +12,7 @@ from typing import Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict
 
-from app.services import path_config_service, project_service
+from app.services import file_service, path_config_service, project_service
 
 
 class ProjectSearchHit(BaseModel):
@@ -96,6 +96,21 @@ class CommitKicadChanges(BaseModel):
     other: int
 
 
+class DocFileChange(BaseModel):
+    """The newest commit that changed a document."""
+
+    #: The document, from the top of the repository.
+    path: str
+    full_hash: str
+    author: str
+    date: str
+
+
+class DocFileItem(file_service.FileItem):
+    #: None for a folder, and for a file that is not in Git.
+    last_change: Optional[DocFileChange]
+
+
 class ProjectCommit(BaseModel):
     model_config = ConfigDict(extra="allow", populate_by_name=True)
 
@@ -106,6 +121,10 @@ class ProjectCommit(BaseModel):
     date: str
     message: str
     kicad_changes: CommitKicadChanges
+    #: The project file's name in this commit, when it was not today's. A KiCad 5 one, a ``.pro``, cannot be opened.
+    earlier_project_file: Optional[str]
+    #: The folder of the project file in this commit. Two commits compare only when it is the same.
+    project_folder: Optional[str] = None
 
 
 class ProjectCommits(BaseModel):
@@ -134,6 +153,8 @@ class CommitFileChange(BaseModel):
     status: str
     additions: Optional[int]
     deletions: Optional[int]
+    #: A schematic that is not a sheet of the project's design, such as a simulation circuit.
+    outside_design: bool = False
 
 
 class ProjectCommitSummary(BaseModel):
@@ -291,7 +312,9 @@ __all__ = [
     "CommitFileChange",
     "CommitKicadChanges",
     "DetectedPaths",
+    "DocFileChange",
     "DocFileContent",
+    "DocFileItem",
     "ImportAccessHelp",
     "JobStarted",
     "PathConfigValidation",

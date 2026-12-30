@@ -1,4 +1,4 @@
-import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
+import { Link, useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
@@ -37,6 +37,10 @@ import { KicadVersions } from "./project-detail/kicad-versions";
 import { ProjectActionsMenu } from "./project-detail/project-actions-menu";
 import { ProjectMobileNav, ProjectSidebar, projectNavItems } from "./project-detail/project-nav";
 import { RevisionBanner } from "./project-detail/revision-banner";
+import { documentationLinkPath, projectFileUrl, readmeLinkUrl } from "@/components/documentation-links";
+import { opensInDialog } from "@/components/history-file-open";
+import { FileDialog } from "@/components/file-dialog";
+import { projectFilesSearch } from "@/components/project-files/history-view-switch";
 
 const WorkflowsPanel = lazy(() =>
     import("./project-detail/workflows-panel").then((module) => ({ default: module.WorkflowsPanel }))
@@ -125,6 +129,8 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
     // Where the Supply section puts its buttons: on its title row, a little higher than its own controls.
     const [supplyActions, setSupplyActions] = useState<HTMLElement | null>(null);
     const [readme, setReadme] = useState<string>("");
+    // A Markdown file that the README links to.
+    const [readmeDoc, setReadmeDoc] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [activeSection, setActiveSection] = useState<ProjectSection>(() => (
         sectionFromSearchParams(searchParams)
@@ -233,27 +239,30 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
         const next = new URLSearchParams(searchParams);
         next.set("section", "history");
         next.set("commit", commitHash);
+        for (const name of ["show", "file", "folder"]) next.delete(name);
         setSearchParams(next);
     };
 
     // Open the design at a commit directly in the visualizer, read-only. Distinct
     // from handleViewCommit, which keeps you in the history section. An optional
-    // tab opens straight onto a specific view (e.g. a changed .kicad_pcb).
-    const handleOpenCommitVisualizer = (commitHash: string, tab?: string) => {
+    // tab opens straight onto a specific view (e.g. a changed .kicad_pcb), and
+    // a page onto one sheet of the schematic.
+    const handleOpenCommitVisualizer = (commitHash: string, tab?: string, page?: string) => {
         const next = new URLSearchParams(searchParams);
         next.set("section", "visualizers");
         next.set("commit", commitHash);
         if (tab) next.set("tab", tab);
         else next.delete("tab");
+        if (page) next.set("page", page);
+        else next.delete("page");
         setSearchParams(next);
     };
 
     const handleResetToLatest = () => {
-        if (currentCommit && selectedBranchRef) {
-            setSearchParams({ branch: selectedBranchRef });
-            return;
-        }
-        setSearchParams({});
+        // Only the revision goes: the section and what is open in it stay.
+        const next = new URLSearchParams(searchParams);
+        next.delete(currentCommit ? "commit" : "branch");
+        setSearchParams(next);
     };
 
     const handleBranchChange = (branchRef: string) => {
@@ -538,16 +547,35 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                                         <span>Last updated: {projectLastUpdated(project)}</span>
                                         {projectId && <KicadVersions projectId={projectId} commit={activeCommit} />}
+                                        <Link
+                                            to={projectFilesSearch(location.search)}
+                                            className="rounded text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        >
+                                            Browse files
+                                        </Link>
                                     </div>
                                     {readme ? (
                                         <Suspense fallback={<LoadingState label="Loading README" />}>
                                             <MarkdownContent
                                                 content={readme}
                                                 resolveImageSrc={resolveProjectAssetSrc}
+                                                resolveLink={(href) => {
+                                                    const url = readmeLinkUrl(project.id, href, activeCommit);
+                                                    if (!url) return undefined;
+                                                    const path = documentationLinkPath("", href) ?? "";
+                                                    return { url, onOpen: opensInDialog(path) ? () => setReadmeDoc(path) : undefined };
+                                                }}
                                             />
                                         </Suspense>
                                     ) : (
                                         <EmptyState icon={FileText} title="No README.md" />
+                                    )}
+                                    {readmeDoc && (
+                                        <FileDialog
+                                            path={readmeDoc}
+                                            fileUrl={(path) => projectFileUrl(project.id, path, activeCommit)}
+                                            onClose={() => setReadmeDoc(null)}
+                                        />
                                     )}
                                 </div>
                             </ErrorBoundary>
@@ -590,6 +618,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                         <ProjectSectionPanel
                             key={`${projectId}:history`}
                             active={activeSection === "history"}
+                            className="themed-scrollbar"
                         >
                             <Heading as="h2" level="section" className="mb-4">History</Heading>
                             {projectId && (

@@ -9,7 +9,7 @@ from typing import Any
 from app.core.config import settings
 from app.services.catalog.field_rules import missing_metadata_findings
 from app.services.component_catalog_service import catalog_service
-from app.services.kicad_library_discovery import discover_library
+from app.services.kicad_library_discovery import SPICE_SUFFIXES, discover_library
 from app.services.kicad_library_reader import (
     format_symbol_library,
     library_header,
@@ -26,15 +26,8 @@ SUPPORTED_SUFFIXES = {
     ".step",
     ".stp",
     ".wrl",
-    ".lib",
-    ".mod",
-    ".mdl",
-    ".cir",
-    ".sub",
-    ".subckt",
-    ".spice",
+    *SPICE_SUFFIXES,
 }
-SPICE_SUFFIXES = {".lib", ".mod", ".mdl", ".cir", ".sub", ".subckt", ".spice"}
 
 
 def configured_import_roots() -> dict[str, Path]:

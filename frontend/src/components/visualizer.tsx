@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, useCallback, useRef, useLayoutEffect, useMemo, useReducer, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, useCallback, useRef, useMemo, useReducer, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Cpu, MessageSquare, CircuitBoard, FileText, Package } from "lucide-react";
@@ -11,10 +11,14 @@ import { SelectionInspector, type HighlightedNetEntry } from "./selection-inspec
 import { filterLabelInstances, netLabelInstances, type LabelInstanceRef } from "@/lib/label-instances";
 import { WebGpu3dTab } from "./webgpu-3d-tab";
 import { PrismInsetScene3D } from "@/lib/inset-scene-3d";
+import { EcadViewerHost } from "./ecad-viewer-host";
 import { EcadViewerPair, useEcadViewer, type EcadSource, type EcadViewer, type EcadViewerState } from "@/lib/ecad-viewer";
 import { MeasureReadout } from "./pcb-measure";
 import { EcadViewerControls } from "./ecad-viewer-controls";
 import { VisualizerToolbar } from "./visualizer-toolbar";
+import type { DesignFileHistory } from "./file-history";
+import { visualizerFile } from "./history-file-open";
+import { useCachedFetch } from "@/hooks/use-cached-fetch";
 import { useVisualizerCommentActions } from "./visualizer-comment-actions";
 import { ThreadUpdateContext } from "@/features/rich-comments/thread-updates";
 import { useLiveComments } from "@/features/live-comments/use-live-comments";
@@ -91,7 +95,6 @@ import {
 import type { User } from "@/types/auth";
 import type {
     EcadSemanticSelectionDetail,
-    EcadViewportInsets,
     EcadCommentAnchorResolution,
 } from "@/types/ecad-viewer";
 import type { PrismSelection, PrismSelectionContext, PrismSemanticIndex } from "@/types/prism-selection";
@@ -128,40 +131,6 @@ function reportLoadError(cause: unknown) {
         cause instanceof Error && cause.message
             ? `Could not draw this sheet: ${cause.message}`
             : "Could not draw this sheet.",
-    );
-}
-
-type EcadViewerHostProps = {
-    viewer: EcadViewer;
-    revisionKey: string;
-    sources: EcadSource[];
-    active: boolean;
-    viewportInsets: EcadViewportInsets;
-};
-
-/** Mounts one element and hands it its sources, visibility and insets; the adapter does the rest. */
-function EcadViewerHost({ viewer, revisionKey, sources, active, viewportInsets }: EcadViewerHostProps) {
-    const left = viewportInsets.left ?? 0;
-    const right = viewportInsets.right ?? 0;
-    const top = viewportInsets.top ?? 0;
-    const bottom = viewportInsets.bottom ?? 0;
-    useLayoutEffect(() => {
-        viewer.load(revisionKey, sources);
-    }, [revisionKey, sources, viewer]);
-    useEffect(() => viewer.setActive(active), [active, viewer]);
-    useLayoutEffect(
-        () => viewer.setViewportInsets({ left, right, top, bottom }),
-        [bottom, left, right, top, viewer],
-    );
-    return (
-        <ecad-viewer
-            ref={viewer.attach}
-            style={{ width: "100%", height: "100%" }}
-            show-header="false"
-            show-selection-panel="false"
-            hide-chrome="true"
-            source-mode="host"
-        />
     );
 }
 
@@ -1070,8 +1039,9 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
         );
     }, [activeSchematicPage, activeTab, crossProbeGlobal, semanticIndex, viewers]);
 
-    // Apply the URL's view state once the active view has loaded its document
-    // and the semantic index is in, and again whenever the URL changes. A
+    // Apply the URL's view state once the active view has loaded its document,
+    // and again whenever the URL changes. Parts and nets also wait for the
+    // semantic index; a sheet or a region does not, so it opens without it. A
     // reference in `sel` selects the way a design-search pick does, so the
     // selection panel, the other views and window.prism all see it; uuids,
     // the sheet, insets and the framed region go to the element directly,
@@ -1081,7 +1051,9 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
         if (!viewerActive) appliedViewState.current = null;
     }, [viewerActive]);
     useEffect(() => {
-        if (!viewerActive || !semanticIndex) return;
+        const namesDesign = Boolean(requestedViewState.sel?.length || requestedViewState.nets?.length);
+        if (!viewerActive || (!semanticIndex && namesDesign)) return;
+        const components = semanticIndex?.components ?? [];
         const view = activeTab === "sch" ? "sch" : activeTab === "pcb" ? "pcb" : null;
         if (!view) return;
         const viewerKey = view === "sch" ? schematicViewerKey : pcbViewerKey;
@@ -1106,13 +1078,13 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
 
         const selected = requestedViewState.sel ?? [];
         const firstComponent = selected
-            .map((reference) => semanticIndex.components.find((entry) => entry.reference === reference))
+            .map((reference) => components.find((entry) => entry.reference === reference))
             .find((component) => component !== undefined);
         const direct = {
             ...requestedViewState,
             // A sheet path belongs to the schematic; the board ignores it.
             page: view === "sch" ? requestedViewState.page : undefined,
-            sel: selected.filter((item) => !semanticIndex.components.some((entry) => entry.reference === item)),
+            sel: selected.filter((item) => !components.some((entry) => entry.reference === item)),
         };
         void (async () => {
             if (firstComponent) {
@@ -1393,6 +1365,17 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
         ? semanticIndexError
         : null;
 
+    // Which files are on screen, and how often they changed since each comment. It can wait for the design.
+    const { data: designHistory } = useCachedFetch<DesignFileHistory>(
+        schematicContentLoaded || pcbContentLoaded
+            ? `/api/projects/${projectId}/file-history/design${commit ? `?ref=${encodeURIComponent(commit)}` : ""}`
+            : null,
+        "Failed to load the file history", viewerActive,
+    );
+    const shownFile = designHistory && (activeTab === "pcb" || (activeTab === "sch" && activeSchematicPage))
+        ? visualizerFile(designHistory.project_file, activeTab, activeSchematicPage?.filename)
+        : null;
+
     const prefetched3dRef = useRef(false);
     const handleTabIntent = useCallback((tab: VisualizerTab) => {
         // Do not mount the PCB viewer on hover/focus (avoids eager parse + GPU
@@ -1430,6 +1413,7 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                         onRetry={() => { void generateSemanticIdentity(); }}
                     />
                 ) : null}
+                shownFile={shownFile}
                 commentMode={commentModeAvailable(activeTab, canModifyComments) ? commentMode : null}
                 onToggleCommentMode={() => dispatchMode({ type: "toggle-comment-mode" })}
                 commentsOpen={rightRailTab === "comments"}
@@ -1676,6 +1660,7 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                                 canModify={canModifyComments}
                                 highlightedId={selectedCommentId}
                                 anchorStatuses={commentMarkerResolutions}
+                                changedSince={designHistory?.comments}
                                 onReattach={commentActions.reattach}
                                 onPromote={commentActions.promote}
                                 onRetrySync={commentActions.retrySync}

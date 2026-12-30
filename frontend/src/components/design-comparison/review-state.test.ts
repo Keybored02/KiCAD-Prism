@@ -98,6 +98,7 @@ describe("semantic comparison state", () => {
             activeTab: "pcb",
             presentationOverride: null,
             selection: { kind: "item", id: "track-1" },
+            startDocument: null,
             showSecondary: true,
             visibleLayers: ["F.Cu", "B.Cu"],
         });
@@ -110,6 +111,7 @@ describe("semantic comparison state", () => {
             activeTab: "sch",
             presentationOverride: "side-by-side",
             selection: { kind: "item", id: "wire-1" },
+            startDocument: null,
             showSecondary: false,
             visibleLayers: [],
         });

@@ -37,6 +37,8 @@ export type ComparisonUrlView = {
     activeTab: ComparisonUrlTab;
     presentationOverride: ComparisonPresentationMode | null;
     selection: ComparisonSelection;
+    /** Without a selection, the sheet the link asks for. */
+    startDocument: string | null;
     showSecondary: boolean;
     visibleLayers: string[];
 };
@@ -84,6 +86,7 @@ export function readComparisonUrlView(
                     ...(state.documentPath ? { documentPath: state.documentPath } : {}),
                 }
                 : null,
+        startDocument: state.group || state.item ? null : state.documentPath,
         showSecondary: state.showSecondary,
         visibleLayers: state.layers,
     };

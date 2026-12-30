@@ -4,6 +4,7 @@ import { Box, CircuitBoard, Cpu, FileText, Layers3, MessageSquare, MessageSquare
 import { Button } from "@/components/ui/button";
 import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 
+import { FileHistoryButton } from "./file-history";
 import { VIEWER_TABS, type VisualizerTab } from "./viewer-modes";
 
 /** In VIEWER_TABS order, which is also the 1–6 shortcut order. */
@@ -18,13 +19,14 @@ const TAB_LABELS: Record<VisualizerTab, { label: string; icon: LucideIcon }> = {
 
 /**
  * The view tabs, then on the right whatever the visualizer adds (`trailing`),
- * commenting mode (when it applies) and the comments rail toggle.
+ * the history of the file on screen, commenting mode (when it applies) and the comments rail toggle.
  */
 export function VisualizerToolbar({
     activeTab,
     onTab,
     onTabIntent,
     trailing,
+    shownFile,
     commentMode,
     onToggleCommentMode,
     commentsOpen,
@@ -35,6 +37,8 @@ export function VisualizerToolbar({
     onTab: (tab: VisualizerTab) => void;
     onTabIntent?: (tab: VisualizerTab) => void;
     trailing?: ReactNode;
+    /** The sheet or board on screen, from the top of the repository; null in the other views. */
+    shownFile?: string | null;
     /** Null when commenting mode does not apply to this tab or this user. */
     commentMode: boolean | null;
     onToggleCommentMode: () => void;
@@ -65,6 +69,7 @@ export function VisualizerToolbar({
             </ViewSwitch>
             <div className="flex-1" />
             {trailing}
+            {shownFile ? <FileHistoryButton path={shownFile} /> : null}
             {commentMode !== null ? (
                 <Button
                     variant={commentMode ? "default" : "ghost"}

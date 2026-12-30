@@ -132,6 +132,7 @@ export function DesignComparisonWorkspace({
         activeTab,
         presentationOverride,
         selection: reviewSelection,
+        startDocument,
         showSecondary,
         visibleLayers,
         setActiveTab,
@@ -708,6 +709,7 @@ export function DesignComparisonWorkspace({
                     isActive={isActive}
                     reviewGroups={shellGroups}
                     selection={isActive ? reviewSelection : null}
+                    startDocument={startDocument}
                     previewStore={previewStore}
                     toolbarContent={isActive ? presentationSwitcher : null}
                     initialVisibleLayers={visibleLayers}

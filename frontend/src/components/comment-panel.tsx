@@ -14,6 +14,7 @@ import {
 import { commentClassLabel, type Comment } from "@/types/comments";
 import { CommentAuthorKindBadge } from "@/components/comment-author-kind-badge";
 import { CommentSeverityBadge } from "@/components/comment-severity-badge";
+import { ChangesSinceCommentLink, type ChangesSinceComment } from "@/components/file-history";
 import { ReplyTrackerState } from "@/features/tracker-integration/reply-tracker-state";
 import { TrackerIssueAction } from "@/features/tracker-integration/tracker-issue-action";
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,8 @@ interface CommentPanelProps {
     highlightedId?: string | null;
     embedded?: boolean;
     anchorStatuses?: Record<string, EcadCommentAnchorResolution>;
+    /** The comments whose sheet or board changed after them. */
+    changedSince?: ChangesSinceComment[];
     onReattach?: (comment: Comment) => Promise<void>;
     onPromote?: (commentId: string) => Promise<void>;
     onRetrySync?: (commentId: string) => Promise<void>;
@@ -83,6 +86,7 @@ export function CommentPanel({
     highlightedId = null,
     embedded = false,
     anchorStatuses = {},
+    changedSince,
     onReattach,
     onPromote,
     onRetrySync,
@@ -195,6 +199,7 @@ export function CommentPanel({
                                     onClick={openThread}
                                     canModify={canModify}
                                     anchorStatus={anchorStatuses[comment.id]}
+                                    changedSince={changedSince?.find((item) => item.comment_id === comment.id)}
                                     onReattach={onReattach}
                                     onPromote={onPromote}
                                     onRetrySync={onRetrySync}
@@ -265,6 +270,7 @@ const PanelCommentCard = memo(function PanelCommentCard({
     onClick,
     canModify,
     anchorStatus,
+    changedSince,
     onReattach,
     onPromote,
     onRetrySync,
@@ -282,6 +288,7 @@ const PanelCommentCard = memo(function PanelCommentCard({
     onClick: (comment: Comment) => void;
     canModify: boolean;
     anchorStatus?: EcadCommentAnchorResolution;
+    changedSince?: ChangesSinceComment;
     onReattach?: (comment: Comment) => Promise<void>;
     onPromote?: (commentId: string) => Promise<void>;
     onRetrySync?: (commentId: string) => Promise<void>;
@@ -396,9 +403,10 @@ const PanelCommentCard = memo(function PanelCommentCard({
                 )}
             </div>
 
-            {(creationUrl || (anchorIssue && comment.permissions?.canEdit && onReattach)) && (
+            {(creationUrl || changedSince || (anchorIssue && comment.permissions?.canEdit && onReattach)) && (
                 <div className="flex flex-wrap items-center gap-2 px-3 pb-2 text-xs">
                     {creationUrl && <a className="text-primary underline" href={creationUrl.toString()}>Creation revision</a>}
+                    {changedSince && <ChangesSinceCommentLink {...changedSince} />}
                     {anchorIssue && comment.permissions?.canEdit && onReattach && (
                         <button type="button" className="text-primary underline"
                             onClick={() => void onReattach(comment)}>Reattach to selected object</button>
