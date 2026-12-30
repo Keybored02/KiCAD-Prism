@@ -1505,13 +1505,14 @@ class FrontendNginxTests(unittest.TestCase):
         self.assertNotIn("'unsafe-eval'", directives["script-src"])
         self.assertNotIn("'unsafe-inline'", directives["script-src"])
 
-    def test_csp_allows_the_index_importmap(self):
-        # The importmap is an inline script; the CSP admits it by hash.
+    def test_csp_allows_the_index_inline_scripts(self):
+        # The theme script and the importmap are inline; the CSP admits them by hash.
         html = (REPOSITORY_ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
         inline = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.S)
-        self.assertEqual(len(inline), 1, "only the importmap may be inline")
-        digest = base64.b64encode(hashlib.sha256(inline[0].encode()).digest()).decode()
-        self.assertIn(f"'sha256-{digest}'", self._spa_block())
+        self.assertEqual(len(inline), 2, "only the theme script and the importmap may be inline")
+        for script in inline:
+            digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+            self.assertIn(f"'sha256-{digest}'", self._spa_block())
 
     def test_git_location_streams_pack_data(self):
         config = (REPOSITORY_ROOT / "frontend" / "nginx.conf").read_text(encoding="utf-8")
