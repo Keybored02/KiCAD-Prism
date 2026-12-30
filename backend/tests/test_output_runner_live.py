@@ -133,7 +133,8 @@ class LiveTests(unittest.TestCase):
                     self.still_works(workflow, f"after-{name}")
 
     def test_folders_nested_without_end_can_be_removed(self) -> None:
-        code = "import os\nfor _ in range(5000):\n  os.mkdir('d'); os.chdir('d')\nos.chmod('..', 0)"
+        # AppArmor, where Docker uses it, refuses names over 8 KB: about 4000 folders.
+        code = "import os\nfor _ in range(3000):\n  os.mkdir('d'); os.chdir('d')\nos.chmod('..', 0)"
         with self.runner.workflow(self.project) as workflow:
             result = self.python(workflow, "deep", code)
             self.assertEqual((result.ok, result.reason), (False, "folders more than 32 deep"), result)
