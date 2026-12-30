@@ -21,6 +21,7 @@ import { CodeHostsSettings } from "@/features/code-hosts/code-hosts-settings";
 import { ConnectedAccounts } from "@/features/code-hosts/connected-accounts";
 import { KicadLibrariesSettings } from "@/features/kicad-libraries/kicad-libraries-settings";
 import { PluginsSettings } from "@/features/plugins/plugins-settings";
+import { usePluginNotice } from "@/features/plugins/use-plugin-notice";
 import { StorageSettings } from "@/features/storage/storage-settings";
 import { WorkflowWritersSetting } from "@/features/workflows/writers-setting";
 import { BomPresetsSettings } from "@/features/bom-presets/bom-presets-settings";
@@ -85,6 +86,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
 
 export function SettingsDialog({ open, onOpenChange, user, initialTab }: SettingsDialogProps) {
     const isAdmin = canAdministerWorkspace(user?.role);
+    const pluginNotice = usePluginNotice(isAdmin);
     const allowed = (tab: SettingsTab | undefined): tab is SettingsTab =>
         Boolean(tab) && NAV_GROUPS.some((group) => group.items.some((item) => item.tab === tab && (!item.adminOnly || isAdmin)));
     const [activeTab, setActiveTab] = useState<SettingsTab>(allowed(initialTab) ? initialTab : "accounts");
@@ -126,6 +128,9 @@ export function SettingsDialog({ open, onOpenChange, user, initialTab }: Setting
                                     >
                                         <item.icon className="mr-2 h-4 w-4" />
                                         {item.label}
+                                        {item.tab === "plugins" && pluginNotice && (
+                                            <span className="ml-auto h-2.5 w-2.5 rounded-full bg-primary" title={pluginNotice} role="img" aria-label={pluginNotice} />
+                                        )}
                                     </Button>
                                 ))}
                             </div>

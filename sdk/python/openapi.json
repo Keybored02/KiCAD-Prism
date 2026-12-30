@@ -32130,6 +32130,24 @@
           "about": {
             "$ref": "#/components/schemas/PluginAbout"
           },
+          "check_error": {
+            "description": "Why it could not look",
+            "title": "Check Error",
+            "type": "string"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When Prism last looked for a newer version",
+            "title": "Checked At"
+          },
           "commands": {
             "items": {
               "type": "string"
@@ -32191,6 +32209,12 @@
             "title": "Pinned",
             "type": "boolean"
           },
+          "problem": {
+            "default": "",
+            "description": "Why it doesn't work with this server's KiCad",
+            "title": "Problem",
+            "type": "string"
+          },
           "ready": {
             "description": "Whether its files are on the server",
             "title": "Ready",
@@ -32229,6 +32253,11 @@
             "title": "Starts",
             "type": "object"
           },
+          "update": {
+            "description": "A newer version that works here. Empty for a pinned plugin",
+            "title": "Update",
+            "type": "string"
+          },
           "version": {
             "description": "In use. Empty until the first installation ends",
             "title": "Version",
@@ -32246,6 +32275,9 @@
           "starts",
           "about",
           "ready",
+          "update",
+          "checked_at",
+          "check_error",
           "installed_at",
           "installed_by",
           "job",
@@ -75114,6 +75146,32 @@
           }
         },
         "summary": "Install a plugin from a repository, PyPI or GitHub",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/plugins/check": {
+      "post": {
+        "description": "Prism does it once a day. Nothing is installed.",
+        "operationId": "check_plugins",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PluginView"
+                  },
+                  "title": "Response Check Plugins",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Look for newer versions now",
         "tags": [
           "settings"
         ]

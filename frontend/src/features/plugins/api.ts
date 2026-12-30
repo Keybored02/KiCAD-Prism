@@ -15,6 +15,9 @@ const json = (method: string, body: unknown, headers?: Record<string, string>): 
 
 export const listPlugins = (signal?: AbortSignal) => fetchJson<Plugin[]>(PLUGINS, { signal }, "Could not load the plugins");
 
+/** Look for newer versions now. Prism does it once a day. */
+export const checkPlugins = () => fetchJson<Plugin[]>(`${PLUGINS}/check`, { method: "POST" }, "Could not look for updates");
+
 export const readPlugin = (plugin: Pick<Plugin, "id">, signal?: AbortSignal) =>
     fetchJson<PluginDetails>(at(plugin), { signal }, "Could not load the plugin");
 

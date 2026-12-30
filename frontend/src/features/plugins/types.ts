@@ -27,6 +27,12 @@ export interface Plugin {
         size: number;
     };
     ready: boolean;
+    /** Why it doesn't work with this server's KiCad, or empty. */
+    problem: string;
+    /** A newer version that works here, or empty. A pinned plugin has none. */
+    update: string;
+    /** Why Prism could not look for one, or empty. */
+    check_error: string;
     job: { job_id: string; status: PrismJobState; message: string | null; error: string | null; percent: number | null } | null;
     etag: string;
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ArrowLeft, Plus, Puzzle, Search } from "lucide-react";
+import { ArrowLeft, Plus, Puzzle, RefreshCw, Search } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
@@ -13,19 +14,24 @@ import { SEGMENT_GROUP, segmentItem } from "@/components/ui/studio-tabs";
 import { useLibraryActions } from "@/features/kicad-libraries/use-kicad-libraries";
 import { useServerState } from "@/lib/server-state";
 
-import { addPlugin, applyVersion, installVersion, listPlugins, listRepositories, PLUGINS_KEY, removePlugin, REPOSITORIES_KEY, searchPlugins, updatePlugin } from "./api";
+import { addPlugin, applyVersion, checkPlugins, installVersion, listPlugins, listRepositories, PLUGINS_KEY, removePlugin, REPOSITORIES_KEY, updatePlugin } from "./api";
 import { AvailablePlugins } from "./available-plugins";
 import { CommandsDialog } from "./commands-dialog";
 import { InstallForm } from "./install-form";
 import { PluginRow, type PluginActions } from "./plugin-row";
 import { PluginVersions } from "./plugin-versions";
 import { RepositoriesView } from "./repositories-view";
-import { sourceText, updateFor } from "./status";
+import { sourceText } from "./status";
 import type { Plugin } from "./types";
 
 type View = "installed" | "available" | "install" | "repositories";
 const TABS = [{ value: "installed", label: "Installed" }, { value: "available", label: "Available" }] as const;
 const POLL_MS = 3000;
+
+async function lookForUpdates() {
+    const found = (await checkPlugins()).filter((plugin) => plugin.update).length;
+    toast.success(found ? `${found} ${found === 1 ? "update" : "updates"} found` : "No updates");
+}
 
 /** Plugins add commands to workflows. Administrators install them here, as in KiCad's own manager. */
 export function PluginsSettings() {
@@ -39,16 +45,12 @@ export function PluginsSettings() {
     const removing = useConfirmTarget<Plugin>();
 
     const plugins = read.data;
-    // Their lists say which installed plugins have a newer version.
-    const available = useServerState(
-        plugins?.some((one) => one.source.kind === "repository") ? [...REPOSITORIES_KEY, "plugins", "", ""] : null, (signal) => searchPlugins("", "", signal),
-    );
     const chosen = plugins?.find((one) => one.id === dialog?.id);
     const words = search.toLowerCase().split(/\s+/);
     const shown = plugins?.filter((one) => words.every((word) => [one.name, one.about.summary, ...one.commands].join(" ").toLowerCase().includes(word)));
 
     const actions: PluginActions = {
-        update: (plugin) => void run(() => installVersion(plugin, updateFor(plugin, available.data)), "Could not update the plugin"),
+        update: (plugin) => void run(() => installVersion(plugin, plugin.update), "Could not update the plugin"),
         showVersions: ({ id }) => setDialog({ kind: "versions", id }),
         nameCommands: ({ id }) => setDialog({ kind: "commands", id }),
         togglePin: (plugin) => void run(() => updatePlugin(plugin, { pinned: !plugin.pinned }), "Could not change the plugin"),
@@ -83,6 +85,11 @@ export function PluginsSettings() {
                 <div className="flex flex-wrap gap-2">
                     <Button size="sm" onClick={() => setView("install")}><Plus className="mr-1 h-4 w-4" /> Install from elsewhere</Button>
                     <Button size="sm" variant="outline" onClick={() => setView("repositories")}>Repositories</Button>
+                    {plugins && plugins.length > 0 && (
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(lookForUpdates, "Could not look for updates")}>
+                            <RefreshCw className="mr-1 h-4 w-4" /> Check for updates
+                        </Button>
+                    )}
                 </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -125,7 +132,7 @@ export function PluginsSettings() {
                 <ul className="flex flex-col gap-3">
                     {shown.map((plugin) => (
                         <PluginRow
-                            key={plugin.id} plugin={plugin} from={sourceText(plugin, repositories.data)} update={updateFor(plugin, available.data)} busy={busy} actions={actions}
+                            key={plugin.id} plugin={plugin} from={sourceText(plugin, repositories.data)} busy={busy} actions={actions}
                         />
                     ))}
                 </ul>

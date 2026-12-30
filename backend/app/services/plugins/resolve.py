@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from packaging.requirements import Requirement
-from packaging.specifiers import InvalidSpecifier, SpecifierSet
+from packaging.specifiers import SpecifierSet
 from packaging.tags import Tag, compatible_tags, cpython_tags
 from packaging.utils import canonicalize_name, parse_wheel_filename
 from packaging.version import InvalidVersion, Version
@@ -182,7 +182,7 @@ class Resolver:
         for one in self._list(name):
             version = online.version_of(one["filename"])
             file = online.pypi_file(name, version, one) if version and not one.get("yanked") else None
-            if file is None or not self._fits_python(one.get("requires-python")):
+            if file is None or not online.fits_python(one.get("requires-python"), self._system.markers["python_full_version"]):
                 continue
             if not file.filename.endswith(".whl"):
                 rank = len(self._system.tags) + (not file.filename.endswith(".tar.gz"))
@@ -193,12 +193,6 @@ class Resolver:
                 rank = min(usable)
             found[Version(version)].append((rank, file))
         return {version: [file for _rank, file in sorted(files, key=lambda one: one[0])] for version, files in found.items()}
-
-    def _fits_python(self, asked: object) -> bool:
-        try:
-            return not asked or SpecifierSet(str(asked)).contains(self._system.markers["python_full_version"], prereleases=True)
-        except InvalidSpecifier:
-            return True
 
 
 def _wheels(files: list[RemoteFile]) -> list[RemoteFile]:

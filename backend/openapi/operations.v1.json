@@ -219,6 +219,11 @@
     "path": "/api/v1/supply/parts/{part_id}/check-notices",
     "typed": true
   },
+  "check_plugins": {
+    "method": "POST",
+    "path": "/api/v1/settings/plugins/check",
+    "typed": true
+  },
   "check_release_tag": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/release-studio/tags/{tag}",

@@ -9,7 +9,7 @@ import type { AvailablePlugin, Plugin, PluginRepository } from "./types";
 const mocks = vi.hoisted(() => ({
     listPlugins: vi.fn(), readPlugin: vi.fn(), listReleases: vi.fn(), addPlugin: vi.fn(), uploadPlugin: vi.fn(), installVersion: vi.fn(),
     applyVersion: vi.fn(), updatePlugin: vi.fn(), removePlugin: vi.fn(), listRepositories: vi.fn(), searchPlugins: vi.fn(),
-    addRepository: vi.fn(), refreshRepository: vi.fn(), removeRepository: vi.fn(),
+    addRepository: vi.fn(), refreshRepository: vi.fn(), removeRepository: vi.fn(), checkPlugins: vi.fn(),
 }));
 const jobs = vi.hoisted(() => ({ useJob: vi.fn(() => ({ job: null, logs: ["first", "no such package"], error: null })) }));
 
@@ -17,18 +17,23 @@ vi.mock("./api", () => ({ ...mocks, PLUGINS_KEY: ["settings", "plugins"], REPOSI
 vi.mock("@/features/workflows/use-job", () => jobs);
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { toast } from "sonner";
+
+import { SettingsButton } from "@/components/workspace/settings-button";
+
 import { PluginsSettings } from "./plugins-settings";
+import { noticeOf } from "./status";
 
 const URL = "https://repository.kicad.org/repository.json";
 const kicad: PluginRepository = { id: 1, name: "KiCad official repository", url: URL, plugins: 131, checked_at: "2026-12-30T12:00:00Z", error: "" };
 const kikit: Plugin = {
     id: "kikit", name: "KiKit", source: { kind: "pypi", package: "KiKit" }, version: "1.8.1", enabled: true, pinned: false,
     commands: ["kikit"], starts: {}, about: { summary: "Panels", license: "MIT", homepage: "https://example.org", starts: [], size: 1 },
-    ready: true, job: null, etag: '"plugin:kikit:3"',
+    ready: true, problem: "", update: "", check_error: "", job: null, etag: '"plugin:kikit:3"',
 };
 const bom: Plugin = {
     ...kikit, id: "bom", name: "BOM", version: "2.9", commands: [], source: { kind: "repository", repository: URL, identifier: "org.bom" },
-    about: { ...kikit.about, summary: "Parts", starts: ["bom/run.py", "bom/window.py"] }, etag: '"plugin:bom:1"',
+    about: { ...kikit.about, summary: "Parts", starts: ["bom/run.py", "bom/window.py"] }, update: "2.10", etag: '"plugin:bom:1"',
 };
 const listed: AvailablePlugin = {
     identifier: "org.bom", name: "BOM", description: "Parts", author: "Ada", repository: 1, repository_url: URL, plugin: "bom", version: "2.10", problem: "",
@@ -72,12 +77,31 @@ it("lists the installed plugins with their commands, and updates one", async () 
     expect(screen.getByText("No plugins match")).toBeTruthy();
 });
 
-it("doesn't offer an update to a pinned plugin or to a version that won't work here", async () => {
-    mocks.listPlugins.mockResolvedValue([{ ...bom, pinned: true, commands: ["bom"] }, { ...bom, id: "org-old", name: "Old", source: { ...bom.source, identifier: "org.old" }, version: "0.9" }]);
+it("looks for updates now, and says when it can't or when a plugin is for another KiCad", async () => {
+    mocks.listPlugins.mockResolvedValue([{ ...kikit, check_error: "pypi.org doesn't answer" }, { ...bom, update: "", problem: "It is for KiCad 9.0, and this server has 11.0" }]);
+    mocks.checkPlugins.mockResolvedValueOnce([kikit, bom]).mockResolvedValueOnce([kikit]);
     render(<PluginsSettings />);
-    expect(await screen.findByText("Pinned")).toBeTruthy();
-    await waitFor(() => expect(mocks.searchPlugins).toHaveBeenCalled());
+    expect(await screen.findByText("Could not look for updates: pypi.org doesn't answer")).toBeTruthy();
+    expect(screen.getByText("It is for KiCad 9.0, and this server has 11.0. The steps that use it fail.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Update/ })).toBeNull();
+    for (const found of ["1 update found", "No updates"]) {
+        await waitFor(() => expect((screen.getByRole("button", { name: "Check for updates" }) as HTMLButtonElement).disabled).toBe(false));
+        click("Check for updates");
+        await waitFor(() => expect(toast.success).toHaveBeenLastCalledWith(found));
+    }
+});
+
+it("tells administrators on the Settings button, and nobody else", async () => {
+    render(<SettingsButton isAdmin onClick={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: "Open settings: 1 plugin update" })).toBeTruthy();
+    cleanup();
+    mocks.listPlugins.mockClear();
+    render(<SettingsButton isAdmin={false} onClick={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Open settings" })).toBeTruthy();
+    expect(mocks.listPlugins).not.toHaveBeenCalled();
+    const problem = "It is for KiCad 9.0";
+    expect(noticeOf([{ ...bom, enabled: false }, kikit])).toBe("");
+    expect(noticeOf([bom, bom, { ...kikit, problem }])).toBe("2 plugin updates, 1 plugin for another KiCad");
 });
 
 it("installs an available plugin at the version it shows", async () => {

@@ -5632,8 +5632,10 @@ class PluginVersion(TypedDict, total=True):
     version: str
 
 
-class PluginView(TypedDict, total=True):
+class PluginView(TypedDict, total=False):
     about: PluginAbout
+    check_error: str
+    checked_at: str | None
     commands: list[str]
     enabled: bool
     etag: str
@@ -5643,9 +5645,11 @@ class PluginView(TypedDict, total=True):
     job: PluginJob | None
     name: str
     pinned: bool
+    problem: str
     ready: bool
     source: PyPiSource | GitHubSource | RepositorySource | UploadSource
     starts: dict[str, str]
+    update: str
     version: str
 
 
@@ -9731,6 +9735,13 @@ class GeneratedClient:
             "POST",
             "/api/v1/supply/parts/{part_id}/check-notices",
             path_params={"part_id": part_id},
+        )
+
+    def check_plugins(self) -> list[PluginView]:
+        """Look for newer versions now"""
+        return self._request(
+            "POST",
+            "/api/v1/settings/plugins/check",
         )
 
     def check_release_tag(self, project_id: str, tag: str) -> ReleaseTagCheck:

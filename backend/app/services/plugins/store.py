@@ -19,6 +19,7 @@ from psycopg.types.json import Jsonb
 from app.core import preconditions
 from app.core.config import settings
 from app.core.errors import Conflict, Invalid, NotFound, StaleVersion
+from app.services.plugins import online
 from app.services.workspace_connection import connect
 
 ETAG_KIND = "plugin"
@@ -137,7 +138,8 @@ def add(plugin: str, name: str, source: Mapping[str, Any], *, by: str) -> None:
             """
             INSERT INTO ws_plugins AS p (id, name, source) VALUES (%s, %s, %s)
             ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, source = EXCLUDED.source, removed_at = NULL,
-                   enabled = TRUE, digest = NULL, pinned = FALSE, row_version = p.row_version + 1
+                   enabled = TRUE, digest = NULL, pinned = FALSE, row_version = p.row_version + 1,
+                   newest = '', checked_at = NULL, check_error = ''
              WHERE p.removed_at IS NOT NULL
             RETURNING id
             """,
@@ -252,6 +254,9 @@ def _view(row: Mapping[str, Any], job: Mapping[str, Any] | None) -> dict[str, An
         "installed_at": row["installed_at"],
         "commands": sorted(_all(row)),
         "about": about,
+        "update": row["newest"] if row["version"] and not row["pinned"] and online.later(row["newest"], row["version"]) else "",
+        "checked_at": row["checked_at"],
+        "check_error": "" if row["pinned"] else row["check_error"],
         "ready": bool(row["digest"]) and installed_file(row["id"], row["digest"]).is_file(),
         "job": dict(job) if job else None,
         "etag": preconditions.etag(ETAG_KIND, row["id"], row["row_version"]),

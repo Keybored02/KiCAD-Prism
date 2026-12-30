@@ -1,7 +1,8 @@
-import { FolderPlus, Grid3X3, List, Plus, RefreshCw, Settings } from "lucide-react";
+import { FolderPlus, Grid3X3, List, Plus, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
+import { SettingsButton } from "./settings-button";
 import { ViewMode } from "./workspace-types";
 
 interface WorkspaceProjectToolbarProps {
@@ -13,6 +14,7 @@ interface WorkspaceProjectToolbarProps {
   onOpenSettings: () => void;
   canManageProjects: boolean;
   canOpenSettings: boolean;
+  isAdmin: boolean;
 }
 
 export function WorkspaceProjectToolbar({
@@ -24,6 +26,7 @@ export function WorkspaceProjectToolbar({
   onOpenSettings,
   canManageProjects,
   canOpenSettings,
+  isAdmin,
 }: WorkspaceProjectToolbarProps) {
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 py-3 md:h-14 md:flex-nowrap md:py-0">
@@ -61,11 +64,7 @@ export function WorkspaceProjectToolbar({
         <Button variant="outline" size="icon" onClick={onRefresh} aria-label="Refresh workspace">
           <RefreshCw className="h-4 w-4" />
         </Button>
-        {canOpenSettings && (
-          <Button variant="outline" size="icon" onClick={onOpenSettings} aria-label="Open settings">
-            <Settings className="h-4 w-4" />
-          </Button>
-        )}
+        {canOpenSettings && <SettingsButton isAdmin={isAdmin} onClick={onOpenSettings} />}
       </div>
     </div>
   );

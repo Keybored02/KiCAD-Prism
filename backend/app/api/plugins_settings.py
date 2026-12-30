@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core import preconditions
 from app.core.errors import Conflict, Invalid
 from app.core.security import AuthenticatedUser, require_admin
-from app.services.plugins import jobs, online, packages, repositories, store
+from app.services.plugins import jobs, online, packages, repositories, store, updates, use
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/settings/plugins", tags=["settings"])
@@ -106,6 +106,10 @@ class PluginView(BaseModel):
     starts: dict[str, str]
     about: PluginAbout
     ready: bool = Field(description="Whether its files are on the server")
+    problem: str = Field("", description="Why it doesn't work with this server's KiCad")
+    update: str = Field(description="A newer version that works here. Empty for a pinned plugin")
+    checked_at: datetime | None = Field(description="When Prism last looked for a newer version")
+    check_error: str = Field(description="Why it could not look")
     installed_at: datetime | None
     installed_by: str | None
     job: PluginJob | None = Field(description="Its last installation")
@@ -161,14 +165,33 @@ def _expected(request: Request, plugin: str) -> int | None:
 
 
 def _answer(plugin: str, response: Response) -> dict[str, Any]:
-    view = store.get(plugin)
+    view = _with_problem(store.get(plugin))
     response.headers["ETag"] = view["etag"]
     return view
 
 
+def _with_problem(view: dict[str, Any]) -> dict[str, Any]:
+    """A plugin can stop working when the server gets another KiCad."""
+
+    kicad, wanted = use.server_kicad(), view["about"].get("kicad") or ("", "")
+    fits = use.fits(kicad, wanted)
+    return {**view, "problem": "" if fits else f"It is for {use.kicad_range(wanted)}, and this server has {kicad}"}
+
+
 @router.get("", response_model=list[PluginView], summary="List the plugins")
 async def list_plugins(_user: Admin) -> list[dict[str, Any]]:
-    return await _run(store.listing)
+    return await _run(lambda: [_with_problem(view) for view in store.listing()])
+
+
+@router.post("/check", response_model=list[PluginView], summary="Look for newer versions now")
+async def check_plugins(_user: Admin) -> list[dict[str, Any]]:
+    """Prism does it once a day. Nothing is installed."""
+
+    def check() -> list[dict[str, Any]]:
+        updates.check(now=True)
+        return [_with_problem(view) for view in store.listing()]
+
+    return await _run(check)
 
 
 @router.post("", response_model=PluginView, status_code=202, summary="Install a plugin from a repository, PyPI or GitHub")
@@ -234,7 +257,7 @@ async def upload_plugin(
 @router.get("/{plugin}", response_model=PluginDetails, summary="A plugin, its installed versions and who changed it")
 async def plugin_details(plugin: str, _user: Admin) -> dict[str, Any]:
     return await _run(
-        lambda: {"plugin": store.get(plugin), "versions": store.versions(plugin), "changes": store.changes(plugin)}
+        lambda: {"plugin": _with_problem(store.get(plugin)), "versions": store.versions(plugin), "changes": store.changes(plugin)}
     )
 
 

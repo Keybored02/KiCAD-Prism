@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { useWorkspaceData, workspaceSessionKey } from "@/hooks/use-workspace-data";
 import { useWorkspaceSearch } from "@/hooks/use-workspace-search";
-import { canManageProjects as roleCanManageProjects, canOpenLibraryManager, canOpenSupply } from "@/lib/roles";
+import { canAdministerWorkspace, canManageProjects as roleCanManageProjects, canOpenLibraryManager, canOpenSupply } from "@/lib/roles";
 import { settingsTabFromParam } from "@/lib/settings-tabs";
 import { registerPaletteCommands, type PaletteCommand } from "@/lib/command-registry";
 import { fetchApi, readApiError } from "@/lib/api";
@@ -662,6 +662,7 @@ export function Workspace({ searchQuery, user }: WorkspaceProps) {
                 onOpenSettings={() => canOpenSettings && setIsSettingsOpen(true)}
                 canManageProjects={canManageProjects}
                 canOpenSettings={canOpenSettings}
+                isAdmin={canAdministerWorkspace(user?.role)}
               />
             )}
           </header>

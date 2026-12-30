@@ -29,15 +29,13 @@ interface PluginRowProps {
     plugin: Plugin;
     /** Where it comes from. */
     from: string;
-    /** The version to update to, or empty. */
-    update: string;
     busy: boolean;
     actions: PluginActions;
 }
 
 /** An installed plugin, with the commands it gives to workflows. */
-export function PluginRow({ plugin, from, update, busy, actions }: PluginRowProps) {
-    const { about, job, version } = plugin;
+export function PluginRow({ plugin, from, busy, actions }: PluginRowProps) {
+    const { about, job, version, update } = plugin;
     const installing = isInstalling(plugin);
     const failed = job?.status === "failed";
     return (
@@ -47,7 +45,7 @@ export function PluginRow({ plugin, from, update, busy, actions }: PluginRowProp
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="truncate font-medium">{plugin.name}</span>
                         {version && <span className="text-sm text-muted-foreground">{version}</span>}
-                        <PluginBadge plugin={plugin} update={update} />
+                        <PluginBadge plugin={plugin} />
                     </div>
                     {plugin.commands.length > 0 && (
                         <div className="flex flex-wrap gap-1">
@@ -80,6 +78,8 @@ export function PluginRow({ plugin, from, update, busy, actions }: PluginRowProp
                     {about.starts.length > 0 ? "It declares no command. Name one from Commands." : "It has nothing that a workflow can start."}
                 </p>
             )}
+            {plugin.problem && <p className="text-sm text-destructive">{plugin.problem}. The steps that use it fail.</p>}
+            {plugin.check_error && <p className="break-words text-sm text-muted-foreground">Could not look for updates: {plugin.check_error}</p>}
             {version && !plugin.ready && !installing && (
                 <p className="text-sm text-destructive">Its files aren&apos;t on the server. Install it again from Versions.</p>
             )}
@@ -87,16 +87,16 @@ export function PluginRow({ plugin, from, update, busy, actions }: PluginRowProp
     );
 }
 
-function PluginBadge({ plugin, update }: { plugin: Plugin; update: string }) {
+function PluginBadge({ plugin }: { plugin: Plugin }) {
     if (isInstalling(plugin)) return <Badge variant="secondary">Installing</Badge>;
     if (plugin.job?.status === "failed") return <Badge variant="destructive">{plugin.version ? "Update failed" : "Not installed"}</Badge>;
     if (!plugin.enabled) return <Badge variant="secondary">Off</Badge>;
     if (plugin.commands.length === 0) return <Badge variant="warning">No commands</Badge>;
-    if (update) return <Badge variant="info">Update to {update}</Badge>;
+    if (plugin.update) return <Badge variant="info">Update to {plugin.update}</Badge>;
     return plugin.pinned ? <Badge variant="outline">Pinned</Badge> : null;
 }
 
-function Menu({ plugin, busy, actions }: Omit<PluginRowProps, "from" | "update">) {
+function Menu({ plugin, busy, actions }: Omit<PluginRowProps, "from">) {
     const installed = plugin.version !== "";
     return (
         <DropdownMenu>

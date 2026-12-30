@@ -77,9 +77,19 @@ A workflow step can then start with that name.
 
 ## Update, or go back
 
-**Update** appears on the card of a plugin from a KiCad repository when there is a
-newer version that works with the server's KiCad. For every plugin,
-**⋯ → Versions** lists what its source has:
+Once a day, Prism looks for newer versions of the installed plugins. When it finds
+one, administrators see a dot on the **Settings** button and beside **Plugins**,
+and the plugin's card says which version is out. Prism never installs it by
+itself. Test versions don't count, nor do those that don't work with the server's
+KiCad when the source says so. **Check for updates** looks at once.
+
+To update, select **Update** on the card. If the new version doesn't do what you
+need, go back:
+
+1. Select **⋯ → Versions**.
+2. Select **Use** beside the version you had.
+
+**Versions** lists what the source has:
 
 - **Install** installs that version and starts using it.
 - **Use** goes back to one that is still on the server. Prism can
@@ -88,8 +98,15 @@ newer version that works with the server's KiCad. For every plugin,
 A run that has started keeps the version it started with. **Changes** shows who
 changed the plugin and when.
 
-**⋯ → Pin this version** hides the updates of a plugin. A step never changes
-version by itself, pinned or not.
+**⋯ → Pin this version** stops looking for updates of a plugin. A step never
+changes version by itself, pinned or not. Prism doesn't look for updates of a
+plugin installed from a file.
+
+### After you update Prism
+
+A new version of Prism can have a new version of KiCad. When a plugin says it
+isn't for that KiCad, its card says so, and the dot appears too. Its commands
+stop with the same message. Update the plugin, or go back to the Prism you had.
 
 ## Turn off or remove a plugin
 

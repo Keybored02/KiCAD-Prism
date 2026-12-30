@@ -22,7 +22,8 @@ from packaging.utils import (
     parse_sdist_filename,
     parse_wheel_filename,
 )
-from packaging.version import Version
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
+from packaging.version import InvalidVersion, Version
 
 from app.core.errors import Invalid
 from app.services.supply.http_client import HttpResponse, SafeHttpClient
@@ -121,13 +122,31 @@ def version_of(filename: str) -> str:
         return ""
 
 
-def pypi_releases(package: str) -> list[Release]:
-    """The versions of a package, newest first."""
+def fits_python(asked: object, python: str) -> bool:
+    """Whether a file's ``requires-python`` accepts ``python``."""
+
+    try:
+        return not asked or not python or SpecifierSet(str(asked)).contains(python, prereleases=True)
+    except InvalidSpecifier:
+        return True
+
+
+def later(version: str, than: str) -> bool:
+    """Whether a version is a newer one. Of tags that aren't versions, only that they differ is known."""
+
+    try:
+        return Version(version) > Version(than)
+    except InvalidVersion:
+        return version not in ("", than)
+
+
+def pypi_releases(package: str, python: str = "") -> list[Release]:
+    """The versions of a package, newest first. With ``python``, only those that work with it."""
 
     dates: dict[str, str] = {}
     for found in pypi_files(package):
         version = version_of(found["filename"])
-        if version and not found.get("yanked"):
+        if version and not found.get("yanked") and fits_python(found.get("requires-python"), python):
             dates.setdefault(version, str(found.get("upload-time") or ""))
     ordered = sorted(dates, key=Version, reverse=True)[:MAX_VERSIONS]
     return [Release(version, dates[version], (), Version(version).is_prerelease) for version in ordered]

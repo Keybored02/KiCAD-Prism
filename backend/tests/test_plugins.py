@@ -484,7 +484,7 @@ class AdministrationTests(PluginCase):
         paths = (
             ("GET", "", None), ("GET", "/one", None), ("GET", "/one/releases", None), ("DELETE", "/one", None),
             ("POST", "", {"source": {"kind": "pypi", "package": "x"}}), ("POST", "/one/install", {}),
-            ("PATCH", "/one", {}), ("POST", "/one/versions/x/use", None), ("POST", "/upload", None),
+            ("PATCH", "/one", {}), ("POST", "/one/versions/x/use", None), ("POST", "/upload", None), ("POST", "/check", None),
         )
         for method, path, body in paths:
             for role in ("viewer", "designer"):

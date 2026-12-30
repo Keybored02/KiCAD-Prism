@@ -357,7 +357,8 @@ Manager. The address must be `https://`, and it can be in your private network.
 The files it lists can be on the same host or on a public one.
 
 Prism reads the lists of plugins again when someone looks at them and they are
-more than a day old.
+more than a day old. Once a day, the general worker also asks the addresses above
+for newer versions of the installed plugins.
 
 Each plugin has its own packages, so two plugins can need different versions of
 the same library. A workflow gets only the plugins it names.
