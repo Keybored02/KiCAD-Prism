@@ -14,12 +14,13 @@ Run every command from the deployment directory, the one holding `compose.yml`
 
 ## What to keep
 
-Four things hold work you cannot recreate:
+Five things hold work you cannot recreate:
 
 | What | Where | Holds |
 | --- | --- | --- |
 | PostgreSQL | Docker volume `prism-postgres-data` | Users, roles, projects, comments, jobs, audit records and the component catalog. |
 | Component files | `data/projects/.kicad-prism/components` | The symbols, footprints and 3D models the catalog points to. |
+| Plugins | `data/projects/.kicad-prism/plugins` | The plugins of workflows, and the files they were installed from. |
 | Project storage | the rest of `data/projects` | Imported repositories. |
 | Git identity | `data/ssh` | The SSH key your Git hosts trust. |
 
@@ -212,6 +213,32 @@ file, set the paths in the project's settings. The next build picks them up.
 Do not delete files under `.kicad-prism` by hand. Lower the retention settings
 instead.
 
+### Release builds and plugins
+
+Prism keeps the files of every release build, published or not. **Settings →
+Storage** shows how much they take, with the files of workflow runs and the
+plugins.
+
+To delete the old ones:
+
+1. Under **Delete old files**, write how many days to keep them. The line below
+   says what would go now.
+2. Select **Turn on**.
+
+Once a day, Prism then deletes what is older than that:
+
+- The files of release builds. It never touches a build that is published,
+  signed off by a designer or QA, or the latest that succeeded in its project.
+  The others stay in the run history, marked **no files**, and can't be
+  published. To get the files again, build the release again.
+- Plugin versions that nothing uses. The one in use stays, with the one
+  installed before it. You can install the others again from **⋯ → Versions**.
+- Files uploaded for workflows that were removed.
+
+A plugin version or an uploaded file that a build used stays as long as that
+build has its files. **Turn off** stops the deleting. It doesn't bring files
+back, so back up first if you may need them.
+
 ## Check library files
 
 `scripts/check_catalog_asset_files.py` lists every component file that is
@@ -241,6 +268,26 @@ still points at the shared remote-library folder instead of being embedded, so
 a fresh clone of that project opens without it. It only reads. Place such a part
 again in KiCad to embed its model.
 
+## Offer the KiCad plugin
+
+Your server can be the place KiCad installs the
+[Prism plugin](/KiCAD-Prism/use/kicad-plugin/) from. The server image does not
+include the plugin, so you add its files:
+
+1. Download the plugin's zip for each system your team uses:
+   `kicad-prism-<version>-<system>.zip` for KiCad 8 to 10, and
+   `kicad-prism-<version>-kicad11-<system>.zip` for KiCad 11.
+2. Copy them, without unpacking or renaming them, to
+   `data/projects/.kicad-prism/kicad-plugin`. Create the folder if it is not
+   there.
+
+Prism lists them at once, with no restart. KiCad gets only the file for its own
+system and version. For an update, add the new files next to the old ones.
+
+Anyone who can reach the server can download these files, because KiCad cannot
+sign in. Use only files you trust: every KiCad that has the address installs
+them. The backup leaves this folder out, so keep a copy of the files.
+
 ## Common faults
 
 ### The frontend answers 502
@@ -269,6 +316,13 @@ Check the OIDC redirect URIs, `PUBLIC_BASE_URL`, `CORS_ORIGINS_STR`, the proxy's
 Check that both workers are healthy and reach the same database. Read the worker
 logs before you restart anything.
 
+### The output runner isn't running
+
+Workflows that run commands need the `output-runner` container. Check that
+`COMPOSE_PROFILES` holds `workflows`, and that `docker compose ps` lists the
+container as healthy. It starts again after each workflow, so a short uptime is
+normal.
+
 ### Issue publishing has stopped
 
 See [Troubleshooting](/KiCAD-Prism/admin/issue-trackers/#troubleshooting) for
@@ -290,4 +344,5 @@ Run the library file check above, and check that
 
 Stop imports and generation. Back up PostgreSQL and the component files before
 you remove anything. Lower the retention settings rather than deleting
-directories.
+directories. Prism can also
+[delete the files of old release builds](#release-builds-and-plugins).

@@ -18,7 +18,7 @@ between them, and measure the board.
 
 The Visualizers show the branch or commit selected in the project header. To
 look at an older revision, open it from **History** (see
-[Import and organize projects](/KiCAD-Prism/use/projects/#view-another-branch-or-commit)).
+[Browse history, releases and files](/KiCAD-Prism/use/history/#view-another-branch-or-commit)).
 
 The first time anyone opens a revision, Prism may show **Preparing design
 data…** while it reads the files. See [Design data](/KiCAD-Prism/use/design-data/)
@@ -53,6 +53,24 @@ class that sets it.
 - `[` and `]` go to the previous and next sheet.
 - **Parent sheet**, or `Alt`+`Backspace`, goes up one level.
 - Drag the panel's edge to resize it; the arrow at its top collapses it.
+
+## Export the schematics
+
+1. On the **Schematic** tab, select the printer icon in the toolbar.
+2. Choose the options, which are those of KiCad's **Plot** window:
+   - **Format**: PDF, SVG, DXF or Postscript.
+   - **Sheets**: all of them or the open one.
+   - **Output** in colour or in black and white, and the KiCad **Theme**.
+   - **Frame and title block**, and **Background colour**.
+   - For PDF: **Property popups**, **Links between sheets** and **Metadata from
+     AUTHOR and SUBJECT**.
+3. Select **Export**. A PDF opens in a new browser tab, where you can save it
+   or print it. The other formats are downloaded, in a zip when there is more
+   than one sheet.
+
+KiCad draws the sheets, at the revision and with the design variant you are
+looking at. Prism adds nothing to them. For another paper size, use the print
+settings of the browser.
 
 ## Change what the board shows
 
@@ -117,7 +135,18 @@ value, footprint or net name.
 3. Pick a result to select it, in this view and the others.
 
 `⌘K` (`Ctrl+K`) opens the command palette instead, which searches projects,
-parts, views and actions across Prism. `?` lists every keyboard shortcut.
+parts, views and actions across Prism. On a project page it starts with the
+project's sections, and finds what is in the project too, from any section:
+
+- **Components** and **Nets** open here.
+- **Releases** and **Commits** open in **History**, and with `⌘Enter`
+  (`Ctrl+Enter`) here. A commit is found by its message, its author or the
+  start of its hash.
+- **Files** open as they do in **History → Files**, and with `⌘Enter` show
+  their history. A file is also found by a name it had before.
+- **Comments** open where they were written, on the design or on a comparison.
+
+`?` lists every keyboard shortcut.
 
 ## Inspect a selection and cross-probe
 
@@ -331,6 +360,39 @@ or admin can select **Generate 3D assets**, or **Regenerate** to rebuild it.
 ![The Stackup tab: the board's cross-section profile beside total thickness, copper layer count, dielectric and via counts, copper finish, and a per-layer stackup table](../../../assets/screenshots/stackup.jpg)
 
 ![The Assembly Assistant tab: the interactive BOM table with references, values, footprints and quantities, beside the board view with parts highlighted](../../../assets/screenshots/assembly-assistant.jpg)
+
+## Preview files from your computer
+
+Look at a KiCad project that is not in Prism, such as a design a supplier sent
+you, without importing it. Anyone who can sign in can do this.
+
+1. In the workspace, drop the project's folder, a ZIP of it or its KiCad files
+   on the project list. You can also select **Open Local Files** and choose
+   them there.
+2. Read the design in the **Schematic** and **PCB** tabs, with the same panels,
+   layers, measuring, insets and cross-probing as an imported project. The
+   **Files** tab lists everything you opened.
+3. If the files hold several designs, pick one in the menu on the right.
+4. Select **Close files** when you are done.
+
+The files never leave your browser: Prism's server does not receive them, and
+closing or reloading the page forgets them. When you select **Choose folder**,
+the browser may ask whether to upload the files. That is its standard question
+for choosing a folder; dropping the folder skips it.
+
+**Check the BOM.** If you can open **Supply**, the **BOM** tab lists the
+schematic's parts by manufacturer and part number, without the ones marked as
+not fitted or excluded from the BOM. Enter how many boards to build and select
+**Check … distinct parts** to see their stock, status and cost from what Supply
+already knows. Only then does anything reach the server: the manufacturer, the
+part number, the LCSC number and the quantity of each line. Prism saves none of
+it. Parts without a part number or an LCSC number are left out and counted.
+
+A preview has no comments, releases, history, 3D view or link to share.
+[Import the project](/KiCAD-Prism/use/projects/#import-a-project) for those.
+Prism opens files from KiCad 6 or later, and only lists the rest. It takes up
+to 20,000 files at a time and ZIP files up to 512 MB, and leaves out hidden
+folders such as `.git`.
 
 ## Share what you are looking at
 

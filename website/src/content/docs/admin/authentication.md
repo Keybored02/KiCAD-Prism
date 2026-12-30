@@ -99,7 +99,7 @@ Each person has exactly one role.
 | --- | --- | --- | --- | --- |
 | `viewer` | Open and review | Write, edit their own | Browse | Inspect |
 | `qa` | Open and review | Write, edit their own | Browse; QA review | QA sign-off |
-| `designer` | Import, sync, organise, run workflows | Write; resolve and publish threads | Create and edit parts | Start builds; designer sign-off |
+| `designer` | Import, sync, organise, download, run and write workflows | Write; resolve and publish threads | Create and edit parts | Start builds; designer sign-off |
 | `admin` | Everything | Everything, including others' comments | Everything | Everything |
 
 Roles do not combine. A `designer` cannot give the QA sign-off, so independent

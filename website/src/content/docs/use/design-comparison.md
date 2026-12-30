@@ -29,6 +29,9 @@ is electrically correct, manufacturable or approved.
    the **×** clears the choice.
 5. Select **Open comparison**.
 
+When you choose both in the history of one sheet or of the board, the comparison
+opens on it.
+
 Base is the reference and Compare is the candidate: **Added** means present
 only in Compare, **Removed** means present only in Base, and **Modified**
 means present in both but different. Swapping the two reverses every change.
@@ -152,8 +155,8 @@ connection you had selected when you wrote them.
 3. Select **Add thread**.
 
 Replies, reactions, resolving and publishing as an issue work as in
-[Review with comments](/KiCAD-Prism/use/comments/). **Download discussion
-(Markdown + snips)** saves the whole discussion with its images.
+[Review with comments](/KiCAD-Prism/use/comments/). To download
+the discussion, use the download icon in **Review**.
 
 ## Share and export the review
 

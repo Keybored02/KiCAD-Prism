@@ -144,4 +144,5 @@ These are separate from the server release and run on their own:
   `prism-kicad-v<version>` tag.
 - **Build KiCad Plugin** builds the desktop plugin for macOS, Linux and
   Windows. It runs only manually, and can attach the result to a GitHub
-  Release.
+  Release. Servers offer these files to KiCad once an operator
+  [adds them](/KiCAD-Prism/admin/operations/#offer-the-kicad-plugin).

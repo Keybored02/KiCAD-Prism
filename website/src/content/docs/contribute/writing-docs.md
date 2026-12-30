@@ -103,7 +103,8 @@ sidebar:
    for emphasis.
 9. **Screenshots show the current UI.** Use the images in
    `website/src/assets/screenshots/` and say in the alt text what the reader
-   should look at. Never add a screenshot of an old UI.
+   should look at. Take them in the dark theme, the default. Add a light one
+   only when the page is about the theme. Never add a screenshot of an old UI.
 10. **Say what Prism does not do** where a reader would expect it to, in one
     plain sentence.
 

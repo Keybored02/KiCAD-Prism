@@ -60,8 +60,10 @@ you pick. A remembered variant that the new commit no longer has falls back to
 1. Enter the **Tag**, for example `v1.0.0`. It is printed as the drawing
    revision and becomes the name of the GitHub or GitLab Release. Start it
    with a letter or digit and use only letters, digits, dots, underscores and
-   hyphens.
-2. Enter the **Document Name**. It is printed as DOCUMENT in the cover title
+   hyphens. The boards of one repository share its tags, so for one of several
+   boards Prism suggests a tag that starts with the board's name, or like the
+   board's last published one.
+2. Enter the **Document name**. It is printed as DOCUMENT in the cover title
    block.
 3. Pick the **Date** printed on the cover.
 4. Optionally, add **Release notes**.
@@ -73,9 +75,9 @@ forge, you can continue, and a clash stops the release at **Publish** instead.
 
 ### Manufacturing
 
-Every field on this stage is optional. What you enter is printed on the cover
-and kept with this build only; it is not committed to the repository and is
-not remembered for the next release.
+Every field on this stage is optional. What you enter is kept with this build
+only; it is not committed to the repository and is not remembered for the next
+release. The IPC classes, colours and via treatment are printed on the cover.
 
 1. Choose the **Manufacturing IPC class** (IPC-6012 or IPC-6013, Class 1 to 3)
    and the **Assembly IPC class** (IPC-A-610 or J-STD-001, Class 1 to 3).
@@ -88,10 +90,53 @@ not remembered for the next release.
 5. Optionally, attach a **Controlled impedance CSV**. Select **Download blank
    CSV template** to get the columns (see
    [Controlled impedance CSV](#controlled-impedance-csv)).
-6. Select **Continue** to start the build.
+6. Under **Workflows**, select the workflows to run in this release (see
+   [Workflows in a release](#workflows-in-a-release)).
+7. Select **Start build**.
 
 After the build starts, Identity and Manufacturing are read-only for that run.
 To change them, start a new release.
+
+### Workflows in a release
+
+Prism makes every file of a release. The project's workflows can make some of them
+instead, and add others.
+
+**Who makes each file** has a choice for the Gerbers, the drill files, the BOM and
+the positions. Each one is made by **Prism** or by one workflow, so a release never
+has two sets. The dossier, the board viewer, the drawings and the manufacturer packs
+all use what you choose.
+
+- **Manufacturing Outputs** makes them with the settings of the project's KiCad
+  jobset. Choose it when the release must have the same files as the Workflows page.
+- Another workflow is in the list if one of its steps has that file under **In a
+  release** (see [Write a workflow](/KiCAD-Prism/use/workflows/#write-a-workflow)).
+- If the step fails, the release has Prism's own files and a warning says so.
+- The Gerbers need their usual file extensions, the drill files must be Excellon,
+  and the BOM and positions must be CSV.
+- A manufacturer pack always has Prism's own BOM and positions, in the format of
+  the manufacturer's order form. If your Gerbers are of a panel or use another
+  origin, those positions don't fit them.
+- The PDFs and the DRC and ERC reports are always Prism's.
+
+**More files** lists the workflows that make something else, such as a panel or an
+archive for the fab. Their files go in the dossier under `outputs/`. A release can
+use up to 10 workflows.
+
+- To have a workflow selected in every new release, open its **⋯ → Options** on
+  the **Workflows** page and tick **Include in new releases**. It is also chosen for
+  the files it can make.
+- A selected workflow shows its options, its optional steps and its variants.
+  They start from the project's options and the variant of the release. What you
+  change here is for this release only.
+- To change the steps, select **Edit in Workflows**.
+
+Workflows run on the release's commit and board. `{prism.gerbers}` and the other
+`{prism.…}` files in a command are the ones in the release.
+
+A workflow that fails does not stop the build, and does not block the sign-off.
+Look at **Release checks** before you approve. Workflows need the workflow
+container, which an administrator turns on.
 
 ## Watch the build
 
@@ -106,6 +151,11 @@ A failed or cancelled run is kept in the history and cannot be published.
 Fix the cause and start a new release; a new run never changes an earlier one.
 When you reopen a finished run, the live output is not replayed, but the
 recorded failure and the per-step logs are still there.
+
+An administrator can have Prism delete the files of old builds. A build marked
+**no files** in the run history has lost them: start a new release to get them
+again. This never happens to a build that is published, signed off, or the latest
+that succeeded in the project.
 
 Library table entries that point at a path on the server, and missing
 `.pretty` libraries, are reported as warnings. They do not fail the build.
@@ -128,8 +178,9 @@ evidence** to download the reports, logs and timings.
 
 The **Release checks** panel on the right has three parts:
 
-- **Checks**: the DRC and ERC error and warning counts, and any 3D models the
-  build could not pin.
+- **Checks**: the DRC and ERC error and warning counts, the open comments, how
+  each workflow ended, and any 3D models the build could not pin. Select a
+  failed step to read its log.
 - **Approvals**: the Designer and QA sign-off.
 - **Manufacturer**: the state of each selected manufacturer pack, with a
   download for each ready pack. A pack is ready only when every file it
@@ -139,6 +190,12 @@ The **Release checks** panel on the right has three parts:
 Above the outputs, people who read supply see the supply health of the BOM
 the build exported. It never blocks the release; see
 [Supply in Release Studio](/KiCAD-Prism/use/supply/#supply-in-release-studio).
+
+**Open comments** counts the threads of the project that are not resolved, on
+the design and on comparisons. Select it to open them in **Review**. It is a
+warning: it blocks neither the approvals nor the release. **Publish** shows it
+again while threads are open. A published release does not show it, because the
+count is today's.
 
 ## Sign off a release
 
@@ -173,7 +230,7 @@ admin, can withdraw.
 
 1. When both slots are approved and every selected manufacturer pack is
    ready, select **Continue** in **Release checks** to open **Publish**.
-2. Check the **Tag**, **Document Name**, **Date** and **Notes**. You cannot
+2. Check the **Tag**, **Document name**, **Date** and **Notes**. You cannot
    edit them here.
 3. If the build lists unpinned 3D models, tick the acknowledgement again.
 4. Press and hold **Hold to publish to GitHub** (or **GitLab**) until it
@@ -183,8 +240,14 @@ Prism creates a Release named after the tag on the build's commit, and
 attaches the release as `<project>-<tag>.zip` plus each selected manufacturer
 pack. The Publish stage then links to the Release.
 
+A file of a workflow can be attached on its own too, such as the archive for the
+fab, so nobody has to open the zip to get it. Tick **Attach** beside it in the
+workflow before you build. **Attached files** in the Publish stage lists them. A
+release can have 20, and they stay in the zip as well. In their names, spaces and
+other special characters become `-`.
+
 If someone deletes the Release on GitHub or GitLab later, Release Studio shows
-the release as missing there. Prism keeps its own record of the publish and
+the release as missing there, and so does the project's **History**. Prism keeps its own record of the publish and
 does not recreate the Release.
 
 ## Find an earlier run
@@ -222,9 +285,11 @@ release BOM.
 ### Archives
 
 - The **dossier** holds the released files: Gerbers and drill files, BOM and
-  component placement files, the document PDFs, and a `manifest.json` that
-  lists every file with its digest. Building the same commit with the same
-  inputs again produces the same files, byte for byte.
+  component placement files, the document PDFs, the files of the workflows
+  under `outputs/<workflow>/`, and a `manifest.json` that lists every file with
+  its digest. Building the same commit with the same inputs again produces the
+  same files, byte for byte, except those of the workflows: a command may write
+  something else each time.
 - The **build evidence** holds what is not part of the release itself: DRC
   and ERC reports, per-step logs, timings and board facts.
 - The **published zip** is the dossier's files in a zip.
@@ -252,8 +317,8 @@ Release Studio reads no settings from the project's `.prism.json`. In
 particular, the `jobset` path there is not used: Release Studio runs its own
 fixed set of KiCad exports rather than a `.kicad_jobset`.
 
-The only per-project state is the remembered Source choice described above,
-which Prism stores itself. Release configuration files committed under
+The only per-project state is the remembered Source choice and the workflows to
+include in new releases, both described above, which Prism stores itself. Release configuration files committed under
 `.prism/release-studio/configurations/` by older versions of Prism are not
 read when you start a release from the browser.
 

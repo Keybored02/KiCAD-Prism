@@ -100,9 +100,15 @@ comments or perform catalog QA. See
 
 ## Also included
 
-- **Workflows** and the **Assets Portal** run the project's KiCad jobset and
-  keep its outputs. A **Documentation** tab shows the Markdown kept in the
-  project.
+- [Workflows](/KiCAD-Prism/use/workflows/) run the project's KiCad jobset, or the
+  commands you write, and the **Assets Portal** keeps their outputs.
+- KiCad's [ERC and DRC](/KiCAD-Prism/use/design-checks/) on any revision, with each
+  violation shown on the design.
+- [Every file of the project](/KiCAD-Prism/use/history/) with its history through
+  renames, and [documents, simulation circuits and 3D models](/KiCAD-Prism/use/files/)
+  readable in the browser.
+- A [KiCad plugin](/KiCAD-Prism/use/kicad-plugin/) to commit, push and open designs
+  without leaving KiCad.
 - Design variants, with the effective BOM and DNP parts for each.
 - Sign-in with OIDC single sign-on or local passwords, and four roles:
   viewer, designer, QA and admin.

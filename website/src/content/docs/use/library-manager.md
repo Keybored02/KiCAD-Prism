@@ -70,7 +70,8 @@ leaves KiCad.
    **Package** are optional.
 3. Select **Create revision**.
 4. Open the component and go to **Assets**. Attach a symbol and a footprint,
-   and optionally 3D models and SPICE models.
+   and optionally 3D models and SPICE models. Select the name of
+   a 3D model to see it, or of a SPICE model to read it.
 5. Under **Representations**, check that the symbol is paired with the right
    footprint. Add another pairing if the part comes in more than one variant.
 
