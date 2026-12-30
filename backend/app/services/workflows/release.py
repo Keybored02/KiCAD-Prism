@@ -260,8 +260,8 @@ def _run(
 ) -> WorkflowRun:
     jobs.check_variants(build.project, build.commit, workflow.choice["variants"])
     files = _own_files(build, workflow, outcome)
-    tools = plugins.stage(workflow.plugins, build.staging / "plugins" / str(workflow.number))
-    source = plugins.with_commands(source, tools)
+    tools = partial(plugins.stage, workflow.plugins) if workflow.plugins else None
+    source = plugins.with_commands(source, workflow.plugins)
     with OutputRunner().workflow(source.root, files=files, plugins=tools, cancel=cancel) as runner:
         run = WorkflowRun(
             workflow.definition,

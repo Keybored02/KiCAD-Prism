@@ -68,11 +68,12 @@ def _names(text: str, commands: Mapping[str, str]) -> bool:
     return bool(words and re.search(rf"(?<![\w.-])(?:{words})(?![\w-]|\.\w)", text))
 
 
-def stage(plugins: Sequence[Mapping[str, Any]], folder: Path) -> Path | None:
-    """Write the installed plugins and their commands in ``folder``. None when there are none."""
+def stage(plugins: Sequence[Mapping[str, Any]], folder: Path) -> None:
+    """Write the installed plugins and their commands in ``folder``.
 
-    if not plugins:
-        return None
+    It is the runner's memory: a plugin has thousands of small files, which take minutes on a slow disk.
+    """
+
     kicad = server_kicad()
     commands = folder / "bin"
     commands.mkdir(parents=True)
@@ -87,11 +88,17 @@ def stage(plugins: Sequence[Mapping[str, Any]], folder: Path) -> Path | None:
         else:
             python = tuple(map(int, version["about"]["python"].split(".")))
             with tarfile.open(archive) as packed:
-                packed.extractall(folder / plugin["id"], filter="data")
+                packed.extractall(folder / plugin["id"], filter=_readable)
         for name, target in plugin["commands"].items():
             (commands / name).write_text(command(problem, plugin["id"], name, target, python), encoding="utf-8", newline="\n")
             (commands / name).chmod(0o755)
-    return folder
+
+
+def _readable(entry: tarfile.TarInfo, folder: str) -> tarfile.TarInfo:
+    """Python's own safe filter, with files that the runner's user can read."""
+
+    entry = tarfile.data_filter(entry, folder)
+    return entry.replace(mode=0o755 if entry.isdir() or (entry.mode or 0) & 0o100 else 0o644, deep=False)
 
 
 def command(problem: str, plugin: str, name: str, target: str, python: tuple[int, ...]) -> str:
@@ -100,10 +107,10 @@ def command(problem: str, plugin: str, name: str, target: str, python: tuple[int
     return _COMMAND.format(facts=(problem, f"{PLUGINS_DIR}/{plugin}/site", name, target, python))
 
 
-def with_commands(source: Source, staged: Path | None) -> Source:
-    """``source`` for steps that can start the commands of ``staged``."""
+def with_commands(source: Source, plugins: Sequence[Mapping[str, Any]]) -> Source:
+    """``source`` for steps that can start the commands of ``plugins``."""
 
-    return replace(source, environment={**source.environment, **ENVIRONMENT}) if staged else source
+    return replace(source, environment={**source.environment, **ENVIRONMENT}) if plugins else source
 
 
 def server_kicad() -> str:
