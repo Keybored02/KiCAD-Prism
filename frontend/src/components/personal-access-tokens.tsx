@@ -208,13 +208,13 @@ export function PersonalAccessTokens() {
                                 {token.scopes.join(" ")}
                             </span>
                             <span className="whitespace-nowrap text-muted-foreground" title="Expires">
-                                {formatDate(token.expires_at)}
+                                {formatDate(token.expires_at) || "never"}
                             </span>
                             <span
                                 className="whitespace-nowrap text-muted-foreground"
-                                title={`Last used ${formatDate(token.last_used_at)}`}
+                                title={`Last used ${formatDate(token.last_used_at) || "never"}`}
                             >
-                                {formatDate(token.last_used_at)}
+                                {formatDate(token.last_used_at) || "never"}
                             </span>
                             <Button
                                 variant="outline"

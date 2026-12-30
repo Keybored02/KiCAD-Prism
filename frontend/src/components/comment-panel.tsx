@@ -23,6 +23,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useWindowedRows } from "@/lib/use-windowed-rows";
+import { formatDate } from "@/lib/format-date";
 import type { EcadCommentAnchorResolution } from "@/types/ecad-viewer";
 import { SnipGallery } from "@/features/rich-comments/snip-gallery";
 import { ThreadMessage } from "@/features/rich-comments/thread-message";
@@ -363,7 +364,7 @@ const PanelCommentCard = memo(function PanelCommentCard({
                         )}
                     </div>
                     <span className="text-[10px] text-muted-foreground">
-                        {new Date(comment.timestamp).toLocaleDateString()}
+                        {formatDate(comment.timestamp)}
                     </span>
                 </div>
 
@@ -492,7 +493,7 @@ const PanelCommentCard = memo(function PanelCommentCard({
                                                 />
                                             </span>
                                             <span className="text-[10px] text-muted-foreground">
-                                                {new Date(item.timestamp).toLocaleDateString()}
+                                                {formatDate(item.timestamp)}
                                             </span>
                                         </div>
                                         <ThreadMessage

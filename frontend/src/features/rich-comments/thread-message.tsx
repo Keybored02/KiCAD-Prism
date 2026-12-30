@@ -3,7 +3,7 @@ import { Pencil, Quote, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { formatCommentTimestamp } from "@/components/comment-date";
+import { formatDateTime } from "@/lib/format-date";
 import { ifMatch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Comment, CommentReply } from "@/types/comments";
@@ -82,7 +82,7 @@ export function ThreadMessage({
                 />
             )}
             {message.editedAt && !editing && (
-                <span className="text-[10px] text-muted-foreground" title={`Edited ${formatCommentTimestamp(message.editedAt)}`}>
+                <span className="text-[10px] text-muted-foreground" title={`Edited ${formatDateTime(message.editedAt)}`}>
                     (edited)
                 </span>
             )}

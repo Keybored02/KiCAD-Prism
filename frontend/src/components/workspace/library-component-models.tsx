@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { convertModels, listModels, modelPreviewUrl, saveModelAlignment } from "./catalog-client";
 import { pollUntil } from "@/lib/server-state";
+import { formatBytes } from "@/lib/file-utils";
 
 import { useComponentMates, type MatingPart } from "./library-component-mates";
 
@@ -211,7 +212,7 @@ export function ModelsPanel({ componentId, canMutate }: { componentId: string; c
           <p className="text-sm">
             <span className="font-medium">{model.name}</span>
             <span className="text-muted-foreground"> · {model.glb
-              ? `${size(model.glb.bounds)} mm · ${model.glb.materials} colours · ${(model.glb.sizeBytes / 1_000_000).toFixed(2)} MB GLB`
+              ? `${size(model.glb.bounds)} mm · ${model.glb.materials} colours · ${formatBytes(model.glb.sizeBytes)} GLB`
               : "not converted yet"}</span>
           </p>
           <AlignmentEditor componentId={componentId} model={model} partners={partners} canMutate={canMutate}

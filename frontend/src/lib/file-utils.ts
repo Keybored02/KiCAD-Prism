@@ -16,12 +16,14 @@ export interface TreeNode {
     children: TreeNode[];
 }
 
-export function formatBytes(bytes: number): string {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+/** `512 B`, `12 KB`, `1.4 MB`. Nothing for an unknown size. */
+export function formatBytes(bytes: number | null | undefined): string {
+    if (bytes === null || bytes === undefined) return "";
+    if (bytes < 1024) return `${bytes} B`;
+    const kilobytes = Math.round(bytes / 1024);
+    if (kilobytes < 1024) return `${kilobytes} KB`;
+    const megabytes = (bytes / 1024 ** 2).toFixed(1);
+    return Number(megabytes) < 1024 ? `${megabytes} MB` : `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
 
 export function buildFileTree(files: FileItem[]): TreeNode[] {

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ConnectorHealthPanel, formatIsoDuration, formatIsoTimestamp, healthIsRateLimited } from "./connector-health";
+import { ConnectorHealthPanel, formatIsoDuration, healthIsRateLimited } from "./connector-health";
 import {
     ConnectorSettings,
     describeConnectorSettingsError,
@@ -51,8 +51,7 @@ describe("connector helpers", () => {
         expect(credentialRotationHint(true)).not.toMatch(/privateKey|gho_/);
     });
 
-    it("formats health timestamps and ISO durations", () => {
-        expect(formatIsoTimestamp(null)).toBe("Never");
+    it("formats ISO durations", () => {
         expect(formatIsoDuration("PT4M")).toBe("4m");
         expect(healthIsRateLimited({
             ...trackerUiMocks.health,

@@ -28,6 +28,7 @@ import { Separator } from "@/components/ui/separator";
 import { catalogPreviewUrl as previewUrl, getComponentValidation } from "./catalog-client";
 import { allowedWorkflowTransitions, workflowStage } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import { formatDateTime } from "@/lib/format-date";
 import type { User } from "@/types/auth";
 import type {
   CatalogAuditEvent,
@@ -47,7 +48,6 @@ import type { Project } from "@/types/project";
 import {
   DefinitionRows,
   EmptyState,
-  formatDate,
   humanize,
   LoadingState,
   MetricCard,
@@ -345,7 +345,7 @@ export function RevisionsPanel({
                   className="flex h-full min-w-0 flex-1 items-center gap-2 pl-3 text-left text-xs"
                   aria-label={`View v${revision.version}`}
                   aria-current={isActive ? "true" : undefined}
-                  title={`${formatDate(revision.created_at)} · ${revision.created_by || "Unknown"} · ${summary}`}
+                  title={`${formatDateTime(revision.created_at)} · ${revision.created_by || "Unknown"} · ${summary}`}
                   onClick={() => onView(revision.id)}
                 >
                   <span className="w-8 shrink-0 font-medium tabular-nums">v{revision.version}</span>
@@ -410,7 +410,7 @@ function ReleaseRecordsPanel({
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge>{release.release_label || "Release"}</Badge>
-                      <p className="text-sm font-medium">Published {formatDate(release.created_at)}</p>
+                      <p className="text-sm font-medium">Published {formatDateTime(release.created_at)}</p>
                       {override ? <Badge variant="destructive">Emergency override</Badge> : null}
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">Publisher: {release.released_by || "Legacy migration"}</p>
@@ -523,7 +523,7 @@ function KlcValidationEvidence({ component, historical }: { component: CatalogCo
                   <Badge variant={validationBadgeVariant(run.status)}>{KLC_VALIDATION_LABELS[run.status]}</Badge>
                   {run.inherited ? <Badge variant="outline">Inherited evidence</Badge> : null}
                 </div>
-                <p className="mt-1 truncate text-xs text-muted-foreground">{run.tool_version || "KiCad Library Convention"} · {formatDate(run.finished_at || run.created_at)}</p>
+                <p className="mt-1 truncate text-xs text-muted-foreground">{run.tool_version || "KiCad Library Convention"} · {formatDateTime(run.finished_at || run.created_at)}</p>
                 {run.inherited_from_revision_id ? <p className="mt-1 truncate text-xs text-muted-foreground">CAD assets are unchanged; evidence is reused from revision {run.inherited_from_revision_id.slice(0, 8)}.</p> : null}
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -648,7 +648,7 @@ export function ReleaseReviewPanel({
                 <UserRoundCheck className="mt-0.5 h-4 w-4 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-medium">{humanize(review.decision)}</p><Badge variant="outline">v{component.revision}</Badge></div>
-                  <p className="mt-1 text-xs text-muted-foreground">{review.reviewer} · {formatDate(review.created_at)}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{review.reviewer} · {formatDateTime(review.created_at)}</p>
                   {review.note ? <p className="mt-2 whitespace-pre-wrap text-xs">{review.note}</p> : null}
                 </div>
               </div>
@@ -680,7 +680,7 @@ export function WhereUsedPanel({ usage, projects }: { usage: CatalogComponentUsa
               <div key={entry.id} className="grid gap-3 py-3 first:pt-0 last:pb-0 lg:grid-cols-4 lg:items-center">
                 <div className="lg:col-span-2">
                   <p className="text-sm font-medium">{projectNames.get(entry.project_id) || entry.project_id}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Last observed {formatDate(entry.last_seen_at)} · {humanize(entry.source)}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Last observed {formatDateTime(entry.last_seen_at)} · {humanize(entry.source)}</p>
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {entry.references.length ? entry.references.map((reference) => <Badge key={reference} variant="secondary">{reference}</Badge>) : <span className="text-xs text-muted-foreground">No references recorded</span>}
@@ -754,7 +754,7 @@ export function AuditPanel({
                   <span className="relative z-10 mt-1 flex h-4 w-4 shrink-0 items-center justify-center border bg-background"><span className="h-1.5 w-1.5 bg-primary" /></span>
                   <div className="min-w-0 flex-1 border p-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div><p className="text-sm font-medium">{humanize(event.event_type)}</p><p className="text-xs text-muted-foreground">{event.actor || "System"} · {formatDate(event.created_at)}</p></div>
+                      <div><p className="text-sm font-medium">{humanize(event.event_type)}</p><p className="text-xs text-muted-foreground">{event.actor || "System"} · {formatDateTime(event.created_at)}</p></div>
                       <Badge variant="outline">{event.sequence ? `#${event.sequence}` : shortHash(event.id, 8)}</Badge>
                     </div>
                     {details.length ? (

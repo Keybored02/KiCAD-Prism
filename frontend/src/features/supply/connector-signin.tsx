@@ -1,8 +1,8 @@
 import { Button } from "@/components/ui/button";
 import type { BudgetNotices, SupplySignin } from "@/types/supply";
+import { formatDateTime } from "@/lib/format-date";
 import { NoticeBar } from "./connector-card-parts";
 import { forgetSupplySignin, startSupplySignin } from "./supply-api";
-import { formatDateTime } from "./supply-format";
 import { useConnectorSubmit } from "./use-connector-submit";
 
 const STATE_TEXT: Record<SupplySignin["state"], string> = {

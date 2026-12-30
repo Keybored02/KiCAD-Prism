@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import type { SupplyFact } from "@/types/supply";
-import { formatDateTime } from "./supply-format";
+import { formatDateTime } from "@/lib/format-date";
 import { VendorName } from "./vendor-name";
 
 /** What each distributor states about the part, as it wrote it: RoHS and REACH wording, tariff codes, last date to buy. */

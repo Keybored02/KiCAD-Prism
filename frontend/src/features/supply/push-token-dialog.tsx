@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { PushTarget, PushToken } from "@/types/supply";
+import { formatDateTime } from "@/lib/format-date";
 import { getPushToken, issuePushToken, revokePushToken } from "./push-api";
-import { formatDateTime } from "./supply-format";
 import { useLoaded } from "./use-loaded";
 
 const message = (caught: unknown) => (caught instanceof Error ? caught.message : String(caught));

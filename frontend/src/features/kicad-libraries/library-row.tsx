@@ -10,8 +10,10 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { KicadLibrary } from "@/types/kicad-libraries";
+import { formatBytes } from "@/lib/file-utils";
+import { formatDateTime } from "@/lib/format-date";
 
-import { describeLibrary, formatBytes, isFetching, stateLine, updateAvailable } from "./library-status";
+import { describeLibrary, isFetching, stateLine, updateAvailable } from "./library-status";
 
 export interface LibraryActions {
     edit: (library: KicadLibrary) => void;
@@ -68,7 +70,7 @@ export function LibraryRow({ library, busy, actions }: LibraryRowProps) {
     const showProgress = library.state === "fetching" && library.progress !== null;
     const size = formatBytes(library.sizeBytes);
     const detail = [
-        library.ready && library.fetchedAt ? `fetched ${new Date(library.fetchedAt).toLocaleString()}` : "",
+        library.ready && library.fetchedAt ? `fetched ${formatDateTime(library.fetchedAt)}` : "",
         library.projectsUsing > 0 ? `${library.projectsUsing} project${library.projectsUsing === 1 ? "" : "s"} use it` : "",
     ]
         .filter(Boolean)

@@ -7,31 +7,11 @@ import { catalogPreviewUrl } from "./catalog-client";
 
 export const shortHash = (value: string, length = 10) => (value ? value.slice(0, length) : "—");
 
-// Constructing an Intl formatter is the expensive part; the runtime locale
-// cannot change mid-session, so build it once.
-const DATE_TIME_FORMAT = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
-export const formatDate = (value?: string) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : DATE_TIME_FORMAT.format(date);
-};
-
 export const humanize = (value: string) =>
   value
     .replace(/^field:/, "")
     .replace(/[._-]+/g, " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
-
-export const formatBytes = (value?: number) => {
-  if (!value) return "—";
-  if (value < 1024) return `${value} B`;
-  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
-  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
-};
 
 /** A label and its value; `detail` is the hover hint. */
 export function MetricCard({ label, value, detail }: { label: string; value: React.ReactNode; detail?: string }) {

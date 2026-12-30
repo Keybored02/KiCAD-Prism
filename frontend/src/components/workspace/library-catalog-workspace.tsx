@@ -68,6 +68,7 @@ import { LibraryCatalogFileCheck } from "./library-catalog-file-check";
 import { LibraryPager } from "./library-pager";
 import { LibraryComponentQuickView } from "./library-component-quick-view";
 import { useScrollBelowHead } from "@/lib/use-scroll-below-head";
+import { formatDate } from "@/lib/format-date";
 
 const PAGE_SIZE = 100;
 const CATALOG_ROW_HEIGHT = 64;
@@ -92,16 +93,6 @@ const VALIDATION_KEYS: CatalogValidationStatus[] = ["passed", "warning", "failed
 const enumParam = <T extends string>(value: string | null, allowed: T[], fallback: T): T =>
   value && allowed.includes(value as T) ? value as T : fallback;
 
-
-// Constructing an Intl formatter is the expensive part; the runtime locale
-// cannot change mid-session, so build it once.
-const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-
-const formatDate = (value?: string) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : DATE_FORMAT.format(date);
-};
 
 // Every column heading, sortable or not, is the same box so the header row lines up.
 const HEADING = "flex min-w-0 items-center text-xs font-medium text-muted-foreground";
