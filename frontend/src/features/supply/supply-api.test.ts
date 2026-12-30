@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiHttpError } from "@/lib/api";
 import { clearSupplyCsv, CsvRejectedError, uploadSupplyCsv } from "./supply-api";
+import { startCheck } from "./tracking-api";
 
 const fetchMock = vi.fn();
 
@@ -79,5 +80,13 @@ describe("clearSupplyCsv", () => {
   it("throws the server's reason", async () => {
     fetchMock.mockResolvedValue(jsonResponse(404, { detail: "Connector not found" }));
     await expect(clearSupplyCsv("c1")).rejects.toThrow("Connector not found");
+  });
+});
+
+describe("startCheck", () => {
+  it("sends only the maker and the number of each line, which is all the server takes", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(201, { id: "c1" }));
+    await startCheck("bom", "p1", [{ manufacturer: "Acme", mpn: "R-10K", key: "acme | r10k", quantity: 2, references: ["R1"] } as { manufacturer: string; mpn: string }]);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ kind: "bom", project_id: "p1", lines: [{ manufacturer: "Acme", mpn: "R-10K" }] });
   });
 });

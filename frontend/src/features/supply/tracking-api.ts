@@ -129,7 +129,9 @@ export function getTrackingRoom(signal?: AbortSignal): Promise<TrackingRoom> {
 export function startCheck(
   kind: "bom" | "component", projectId: string, lines: ReadonlyArray<{ manufacturer: string; mpn: string }>,
 ): Promise<CheckStarted> {
-  return fetchJson("/api/supply/checks", { method: "POST", body: JSON.stringify({ kind, project_id: projectId, lines }) }, "Could not start the check");
+  // A BOM's lines carry more than this, and the server refuses fields it does not know.
+  const asked = lines.map(({ manufacturer, mpn }) => ({ manufacturer, mpn }));
+  return fetchJson("/api/supply/checks", { method: "POST", body: JSON.stringify({ kind, project_id: projectId, lines: asked }) }, "Could not start the check");
 }
 
 export function getCheck(id: string, signal?: AbortSignal): Promise<CheckProgress> {

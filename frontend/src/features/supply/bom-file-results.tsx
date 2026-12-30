@@ -1,47 +1,63 @@
-import { TableHead, TableHeader } from "@/components/ui/table-header";
+import { useRef } from "react";
+
+import { useScrollBelowHead } from "@/lib/use-scroll-below-head";
+import { useWindowedRows } from "@/lib/use-windowed-rows";
+import { cn } from "@/lib/utils";
 import type { SupplyBomLookup } from "@/types/supply";
 import type { FileLine } from "./bom-file-model";
-import { untrackedLabel } from "./bom-supply";
-import { StatusDot } from "./status-dot";
-import { formatPrice, formatStock } from "./supply-format";
+import { BOM_SUPPLY_COLUMNS } from "./bom-supply";
+import { SupplyCell } from "./bom-supply-cells";
 
-/** What the lookup found for each line of an uploaded BOM. */
-export function BomFileResults({ lines, lookup }: { lines: readonly FileLine[]; lookup: SupplyBomLookup }) {
+const COLUMNS = ["Reference", "Manufacturer Part Number", "Manufacturer", "Qty", ...BOM_SUPPLY_COLUMNS];
+const CELL = "border-b border-r px-2 py-1.5 align-top group-hover:bg-muted/40";
+
+/** The lines of a BOM file with what the lookup found for each, in the columns a project's BOM has. */
+export function BomFileResults({ lines, lookup, onDetails }: {
+  lines: readonly FileLine[];
+  lookup: SupplyBomLookup;
+  onDetails: (line: FileLine) => void;
+}) {
+  const tableRef = useRef<HTMLTableElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLTableSectionElement>(null);
+  const shown = useWindowedRows(lines.length, tableRef);
+  useScrollBelowHead(scrollRef, headRef);
   return (
-    <div className="themed-scrollbar overflow-x-auto border">
-      <table className="w-full text-sm">
-        <TableHeader variant="framed">
-          <TableHead className="p-2">Part</TableHead>
-          <TableHead numeric className="p-2">Per board</TableHead>
-          <TableHead className="p-2">Status</TableHead>
-          <TableHead numeric className="p-2">Stock / need</TableHead>
-          <TableHead numeric className="p-2">Extended</TableHead>
-        </TableHeader>
+    <div ref={scrollRef} className="themed-scrollbar scroll-below-head max-h-[calc(100vh-12rem)] min-h-64 overflow-auto">
+      <table ref={tableRef} className="w-full border-separate border-spacing-0 text-xs">
+        <thead ref={headRef} className="sticky top-0 z-20 bg-muted shadow-sm">
+          <tr>
+            {COLUMNS.map((column) => (
+              <th key={column} scope="col" className="whitespace-nowrap border-b border-r px-2 py-2 text-left font-medium text-foreground">{column}</th>
+            ))}
+          </tr>
+        </thead>
         <tbody>
-          {lines.map((line) => {
+          {shown.before > 0 ? <tr aria-hidden="true"><td colSpan={COLUMNS.length} style={{ height: shown.before }} /></tr> : null}
+          {lines.slice(shown.start, shown.end).map((line) => {
             const result = lookup.lines[line.key];
+            const references = line.references.join(" ");
             return (
-              <tr key={line.key} className="border-t">
-                <td className="p-2">
+              <tr key={line.key} data-row className="group">
+                <td className={cn(CELL, "max-w-56 truncate font-mono text-muted-foreground")} title={references}>{references}</td>
+                <td className={CELL}>
                   <span className="font-medium">{line.mpn || line.lcsc}</span>
-                  {line.manufacturer ? <span className="ml-2 text-xs text-muted-foreground">{line.manufacturer}</span> : null}
-                  {line.mpn && line.lcsc ? <span className="ml-2 text-xs text-muted-foreground">{line.lcsc}</span> : null}
+                  {line.mpn && line.lcsc ? <span className="ml-2 text-muted-foreground">{line.lcsc}</span> : null}
                 </td>
-                <td className="p-2 text-right tabular-nums">{line.quantity.toLocaleString()}</td>
-                <td className="p-2">
-                  {result?.state === "tracked" && result.status ? (
-                    <span className="inline-flex items-center gap-1.5"><StatusDot status={result.status} />{result.watched ? "" : "not watched"}</span>
-                  ) : <span className="text-xs text-muted-foreground">{result ? untrackedLabel(result) : ""}</span>}
-                </td>
-                <td className="p-2 text-right tabular-nums">
-                  {result?.state === "tracked" ? `${formatStock(result.stock ?? null)} / ${(result.part_need ?? result.need).toLocaleString()}` : ""}
-                </td>
-                <td className="p-2 text-right tabular-nums">{result?.buy ? formatPrice(result.buy.extended, result.buy.currency) : ""}</td>
+                <td className={CELL}>{line.manufacturer}</td>
+                <td className={cn(CELL, "tabular-nums")}>{line.quantity.toLocaleString()}</td>
+                {BOM_SUPPLY_COLUMNS.map((column) => (
+                  <td key={column} className={CELL}>
+                    <SupplyCell column={column} supply={result ? { kind: "line", key: line.key, result } : { kind: "none" }} onDetails={() => onDetails(line)} />
+                  </td>
+                ))}
               </tr>
             );
           })}
+          {shown.after > 0 ? <tr aria-hidden="true"><td colSpan={COLUMNS.length} style={{ height: shown.after }} /></tr> : null}
         </tbody>
       </table>
+      {lines.length === 0 ? <p className="p-10 text-center text-sm text-muted-foreground">No part matches</p> : null}
     </div>
   );
 }

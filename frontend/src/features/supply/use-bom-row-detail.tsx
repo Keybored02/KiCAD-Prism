@@ -18,8 +18,8 @@ const WHY: Record<BomSkippedLine["reason"], string> = {
 };
 
 /**
- * The part sheet for one BOM row, or the drawer when the row is several parts or an untracked one. `open` takes the row's components;
- * `element` goes anywhere in the table's tree.
+ * The part sheet for one BOM row, or the drawer when the row is several parts or an untracked one. `open` takes the row's components,
+ * `openLines` its lines; `element` goes anywhere in the table's tree.
  */
 export function useBomRowDetail(supply: BomSupply, user: User | null) {
   const [row, setRow] = useState<BomLineDetail[] | null>(null);
@@ -29,13 +29,13 @@ export function useBomRowDetail(supply: BomSupply, user: User | null) {
 
   // A row of one tracked part opens its supply sheet straight away; a row of several, or of a part nobody tracks yet (known or not), opens the drawer, which has Watch.
   const results = supply.lookup?.lines ?? null;
-  const open = useCallback((components: readonly SemanticComponent[]) => {
-    const lines = rowLines(components, supply.lines);
+  const openLines = useCallback((lines: BomLineDetail[]) => {
     const result = lines.length === 1 ? results?.[lines[0].key] : undefined;
     const only = result?.watched ? result.part_id : null;
     if (only) setPartId(only);
     else setRow(lines);
-  }, [supply.lines, results]);
+  }, [results]);
+  const open = useCallback((components: readonly SemanticComponent[]) => openLines(rowLines(components, supply.lines)), [openLines, supply.lines]);
 
   const watch = useCallback(async (line: BomLineDetail) => {
     setBusyKey(line.key);
@@ -76,5 +76,5 @@ export function useBomRowDetail(supply: BomSupply, user: User | null) {
       <PartSheet partId={partId} user={user} onClose={() => setPartId(null)} onWatchChanged={() => void supply.refresh()} />
     </>
   );
-  return { open, element };
+  return { open, openLines, element };
 }
