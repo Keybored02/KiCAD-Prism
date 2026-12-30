@@ -25,6 +25,8 @@ import { WorkspaceAppsPlaceholder } from "./workspace/workspace-apps-placeholder
 import { WorkspaceLoadingState } from "./workspace/workspace-loading-state";
 import { WorkspaceRefreshNotice } from "./workspace/workspace-refresh-notice";
 import { WorkspaceProjectPropertiesSheet } from "./workspace/workspace-project-properties-sheet";
+import { LocalDropOverlay } from "@/features/local-preview/local-drop-overlay";
+import { useLocalDrop } from "@/features/local-preview/use-local-drop";
 import { WorkspaceProjectToolbar } from "./workspace/workspace-project-toolbar";
 import { WorkspaceSidebar } from "./workspace/workspace-sidebar";
 import { WorkspaceSection, ViewMode } from "./workspace/workspace-types";
@@ -123,6 +125,7 @@ export function Workspace({ searchQuery, user }: WorkspaceProps) {
   const [pageState, setPageState] = useState({ scope: "", page: 1 });
   const watchJob = useJobWatcher();
   const canManageProjects = roleCanManageProjects(user?.role);
+  const localDrop = useLocalDrop(section === "projects", () => navigate("/preview"));
   // Everyone has personal settings (connected accounts, password); the
   // dialog itself hides workspace pages from non-admins.
   const canOpenSettings = Boolean(user);
@@ -621,7 +624,8 @@ export function Workspace({ searchQuery, user }: WorkspaceProps) {
           canOpenSupply={canOpenSupply(user?.role)}
         />
 
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="relative flex min-w-0 flex-1 flex-col" {...localDrop.handlers}>
+          {localDrop.dragging && <LocalDropOverlay />}
           <header className="border-b">
             <div className="flex h-12 items-center gap-3 px-4 sm:hidden">
               <Button
@@ -639,6 +643,7 @@ export function Workspace({ searchQuery, user }: WorkspaceProps) {
                 viewMode={viewMode}
                 onViewModeChange={setViewMode}
                 onImport={() => canManageProjects && setIsImportOpen(true)}
+                onOpenLocal={() => navigate("/preview")}
                 onCreateFolder={() => canManageProjects && setIsCreateFolderOpen(true)}
                 onRefresh={() => void refresh()}
                 onOpenSettings={() => canOpenSettings && setIsSettingsOpen(true)}

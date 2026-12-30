@@ -17,9 +17,10 @@ const CELL = "border-b border-r px-2 py-1.5 align-top group-hover:bg-muted/40";
  * check before. */
 export function BomFileResults({ lines, lookup, changes, onDetails }: {
   lines: readonly FileLine[];
-  lookup: SupplyBomLookup;
+  /** What was found, once there is a check. */
+  lookup: SupplyBomLookup | null;
   changes?: Record<string, BomCheckChange[]>;
-  onDetails: (line: FileLine) => void;
+  onDetails?: (line: FileLine) => void;
 }) {
   const columns = [...LINE_COLUMNS, ...(changes ? ["Changes"] : []), ...BOM_SUPPLY_COLUMNS];
   const tableRef = useRef<HTMLTableElement>(null);
@@ -40,7 +41,7 @@ export function BomFileResults({ lines, lookup, changes, onDetails }: {
         <tbody>
           {shown.before > 0 ? <tr aria-hidden="true"><td colSpan={columns.length} style={{ height: shown.before }} /></tr> : null}
           {lines.slice(shown.start, shown.end).map((line) => {
-            const result = lookup.lines[line.key];
+            const result = lookup?.lines[line.key];
             const references = line.references.join(" ");
             return (
               <tr key={line.key} data-row className="group">
@@ -56,7 +57,7 @@ export function BomFileResults({ lines, lookup, changes, onDetails }: {
                 ) : null}
                 {BOM_SUPPLY_COLUMNS.map((column) => (
                   <td key={column} className={CELL}>
-                    <SupplyCell column={column} supply={result ? { kind: "line", key: line.key, result } : { kind: "none" }} onDetails={() => onDetails(line)} />
+                    <SupplyCell column={column} supply={result ? { kind: "line", key: line.key, result } : { kind: "none" }} onDetails={() => onDetails?.(line)} />
                   </td>
                 ))}
               </tr>

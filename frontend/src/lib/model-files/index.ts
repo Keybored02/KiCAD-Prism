@@ -1,4 +1,4 @@
-import { gunzip } from "./archive";
+import { gunzip } from "@/lib/archive";
 import { readObj } from "./obj";
 import { readPly } from "./ply";
 import { readStl } from "./stl";

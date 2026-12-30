@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import type { User } from "@/types/auth";
 import type { FileLine } from "./bom-file-model";
+import { BomFileResults } from "./bom-file-results";
 import { BomLinesTable } from "./bom-lines-table";
 import { BomSupplyBar } from "./bom-supply-bar";
 import { SaveBomCheck } from "./save-bom-check";
@@ -12,9 +13,10 @@ import { useBomLinesSupply } from "./use-bom-supply";
 
 const NOTHING: FileLine[] = [];
 
-/** Looks up the lines of a BOM that is not a project's, when asked to, and shows them as a project's BOM does. */
-export function BomLinesCheck({ lines, fileName, note, user, ready = true, onSaved }: {
-  lines: FileLine[]; fileName: string; note: string | null; user: User | null; ready?: boolean; onSaved: (id: string) => void;
+/** Looks up the lines of a BOM that is not a project's, when asked to, and shows them as a project's BOM does. `listed` shows them before
+ * that too. A check can be saved only with `onSaved`. */
+export function BomLinesCheck({ lines, fileName = "", note, user, ready = true, listed = false, onSaved }: {
+  lines: FileLine[]; fileName?: string; note: string | null; user: User | null; ready?: boolean; listed?: boolean; onSaved?: (id: string) => void;
 }) {
   const [build, setBuild] = useState(1);
   // What was asked for: changed lines or build hide the answer instead of ageing it.
@@ -37,11 +39,12 @@ export function BomLinesCheck({ lines, fileName, note, user, ready = true, onSav
         >
           Check {lines.length.toLocaleString()} distinct {lines.length === 1 ? "part" : "parts"}
         </Button>
-        {lookup && supply.canWatch ? <SaveBomCheck lines={supply.lines} fileName={fileName} build={build} onSaved={onSaved} /> : null}
+        {lookup && supply.canWatch && onSaved ? <SaveBomCheck lines={supply.lines} fileName={fileName} build={build} onSaved={onSaved} /> : null}
         {note ? <span className="text-xs text-muted-foreground">{note}</span> : null}
         {makerless > 0 ? <span className="text-xs text-warning">{makerless.toLocaleString()} unchecked without a manufacturer</span> : null}
       </div>
       {current ? <BomLinesTable supply={supply} build={build} user={user} bar={<BomSupplyBar supply={supply} />} /> : null}
+      {listed && !lookup && lines.length > 0 ? <div className="border"><BomFileResults lines={lines} lookup={null} /></div> : null}
     </>
   );
 }

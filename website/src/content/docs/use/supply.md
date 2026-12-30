@@ -172,6 +172,9 @@ distributor that agreed, with **Keep prices of parts not in use** in its
 connector's **Edit settings**.
 :::
 
+For a KiCad project that is not in Prism, use the **BOM** tab of its
+[local preview](/KiCAD-Prism/use/viewing-designs/#preview-files-from-your-computer).
+
 :::note
 Files are limited to 2 MB, and one check to 2,000 different parts. Until you
 choose **Check once**, the check uses figures Prism already holds and makes no

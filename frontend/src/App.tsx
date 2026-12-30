@@ -13,6 +13,7 @@ import { useSignedInUser } from '@/hooks/use-signed-in-user';
 import { KeyboardShortcutsDialog } from '@/components/keyboard-shortcuts-dialog';
 import { SessionExpiredBanner, SESSION_BANNER_HEIGHT } from '@/components/session-expired-banner';
 import { WorkspaceHeader } from '@/components/workspace-header';
+import { LocalPreviewProvider } from '@/features/local-preview/local-preview-provider';
 import { HelpDialogHost } from '@/features/bug-report/help-dialog-host';
 
 const LoginPage = lazy(() =>
@@ -26,6 +27,9 @@ const Workspace = lazy(() =>
 );
 const KiCadPartPage = lazy(() =>
     import('@/features/supply/kicad-part-page').then((module) => ({ default: module.KiCadPartPage }))
+);
+const LocalPreviewPage = lazy(() =>
+    import('./pages/LocalPreviewPage').then((module) => ({ default: module.LocalPreviewPage }))
 );
 const ProjectDetailPage = lazy(() =>
     import('./pages/ProjectDetailPage').then((module) => ({ default: module.ProjectDetailPage }))
@@ -328,6 +332,7 @@ function App() {
                 </Suspense>
             ) : null}
             <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+            <LocalPreviewProvider>
             <Routes>
                 <Route path="/" element={
                     <div className="min-h-app-viewport bg-background text-foreground">
@@ -353,8 +358,10 @@ function App() {
                     path="/project/:projectId"
                     element={suspended(<ProjectDetailPage user={user} />)}
                 />
+                <Route path="/preview" element={suspended(<LocalPreviewPage user={user} />)} />
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </LocalPreviewProvider>
             </div>
         </BrowserRouter>
     );
