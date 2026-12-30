@@ -73,10 +73,7 @@ def stage(plugins: Sequence[Mapping[str, Any]], folder: Path) -> Path | None:
 
     if not plugins:
         return None
-    try:
-        kicad = worker_kicad_version()  # The output runner has the same image.
-    except KicadStepFailed:
-        kicad = ""
+    kicad = server_kicad()
     commands = folder / "bin"
     commands.mkdir(parents=True)
     for plugin in plugins:
@@ -109,6 +106,15 @@ def with_commands(source: Source, staged: Path | None) -> Source:
     return replace(source, environment={**source.environment, **ENVIRONMENT}) if staged else source
 
 
+def server_kicad() -> str:
+    """The KiCad of this server's image, which the output runner has too. Empty when there is none."""
+
+    try:
+        return worker_kicad_version()
+    except KicadStepFailed:
+        return ""
+
+
 def _numbers(version: str) -> tuple[int, ...]:
     return tuple(map(int, re.findall(r"\d+", version)[:3]))
 
@@ -122,6 +128,8 @@ def fits(kicad: str, wanted: Sequence[str]) -> bool:
 
 def kicad_range(wanted: Sequence[str]) -> str:
     oldest, newest = wanted
+    if oldest == newest:
+        return f"KiCad {oldest}"
     if oldest and newest:
         return f"KiCad {oldest} to {newest}"
     return f"KiCad {oldest} or later" if oldest else f"KiCad {newest} or earlier"

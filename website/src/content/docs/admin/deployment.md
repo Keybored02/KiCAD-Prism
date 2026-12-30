@@ -341,10 +341,22 @@ that for commands written by your designers, leave it off.
 ### Plugins
 
 Plugins add commands to workflows, such as KiKit's. Only administrators can
-change them. The general worker downloads a plugin and the Python packages it
-needs from PyPI (`pypi.org`, `files.pythonhosted.org`) or GitHub, so it must
-reach those addresses. It checks the hash of every file. Code of a plugin,
-its installation included, only runs in the `output-runner` container.
+change them. The code of a plugin, its installation included, only runs in the
+`output-runner` container. Prism downloads the files and checks the hash of each
+one, so the backend and the general worker must reach the places you install from:
+
+| From | Addresses |
+| --- | --- |
+| KiCad's repository | `repository.kicad.org`, and `github.com` or wherever the plugin's author keeps it |
+| PyPI | `pypi.org`, `files.pythonhosted.org` |
+| GitHub | `api.github.com`, `github.com` |
+
+You can add other repositories in the format of KiCad's Plugin and Content
+Manager. The address must be `https://`, and it can be in your private network.
+The files it lists can be on the same host or on a public one.
+
+Prism reads the lists of plugins again when someone looks at them and they are
+more than a day old.
 
 Each plugin has its own packages, so two plugins can need different versions of
 the same library. A workflow gets only the plugins it names.

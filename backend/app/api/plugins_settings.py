@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core import preconditions
 from app.core.errors import Conflict, Invalid
 from app.core.security import AuthenticatedUser, require_admin
-from app.services.plugins import jobs, online, packages, store
+from app.services.plugins import jobs, online, packages, repositories, store
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/settings/plugins", tags=["settings"])
@@ -46,6 +46,12 @@ class GitHubSource(_Input):
     file: str = Field("", max_length=200, description="The release's file, when it has several")
 
 
+class RepositorySource(_Input):
+    kind: Literal["repository"]
+    repository: str = Field(max_length=500, description="The repository's address, from the list of repositories")
+    identifier: str = Field(max_length=100)
+
+
 class UploadSource(BaseModel):
     kind: Literal["upload"]
     file: str
@@ -53,7 +59,7 @@ class UploadSource(BaseModel):
 
 
 class PluginAdd(_Input):
-    source: Annotated[PyPiSource | GitHubSource, Field(discriminator="kind")]
+    source: Annotated[PyPiSource | GitHubSource | RepositorySource, Field(discriminator="kind")]
     version: VersionText = Field("", description="Empty for the newest one")
 
 
@@ -90,7 +96,9 @@ class PluginAbout(BaseModel):
 class PluginView(BaseModel):
     id: str
     name: str
-    source: Annotated[PyPiSource | GitHubSource | UploadSource, Field(discriminator="kind")]
+    source: Annotated[
+        PyPiSource | GitHubSource | RepositorySource | UploadSource, Field(discriminator="kind")
+    ]
     version: str = Field(description="In use. Empty until the first installation ends")
     enabled: bool
     pinned: bool
@@ -140,7 +148,8 @@ class PluginRelease(BaseModel):
     version: str
     published: str
     prerelease: bool
-    files: list[str] = Field(description="Of a GitHub release")
+    files: list[str] = Field([], description="Of a GitHub release")
+    problem: str = Field("", description="Why it won't work on this server")
 
 
 async def _run(work: Callable[[], Any]) -> Any:
@@ -162,13 +171,16 @@ async def list_plugins(_user: Admin) -> list[dict[str, Any]]:
     return await _run(store.listing)
 
 
-@router.post("", response_model=PluginView, status_code=202, summary="Install a plugin from PyPI or GitHub")
+@router.post("", response_model=PluginView, status_code=202, summary="Install a plugin from a repository, PyPI or GitHub")
 async def add_plugin(body: PluginAdd, response: Response, user: Admin) -> dict[str, Any]:
     source = body.source.model_dump()
-    name = source["package"] if source["kind"] == "pypi" else source["repository"]
 
     def add() -> dict[str, Any]:
-        plugin = store.slug(name)
+        if source["kind"] == "repository":
+            plugin, name = store.slug(source["identifier"]), repositories.name_of(source)
+        else:
+            name = source["package"] if source["kind"] == "pypi" else source["repository"]
+            plugin = store.slug(name)
         store.add(plugin, name, source, by=user.email)
         jobs.request(plugin, source, body.version, by=user.email)
         logger.info("Plugin %s added by %s", plugin, user.email)
@@ -223,6 +235,11 @@ async def plugin_details(plugin: str, _user: Admin) -> dict[str, Any]:
 async def plugin_releases(plugin: str, _user: Admin) -> list[dict[str, Any]]:
     def read() -> list[dict[str, Any]]:
         source = store.get(plugin)["source"]
+        if source["kind"] == "repository":
+            return [
+                {"version": one["version"], "published": "", "prerelease": one["status"] != "stable", "problem": one["problem"]}
+                for one in repositories.releases(source)
+            ]
         found: list[online.Release] = []
         if source["kind"] == "pypi":
             found = online.pypi_releases(source["package"])

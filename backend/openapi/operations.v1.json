@@ -64,6 +64,11 @@
     "path": "/api/v1/settings/plugins",
     "typed": true
   },
+  "add_plugin_repository": {
+    "method": "POST",
+    "path": "/api/v1/settings/plugin-repositories",
+    "typed": true
+  },
   "add_reply": {
     "method": "POST",
     "path": "/api/v1/projects/{project_id}/comments/{comment_id}/replies",
@@ -1654,6 +1659,11 @@
     "path": "/api/v1/auth/tokens",
     "typed": true
   },
+  "list_plugin_repositories": {
+    "method": "GET",
+    "path": "/api/v1/settings/plugin-repositories",
+    "typed": true
+  },
   "list_plugins": {
     "method": "GET",
     "path": "/api/v1/settings/plugins",
@@ -2214,6 +2224,11 @@
     "path": "/api/v1/settings/kicad-libraries/{name}/refresh",
     "typed": true
   },
+  "refresh_plugin_repository": {
+    "method": "POST",
+    "path": "/api/v1/settings/plugin-repositories/{repository}/refresh",
+    "typed": true
+  },
   "refresh_rates": {
     "method": "POST",
     "path": "/api/v1/supply/fx/refresh",
@@ -2332,6 +2347,11 @@
   "remove_plugin": {
     "method": "DELETE",
     "path": "/api/v1/settings/plugins/{plugin}",
+    "typed": true
+  },
+  "remove_plugin_repository": {
+    "method": "DELETE",
+    "path": "/api/v1/settings/plugin-repositories/{repository}",
     "typed": true
   },
   "remove_workflow": {
@@ -2517,6 +2537,11 @@
   "search_parts": {
     "method": "GET",
     "path": "/api/v1/search/parts",
+    "typed": true
+  },
+  "search_plugins": {
+    "method": "GET",
+    "path": "/api/v1/settings/plugin-repositories/plugins",
     "typed": true
   },
   "search_projects": {

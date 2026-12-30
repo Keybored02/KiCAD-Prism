@@ -1982,6 +1982,72 @@
         "title": "AuthSuccessResponse",
         "type": "object"
       },
+      "AvailablePlugin": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "homepage": {
+            "title": "Homepage",
+            "type": "string"
+          },
+          "identifier": {
+            "title": "Identifier",
+            "type": "string"
+          },
+          "license": {
+            "title": "License",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "plugin": {
+            "description": "The id it has once installed",
+            "title": "Plugin",
+            "type": "string"
+          },
+          "problem": {
+            "description": "Why that version won't work here, or empty",
+            "title": "Problem",
+            "type": "string"
+          },
+          "repository": {
+            "title": "Repository",
+            "type": "integer"
+          },
+          "repository_url": {
+            "title": "Repository Url",
+            "type": "string"
+          },
+          "version": {
+            "description": "The newest one that works on this server, or the newest",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "identifier",
+          "name",
+          "description",
+          "author",
+          "license",
+          "homepage",
+          "repository",
+          "repository_url",
+          "plugin",
+          "version",
+          "problem"
+        ],
+        "title": "AvailablePlugin",
+        "type": "object"
+      },
       "BackInStock": {
         "additionalProperties": true,
         "properties": {
@@ -31615,7 +31681,8 @@
             "discriminator": {
               "mapping": {
                 "github": "#/components/schemas/GitHubSource",
-                "pypi": "#/components/schemas/PyPiSource"
+                "pypi": "#/components/schemas/PyPiSource",
+                "repository": "#/components/schemas/RepositorySource"
               },
               "propertyName": "kind"
             },
@@ -31625,6 +31692,9 @@
               },
               {
                 "$ref": "#/components/schemas/GitHubSource"
+              },
+              {
+                "$ref": "#/components/schemas/RepositorySource"
               }
             ],
             "title": "Source"
@@ -31821,6 +31891,7 @@
       "PluginRelease": {
         "properties": {
           "files": {
+            "default": [],
             "description": "Of a GitHub release",
             "items": {
               "type": "string"
@@ -31831,6 +31902,12 @@
           "prerelease": {
             "title": "Prerelease",
             "type": "boolean"
+          },
+          "problem": {
+            "default": "",
+            "description": "Why it won't work on this server",
+            "title": "Problem",
+            "type": "string"
           },
           "published": {
             "title": "Published",
@@ -31844,10 +31921,57 @@
         "required": [
           "version",
           "published",
-          "prerelease",
-          "files"
+          "prerelease"
         ],
         "title": "PluginRelease",
+        "type": "object"
+      },
+      "PluginRepository": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "error": {
+            "description": "Why the last reading failed. The list from before stays",
+            "title": "Error",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "plugins": {
+            "description": "How many plugins it has",
+            "title": "Plugins",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "plugins",
+          "checked_at",
+          "error"
+        ],
+        "title": "PluginRepository",
         "type": "object"
       },
       "PluginUpdate": {
@@ -32015,6 +32139,7 @@
               "mapping": {
                 "github": "#/components/schemas/GitHubSource",
                 "pypi": "#/components/schemas/PyPiSource",
+                "repository": "#/components/schemas/RepositorySource",
                 "upload": "#/components/schemas/UploadSource"
               },
               "propertyName": "kind"
@@ -32025,6 +32150,9 @@
               },
               {
                 "$ref": "#/components/schemas/GitHubSource"
+              },
+              {
+                "$ref": "#/components/schemas/RepositorySource"
               },
               {
                 "$ref": "#/components/schemas/UploadSource"
@@ -37847,6 +37975,23 @@
         "title": "ReplyCreatedView",
         "type": "object"
       },
+      "RepositoryAdd": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "description": "The address of its repository.json",
+            "maxLength": 500,
+            "pattern": "^https://[^\\s/@]+/\\S+$",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "RepositoryAdd",
+        "type": "object"
+      },
       "RepositoryModel": {
         "properties": {
           "name": {
@@ -37897,6 +38042,34 @@
           "items"
         ],
         "title": "RepositoryModels",
+        "type": "object"
+      },
+      "RepositorySource": {
+        "additionalProperties": false,
+        "properties": {
+          "identifier": {
+            "maxLength": 100,
+            "title": "Identifier",
+            "type": "string"
+          },
+          "kind": {
+            "const": "repository",
+            "title": "Kind",
+            "type": "string"
+          },
+          "repository": {
+            "description": "The repository's address, from the list of repositories",
+            "maxLength": 500,
+            "title": "Repository",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "repository",
+          "identifier"
+        ],
+        "title": "RepositorySource",
         "type": "object"
       },
       "Representation": {
@@ -74537,6 +74710,217 @@
         ]
       }
     },
+    "/api/v1/settings/plugin-repositories": {
+      "get": {
+        "operationId": "list_plugin_repositories",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PluginRepository"
+                  },
+                  "title": "Response List Plugin Repositories",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List the repositories of plugins",
+        "tags": [
+          "settings"
+        ]
+      },
+      "post": {
+        "operationId": "add_plugin_repository",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepositoryAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginRepository"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add a repository of plugins",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/plugin-repositories/plugins": {
+      "get": {
+        "description": "A list older than a day is read again first.",
+        "operationId": "search_plugins",
+        "parameters": [
+          {
+            "description": "Words in the name, description or author",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Words in the name, description or author",
+              "maxLength": 200,
+              "title": "Search",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this one",
+            "in": "query",
+            "name": "repository",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this one",
+              "title": "Repository"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AvailablePlugin"
+                  },
+                  "title": "Response Search Plugins",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search the plugins of the repositories",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/plugin-repositories/{repository}": {
+      "delete": {
+        "description": "Its installed plugins keep working, without newer versions.",
+        "operationId": "remove_plugin_repository",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "title": "Repository",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove a repository of plugins",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/plugin-repositories/{repository}/refresh": {
+      "post": {
+        "operationId": "refresh_plugin_repository",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "title": "Repository",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginRepository"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read a repository again now",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/api/v1/settings/plugins": {
       "get": {
         "operationId": "list_plugins",
@@ -74595,7 +74979,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Install a plugin from PyPI or GitHub",
+        "summary": "Install a plugin from a repository, PyPI or GitHub",
         "tags": [
           "settings"
         ]

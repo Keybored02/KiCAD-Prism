@@ -17,6 +17,7 @@ from app.api.mcp_oauth import router as mcp_oauth_router
 from app.api.mcp_settings import admin_router as mcp_audit_router
 from app.api.mcp_settings import router as mcp_settings_router
 from app.api.kicad_libraries_settings import router as kicad_libraries_settings_router
+from app.api.plugin_repositories import router as plugin_repositories_router
 from app.api.plugins_settings import router as plugins_settings_router
 from app.api.bom_presets_settings import router as bom_presets_settings_router
 from app.api.webhook_settings import router as webhook_settings_router
@@ -417,6 +418,7 @@ app.include_router(mcp_settings_router)
 app.include_router(webhook_settings_router)
 app.include_router(kicad_libraries_settings_router)
 app.include_router(plugins_settings_router)
+app.include_router(plugin_repositories_router)
 app.include_router(bom_presets_settings_router)
 app.include_router(workflow_settings_router)
 app.include_router(ops_router)

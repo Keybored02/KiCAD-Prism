@@ -38,7 +38,8 @@ that comes back as untrusted.
 
 Plugins (`backend/app/services/plugins/`) give those commands more programs.
 The worker chooses the versions and downloads the files with their hashes
-(`resolve.py`, `online.py`); `in_runner.py` builds them in `output-runner`,
+(`resolve.py`, `online.py`). `repositories.py` reads KiCad's catalogue and others
+in its format. `in_runner.py` builds them in `output-runner`,
 without a network. `use.py` finds the plugins a workflow names and writes one
 command file for each, which sees only its plugin's packages.
 

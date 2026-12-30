@@ -18,7 +18,7 @@ from app.services.job_kinds import JobKind, JobSubject
 from app.services.job_runtime import JobContext, JobResult, PermanentJobError
 from app.services.output_runner.client import FILES_DIR, STEPS_DIR, OutputRunner, RunnerUnavailable, Step, StepResult
 from app.services.output_runner.handover import DoesNotFit, Limits
-from app.services.plugins import online, packages, store
+from app.services.plugins import online, packages, repositories, store
 from app.services.plugins.online import Downloads, RemoteFile
 from app.services.plugins.packages import PackageFile
 from app.services.plugins.resolve import Resolver, System, builders, missing, place
@@ -104,7 +104,9 @@ def _keep(archive: Path, target: Path) -> None:
 class _Installation:
     def __init__(self, context: JobContext, plugin: str, source: Mapping[str, Any], version: str) -> None:
         self._context, self._plugin, self._source, self._version = context, plugin, source, version
-        self._downloads = Downloads(context.staging_dir / "downloads", self._say)
+        self._downloads = Downloads(
+            context.staging_dir / "downloads", self._say, repositories.private_hosts(source)
+        )
         self._before = store.versions(plugin)
 
     @staticmethod
@@ -183,6 +185,8 @@ class _Installation:
             wanted = f"{source['package']}=={version}" if version else str(source["package"])
             needed = packages.requirement(wanted, "The administrator")
             file = resolver.only(needed)
+        elif kind == "repository":
+            file = repositories.file_of(source, version)
         elif kind == "github":
             file = online.github_file(str(source["repository"]), version, str(source.get("file") or ""))
         else:

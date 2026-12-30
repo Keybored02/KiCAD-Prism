@@ -332,6 +332,20 @@ class AuthSuccessResponse(TypedDict, total=True):
     success: bool
 
 
+class AvailablePlugin(TypedDict, total=True):
+    author: str
+    description: str
+    homepage: str
+    identifier: str
+    license: str
+    name: str
+    plugin: str
+    problem: str
+    repository: int
+    repository_url: str
+    version: str
+
+
 class BackInStock(TypedDict, total=True):
     basis: str
     beyond_share: float
@@ -5534,7 +5548,7 @@ class PluginAbout(TypedDict, total=False):
 
 
 class PluginAdd(TypedDict, total=False):
-    source: PyPiSource | GitHubSource
+    source: PyPiSource | GitHubSource | RepositorySource
     version: str
 
 
@@ -5573,11 +5587,21 @@ class PluginJob(TypedDict, total=True):
     status: str
 
 
-class PluginRelease(TypedDict, total=True):
+class PluginRelease(TypedDict, total=False):
     files: list[str]
     prerelease: bool
+    problem: str
     published: str
     version: str
+
+
+class PluginRepository(TypedDict, total=True):
+    checked_at: str | None
+    error: str
+    id: int
+    name: str
+    plugins: int
+    url: str
 
 
 class PluginUpdate(TypedDict, total=False):
@@ -5607,7 +5631,7 @@ class PluginView(TypedDict, total=True):
     name: str
     pinned: bool
     ready: bool
-    source: PyPiSource | GitHubSource | UploadSource
+    source: PyPiSource | GitHubSource | RepositorySource | UploadSource
     starts: dict[str, str]
     version: str
 
@@ -6639,6 +6663,10 @@ class ReplyCreatedView(TypedDict, total=True):
     reply: CommentReplyView
 
 
+class RepositoryAdd(TypedDict, total=True):
+    url: str
+
+
 class RepositoryModel(TypedDict, total=True):
     name: str
     path: str
@@ -6649,6 +6677,12 @@ class RepositoryModels(TypedDict, total=False):
     commit: str
     items: list[RepositoryModel]
     outputFolders: dict[str, str]
+
+
+class RepositorySource(TypedDict, total=True):
+    identifier: str
+    kind: str
+    repository: str
 
 
 class Representation(TypedDict, total=True):
@@ -9411,10 +9445,18 @@ class GeneratedClient:
         )
 
     def add_plugin(self, *, body: dict[str, Any] | None = None) -> PluginView:
-        """Install a plugin from PyPI or GitHub"""
+        """Install a plugin from a repository, PyPI or GitHub"""
         return self._request(
             "POST",
             "/api/v1/settings/plugins",
+            body=body,
+        )
+
+    def add_plugin_repository(self, *, body: dict[str, Any] | None = None) -> PluginRepository:
+        """Add a repository of plugins"""
+        return self._request(
+            "POST",
+            "/api/v1/settings/plugin-repositories",
             body=body,
         )
 
@@ -12030,6 +12072,13 @@ class GeneratedClient:
             "/api/v1/auth/tokens",
         )
 
+    def list_plugin_repositories(self) -> list[PluginRepository]:
+        """List the repositories of plugins"""
+        return self._request(
+            "GET",
+            "/api/v1/settings/plugin-repositories",
+        )
+
     def list_plugins(self) -> list[PluginView]:
         """List the plugins"""
         return self._request(
@@ -12930,6 +12979,14 @@ class GeneratedClient:
             path_params={"name": name},
         )
 
+    def refresh_plugin_repository(self, repository: int) -> PluginRepository:
+        """Read a repository again now"""
+        return self._request(
+            "POST",
+            "/api/v1/settings/plugin-repositories/{repository}/refresh",
+            path_params={"repository": repository},
+        )
+
     def refresh_rates(self) -> SupplyFxRatesSaved:
         """Refresh Rates"""
         return self._request(
@@ -13121,6 +13178,14 @@ class GeneratedClient:
             "DELETE",
             "/api/v1/settings/plugins/{plugin}",
             path_params={"plugin": plugin},
+        )
+
+    def remove_plugin_repository(self, repository: int) -> None:
+        """Remove a repository of plugins"""
+        return self._request(
+            "DELETE",
+            "/api/v1/settings/plugin-repositories/{repository}",
+            path_params={"repository": repository},
         )
 
     def remove_workflow(self, project_id: str, workflow_id: str) -> None:
@@ -13422,6 +13487,14 @@ class GeneratedClient:
             "GET",
             "/api/v1/search/parts",
             query={"q": q, "limit": limit},
+        )
+
+    def search_plugins(self, *, search: str = '', repository: int | None = None) -> list[AvailablePlugin]:
+        """Search the plugins of the repositories"""
+        return self._request(
+            "GET",
+            "/api/v1/settings/plugin-repositories/plugins",
+            query={"search": search, "repository": repository},
         )
 
     def search_projects(self, *, q: str = '', limit: int = 100) -> ProjectSearchResults:

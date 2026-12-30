@@ -85,7 +85,7 @@ class Internet:
     def wheel(self, name: str, version: str, *requires: str, **parts) -> None:
         self.put(name, f"{name}-{version}-py3-none-any.whl", wheel(name, version, *requires, **parts))
 
-    def request(self, url: str, _accept: str, _max_bytes: int, asked: str) -> HttpResponse:
+    def request(self, url: str, _accept: str, _max_bytes: int, asked: str, _private_hosts=()) -> HttpResponse:
         self.asked.append(url)
         if url in self.files:
             return HttpResponse(200, {}, self.files[url])
@@ -287,6 +287,7 @@ class PluginCase(OnlineCase):
 
         self.app = main.app
         scratch = scratch_schema(self, "plugins", ledgers=(WORKSPACE_LEDGER,))
+        self.connect = scratch.connection
         self.queue: list[tuple[dict, str]] = []
         runner = mock.Mock()
         runner.return_value.workflow = self.runner
@@ -501,6 +502,10 @@ class AdministrationTests(PluginCase):
 
 
 class RangeTests(unittest.TestCase):
+    def test_the_range_in_words(self) -> None:
+        for wanted, words in ((("9.0", "9.0"), "9.0"), (("6.0", "9.1"), "6.0 to 9.1"), (("7.0", ""), "7.0 or later"), (("", "9"), "9 or earlier")):
+            self.assertEqual(use.kicad_range(wanted), f"KiCad {words}")
+
     def test_the_range_of_kicad(self) -> None:
         for kicad, wanted, fits in (
             ("10.0.4", ("6.0", "10"), True), ("10.0.4", ("6.0", "10.0"), True), ("10.0.4", ("7.0", ""), True),

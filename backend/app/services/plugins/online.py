@@ -1,4 +1,4 @@
-"""Where plugins and their packages come from: PyPI and GitHub's releases.
+"""Where plugins and their packages come from: PyPI, GitHub's releases and KiCad's kind of repository.
 
 Requests go through the client that supply providers use: https only, to
 addresses that are public when they are checked. A file is written only when
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
@@ -62,8 +62,10 @@ class Release:
     prerelease: bool = False
 
 
-def _request(url: str, accept: str, max_bytes: int, asked: str) -> HttpResponse:
-    client = SafeHttpClient(None, max_bytes=max_bytes, max_redirects=5, timeout=(10.0, 60.0))
+def _request(url: str, accept: str, max_bytes: int, asked: str, private_hosts: Collection[str] = ()) -> HttpResponse:
+    client = SafeHttpClient(
+        None, max_bytes=max_bytes, max_redirects=5, timeout=(10.0, 60.0), private_hosts=private_hosts
+    )
     try:
         return client.request("GET", url, headers={**_AGENT, "Accept": accept})
     except http.NotFound as error:
@@ -83,6 +85,12 @@ def _json(url: str, accept: str, asked: str) -> Any:
         return _request(url, accept, MAX_LIST_BYTES, asked).json()
     except http.ProviderError as error:
         raise Invalid(f"{asked}: {error}") from error
+
+
+def read(url: str, asked: str, private_hosts: Collection[str] = ()) -> bytes:
+    """What an address answers. Only ``private_hosts`` may be in a private network."""
+
+    return _request(url, "*/*", MAX_LIST_BYTES, asked, private_hosts).body
 
 
 # -- PyPI -----------------------------------------------------------------------
@@ -190,8 +198,11 @@ def _without_version(file: RemoteFile) -> str:
 class Downloads:
     """Files on disk by their hash. Counts them all, and stops above ``MAX_BYTES``."""
 
-    def __init__(self, folder: Path, say: Callable[[str], None] = lambda line: None) -> None:
+    def __init__(
+        self, folder: Path, say: Callable[[str], None] = lambda line: None, private_hosts: Collection[str] = ()
+    ) -> None:
         self._folder, self._say, self._left = folder, say, MAX_BYTES
+        self._private_hosts = private_hosts
         folder.mkdir(parents=True, exist_ok=True)
 
     def path(self, file: RemoteFile) -> Path:
@@ -204,7 +215,8 @@ class Downloads:
             return replace(file, size=self.path(file).stat().st_size)
         if not re.fullmatch(r"[\w][\w .()+-]{0,199}", file.filename):
             raise Invalid(f"{file.filename!r} can't be a file name here")
-        content = _request(file.url, "*/*", min(MAX_FILE_BYTES, max(self._left, 1)), file.filename).body
+        size = min(MAX_FILE_BYTES, max(self._left, 1))
+        content = _request(file.url, "*/*", size, file.filename, self._private_hosts).body
         self._left -= len(content)
         digest = hashlib.sha256(content).hexdigest()
         if file.sha256 and digest != file.sha256:
