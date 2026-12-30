@@ -59,6 +59,11 @@
     "path": "/api/v1/supply/settings/number-endings",
     "typed": true
   },
+  "add_plugin": {
+    "method": "POST",
+    "path": "/api/v1/settings/plugins",
+    "typed": true
+  },
   "add_reply": {
     "method": "POST",
     "path": "/api/v1/projects/{project_id}/comments/{comment_id}/replies",
@@ -1394,6 +1399,11 @@
     "path": "/api/v1/supply/insights/risk.csv",
     "typed": true
   },
+  "install_plugin": {
+    "method": "POST",
+    "path": "/api/v1/settings/plugins/{plugin}/install",
+    "typed": true
+  },
   "issue_connector_push_token": {
     "method": "POST",
     "path": "/api/v1/supply/connectors/{target_id}/push-token",
@@ -1642,6 +1652,11 @@
   "list_personal_tokens": {
     "method": "GET",
     "path": "/api/v1/auth/tokens",
+    "typed": true
+  },
+  "list_plugins": {
+    "method": "GET",
+    "path": "/api/v1/settings/plugins",
     "typed": true
   },
   "list_presets": {
@@ -1927,6 +1942,16 @@
   "pin_listing": {
     "method": "POST",
     "path": "/api/v1/supply/review/listings/{listing_id}/pin",
+    "typed": true
+  },
+  "plugin_details": {
+    "method": "GET",
+    "path": "/api/v1/settings/plugins/{plugin}",
+    "typed": true
+  },
+  "plugin_releases": {
+    "method": "GET",
+    "path": "/api/v1/settings/plugins/{plugin}/releases",
     "typed": true
   },
   "plugin_version": {
@@ -2302,6 +2327,11 @@
   "remove_number_ending": {
     "method": "DELETE",
     "path": "/api/v1/supply/settings/number-endings/{key}",
+    "typed": true
+  },
+  "remove_plugin": {
+    "method": "DELETE",
+    "path": "/api/v1/settings/plugins/{plugin}",
     "typed": true
   },
   "remove_workflow": {
@@ -2779,6 +2809,11 @@
     "path": "/api/v1/settings/kicad-libraries/{name}/update",
     "typed": true
   },
+  "update_plugin": {
+    "method": "PATCH",
+    "path": "/api/v1/settings/plugins/{plugin}",
+    "typed": true
+  },
   "update_preset": {
     "method": "PUT",
     "path": "/api/v1/settings/bom-presets/{name}",
@@ -2849,6 +2884,11 @@
     "path": "/api/v1/supply/connectors/{connector_id}/csv",
     "typed": true
   },
+  "upload_plugin": {
+    "method": "POST",
+    "path": "/api/v1/settings/plugins/upload",
+    "typed": true
+  },
   "upload_project_thumbnail": {
     "method": "PUT",
     "path": "/api/v1/projects/{project_id}/thumbnail",
@@ -2867,6 +2907,11 @@
   "use_numbers": {
     "method": "POST",
     "path": "/api/v1/supply/review/choices/{part_id}/numbers",
+    "typed": true
+  },
+  "use_plugin_version": {
+    "method": "POST",
+    "path": "/api/v1/settings/plugins/{plugin}/versions/{digest}/use",
     "typed": true
   },
   "use_version": {

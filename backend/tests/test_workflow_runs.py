@@ -29,6 +29,7 @@ from app.services.output_runner.client import (  # noqa: E402
     StepResult,
 )
 from app.services.path_config_service import PathConfig  # noqa: E402
+from app.services.plugins import store as plugin_store  # noqa: E402
 from app.services.workflows import jobs, output_folder, store  # noqa: E402
 from app.services.workflows.builtin import Destination, Jobset  # noqa: E402
 from app.services.workflows.definition import WorkflowDefinition, arguments, check  # noqa: E402
@@ -539,6 +540,7 @@ class JobCase(RepositoryCase):
         for target, name, value in (
             (store, "connect", self.db),
             (jobs, "connect", self.db),
+            (plugin_store, "connect", self.db),
             (jobs, "jobs", self.queue),
             (jobs, "OutputRunner", fake_runner),
             (jobs.job_artifacts, "prepare_file", self.keep_archive),
@@ -551,7 +553,8 @@ class JobCase(RepositoryCase):
         self.enterContext(mock.patch("app.services.job_service.jobs", self.queue))
 
     @contextmanager
-    def runner(self, root: Path, *, files: Path, cancel):
+    def runner(self, root: Path, *, files: Path, plugins: Path | None, cancel):
+        self.plugins = plugins
         self.uploaded = sorted(path.name for path in files.iterdir())
         yield FakeWorkflow(Path(tempfile.mkdtemp(dir=self.root)))
 

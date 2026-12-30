@@ -23,6 +23,7 @@ from app.services.job_runtime import JobContext, JobResult, JobWaiting, Permanen
 from app.services.job_service import jobs
 from app.services.output_runner.client import OutputRunner, RunnerUnavailable
 from app.services.output_runner.handover import DoesNotFit
+from app.services.plugins import use as plugins
 from app.services.variant_catalog_service import discover_variant_catalog
 from app.services.workflows import builtin, output_folder, store
 from app.services.workflows.definition import (
@@ -80,6 +81,7 @@ def start(
         "workflow": workflow,
         "version": version,
         "definition": definition.model_dump(mode="json"),
+        "plugins": plugins.used_by(definition),
         "options": check_values(definition, options or {}),
         "variants": list(dict.fromkeys(variants)),
         "turned_off": sorted(turned_off),
@@ -220,11 +222,19 @@ def run_workflow_job(context: JobContext) -> JobResult:
     for file in definition.files:
         (files / file.name).write_bytes(store.file_content(definition, file.sha256)[1])
 
+    used = payload.get("plugins") or []
+    for plugin in used:
+        print(f"Plugin {plugin['name']} {plugin['version']}", flush=True)
+    tools = plugins.stage(used, context.staging_dir / "plugins")
+    source = plugins.with_commands(source, tools)
+
     def once(folder: str, first: float, last: float) -> Report:
         out = context.staging_dir / folder
         out.mkdir()
         context.progress(stage="wait", message="Waiting for the output runner", percent=first, force=True)
-        with OutputRunner().workflow(source.root, files=files, cancel=context.check_cancelled) as runner:
+        with OutputRunner().workflow(
+            source.root, files=files, plugins=tools, cancel=context.check_cancelled
+        ) as runner:
             run = WorkflowRun(
                 definition,
                 source,
@@ -276,6 +286,7 @@ def _result(
         "save_to": definition.save_to,
         "file_count": len(report.files),
         "changes": changes,
+        "plugins": [{key: used[key] for key in ("name", "version")} for used in payload.get("plugins") or []],
         "commit_job_id": None,
     }
     details["files"] = details["files"][:MAX_LISTED]

@@ -727,7 +727,7 @@ These are read by the Compose files, not by Prism itself.
 | `CATALOG_WORKER_DATABASE_POOL_MAX_SIZE` | `4` | Database pool of the catalog worker. |
 | `COMPOSE_PROFILES` | empty | Optional containers, separated by commas: `workflows` for [commands in workflows](/KiCAD-Prism/admin/deployment/#commands-in-workflows), and `proxy` for the bundled proxy (release bundle only). |
 | `PRISM_OUTPUT_RUNNER_CPU_LIMIT`, `PRISM_OUTPUT_RUNNER_MEMORY_LIMIT` | `2.0`, `2g` | Ceilings for the commands in workflows. The memory includes their temporary and output files. |
-| `PRISM_OUTPUT_RUNNER_IN_SIZE` | `1g` | Memory for the project and the files kept between steps. It counts toward the general worker's limit. |
+| `PRISM_OUTPUT_RUNNER_IN_SIZE` | `1g` | Memory for the project, the plugins of a workflow and the files kept between steps. It counts toward the general worker's limit. |
 | `PRISM_OUTPUT_RUNNER_OUT_SIZE` | `512m` | Memory for the files of the step that is running. |
 | `KICAD_BASE_IMAGE` | a pinned `kicad/kicad` digest | Source build only. KiCad base image. Pass it together with `KICAD_BASE_PLATFORM`. |
 | `KICAD_BASE_PLATFORM`, `DOCKER_PLATFORM` | `linux/amd64` | Source build only. Image platform. |

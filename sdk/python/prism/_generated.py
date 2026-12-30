@@ -423,6 +423,10 @@ class Body_upload_model_file(TypedDict, total=True):
     file: str
 
 
+class Body_upload_plugin(TypedDict, total=True):
+    file: str
+
+
 class Body_upload_project_thumbnail(TypedDict, total=True):
     file: str
 
@@ -3124,6 +3128,12 @@ class GitAccessResponse(TypedDict, total=True):
     trusted_hosts: list[str]
 
 
+class GitHubSource(TypedDict, total=False):
+    file: str
+    kind: str
+    repository: str
+
+
 class GroupLeadTime(TypedDict, total=True):
     direction: str
     high: float
@@ -5513,6 +5523,95 @@ class PlacementPart(TypedDict, total=True):
     y: float
 
 
+class PluginAbout(TypedDict, total=False):
+    homepage: str
+    kicad: list[str]
+    license: str
+    python: str
+    size: int
+    starts: list[str]
+    summary: str
+
+
+class PluginAdd(TypedDict, total=False):
+    source: PyPiSource | GitHubSource
+    version: str
+
+
+class PluginChange(TypedDict, total=True):
+    change: str
+    changed_at: str
+    changed_by: str
+    version: str
+
+
+class PluginDetails(TypedDict, total=True):
+    changes: list[PluginChange]
+    plugin: PluginView
+    versions: list[PluginVersion]
+
+
+class PluginFile(TypedDict, total=True):
+    filename: str
+    name: str
+    role: str
+    sha256: str
+    size: int
+    url: str
+    version: str
+
+
+class PluginInstall(TypedDict, total=False):
+    version: str
+
+
+class PluginJob(TypedDict, total=True):
+    error: str | None
+    job_id: str
+    message: str | None
+    percent: float | None
+    status: str
+
+
+class PluginRelease(TypedDict, total=True):
+    files: list[str]
+    prerelease: bool
+    published: str
+    version: str
+
+
+class PluginUpdate(TypedDict, total=False):
+    enabled: bool | None
+    pinned: bool | None
+    starts: dict[str, str] | None
+
+
+class PluginVersion(TypedDict, total=True):
+    digest: str
+    files: list[PluginFile]
+    installed_at: str
+    installed_by: str
+    ready: bool
+    version: str
+
+
+class PluginView(TypedDict, total=True):
+    about: PluginAbout
+    commands: list[str]
+    enabled: bool
+    etag: str
+    id: str
+    installed_at: str | None
+    installed_by: str | None
+    job: PluginJob | None
+    name: str
+    pinned: bool
+    ready: bool
+    source: PyPiSource | GitHubSource | UploadSource
+    starts: dict[str, str]
+    version: str
+
+
 class PoolAndWorkers(TypedDict, total=True):
     memory_budget_mib: int
     oldest_queued: list[OldestQueued]
@@ -6266,6 +6365,11 @@ class PushedOffer(TypedDict, total=False):
     rohs: bool | None
     sku: str
     stock: int
+
+
+class PyPiSource(TypedDict, total=True):
+    kind: str
+    package: str
 
 
 class Question(TypedDict, total=False):
@@ -8633,6 +8737,12 @@ class UploadSlotRequest(TypedDict, total=True):
     file_name: str
 
 
+class UploadSource(TypedDict, total=True):
+    file: str
+    kind: str
+    sha256: str
+
+
 class UpsertRoleRequest(TypedDict, total=True):
     role: str
 
@@ -9297,6 +9407,14 @@ class GeneratedClient:
         return self._request(
             "POST",
             "/api/v1/supply/settings/number-endings",
+            body=body,
+        )
+
+    def add_plugin(self, *, body: dict[str, Any] | None = None) -> PluginView:
+        """Install a plugin from PyPI or GitHub"""
+        return self._request(
+            "POST",
+            "/api/v1/settings/plugins",
             body=body,
         )
 
@@ -11503,6 +11621,15 @@ class GeneratedClient:
             "/api/v1/supply/insights/risk.csv",
         )
 
+    def install_plugin(self, plugin: str, *, body: dict[str, Any] | None = None) -> PluginView:
+        """Install another version"""
+        return self._request(
+            "POST",
+            "/api/v1/settings/plugins/{plugin}/install",
+            path_params={"plugin": plugin},
+            body=body,
+        )
+
     def issue_connector_push_token(self, target_id: str) -> IssuedPushToken:
         """Issue Connector Push Token"""
         return self._request(
@@ -11901,6 +12028,13 @@ class GeneratedClient:
         return self._request(
             "GET",
             "/api/v1/auth/tokens",
+        )
+
+    def list_plugins(self) -> list[PluginView]:
+        """List the plugins"""
+        return self._request(
+            "GET",
+            "/api/v1/settings/plugins",
         )
 
     def list_presets(self) -> PresetList:
@@ -12357,6 +12491,22 @@ class GeneratedClient:
             "/api/v1/supply/review/listings/{listing_id}/pin",
             path_params={"listing_id": listing_id},
             body=body,
+        )
+
+    def plugin_details(self, plugin: str) -> PluginDetails:
+        """A plugin, its installed versions and who changed it"""
+        return self._request(
+            "GET",
+            "/api/v1/settings/plugins/{plugin}",
+            path_params={"plugin": plugin},
+        )
+
+    def plugin_releases(self, plugin: str) -> list[PluginRelease]:
+        """The versions its source has"""
+        return self._request(
+            "GET",
+            "/api/v1/settings/plugins/{plugin}/releases",
+            path_params={"plugin": plugin},
         )
 
     def plugin_version(self) -> dict[str, Any]:
@@ -12963,6 +13113,14 @@ class GeneratedClient:
             "DELETE",
             "/api/v1/supply/settings/number-endings/{key}",
             path_params={"key": key},
+        )
+
+    def remove_plugin(self, plugin: str) -> None:
+        """Remove a plugin"""
+        return self._request(
+            "DELETE",
+            "/api/v1/settings/plugins/{plugin}",
+            path_params={"plugin": plugin},
         )
 
     def remove_workflow(self, project_id: str, workflow_id: str) -> None:
@@ -13752,6 +13910,15 @@ class GeneratedClient:
             path_params={"name": name},
         )
 
+    def update_plugin(self, plugin: str, *, body: dict[str, Any] | None = None) -> PluginView:
+        """Turn a plugin on or off, pin it, or name its commands"""
+        return self._request(
+            "PATCH",
+            "/api/v1/settings/plugins/{plugin}",
+            path_params={"plugin": plugin},
+            body=body,
+        )
+
     def update_preset(self, name: str, *, body: dict[str, Any] | None = None) -> PresetView:
         """Replace an organization BOM preset"""
         return self._request(
@@ -13875,6 +14042,13 @@ class GeneratedClient:
             query={"filename": filename},
         )
 
+    def upload_plugin(self) -> PluginView:
+        """Install a plugin from a file"""
+        return self._request(
+            "POST",
+            "/api/v1/settings/plugins/upload",
+        )
+
     def upload_project_thumbnail(self, project_id: str) -> ThumbnailUploaded:
         """Replace the project's thumbnail with an uploaded image"""
         return self._request(
@@ -13907,6 +14081,14 @@ class GeneratedClient:
             "/api/v1/supply/review/choices/{part_id}/numbers",
             path_params={"part_id": part_id},
             body=body,
+        )
+
+    def use_plugin_version(self, plugin: str, digest: str) -> PluginView:
+        """Go to an installed version"""
+        return self._request(
+            "POST",
+            "/api/v1/settings/plugins/{plugin}/versions/{digest}/use",
+            path_params={"plugin": plugin, "digest": digest},
         )
 
     def use_version(self, name: str, commit: str) -> LibraryView:

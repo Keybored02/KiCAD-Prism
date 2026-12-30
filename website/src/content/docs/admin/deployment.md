@@ -338,7 +338,18 @@ Docker starts a new one. Workflows run one at a time, and the others wait.
 It still shares the host's kernel, as every container does. If you can't accept
 that for commands written by your designers, leave it off.
 
-Its limits are in [Workflow commands](/KiCAD-Prism/admin/configuration/#workflow-commands).
+### Plugins
+
+Plugins add commands to workflows, such as KiKit's. Only administrators can
+change them. The general worker downloads a plugin and the Python packages it
+needs from PyPI (`pypi.org`, `files.pythonhosted.org`) or GitHub, so it must
+reach those addresses. It checks the hash of every file. Code of a plugin,
+its installation included, only runs in the `output-runner` container.
+
+Each plugin has its own packages, so two plugins can need different versions of
+the same library. A workflow gets only the plugins it names.
+
+The container's limits are in [Workflow commands](/KiCAD-Prism/admin/configuration/#workflow-commands).
 
 ## Private Git repositories
 

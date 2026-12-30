@@ -31,6 +31,7 @@ from app.services import project_service
 from app.services.job_runtime import JobCancelled, LostJobLease, PermanentJobError
 from app.services.output_runner.client import OutputRunner, RunnerUnavailable, configured_limits
 from app.services.output_runner.handover import DoesNotFit
+from app.services.plugins import use as plugins
 from app.services.workflows import builtin, jobs, release_sources, store
 from app.services.workflows.definition import WorkflowDefinition, check, check_turned_off, check_values
 from app.services.workflows.run import KeptFile, Report, StepReport, WorkflowRun, folder_names, planned, title
@@ -86,6 +87,8 @@ def choose(project: Mapping[str, Any], wanted: Sequence[Mapping[str, Any]]) -> l
                 "workflow": workflow,
                 "version": view["version"],
                 "definition": definition.model_dump(mode="json"),
+                # The versions in use now: an update made later doesn't reach the build.
+                "plugins": plugins.used_by(definition),
                 "options": check_values(definition, {**view["settings"]["options"], **choice["options"]}),
                 "variants": list(dict.fromkeys(choice["variants"])),
                 "turned_off": sorted(set(choice["turned_off"])),
@@ -107,6 +110,10 @@ class Included:
     variants: tuple[str, ...]
     #: The release's.
     variant: str
+
+    @property
+    def plugins(self) -> Sequence[Mapping[str, Any]]:
+        return self.choice.get("plugins") or ()  # A build from before plugins doesn't say.
 
     @property
     def job(self) -> str:
@@ -253,7 +260,9 @@ def _run(
 ) -> WorkflowRun:
     jobs.check_variants(build.project, build.commit, workflow.choice["variants"])
     files = _own_files(build, workflow, outcome)
-    with OutputRunner().workflow(source.root, files=files, cancel=cancel) as runner:
+    tools = plugins.stage(workflow.plugins, build.staging / "plugins" / str(workflow.number))
+    source = plugins.with_commands(source, tools)
+    with OutputRunner().workflow(source.root, files=files, plugins=tools, cancel=cancel) as runner:
         run = WorkflowRun(
             workflow.definition,
             source,
@@ -342,6 +351,10 @@ def _own_files(build: _Build, workflow: Included, outcome: Outcome) -> Path:
     outcome.evidence[f"workflows/{workflow.folder}/workflow.json"] = json.dumps(
         {**exported, "workflow": workflow.definition.model_dump(mode="json")}, indent=2, ensure_ascii=False
     ).encode()
+    if workflow.plugins:
+        outcome.evidence[f"workflows/{workflow.folder}/plugins.json"] = json.dumps(
+            plugins.locked(workflow.plugins), indent=2, ensure_ascii=False
+        ).encode()
     return folder
 
 
@@ -408,6 +421,7 @@ def _add(
         "version": workflow.choice["version"],
         "folder": f"{FOLDER}/{workflow.folder}",
         "steps": record,
+        "plugins": [{key: one[key] for key in ("name", "version", "digest")} for one in workflow.plugins],
         # Some commands write new IDs each time. Another build may give other files.
         "repeatable": "unknown",
         # The release's own files that it made, and the packs that don't have them.

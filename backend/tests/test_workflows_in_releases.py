@@ -92,8 +92,8 @@ class BuildTests(unittest.TestCase):
         self.enterContext(mock.patch.dict(replayed.CANDIDATE, {"commit_sha": self.commit}))
 
     @contextmanager
-    def start(self, project: Path, *, files: Path, cancel):
-        self.project = project
+    def start(self, project: Path, *, files: Path, plugins: Path | None, cancel):
+        self.project, self.plugins = project, plugins
         fake = FakeWorkflow(Path(tempfile.mkdtemp(dir=self.root)))
         self.fakes.append(fake)
         yield fake
@@ -164,6 +164,26 @@ class BuildTests(unittest.TestCase):
         self.assertNotIn("raw/outputs/W/a", evidence)
         steps = json.loads(evidence["build-evidence.json"])["steps"]
         self.assertEqual(steps["workflow-1-1-one"]["status"], "success")
+
+    def test_a_build_uses_the_versions_of_plugins_it_was_asked_with(self) -> None:
+        plugin = {"id": "kikit", "name": "KiKit", "version": "1.8.1", "digest": "d" * 64, "commands": {"kikit": "kikit.ui:cli"}}
+        seen: list[tuple] = []
+
+        def stage(plugins, folder: Path) -> Path | None:
+            seen.append(tuple(plugins))
+            return folder if plugins else None
+
+        lock = [{**plugin, "files": [{"name": "numpy", "sha256": "e" * 64}]}]
+        with mock.patch.multiple(release.plugins, stage=stage, locked=lambda _plugins: lock):
+            self.build(chosen(workflow(step("one", "make a=1", "a")), plugins=[plugin]), chosen(workflow(step("two", "make b=1", "b"))))
+        self.assertEqual(seen, [(plugin,), ()])
+        self.assertEqual([order.env.get("PATH", "")[-15:] for fake in self.fakes for order in fake.orders], ["/in/plugins/bin", ""])
+        first, second = self.dossier.manifest["workflows"]
+        self.assertEqual(first["plugins"], [{"name": "KiKit", "version": "1.8.1", "digest": "d" * 64}])
+        self.assertEqual(second["plugins"], [])
+        evidence = unpacked(self.dossier.evidence_bytes)
+        self.assertEqual(json.loads(evidence["raw/workflows/W/plugins.json"]), lock)
+        self.assertNotIn("raw/workflows/W-2/plugins.json", evidence)
 
     def test_a_failure_leaves_the_build_and_the_other_files_alone(self) -> None:
         definition = workflow(
@@ -335,8 +355,11 @@ class RequestTests(JobCase):
         etag = store.get({"id": "one", "repo_id": "r"}, saved)["settings_etag"]
         answer = self.call("PUT", f"{path}/settings", {"options": {"n": 5, "s": True}}, headers={"If-Match": etag})
         self.assertEqual(answer.status, 200, answer.text)
-        self.ask({"workflow": saved, "options": {"s": False}, "turned_off": ["one"], "variants": ["X", "X"]})
+        plugin = [{"id": "kikit", "version": "1.8.1", "digest": "d"}]
+        with mock.patch.object(release.plugins, "used_by", lambda _definition: plugin):
+            self.ask({"workflow": saved, "options": {"s": False}, "turned_off": ["one"], "variants": ["X", "X"]})
         (kept,) = self.queued()["workflows"]
+        self.assertEqual(kept["plugins"], plugin)
         self.assertEqual(kept["definition"]["steps"][0]["command"], "make {option.n}")
         self.assertEqual((kept["version"], kept["turned_off"], kept["variants"]), (1, ["one"], ["X"]))
         self.assertEqual(kept["options"], {"n": 5, "s": False})

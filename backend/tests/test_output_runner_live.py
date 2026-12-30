@@ -11,14 +11,26 @@ that it also checks the volumes and limits of ``docker-compose.yml``:
 
 from __future__ import annotations
 
+import json
 import os
+import shutil
 import tempfile
 import time
 import unittest
 from pathlib import Path
 
-from app.services.output_runner.client import PROJECT_DIR, STEPS_DIR, OutputRunner, Step, StepResult, Workflow
+from app.services.output_runner.client import (
+    FILES_DIR,
+    PROJECT_DIR,
+    STEPS_DIR,
+    OutputRunner,
+    Step,
+    StepResult,
+    Workflow,
+)
 from app.services.output_runner.handover import Limits
+from app.services.plugins import in_runner, use
+from app.services.plugins.resolve import System
 
 BOARD = """(kicad_pcb (version 20240108) (generator "prism") (general (thickness 1.6)) (paper "A4")
   (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user))
@@ -147,6 +159,30 @@ class LiveTests(unittest.TestCase):
         with self.runner.workflow(self.project) as workflow:
             self.assertFalse(self.shell(workflow, "one", "cat /tmp/mark").ok)
             self.assertFalse(self.shell(workflow, "two", "cat /dev/shm/mark").ok)
+
+    def test_a_plugins_command_has_its_own_packages_only(self) -> None:
+        scripts, plugins = self.project / "scripts", self.project / "plugins"
+        scripts.mkdir()
+        shutil.copyfile(in_runner.__file__, scripts / "in_runner.py")
+        with self.runner.workflow(self.project, files=scripts) as workflow:
+            look = workflow.step(Step("look", ("/usr/bin/python3", "-I", f"{FILES_DIR}/in_runner.py", "look")))
+            system = System.of(json.loads((look.folder / "look.json").read_text(encoding="utf-8")))
+        self.assertIn("wxpython", system.installed)
+        (plugins / "bin").mkdir(parents=True)
+        for name in ("one", "two"):
+            site = plugins / name / "site"
+            site.mkdir(parents=True)
+            (site / "lib.py").write_text(f"NAME = {name!r}")
+            (site / f"{name}.py").write_text("import lib, os\ndef main(): os.system('python3 -c \"import lib; print(lib.NAME)\"')")
+            command = plugins / "bin" / name
+            command.write_text(use.command("", name, name, f"{name}:main", system.python))
+            command.chmod(0o755)
+        with self.runner.workflow(self.project, plugins=plugins) as workflow:
+            result = self.shell(workflow, "both", "one && two && ! python3 -c 'import lib'", env=use.ENVIRONMENT)
+            self.assertTrue(result.ok, result)
+            self.assertTrue(result.log.startswith("one\ntwo\n"), result)
+        with self.runner.workflow(self.project) as workflow:
+            self.assertEqual(self.shell(workflow, "gone", "ls /in").log.split(), ["order.json", "project", "steps"])
 
     def test_many_short_workflows_do_not_wait_longer_and_longer(self) -> None:
         waits = []

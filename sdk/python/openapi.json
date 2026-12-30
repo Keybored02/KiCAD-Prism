@@ -2364,6 +2364,21 @@
         "title": "Body_upload_model_file",
         "type": "object"
       },
+      "Body_upload_plugin": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "A zip or a wheel",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_plugin",
+        "type": "object"
+      },
       "Body_upload_project_thumbnail": {
         "properties": {
           "file": {
@@ -17197,6 +17212,36 @@
         "title": "GitAccessResponse",
         "type": "object"
       },
+      "GitHubSource": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "default": "",
+            "description": "The release's file, when it has several",
+            "maxLength": 200,
+            "title": "File",
+            "type": "string"
+          },
+          "kind": {
+            "const": "github",
+            "title": "Kind",
+            "type": "string"
+          },
+          "repository": {
+            "description": "owner/name",
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$",
+            "title": "Repository",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "repository"
+        ],
+        "title": "GitHubSource",
+        "type": "object"
+      },
       "GroupLeadTime": {
         "additionalProperties": true,
         "properties": {
@@ -31511,6 +31556,514 @@
         "title": "PlacementPart",
         "type": "object"
       },
+      "PluginAbout": {
+        "properties": {
+          "homepage": {
+            "default": "",
+            "title": "Homepage",
+            "type": "string"
+          },
+          "kicad": {
+            "default": [
+              "",
+              ""
+            ],
+            "description": "The oldest and newest KiCad it says it works with",
+            "items": {
+              "type": "string"
+            },
+            "title": "Kicad",
+            "type": "array"
+          },
+          "license": {
+            "default": "",
+            "title": "License",
+            "type": "string"
+          },
+          "python": {
+            "default": "",
+            "title": "Python",
+            "type": "string"
+          },
+          "size": {
+            "default": 0,
+            "title": "Size",
+            "type": "integer"
+          },
+          "starts": {
+            "default": [],
+            "description": "Files that look like programs, when the package declares no command",
+            "items": {
+              "type": "string"
+            },
+            "title": "Starts",
+            "type": "array"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "title": "PluginAbout",
+        "type": "object"
+      },
+      "PluginAdd": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "discriminator": {
+              "mapping": {
+                "github": "#/components/schemas/GitHubSource",
+                "pypi": "#/components/schemas/PyPiSource"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PyPiSource"
+              },
+              {
+                "$ref": "#/components/schemas/GitHubSource"
+              }
+            ],
+            "title": "Source"
+          },
+          "version": {
+            "default": "",
+            "description": "Empty for the newest one",
+            "maxLength": 100,
+            "pattern": "^[\\w.+!-]*$",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "PluginAdd",
+        "type": "object"
+      },
+      "PluginChange": {
+        "properties": {
+          "change": {
+            "title": "Change",
+            "type": "string"
+          },
+          "changed_at": {
+            "format": "date-time",
+            "title": "Changed At",
+            "type": "string"
+          },
+          "changed_by": {
+            "title": "Changed By",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "change",
+          "version",
+          "changed_at",
+          "changed_by"
+        ],
+        "title": "PluginChange",
+        "type": "object"
+      },
+      "PluginDetails": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/PluginChange"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "plugin": {
+            "$ref": "#/components/schemas/PluginView"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/PluginVersion"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plugin",
+          "versions",
+          "changes"
+        ],
+        "title": "PluginDetails",
+        "type": "object"
+      },
+      "PluginFile": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "plugin",
+              "libraries",
+              "builders"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "filename",
+          "url",
+          "sha256",
+          "size",
+          "role"
+        ],
+        "title": "PluginFile",
+        "type": "object"
+      },
+      "PluginInstall": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "default": "",
+            "description": "Empty for the newest one",
+            "maxLength": 100,
+            "pattern": "^[\\w.+!-]*$",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "title": "PluginInstall",
+        "type": "object"
+      },
+      "PluginJob": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "status",
+          "message",
+          "error",
+          "percent"
+        ],
+        "title": "PluginJob",
+        "type": "object"
+      },
+      "PluginRelease": {
+        "properties": {
+          "files": {
+            "description": "Of a GitHub release",
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "prerelease": {
+            "title": "Prerelease",
+            "type": "boolean"
+          },
+          "published": {
+            "title": "Published",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "published",
+          "prerelease",
+          "files"
+        ],
+        "title": "PluginRelease",
+        "type": "object"
+      },
+      "PluginUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "pinned": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stay at this version",
+            "title": "Pinned"
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "maxProperties": 20,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a package that declares no command: a name, and the Python file it starts",
+            "title": "Starts"
+          }
+        },
+        "title": "PluginUpdate",
+        "type": "object"
+      },
+      "PluginVersion": {
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "files": {
+            "description": "The plugin, what it needs, and what built it",
+            "items": {
+              "$ref": "#/components/schemas/PluginFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "installed_at": {
+            "format": "date-time",
+            "title": "Installed At",
+            "type": "string"
+          },
+          "installed_by": {
+            "title": "Installed By",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "digest",
+          "installed_at",
+          "installed_by",
+          "ready",
+          "files"
+        ],
+        "title": "PluginVersion",
+        "type": "object"
+      },
+      "PluginView": {
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/PluginAbout"
+          },
+          "commands": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Commands",
+            "type": "array"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "etag": {
+            "title": "Etag",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "installed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed At"
+          },
+          "installed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed By"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginJob"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its last installation"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pinned": {
+            "title": "Pinned",
+            "type": "boolean"
+          },
+          "ready": {
+            "description": "Whether its files are on the server",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "source": {
+            "discriminator": {
+              "mapping": {
+                "github": "#/components/schemas/GitHubSource",
+                "pypi": "#/components/schemas/PyPiSource",
+                "upload": "#/components/schemas/UploadSource"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PyPiSource"
+              },
+              {
+                "$ref": "#/components/schemas/GitHubSource"
+              },
+              {
+                "$ref": "#/components/schemas/UploadSource"
+              }
+            ],
+            "title": "Source"
+          },
+          "starts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Starts",
+            "type": "object"
+          },
+          "version": {
+            "description": "In use. Empty until the first installation ends",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "source",
+          "version",
+          "enabled",
+          "pinned",
+          "commands",
+          "starts",
+          "about",
+          "ready",
+          "installed_at",
+          "installed_by",
+          "job",
+          "etag"
+        ],
+        "title": "PluginView",
+        "type": "object"
+      },
       "PoolAndWorkers": {
         "properties": {
           "memory_budget_mib": {
@@ -35830,6 +36383,28 @@
           "stock"
         ],
         "title": "PushedOffer",
+        "type": "object"
+      },
+      "PyPiSource": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "pypi",
+            "title": "Kind",
+            "type": "string"
+          },
+          "package": {
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$",
+            "title": "Package",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "package"
+        ],
+        "title": "PyPiSource",
         "type": "object"
       },
       "Question": {
@@ -49841,6 +50416,30 @@
           "file_name"
         ],
         "title": "UploadSlotRequest",
+        "type": "object"
+      },
+      "UploadSource": {
+        "properties": {
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "kind": {
+            "const": "upload",
+            "title": "Kind",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "file",
+          "sha256"
+        ],
+        "title": "UploadSource",
         "type": "object"
       },
       "UpsertRoleRequest": {
@@ -73933,6 +74532,388 @@
           }
         },
         "summary": "Put Mcp Governance",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/plugins": {
+      "get": {
+        "operationId": "list_plugins",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PluginView"
+                  },
+                  "title": "Response List Plugins",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List the plugins",
+        "tags": [
+          "settings"
+        ]
+      },
+      "post": {
+        "operationId": "add_plugin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Install a plugin from PyPI or GitHub",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/plugins/upload": {
+      "post": {
+        "description": "A package of KiCad's manager, a Python package or a zip of Python files. A plugin that is there gets its version.",
+        "operationId": "upload_plugin",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_plugin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Install a plugin from a file",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/plugins/{plugin}": {
+      "delete": {
+        "description": "Workflows that use its commands keep them in their steps, which fail until it is installed again.",
+        "operationId": "remove_plugin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plugin",
+            "required": true,
+            "schema": {
+              "title": "Plugin",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove a plugin",
+        "tags": [
+          "settings"
+        ]
+      },
+      "get": {
+        "operationId": "plugin_details",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plugin",
+            "required": true,
+            "schema": {
+              "title": "Plugin",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A plugin, its installed versions and who changed it",
+        "tags": [
+          "settings"
+        ]
+      },
+      "patch": {
+        "operationId": "update_plugin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plugin",
+            "required": true,
+            "schema": {
+              "title": "Plugin",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Turn a plugin on or off, pin it, or name its commands",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/plugins/{plugin}/install": {
+      "post": {
+        "description": "The version in use stays until the new one is ready. The same version checks the same hashes.",
+        "operationId": "install_plugin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plugin",
+            "required": true,
+            "schema": {
+              "title": "Plugin",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginInstall"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Install another version",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/plugins/{plugin}/releases": {
+      "get": {
+        "operationId": "plugin_releases",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plugin",
+            "required": true,
+            "schema": {
+              "title": "Plugin",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PluginRelease"
+                  },
+                  "title": "Response Plugin Releases",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The versions its source has",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/plugins/{plugin}/versions/{digest}/use": {
+      "post": {
+        "operationId": "use_plugin_version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plugin",
+            "required": true,
+            "schema": {
+              "title": "Plugin",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "title": "Digest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Go to an installed version",
         "tags": [
           "settings"
         ]

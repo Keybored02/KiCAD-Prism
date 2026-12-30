@@ -69,6 +69,11 @@ A step that fails, or a runner that isn't there, doesn't
 fail the build: the reason is in the build's warnings, in the manifest and in
 the step's log. Steps that need its files are skipped.
 
+The request also names the plugins its workflows use, with the digest of what is
+installed, so a plugin updated meanwhile doesn't reach the build. The manifest
+has their versions, and the evidence (`raw/workflows/<name>/plugins.json`) every
+file they were installed from with its address and hash.
+
 Build evidence records step output and timings but does not enter the
 technical manifest digest. Hermeticity is recorded; it does not gate download
 or forge publish. A Designer/QA approval or a publish of a build with unpinned

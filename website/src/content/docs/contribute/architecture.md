@@ -36,12 +36,18 @@ memory: `backend/app/services/output_runner/client.py` hands out one step at a
 time, and `supervisor.py` runs it in the container. The worker treats everything
 that comes back as untrusted.
 
+Plugins (`backend/app/services/plugins/`) give those commands more programs.
+The worker chooses the versions and downloads the files with their hashes
+(`resolve.py`, `online.py`); `in_runner.py` builds them in `output-runner`,
+without a network. `use.py` finds the plugins a workflow names and writes one
+command file for each, which sees only its plugin's packages.
+
 ## Storage
 
 | Store | Holds | Code |
 | --- | --- | --- |
 | PostgreSQL | projects, folders, roles, sessions, tokens, comments, catalog, jobs, release records | `backend/app/services/postgres_database.py` |
-| `data/projects` | Prism's Git clones, and `.kicad-prism/` with design bundles, job artifacts, catalog objects, comment attachments and exports | `KICAD_PROJECTS_ROOT` |
+| `data/projects` | Prism's Git clones, and `.kicad-prism/` with design bundles, job artifacts, catalog objects, comment attachments, plugins and exports | `KICAD_PROJECTS_ROOT` |
 | `data/ssh` | Prism's Git SSH key and `known_hosts` | `backend/app/services/git_access_service.py` |
 
 Job artifacts and catalog files share one content-addressed object store

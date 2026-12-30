@@ -36,6 +36,9 @@ from app.services.output_runner.handover import DoesNotFit, Limits, copy_in, ope
 DEFAULT_ROOT = Path("/runner")
 #: The same folders as a command sees them.
 PROJECT_DIR, FILES_DIR, STEPS_DIR, OUT_DIR = "/in/project", "/in/files", "/in/steps", "/out/files"
+#: The plugins of a workflow, and the path that finds their commands after the system's own.
+PLUGINS_DIR = "/in/plugins"
+COMMANDS_PATH = f"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:{PLUGINS_DIR}/bin"
 
 DEFAULT_TIMEOUT_SECONDS = 120
 #: Without a heartbeat for this long the runner is gone.
@@ -169,7 +172,7 @@ class OutputRunner:
             yield
 
     def _clear(self) -> None:
-        for name in ("project", "files", "steps"):
+        for name in ("project", "files", "plugins", "steps"):
             shutil.rmtree(self.inbox / name, ignore_errors=True)
 
     def _clean_start(self, cancel: CancelCheck) -> str:
@@ -188,9 +191,15 @@ class OutputRunner:
 
     @contextmanager
     def workflow(
-        self, project: Path, *, files: Path | None = None, cancel: CancelCheck | None = None
+        self,
+        project: Path,
+        *,
+        files: Path | None = None,
+        plugins: Path | None = None,
+        cancel: CancelCheck | None = None,
     ) -> Iterator["Workflow"]:
-        """Run the steps of one workflow on ``project``, a staged copy. ``files`` came with the workflow.
+        """Run the steps of one workflow on ``project``, a staged copy. ``files`` came with the workflow,
+        and ``plugins`` are the ones it uses (``plugins/use.py``).
 
         Raises ``RunnerUnavailable``, ``DoesNotFit`` for the project, and what ``cancel`` raises.
         """
@@ -204,8 +213,9 @@ class OutputRunner:
                 self._clear()
                 (self.inbox / "steps").mkdir(mode=0o755)
                 copy_in(project, self.inbox / "project")
-                if files is not None:
-                    copy_in(files, self.inbox / "files")
+                for name, folder in {"files": files, "plugins": plugins}.items():
+                    if folder is not None:
+                        copy_in(folder, self.inbox / name)
                 yield running
             finally:
                 self._clear()

@@ -14,12 +14,13 @@ Run every command from the deployment directory, the one holding `compose.yml`
 
 ## What to keep
 
-Four things hold work you cannot recreate:
+Five things hold work you cannot recreate:
 
 | What | Where | Holds |
 | --- | --- | --- |
 | PostgreSQL | Docker volume `prism-postgres-data` | Users, roles, projects, comments, jobs, audit records and the component catalog. |
 | Component files | `data/projects/.kicad-prism/components` | The symbols, footprints and 3D models the catalog points to. |
+| Plugins | `data/projects/.kicad-prism/plugins` | The plugins of workflows, and the files they were installed from. |
 | Project storage | the rest of `data/projects` | Imported repositories. |
 | Git identity | `data/ssh` | The SSH key your Git hosts trust. |
 
