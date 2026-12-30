@@ -63,7 +63,7 @@ def release_reports(
 def _from_build(
     store: Any, build: Mapping[str, Any], kinds: Sequence[str], kicad_release: str
 ) -> dict[str, dict[str, Any]] | None:
-    if str(build.get("status") or "") != "succeeded" or not build.get("dossier_artifact_id"):
+    if str(build.get("status") or "") != "succeeded" or not build.get("dossier_artifact_id") or build.get("files_removed_at"):
         return None
     toolchain = build.get("toolchain")
     if isinstance(toolchain, str):

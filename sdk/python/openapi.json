@@ -848,6 +848,24 @@
         "title": "AlternativeCandidate",
         "type": "object"
       },
+      "Amount": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "bytes"
+        ],
+        "title": "Amount",
+        "type": "object"
+      },
       "AnalysisState": {
         "additionalProperties": false,
         "properties": {
@@ -3457,6 +3475,18 @@
           "fence": {
             "title": "Fence",
             "type": "integer"
+          },
+          "files_removed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when its files were deleted to free space",
+            "title": "Files Removed At"
           },
           "id": {
             "title": "Id",
@@ -26181,6 +26211,18 @@
             "title": "Fence",
             "type": "integer"
           },
+          "files_removed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when its files were deleted to free space",
+            "title": "Files Removed At"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -29318,6 +29360,26 @@
           "authorizeUrl"
         ],
         "title": "OAuthBeginResponse",
+        "type": "object"
+      },
+      "Old": {
+        "properties": {
+          "builds": {
+            "$ref": "#/components/schemas/Amount"
+          },
+          "files": {
+            "$ref": "#/components/schemas/Amount"
+          },
+          "plugins": {
+            "$ref": "#/components/schemas/Amount"
+          }
+        },
+        "required": [
+          "builds",
+          "plugins",
+          "files"
+        ],
+        "title": "Old",
         "type": "object"
       },
       "OldestQueued": {
@@ -42149,6 +42211,54 @@
         "title": "StockPoint",
         "type": "object"
       },
+      "Storage": {
+        "properties": {
+          "delete_after_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when nothing is deleted",
+            "title": "Delete After Days"
+          },
+          "used": {
+            "$ref": "#/components/schemas/Used"
+          }
+        },
+        "required": [
+          "used",
+          "delete_after_days"
+        ],
+        "title": "Storage",
+        "type": "object"
+      },
+      "StorageUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "delete_after_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delete After Days"
+          }
+        },
+        "required": [
+          "delete_after_days"
+        ],
+        "title": "StorageUpdate",
+        "type": "object"
+      },
       "StoresState": {
         "additionalProperties": true,
         "description": "What the stores hold of a component: the same four states on every screen.",
@@ -50681,6 +50791,30 @@
           "removed"
         ],
         "title": "UsageRefreshed",
+        "type": "object"
+      },
+      "Used": {
+        "properties": {
+          "builds": {
+            "$ref": "#/components/schemas/Amount"
+          },
+          "files": {
+            "$ref": "#/components/schemas/Amount"
+          },
+          "plugins": {
+            "$ref": "#/components/schemas/Amount"
+          },
+          "runs": {
+            "$ref": "#/components/schemas/Amount"
+          }
+        },
+        "required": [
+          "builds",
+          "runs",
+          "plugins",
+          "files"
+        ],
+        "title": "Used",
         "type": "object"
       },
       "UserPasswordDeletedResponse": {
@@ -75362,6 +75496,110 @@
           }
         },
         "summary": "Generate a new workspace SSH key",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/storage": {
+      "get": {
+        "operationId": "read_storage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Storage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read what releases, workflow runs and plugins take",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "operationId": "save_storage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StorageUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Storage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose after how many days old files are deleted",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/storage/old": {
+      "get": {
+        "operationId": "read_old_files",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": true,
+            "schema": {
+              "maximum": 3650,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Old"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read what is old enough to delete",
         "tags": [
           "settings"
         ]

@@ -213,6 +213,32 @@ file, set the paths in the project's settings. The next build picks them up.
 Do not delete files under `.kicad-prism` by hand. Lower the retention settings
 instead.
 
+### Release builds and plugins
+
+Prism keeps the files of every release build, published or not. **Settings →
+Storage** shows how much they take, with the files of workflow runs and the
+plugins.
+
+To delete the old ones:
+
+1. Under **Delete old files**, write how many days to keep them. The line below
+   says what would go now.
+2. Select **Turn on**.
+
+Once a day, Prism then deletes what is older than that:
+
+- The files of release builds. It never touches a build that is published,
+  signed off by a designer or QA, or the latest that succeeded in its project.
+  The others stay in the run history, marked **no files**, and can't be
+  published. To get the files again, build the release again.
+- Plugin versions that nothing uses. The one in use stays, with the one
+  installed before it. You can install the others again from **⋯ → Versions**.
+- Files uploaded for workflows that were removed.
+
+A plugin version or an uploaded file that a build used stays as long as that
+build has its files. **Turn off** stops the deleting. It doesn't bring files
+back, so back up first if you may need them.
+
 ## Check library files
 
 `scripts/check_catalog_asset_files.py` lists every component file that is
@@ -298,4 +324,5 @@ Run the library file check above, and check that
 
 Stop imports and generation. Back up PostgreSQL and the component files before
 you remove anything. Lower the retention settings rather than deleting
-directories.
+directories. Prism can also
+[delete the files of old release builds](#release-builds-and-plugins).

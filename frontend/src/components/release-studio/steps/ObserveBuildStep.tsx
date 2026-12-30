@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
 import { cn } from "@/lib/utils";
 
+import { FilesDeleted } from "../FilesDeleted";
 import { PipelineSteps, StatusIcon } from "../pipeline-steps";
 import type {
     BuildLogStep,
@@ -29,6 +30,7 @@ export function ObserveBuildStep({
     startStep = "",
     errorCode = "",
     errorMessage = "",
+    filesDeletedAt,
 }: {
     pipeline: PipelineState | null;
     jobStatus: string;
@@ -44,6 +46,7 @@ export function ObserveBuildStep({
     startStep?: string;
     errorCode?: string;
     errorMessage?: string;
+    filesDeletedAt?: string | null;
 }) {
     const jobs = useMemo(() => pipeline?.jobs ?? [], [pipeline]);
     const [selectedId, setSelectedId] = useState(() =>
@@ -83,7 +86,9 @@ export function ObserveBuildStep({
             <div className="space-y-4">
                 <Heading level="section">Build</Heading>
                 <BuildFailure code={errorCode} message={errorMessage} />
-                <ArchivedStepLogs key={`${projectId}:${buildId}`} projectId={projectId} buildId={buildId} startStep={startStep} />
+                {filesDeletedAt
+                    ? <FilesDeleted at={filesDeletedAt} />
+                    : <ArchivedStepLogs key={`${projectId}:${buildId}`} projectId={projectId} buildId={buildId} startStep={startStep} />}
             </div>
         );
     }

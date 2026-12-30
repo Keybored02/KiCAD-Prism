@@ -82,7 +82,8 @@ newer version that works with the server's KiCad. For every plugin,
 **⋯ → Versions** lists what its source has:
 
 - **Install** installs that version and starts using it.
-- **Use** goes back to one that is still on the server.
+- **Use** goes back to one that is still on the server. Prism can
+  [delete the old ones](/KiCAD-Prism/admin/operations/#release-builds-and-plugins).
 
 A run that has started keeps the version it started with. **Changes** shows who
 changed the plugin and when.

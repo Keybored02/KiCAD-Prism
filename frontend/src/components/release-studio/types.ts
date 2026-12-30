@@ -75,6 +75,8 @@ export type ReleaseBuild = {
     warnings?: string[];
     started_at: string | null;
     completed_at: string | null;
+    /** Set when its files were deleted to free space. */
+    files_removed_at?: string | null;
     published?: boolean;
     published_tag?: string;
 };

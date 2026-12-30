@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Any, Optional
 
-from pydantic import BaseModel, ConfigDict, PlainSerializer
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 
 
 class WireModel(BaseModel):
@@ -120,6 +120,7 @@ class BuildRecord(WireModel):
     started_at: Optional[Timestamp]
     completed_at: Optional[Timestamp]
     created_at: Timestamp
+    files_removed_at: Optional[Timestamp] = Field(None, description="Set when its files were deleted to free space")
 
 
 class ListedBuild(BuildRecord):

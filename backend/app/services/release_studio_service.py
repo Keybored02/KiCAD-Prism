@@ -480,17 +480,24 @@ def set_candidate_status(candidate_id: str, status: str, *, actor: str = "") -> 
 # ---------------------------------------------------------------------------
 
 
+FILES_REMOVED = "The files of this build were deleted to free space. Build the release again to get them."
+_FILES_REMOVED_AT = """
+    (SELECT max(a.invalidated_at) FROM ws_artifacts a
+      WHERE a.id IN (b.dossier_artifact_id, b.evidence_artifact_id) AND a.readiness = 'removed') AS files_removed_at
+"""
+
+
 def get_build(build_id: str) -> dict[str, Any] | None:
     with connect() as conn:
-        row = conn.execute("SELECT * FROM ws_release_builds WHERE id = %s", (build_id,)).fetchone()
+        row = conn.execute(f"SELECT b.*, {_FILES_REMOVED_AT} FROM ws_release_builds b WHERE id = %s", (build_id,)).fetchone()
     return dict(row) if row else None
 
 
 def latest_build(candidate_id: str) -> dict[str, Any] | None:
     with connect() as conn:
         row = conn.execute(
-            """
-            SELECT * FROM ws_release_builds WHERE candidate_id = %s
+            f"""
+            SELECT b.*, {_FILES_REMOVED_AT} FROM ws_release_builds b WHERE candidate_id = %s
             ORDER BY attempt DESC LIMIT 1
             """,
             (candidate_id,),
@@ -516,8 +523,8 @@ def list_builds_for_candidates(candidate_ids: Sequence[str]) -> dict[str, list[d
         return {}
     with connect() as conn:
         rows = conn.execute(
-            """
-            SELECT b.*,
+            f"""
+            SELECT b.*, {_FILES_REMOVED_AT},
                    (p.id IS NOT NULL) AS published,
                    COALESCE(p.tag, '') AS published_tag
             FROM ws_release_builds b
@@ -545,7 +552,7 @@ def get_artifact(artifact_id: str) -> dict[str, Any] | None:
 
     with connect() as conn:
         row = conn.execute(
-            "SELECT id, kind, digest, object_path, media_type, size_bytes "
+            "SELECT id, kind, digest, object_path, media_type, size_bytes, readiness "
             "FROM ws_artifacts WHERE id = %s",
             (artifact_id,),
         ).fetchone()
@@ -724,7 +731,8 @@ def build_approval_state(
     electrical = electrical_error_kinds(evidence)
     vendors_ready = selected_vendor_packs_ready(vendor_readiness)
     published = dict(publish_row) if publish_row else None
-    succeeded = str(build.get("status") or "") == "succeeded"
+    removed = bool(build.get("files_removed_at"))
+    succeeded = str(build.get("status") or "") == "succeeded" and not removed
     author = str(candidate.get("created_by") or "")
     actor = (actor_email or "").strip()
     role = (actor_role or "").strip()
@@ -735,6 +743,8 @@ def build_approval_state(
         blocked.append("A selected vendor pack is not ready.")
     if not designer or not qa:
         blocked.append("Designer and QA must both approve this dossier.")
+    if removed:
+        blocked = [FILES_REMOVED]
     can_approve_designer, can_approve_qa = _slot_capabilities(
         role=role,
         actor=actor,

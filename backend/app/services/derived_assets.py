@@ -658,9 +658,10 @@ def store_release_member(
     return target
 
 
-def discard_release_members(project_id: str) -> None:
-    """Drop all cached Release Studio members belonging to ``project_id``."""
-    shutil.rmtree(release_members_root() / _safe_cache_segment(project_id), ignore_errors=True)
+def discard_release_members(project_id: str, build_id: str = "") -> None:
+    """Drop the cached Release Studio members of ``project_id``, or of one of its builds."""
+    folder = release_members_root() / _safe_cache_segment(project_id)
+    shutil.rmtree(folder / _safe_cache_segment(build_id) if build_id else folder, ignore_errors=True)
 
 
 def purge_legacy_in_tree_thumbnails(project_path: str | Path, repo) -> list[str]:

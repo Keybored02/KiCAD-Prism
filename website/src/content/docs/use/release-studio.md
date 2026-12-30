@@ -150,6 +150,11 @@ Fix the cause and start a new release; a new run never changes an earlier one.
 When you reopen a finished run, the live output is not replayed, but the
 recorded failure and the per-step logs are still there.
 
+An administrator can have Prism delete the files of old builds. A build marked
+**no files** in the run history has lost them: start a new release to get them
+again. This never happens to a build that is published, signed off, or the latest
+that succeeded in the project.
+
 Library table entries that point at a path on the server, and missing
 `.pretty` libraries, are reported as warnings. They do not fail the build.
 

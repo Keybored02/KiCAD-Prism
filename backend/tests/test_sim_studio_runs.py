@@ -498,7 +498,9 @@ class MaintenanceScheduleTest(unittest.TestCase):
             tasks, "context_jobs", prune_artifact_metadata=mock.Mock(return_value=0)
         ), mock.patch.object(tasks, "git_read_cache", prune=mock.Mock(return_value=0)), mock.patch(
             "app.services.job_retention.prune_jobs", return_value={}
-        ), mock.patch("app.services.workflows.jobs.forget_old_files", return_value=3), mock.patch.object(
+        ), mock.patch("app.services.workflows.jobs.forget_old_files", return_value=3), mock.patch(
+            "app.services.server_storage.delete_old_files", return_value={"release_builds_emptied": 2}
+        ), mock.patch.object(
             tasks, "purge_superseded_step_files", return_value=step
         ), mock.patch.object(
             tasks, "catalog_service", cleanup_resolved_import_staging=mock.Mock(return_value={"removed": 0})
@@ -508,6 +510,7 @@ class MaintenanceScheduleTest(unittest.TestCase):
         sim.assert_called_once_with()
         self.assertEqual(result["sim_runs_pruned"], 4)
         self.assertEqual(result["workflow_files_pruned"], 3)
+        self.assertEqual(result["release_builds_emptied"], 2)
 
 
 if __name__ == "__main__":

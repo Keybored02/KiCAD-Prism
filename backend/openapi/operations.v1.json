@@ -2129,6 +2129,11 @@
     "path": "/api/v1/projects/{project_id}/sim/a0/model-files/{sha256}",
     "typed": true
   },
+  "read_old_files": {
+    "method": "GET",
+    "path": "/api/v1/settings/storage/old",
+    "typed": true
+  },
   "read_part_now": {
     "method": "POST",
     "path": "/api/v1/supply/parts/{part_id}/refresh",
@@ -2192,6 +2197,11 @@
   "read_signoff": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/sim/a0/setups/{setup_id}/signoff",
+    "typed": true
+  },
+  "read_storage": {
+    "method": "GET",
+    "path": "/api/v1/settings/storage",
     "typed": true
   },
   "read_workflow_editors": {
@@ -2492,6 +2502,11 @@
   "save_source_defaults": {
     "method": "PUT",
     "path": "/api/v1/projects/{project_id}/release-studio/source/defaults",
+    "typed": true
+  },
+  "save_storage": {
+    "method": "PUT",
+    "path": "/api/v1/settings/storage",
     "typed": true
   },
   "save_workflow_editors": {

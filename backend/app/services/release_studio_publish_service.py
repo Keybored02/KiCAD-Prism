@@ -120,6 +120,8 @@ class BuildArchives:
         artifact = self.records.get_artifact(artifact_id)
         if artifact is None:
             raise errors.NotFound("Artifact metadata is no longer present")
+        if artifact.get("readiness") == "removed":
+            raise errors.NotFound(store.FILES_REMOVED, code="files_removed")
         path = Path(str(artifact["object_path"]))
         if not path.is_file():
             raise errors.NotFound("Artifact object is no longer present")
@@ -279,6 +281,8 @@ class BuildArchives:
     ) -> list[dict[str, Any]]:
         """Exact pack readiness; the publish packaging uses the same predicate."""
 
+        if build.get("files_removed_at"):
+            return []
         return list(
             self._readiness(
                 str(build.get("dossier_artifact_id") or ""),
@@ -426,6 +430,8 @@ class ReleasePublisher:
         """
 
         build = self.archives.build(project_id, build_id)
+        if build.get("files_removed_at"):
+            raise errors.Conflict(store.FILES_REMOVED, code="files_removed")
         candidate = self.records.get_candidate(str(build["candidate_id"])) or {}
         acknowledged: list[str] = []
         if decision == "approved":

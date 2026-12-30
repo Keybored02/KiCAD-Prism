@@ -58,6 +58,7 @@ from app.api.release_studio import router as release_studio_router
 from app.api.sim_studio import router as sim_studio_router
 from app.api.folders import router as folders_router
 from app.api.settings import router as settings_router
+from app.api.storage_settings import router as storage_settings_router
 from app.api.workspace import router as workspace_router
 from app.api.remote_provider import router as remote_provider_router
 from app.api.provider_oauth import router as provider_oauth_router
@@ -419,6 +420,7 @@ app.include_router(webhook_settings_router)
 app.include_router(kicad_libraries_settings_router)
 app.include_router(plugins_settings_router)
 app.include_router(plugin_repositories_router)
+app.include_router(storage_settings_router)
 app.include_router(bom_presets_settings_router)
 app.include_router(workflow_settings_router)
 app.include_router(ops_router)

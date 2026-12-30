@@ -14,6 +14,7 @@ import { useCommittedRef } from "@/hooks/use-committed-ref";
 import type { UserRole } from "@/types/auth";
 
 import * as api from "./api";
+import { FilesDeleted } from "./FilesDeleted";
 import { IdentityStrip } from "./IdentityStrip";
 import { RunList } from "./RunList";
 import { IdentityDetails, LockedStage, ManufacturingDetails, SourceDetails } from "./RunSnapshot";
@@ -810,12 +811,16 @@ export function ReleaseStudioPanel({
                                             liveLogs={liveLogs}
                                             errorCode={selectedDetail?.build.error_code ?? ""}
                                             errorMessage={selectedDetail?.build.error_message ?? ""}
+                                            filesDeletedAt={selectedDetail?.build.files_removed_at}
                                             canCancel={Boolean(activeJobId ?? selectedDetail?.build.job_id) && canMutate && (jobStatus || selectedDetail?.build.status) !== "cancel_requested" && selectedDetail?.build.status !== "succeeded" && selectedDetail?.build.status !== "failed" && selectedDetail?.build.status !== "cancelled"}
                                             cancelling={busy === "cancel-build"}
                                             onCancel={() => void handleCancel()}
                                         />
                                     )}
-                                    {stage === "outputs" && selectedDetail && (
+                                    {stage === "outputs" && selectedDetail?.build.files_removed_at && (
+                                        <FilesDeleted at={selectedDetail.build.files_removed_at} className="flex-1" />
+                                    )}
+                                    {stage === "outputs" && selectedDetail && !selectedDetail.build.files_removed_at && (
                                         <InspectOutputsStep
                                             projectId={projectId}
                                             detail={selectedDetail}

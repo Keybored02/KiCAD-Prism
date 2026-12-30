@@ -77,6 +77,7 @@ export function RunList({
                         candidate.commit_sha.slice(0, 8),
                         build.status,
                         build.published ? "published" : "",
+                        build.files_removed_at ? "files deleted" : "",
                         candidate.config_key,
                         candidate.variant,
                         `attempt ${build.attempt}`,
@@ -99,6 +100,7 @@ export function RunList({
                             <span className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_DOT[build.status] ?? "bg-muted-foreground")} aria-hidden />
                             <span className="shrink-0 font-mono">{candidate.commit_sha.slice(0, 8)}</span>
                             {build.published && <Badge variant="success" className="h-4 shrink-0 px-1">published</Badge>}
+                            {build.files_removed_at && <Badge variant="outline" className="h-4 shrink-0 px-1">no files</Badge>}
                             <span className="min-w-0 flex-1 truncate text-muted-foreground">
                                 {[candidate.config_key, candidate.variant].filter(Boolean).join(" · ")}
                             </span>

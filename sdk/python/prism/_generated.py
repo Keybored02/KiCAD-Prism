@@ -123,6 +123,11 @@ class AlternativeCandidate(TypedDict, total=True):
     unknown: list[str]
 
 
+class Amount(TypedDict, total=True):
+    bytes: int
+    count: int
+
+
 class AnalysisState(TypedDict, total=False):
     analysis_id: str
     changed: list[str]
@@ -619,7 +624,7 @@ class BuildLogs(TypedDict, total=True):
     workflows: list[BuildWorkflow]
 
 
-class BuildRecord(TypedDict, total=True):
+class BuildRecord(TypedDict, total=False):
     """One ``ws_release_builds`` row."""
     attempt: int
     candidate_id: str
@@ -631,6 +636,7 @@ class BuildRecord(TypedDict, total=True):
     error_message: str
     evidence_artifact_id: str | None
     fence: int
+    files_removed_at: str | None
     id: str
     job_id: str | None
     manifest_digest: str
@@ -4508,7 +4514,7 @@ class LinkRequest(TypedDict, total=True):
     component_id: str
 
 
-class ListedBuild(TypedDict, total=True):
+class ListedBuild(TypedDict, total=False):
     """A build as ``store.list_builds`` joins it to its publish record."""
     attempt: int
     candidate_id: str
@@ -4520,6 +4526,7 @@ class ListedBuild(TypedDict, total=True):
     error_message: str
     evidence_artifact_id: str | None
     fence: int
+    files_removed_at: str | None
     id: str
     job_id: str | None
     manifest_digest: str
@@ -5123,6 +5130,12 @@ class NumbersRequest(TypedDict, total=True):
 
 class OAuthBeginResponse(TypedDict, total=True):
     authorizeUrl: str
+
+
+class Old(TypedDict, total=True):
+    builds: Amount
+    files: Amount
+    plugins: Amount
 
 
 class OldestQueued(TypedDict, total=False):
@@ -7466,6 +7479,15 @@ class StockPoint(TypedDict, total=True):
     median: float
 
 
+class Storage(TypedDict, total=True):
+    delete_after_days: int | None
+    used: Used
+
+
+class StorageUpdate(TypedDict, total=True):
+    delete_after_days: int | None
+
+
 class StoresState(TypedDict, total=True):
     """What the stores hold of a component: the same four states on every screen."""
     available: float | None
@@ -8793,6 +8815,13 @@ class UsageRefreshed(TypedDict, total=True):
     unchanged: int
     updated: int
     without_index: int
+
+
+class Used(TypedDict, total=True):
+    builds: Amount
+    files: Amount
+    plugins: Amount
+    runs: Amount
 
 
 class UserPasswordDeletedResponse(TypedDict, total=True):
@@ -12828,6 +12857,14 @@ class GeneratedClient:
             path_params={"project_id": project_id, "sha256": sha256},
         )
 
+    def read_old_files(self, *, days: int) -> Old:
+        """Read what is old enough to delete"""
+        return self._request(
+            "GET",
+            "/api/v1/settings/storage/old",
+            query={"days": days},
+        )
+
     def read_part_now(self, part_id: str) -> SupplyReadNow:
         """Read Part Now"""
         return self._request(
@@ -12930,6 +12967,13 @@ class GeneratedClient:
             "GET",
             "/api/v1/projects/{project_id}/sim/a0/setups/{setup_id}/signoff",
             path_params={"project_id": project_id, "setup_id": setup_id},
+        )
+
+    def read_storage(self) -> Storage:
+        """Read what releases, workflow runs and plugins take"""
+        return self._request(
+            "GET",
+            "/api/v1/settings/storage",
         )
 
     def read_workflow_editors(self) -> WorkflowEditors:
@@ -13411,6 +13455,14 @@ class GeneratedClient:
             "PUT",
             "/api/v1/projects/{project_id}/release-studio/source/defaults",
             path_params={"project_id": project_id},
+            body=body,
+        )
+
+    def save_storage(self, *, body: dict[str, Any] | None = None) -> Storage:
+        """Choose after how many days old files are deleted"""
+        return self._request(
+            "PUT",
+            "/api/v1/settings/storage",
             body=body,
         )
 

@@ -109,6 +109,12 @@ def in_use() -> list[dict[str, Any]]:
     ]
 
 
+def kept_files() -> list[Path]:
+    """The installed versions and the uploaded files that are on this server."""
+
+    return [path for path in folder().glob("*/*") if path.is_file()]
+
+
 def version(plugin: str, digest: str) -> dict[str, Any] | None:
     """An installed version by its digest, also of a plugin that was removed."""
 
