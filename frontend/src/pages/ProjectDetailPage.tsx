@@ -1,10 +1,13 @@
 import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
 import { useSimStudioAvailable } from "@/components/sim-studio/use-sim-studio-available";
 import { ErrorBoundary } from "@/components/error-boundary";
-import { ArrowLeft, RefreshCw } from "lucide-react";
+import { ArrowLeft, RefreshCw, FileText } from "lucide-react";
 import { fetchJson } from "@/lib/api";
 import { toast } from "sonner";
 import { throwIfJobFailed, watchPrismJob } from "@/lib/jobs";
@@ -537,14 +540,14 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                         {projectId && <KicadVersions projectId={projectId} commit={activeCommit} />}
                                     </div>
                                     {readme ? (
-                                        <Suspense fallback={<div className="text-sm text-muted-foreground">Loading README...</div>}>
+                                        <Suspense fallback={<LoadingState label="Loading README" />}>
                                             <MarkdownContent
                                                 content={readme}
                                                 resolveImageSrc={resolveProjectAssetSrc}
                                             />
                                         </Suspense>
                                     ) : (
-                                        <p className="text-muted-foreground">No README.md found for this project.</p>
+                                        <EmptyState icon={FileText} title="No README.md" />
                                     )}
                                 </div>
                             </ErrorBoundary>
@@ -557,9 +560,9 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                             active={activeSection === "assets"}
                         >
                             <ErrorBoundary label="the assets portal" resetKeys={[projectId, activeCommit, refreshKey]}>
-                                <h2 className="mb-6 text-2xl font-bold">Assets Portal</h2>
+                                <Heading as="h2" level="section" className="mb-4">Assets Portal</Heading>
                                 {projectId && (
-                                    <Suspense fallback={<div className="text-sm text-muted-foreground">Loading assets...</div>}>
+                                    <Suspense fallback={<LoadingState label="Loading assets" />}>
                                         <AssetsPortal projectId={projectId} commit={activeCommit} />
                                     </Suspense>
                                 )}
@@ -573,9 +576,9 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                             active={activeSection === "documentation"}
                         >
                             <ErrorBoundary label="the documentation browser" resetKeys={[projectId, activeCommit, refreshKey]}>
-                                <h2 className="mb-6 text-2xl font-bold">Documentation</h2>
+                                <Heading as="h2" level="section" className="mb-4">Documentation</Heading>
                                 {projectId && (
-                                    <Suspense fallback={<div className="text-sm text-muted-foreground">Loading documentation...</div>}>
+                                    <Suspense fallback={<LoadingState label="Loading documentation" />}>
                                         <DocumentationBrowser projectId={projectId} commit={activeCommit} />
                                     </Suspense>
                                 )}
@@ -588,10 +591,10 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                             key={`${projectId}:history`}
                             active={activeSection === "history"}
                         >
-                            <h2 className="mb-6 text-2xl font-bold">History</h2>
+                            <Heading as="h2" level="section" className="mb-4">History</Heading>
                             {projectId && (
                                 <ErrorBoundary label="the history viewer" resetKeys={[projectId, activeBranchRef, refreshKey]}>
-                                    <Suspense fallback={<div className="text-sm text-muted-foreground">Loading history...</div>}>
+                                    <Suspense fallback={<LoadingState label="Loading history" />}>
                                         <HistoryViewer
                                             // The identity the ErrorBoundary
                                             // above already resets on.
@@ -618,7 +621,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                         >
                             {projectId && (currentCommit || !branchesLoading) ? (
                                 <ErrorBoundary label="the visualizer" resetKeys={[projectId, viewerCommit]}>
-                                    <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading visualizers...</div>}>
+                                    <Suspense fallback={<LoadingState label="Loading visualizers" />}>
                                         <Visualizer
                                             // The identity the ErrorBoundary
                                             // beside it already resets on.
@@ -632,7 +635,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                     </Suspense>
                                 </ErrorBoundary>
                             ) : projectId ? (
-                                <div className="p-6 text-sm text-muted-foreground">Loading visualizers...</div>
+                                <LoadingState label="Loading visualizers" />
                             ) : null}
                         </ProjectSectionPanel>
                     )}
@@ -678,7 +681,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                         >
                             <ErrorBoundary label="the project's supply" resetKeys={[projectId]}>
                                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                                    <h2 className="text-2xl font-bold">Supply</h2>
+                                    <Heading as="h2" level="section">Supply</Heading>
                                     <div ref={setSupplyActions} className="flex flex-wrap items-center gap-2" />
                                 </div>
                                 {projectId && (
@@ -696,7 +699,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                             active={activeSection === "workflows"}
                         >
                             <ErrorBoundary label="the workflows panel" resetKeys={[projectId]}>
-                                <Suspense fallback={<div className="text-sm text-muted-foreground">Loading workflows...</div>}>
+                                <Suspense fallback={<LoadingState label="Loading workflows" />}>
                                     <WorkflowsPanel projectId={projectId!} user={user} canRun={canMutateProject} />
                                 </Suspense>
                             </ErrorBoundary>

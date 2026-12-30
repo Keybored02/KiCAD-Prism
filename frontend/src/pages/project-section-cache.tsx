@@ -88,7 +88,7 @@ export const ProjectSectionPanel = memo(
                 className={cn(
                     // Positioned, so a screen-reader-only label inside stays in the panel instead of stretching the page behind it.
                     "relative h-full min-h-0 min-w-0",
-                    fill ? "flex flex-col overflow-hidden" : "overflow-auto p-6",
+                    fill ? "flex flex-col overflow-hidden" : "themed-scrollbar overflow-auto p-6",
                     !active && "hidden",
                     className,
                 )}

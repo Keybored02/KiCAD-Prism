@@ -1,7 +1,11 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { Download, File, FileText, Folder, ChevronRight, ChevronDown, Eye, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
 import { FileItem, TreeNode, formatBytes, buildFileTree } from "@/lib/file-utils";
 import { fetchJson } from "@/lib/api";
 
@@ -116,6 +120,8 @@ function TreeNodeComponent({
 export function DocumentationBrowser({ projectId, commit }: DocumentationBrowserProps) {
     const [files, setFiles] = useState<FileItem[]>([]);
     const [error, setError] = useState<string | null>(null);
+    const [attempt, setAttempt] = useState(0);
+    const retry = () => setAttempt((count) => count + 1);
     const [loading, setLoading] = useState(true);
     const [viewingDoc, setViewingDoc] = useState<{ path: string; name: string; content: string } | null>(null);
 
@@ -154,7 +160,7 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
 
         void fetchFiles();
         return () => controller.abort();
-    }, [projectId, appendCommit]);
+    }, [projectId, appendCommit, attempt]);
 
     const handleView = async (path: string, name: string) => {
         try {
@@ -181,13 +187,13 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
         return (
             <div className="space-y-4">
                 <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b pb-4 -mx-6 px-6 -mt-6 pt-6 flex items-center justify-between">
-                    <h3 className="text-lg font-semibold">{viewingDoc.name}</h3>
+                    <Heading level="group" className="min-w-0 truncate">{viewingDoc.name}</Heading>
                     <Button variant="outline" size="sm" onClick={() => setViewingDoc(null)}>
                         <X className="h-4 w-4 mr-2" />
                         Close
                     </Button>
                 </div>
-                <Suspense fallback={<div className="text-sm text-muted-foreground">Loading document...</div>}>
+                <Suspense fallback={<LoadingState label="Loading document" />}>
                     <MarkdownContent
                         content={viewingDoc.content}
                         resolveImageSrc={(src) =>
@@ -201,21 +207,16 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
 
     if (error) {
         return (
-            <div
-                role="alert"
-                className="border border-destructive/40 bg-destructive/10 rounded-lg p-6 text-center text-sm text-destructive"
-            >
-                {error}
-            </div>
+            <LoadError error={error} onRetry={retry} />
         );
     }
 
     if (files.length === 0) {
-        return <p className="text-sm text-muted-foreground text-center py-8">No documentation found</p>;
+        return <EmptyState icon={FileText} title="No documentation found" />;
     }
 
     return (
-        <div className="border rounded-lg p-4 max-h-[600px] overflow-y-auto">
+        <div className="themed-scrollbar border rounded-lg p-4 max-h-[600px] overflow-y-auto">
             <div className="space-y-1">
                 {tree.map((node) => (
                     <TreeNodeComponent
