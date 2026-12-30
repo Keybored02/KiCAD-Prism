@@ -13,6 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { OptionSelect } from "@/components/ui/option-select";
 import type { SupplyConnector } from "@/types/supply";
 import { changesFrom, settingsProblem, valuesOf, type EditValues } from "./connector-form-model";
 import { updateSupplyConnector } from "./supply-api";
@@ -72,14 +73,13 @@ function EditForm({ connector, storefronts = [], onClose, onSaved }: { connector
         {storefronts.length > 0 ? (
           <div className="col-span-2 space-y-1.5">
             <Label htmlFor="edit-connector-storefront">Storefront</Label>
-            <select
+            <OptionSelect
               id="edit-connector-storefront"
-              className="h-9 w-full border bg-background px-2 text-sm"
+              className="w-full"
               value={values.storefront}
-              onChange={(event) => update({ storefront: event.target.value })}
-            >
-              {storefronts.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
+              options={storefronts.map((item) => ({ value: item, label: item }))}
+              onChange={(storefront) => update({ storefront })}
+            />
           </div>
         ) : null}
         <div className="space-y-1.5">

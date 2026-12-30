@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { SupplyOtherNumberGroup } from "@/types/supply";
 import { CollapsibleSection } from "./collapsible-section";
 import { pinSupplyListing, rejectSupplyListings } from "./supply-api";
@@ -36,8 +37,8 @@ function Group({ group, canDecide, onDecided }: { group: SupplyOtherNumberGroup;
       <ul className="divide-y border text-xs">
         {group.listings.map((item) => (
           <li key={item.id} className="flex items-center gap-3 px-3 py-1.5">
-            <input
-              type="checkbox" className="h-3.5 w-3.5" checked={!dropped.has(item.id)} disabled={!canDecide} onChange={() => toggle(item.id)}
+            <Checkbox
+              checked={!dropped.has(item.id)} disabled={!canDecide} onCheckedChange={() => toggle(item.id)}
               aria-label={`Track ${item.sku}`}
             />
             <span className="min-w-0 flex-1 truncate">{item.raw_mpn}</span>

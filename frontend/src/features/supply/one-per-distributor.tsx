@@ -25,7 +25,7 @@ export function OnePerDistributor({ partId, onClose, onDone }: { partId: string;
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>One Listing per Distributor</DialogTitle>
+          <DialogTitle>One listing per distributor</DialogTitle>
         </DialogHeader>
         {status === "error" || failed ? <Alert variant="destructive"><AlertDescription>{failed || error}</AlertDescription></Alert> : null}
         {data && data.items.length === 0 ? <p className="text-sm text-muted-foreground">Nothing waiting</p> : null}

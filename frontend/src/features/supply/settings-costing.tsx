@@ -1,6 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { AssessmentSettingsView } from "@/types/supply";
 import { PreferredDistributors } from "./preferred-distributors";
 import { currencyLabel } from "./supply-format";
@@ -54,10 +55,13 @@ export function SettingsCosting({ view, readOnly, onSaved }: { view: AssessmentS
           </div>
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">Spares</legend>
-            <div className="flex flex-wrap gap-4 text-sm">
-              <label className="flex items-center gap-1.5"><input type="radio" name="spares-mode" checked={draft.spares_mode === "flat"} onChange={() => set({ ...draft, spares_mode: "flat" })} />Same for every part</label>
-              <label className="flex items-center gap-1.5"><input type="radio" name="spares-mode" checked={draft.spares_mode === "package"} onChange={() => set({ ...draft, spares_mode: "package" })} />By part type</label>
-            </div>
+            <RadioGroup
+              aria-label="Spares" className="flex flex-wrap gap-4 text-sm" value={draft.spares_mode}
+              onValueChange={(next) => set({ ...draft, spares_mode: next as typeof draft.spares_mode })}
+            >
+              <label className="flex items-center gap-1.5"><RadioGroupItem value="flat" />Same for every part</label>
+              <label className="flex items-center gap-1.5"><RadioGroupItem value="package" />By part type</label>
+            </RadioGroup>
             {draft.spares_mode === "flat" ? (
               <Percent id="setting-spares" label="Spares" value={draft.spares_percent} onChange={(next) => set({ ...draft, spares_percent: next })}
                 changed={draft.spares_percent !== defaults.spares_percent} fallback={defaults.spares_percent} />

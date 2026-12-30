@@ -36,7 +36,7 @@ export function RiskGridCard({ grid, onOpen }: { grid: SupplyDashboard["risk_gri
   const worst = grid.filter((row) => row.lifecycle !== "active" && row.lifecycle !== "unknown").reduce((sum, row) => sum + row.one + row.out, 0);
   return (
     <ChartCard
-      title="Risk Distribution"
+      title="Risk distribution"
       answer={total === 0 ? "No parts tracked yet" : worst === 0 ? "No ending part is low on stock" : `${worst.toLocaleString()} ending ${worst === 1 ? "part is" : "parts are"} out or held by one distributor`}
     >
       <table className="w-full table-fixed border-separate border-spacing-0.5 text-xs">

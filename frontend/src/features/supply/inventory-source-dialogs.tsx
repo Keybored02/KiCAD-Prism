@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { LoadError } from "@/components/ui/load-error";
 import type { InventoryServerCheck, InventorySource } from "@/types/supply";
 import { checkInventorySource, createInventorySource, updateInventorySource } from "./inventory-api";
 import { useLoaded } from "./use-loaded";
@@ -125,7 +126,7 @@ export function InventoryCategoryDialog({ source, onClose, onSaved }: {
           <DialogTitle>What to read</DialogTitle>
           <DialogDescription className="sr-only">The whole inventory, or one server category whose parts and stock Prism reads</DialogDescription>
         </DialogHeader>
-        {failed ? <p className="text-sm text-destructive">{failed}</p> : null}
+        {failed ? <LoadError error={failed} /> : null}
         {!check && !failed ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Asking {source?.base_url}</p> : null}
         {check ? (
           <div className="space-y-2">

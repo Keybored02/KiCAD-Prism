@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Heading } from "@/components/ui/heading";
+import { LoadError } from "@/components/ui/load-error";
 import type { UserRole } from "@/types/auth";
 import type { SupplyOutlook } from "@/types/supply";
 import { HealthBody } from "./health-body";
@@ -37,7 +38,7 @@ export function OutlookSection({ outlook, partId = null, role, me, below = null 
             <span className="text-sm font-medium">{scored ? `${data.health.toFixed(1)} of 10` : "No data to assess yet"}</span>
             <span className="text-xs text-muted-foreground">{STATUS_LABEL[data.status]}</span>
           </span>
-        ) : assessment.status === "loading" && partId ? <span className="text-xs text-muted-foreground">Assessing...</span> : null}
+        ) : assessment.status === "loading" && partId ? <span className="text-xs text-muted-foreground">Assessing…</span> : null}
         {outlook.signals.length > 0 || (data && scored && partId) || error ? <HoverDetails label="Show what the outlook and the health rest on">
           {outlook.signals.length > 0 ? (
             <ul aria-label="Outlook signals" className="space-y-0.5 text-sm">
@@ -53,10 +54,7 @@ export function OutlookSection({ outlook, partId = null, role, me, below = null 
         </HoverDetails> : null}
       </div>
       {assessment.status === "error" && !data && partId ? (
-        <p className="text-xs text-muted-foreground">
-          {assessment.error}{" "}
-          <button type="button" className="underline" onClick={assessment.retry}>Retry</button>
-        </p>
+        <LoadError error={assessment.error} onRetry={assessment.retry} />
       ) : null}
       {outlook.signals.length === 0 && outlook.band === "unknown" ? (
         <p className="text-xs text-muted-foreground">Not read yet</p>

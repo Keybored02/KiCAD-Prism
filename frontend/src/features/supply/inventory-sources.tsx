@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Heading } from "@/components/ui/heading";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { InventorySource } from "@/types/supply";
 import { formatDateTime } from "@/lib/format-date";
 import { deleteInventorySource, listInventorySources, syncInventorySource, updateInventorySource } from "./inventory-api";
@@ -77,8 +79,8 @@ export function InventorySourcesSection({ isAdmin }: { isAdmin: boolean }) {
         <Heading level="group" className="flex items-center gap-2"><Warehouse className="h-4 w-4 text-muted-foreground" />Local inventory</Heading>
         {isAdmin ? <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "create" })}><Plus className="h-4 w-4" />Add source</Button> : null}
       </div>
-      {failed ? <p className="text-sm text-destructive">{failed}</p> : null}
-      {sources && sources.length === 0 ? <p className="border border-dashed p-4 text-center text-sm text-muted-foreground">No inventory sources</p> : null}
+      {failed ? <LoadError error={failed} /> : null}
+      {sources && sources.length === 0 ? <EmptyState icon={Warehouse} title="No inventory sources" className="border border-dashed" /> : null}
       {sources && sources.length > 0 ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(24rem,1fr))] gap-3">
           {sources.map((source) => (

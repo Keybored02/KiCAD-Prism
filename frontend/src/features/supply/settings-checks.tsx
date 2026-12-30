@@ -1,11 +1,14 @@
 import { Heading } from "@/components/ui/heading";
 import { Label } from "@/components/ui/label";
+import { OptionSelect } from "@/components/ui/option-select";
 import type { AssessmentSettingsView, AssessmentSeverity } from "@/types/supply";
 import { DefaultNote, SettingsGroup, WholeInput } from "./settings-group";
 
 const SEVERITY_LABEL: Record<AssessmentSeverity, string> = { ok: "Note only", warning: "Warning", error: "Error", fatal: "Critical" };
 const AREAS = ["Lifecycle", "Sourcing", "Stock", "Compliance", "BOM line"] as const;
 const FIELDS = ["lead_time_days", "last_buy_error_days", "late_hours", "severity"] as const;
+
+const SEVERITIES = (Object.keys(SEVERITY_LABEL) as AssessmentSeverity[]).map((value) => ({ value, label: SEVERITY_LABEL[value] }));
 
 /** What is a finding and how serious each check is, grouped by area; a check changed from its default is marked. */
 export function SettingsChecks({ view, readOnly, onSaved }: { view: AssessmentSettingsView; readOnly: boolean; onSaved: (next: AssessmentSettingsView) => void }) {
@@ -50,10 +53,10 @@ export function SettingsChecks({ view, readOnly, onSaved }: { view: AssessmentSe
                     <li key={check.id} className="flex items-center justify-between gap-3 p-2 text-sm">
                       <Label htmlFor={`severity-${check.id}`} className="font-normal">{check.label}</Label>
                       <span className="flex items-center">
-                        <select id={`severity-${check.id}`} className="h-8 border bg-background px-2 text-sm" value={draft.severity[check.id]}
-                          onChange={(event) => set({ ...draft, severity: { ...draft.severity, [check.id]: event.target.value as AssessmentSeverity } })}>
-                          {(Object.keys(SEVERITY_LABEL) as AssessmentSeverity[]).map((value) => <option key={value} value={value}>{SEVERITY_LABEL[value]}</option>)}
-                        </select>
+                        <OptionSelect
+                          id={`severity-${check.id}`} size="sm" value={draft.severity[check.id]} options={SEVERITIES}
+                          onChange={(next) => set({ ...draft, severity: { ...draft.severity, [check.id]: next as AssessmentSeverity } })}
+                        />
                         <DefaultNote changed={draft.severity[check.id] !== defaults.severity[check.id]} text={SEVERITY_LABEL[defaults.severity[check.id]].toLowerCase()} />
                       </span>
                     </li>

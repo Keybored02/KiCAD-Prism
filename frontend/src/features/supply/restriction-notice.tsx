@@ -16,7 +16,7 @@ export function RestrictionNotice({ componentId, manufacturer, mpn, canDecide }:
   const read = useLoaded(`components/${componentId}/restriction/${manufacturer}|${mpn}`, fetcher, "Could not read the mark");
   const level = read.data;
   // A warning that could not be read is said to be unknown, never left out as if there were none.
-  if (read.status === "error" && level === null) return <ReadFailed error={read.error} onRetry={read.retry} className="border" />;
+  if (read.status === "error" && level === null) return <ReadFailed error={read.error} onRetry={read.retry} className="m-0" />;
   if (level !== "not_for_new_designs") return null;
   const clear = () => {
     clearRestriction(componentId).then(() => { void invalidateSupply(`components/${componentId}`, "catalog", "ending"); toast.success("Mark cleared"); }, (caught: Error) => toast.error(caught.message));

@@ -49,7 +49,7 @@ export function DistributorsSection({ distributors, onOpen }: { distributors: Su
       <Bars
         title="Days between price changes"
         empty="Not enough price changes seen yet."
-        rows={distributors.repricing.map((item) => ({ name: item.name, value: item.days, label: `${item.days} days` }))}
+        rows={distributors.repricing.map((item) => ({ name: item.name, value: item.days, label: `${item.days} ${item.days === 1 ? "day" : "days"}` }))}
         filter="repricing" onOpen={onOpen}
       />
       <Bars

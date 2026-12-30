@@ -49,7 +49,7 @@ function Days({ rows, budget }: { rows: readonly BudgetCall[]; budget: number })
         ))}
         {budget > 0 ? <div aria-hidden title={`Daily budget ${budget}`} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-destructive" style={{ bottom: `${(budget / peak) * 100}%` }} /> : null}
       </div>
-      <ul className="flex flex-wrap gap-x-3 text-[11px] text-muted-foreground" aria-label="What the days' calls were for">
+      <ul className="flex flex-wrap gap-x-3 text-xs text-muted-foreground" aria-label="What the days' calls were for">
         {PURPOSES.filter((purpose) => used.has(purpose.id)).map((purpose) => (
           <li key={purpose.id}><span className={`mr-1 inline-block h-2 w-2 ${purpose.tone}`} />{purpose.label}</li>
         ))}
