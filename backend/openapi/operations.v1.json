@@ -59,6 +59,16 @@
     "path": "/api/v1/supply/settings/number-endings",
     "typed": true
   },
+  "add_plugin": {
+    "method": "POST",
+    "path": "/api/v1/settings/plugins",
+    "typed": true
+  },
+  "add_plugin_repository": {
+    "method": "POST",
+    "path": "/api/v1/settings/plugin-repositories",
+    "typed": true
+  },
   "add_reply": {
     "method": "POST",
     "path": "/api/v1/projects/{project_id}/comments/{comment_id}/replies",
@@ -214,6 +224,11 @@
     "path": "/api/v1/supply/parts/{part_id}/check-notices",
     "typed": true
   },
+  "check_plugins": {
+    "method": "POST",
+    "path": "/api/v1/settings/plugins/check",
+    "typed": true
+  },
   "check_release_tag": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/release-studio/tags/{tag}",
@@ -262,6 +277,11 @@
   "clear_trade_mark": {
     "method": "DELETE",
     "path": "/api/v1/supply/parts/{part_id}/trade-mark",
+    "typed": true
+  },
+  "commit_workflow_run": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/workflow-runs/{job_id}/commit",
     "typed": true
   },
   "compare_component_revisions": {
@@ -427,6 +447,11 @@
   "create_work_item": {
     "method": "POST",
     "path": "/api/v1/supply/work-items",
+    "typed": true
+  },
+  "create_workflow": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/workflow-definitions",
     "typed": true
   },
   "cross_reference_of": {
@@ -644,6 +669,11 @@
     "path": "/api/v1/projects/{project_id}/repository-models/file",
     "typed": true
   },
+  "download_workflow_file": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/files/{sha256}",
+    "typed": true
+  },
   "draft_setup": {
     "method": "POST",
     "path": "/api/v1/projects/{project_id}/sim/a0/setups",
@@ -692,6 +722,11 @@
   "export_metadata_csv": {
     "method": "GET",
     "path": "/api/v1/catalog/metadata/export.csv",
+    "typed": true
+  },
+  "export_workflow": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/export",
     "typed": true
   },
   "fetch_library": {
@@ -1434,6 +1469,11 @@
     "path": "/api/v1/catalog/components/{component_id}/symbol-import",
     "typed": true
   },
+  "import_workflow": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/workflow-definitions/import",
+    "typed": true
+  },
   "infer_power_tree": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/sim/a0/power-tree",
@@ -1447,6 +1487,11 @@
   "insights_risk_csv": {
     "method": "GET",
     "path": "/api/v1/supply/insights/risk.csv",
+    "typed": true
+  },
+  "install_plugin": {
+    "method": "POST",
+    "path": "/api/v1/settings/plugins/{plugin}/install",
     "typed": true
   },
   "issue_connector_push_token": {
@@ -1709,6 +1754,16 @@
     "path": "/api/v1/auth/tokens",
     "typed": true
   },
+  "list_plugin_repositories": {
+    "method": "GET",
+    "path": "/api/v1/settings/plugin-repositories",
+    "typed": true
+  },
+  "list_plugins": {
+    "method": "GET",
+    "path": "/api/v1/settings/plugins",
+    "typed": true
+  },
   "list_presets": {
     "method": "GET",
     "path": "/api/v1/settings/bom-presets",
@@ -1822,6 +1877,21 @@
   "list_work_items": {
     "method": "GET",
     "path": "/api/v1/supply/work-items",
+    "typed": true
+  },
+  "list_workflow_definitions": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/workflow-definitions",
+    "typed": true
+  },
+  "list_workflow_runs": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/workflow-runs",
+    "typed": true
+  },
+  "list_workflow_versions": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/versions",
     "typed": true
   },
   "live": {
@@ -2004,6 +2074,16 @@
     "path": "/api/v1/supply/review/listings/{listing_id}/pin",
     "typed": true
   },
+  "plugin_details": {
+    "method": "GET",
+    "path": "/api/v1/settings/plugins/{plugin}",
+    "typed": true
+  },
+  "plugin_releases": {
+    "method": "GET",
+    "path": "/api/v1/settings/plugins/{plugin}/releases",
+    "typed": true
+  },
   "plugin_version": {
     "method": "GET",
     "path": "/api/v1/plugin/version",
@@ -2179,6 +2259,11 @@
     "path": "/api/v1/projects/{project_id}/sim/a0/model-files/{sha256}",
     "typed": true
   },
+  "read_old_files": {
+    "method": "GET",
+    "path": "/api/v1/settings/storage/old",
+    "typed": true
+  },
   "read_part_now": {
     "method": "POST",
     "path": "/api/v1/supply/parts/{part_id}/refresh",
@@ -2244,6 +2329,21 @@
     "path": "/api/v1/projects/{project_id}/sim/a0/setups/{setup_id}/signoff",
     "typed": true
   },
+  "read_storage": {
+    "method": "GET",
+    "path": "/api/v1/settings/storage",
+    "typed": true
+  },
+  "read_workflow_editors": {
+    "method": "GET",
+    "path": "/api/v1/settings/workflows",
+    "typed": true
+  },
+  "read_workflow_version": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/versions/{version}",
+    "typed": true
+  },
   "ready": {
     "method": "GET",
     "path": "/api/v1/health/ready",
@@ -2262,6 +2362,11 @@
   "refresh_library": {
     "method": "POST",
     "path": "/api/v1/settings/kicad-libraries/{name}/refresh",
+    "typed": true
+  },
+  "refresh_plugin_repository": {
+    "method": "POST",
+    "path": "/api/v1/settings/plugin-repositories/{repository}/refresh",
     "typed": true
   },
   "refresh_rates": {
@@ -2384,6 +2489,21 @@
     "path": "/api/v1/supply/settings/number-endings/{key}",
     "typed": true
   },
+  "remove_plugin": {
+    "method": "DELETE",
+    "path": "/api/v1/settings/plugins/{plugin}",
+    "typed": true
+  },
+  "remove_plugin_repository": {
+    "method": "DELETE",
+    "path": "/api/v1/settings/plugin-repositories/{repository}",
+    "typed": true
+  },
+  "remove_workflow": {
+    "method": "DELETE",
+    "path": "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}",
+    "typed": true
+  },
   "render_png": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/renders/{render_id}.png",
@@ -2402,6 +2522,11 @@
   "repromote_comment_tracker": {
     "method": "POST",
     "path": "/api/v1/projects/{project_id}/comments/{comment_id}/tracker/repromote",
+    "typed": true
+  },
+  "reset_workflow": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/reset",
     "typed": true
   },
   "restore_metadata_field": {
@@ -2519,6 +2644,21 @@
     "path": "/api/v1/projects/{project_id}/release-studio/source/defaults",
     "typed": true
   },
+  "save_storage": {
+    "method": "PUT",
+    "path": "/api/v1/settings/storage",
+    "typed": true
+  },
+  "save_workflow_editors": {
+    "method": "PUT",
+    "path": "/api/v1/settings/workflows",
+    "typed": true
+  },
+  "save_workflow_settings": {
+    "method": "PUT",
+    "path": "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/settings",
+    "typed": true
+  },
   "scan_catalog_usage": {
     "method": "POST",
     "path": "/api/v1/projects/{project_id}/catalog-usage/scan",
@@ -2557,6 +2697,11 @@
   "search_parts": {
     "method": "GET",
     "path": "/api/v1/search/parts",
+    "typed": true
+  },
+  "search_plugins": {
+    "method": "GET",
+    "path": "/api/v1/settings/plugin-repositories/plugins",
     "typed": true
   },
   "search_project": {
@@ -2617,6 +2762,11 @@
   "share_reply_to_tracker": {
     "method": "POST",
     "path": "/api/v1/projects/{project_id}/comments/{comment_id}/replies/{reply_id}/share",
+    "typed": true
+  },
+  "share_workflow": {
+    "method": "PUT",
+    "path": "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/sharing",
     "typed": true
   },
   "snooze_alert": {
@@ -2769,6 +2919,11 @@
     "path": "/api/v1/settings/git-access/host-keys/trust",
     "typed": true
   },
+  "try_workflow": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/workflow-definitions/try",
+    "typed": true
+  },
   "undeclare_substance": {
     "method": "DELETE",
     "path": "/api/v1/supply/parts/{part_id}/substances/{cas}",
@@ -2854,6 +3009,11 @@
     "path": "/api/v1/settings/kicad-libraries/{name}/update",
     "typed": true
   },
+  "update_plugin": {
+    "method": "PATCH",
+    "path": "/api/v1/settings/plugins/{plugin}",
+    "typed": true
+  },
   "update_preset": {
     "method": "PUT",
     "path": "/api/v1/settings/bom-presets/{name}",
@@ -2899,6 +3059,11 @@
     "path": "/api/v1/supply/work-items/{item_id}",
     "typed": true
   },
+  "update_workflow": {
+    "method": "PUT",
+    "path": "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}",
+    "typed": true
+  },
   "upload_comment_attachment": {
     "method": "POST",
     "path": "/api/v1/projects/{project_id}/comment-attachments",
@@ -2919,9 +3084,19 @@
     "path": "/api/v1/supply/connectors/{connector_id}/csv",
     "typed": true
   },
+  "upload_plugin": {
+    "method": "POST",
+    "path": "/api/v1/settings/plugins/upload",
+    "typed": true
+  },
   "upload_project_thumbnail": {
     "method": "PUT",
     "path": "/api/v1/projects/{project_id}/thumbnail",
+    "typed": true
+  },
+  "upload_workflow_file": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/workflow-definitions/files",
     "typed": true
   },
   "upsert_access_user": {
@@ -2932,6 +3107,11 @@
   "use_numbers": {
     "method": "POST",
     "path": "/api/v1/supply/review/choices/{part_id}/numbers",
+    "typed": true
+  },
+  "use_plugin_version": {
+    "method": "POST",
+    "path": "/api/v1/settings/plugins/{plugin}/versions/{digest}/use",
     "typed": true
   },
   "use_version": {
