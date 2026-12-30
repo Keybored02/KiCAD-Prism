@@ -33,7 +33,7 @@ repository.
    - **Comment on a point or an area.** Select the speech-bubble-with-plus
      icon (**Commenting mode**) in the toolbar, or press `C` with nothing
      selected. Click a point, or drag to mark an area.
-3. In **Add Comment**, choose a **Class** (**General**, **Observation**,
+3. In **Add comment**, choose a **Class** (**General**, **Observation**,
    **Question** or **Task**) and a **Severity** (**Info**, **Minor**,
    **Major** or **Critical**).
 4. Write the comment and submit it with `⌘Enter` (`Ctrl+Enter`).

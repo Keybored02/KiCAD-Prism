@@ -44,7 +44,7 @@ these fits, and don't restyle one per screen.
 | A message across the whole width, under a header | `AlertStrip` |
 | A view or list with nothing in it | `EmptyState` |
 | A view that is loading, when its layout is not known | `LoadingState` |
-| Picking one value from a list of options | `OptionSelect`, or `Select` when the items need more than a label. Not a native `<select>` |
+| Picking one value from a list of options | `OptionSelect`, or `Select` when the items need more than a label; `AsyncSearchPicker` when the list is long or comes from the server. Not a native `<select>` |
 | How much is done | `ProgressBar` |
 | The result of an action | a `sonner` toast |
 | Choosing a file | `FileInput` |
@@ -105,6 +105,43 @@ active one filled. Build it with `SEGMENT_GROUP` and `segmentItem` from
   for `sm`. Pick a size instead of setting a height with `h-*`.
 
 ### Titles
+active one filled. Build it with `ViewSwitch` and `ViewSwitchItem` from
+`components/ui/view-switch.tsx`, which also move the focus with the arrow keys.
+
+- The active option has a neutral fill. When the choice filters a list, and so
+  hides part of it, fill it with the primary colour (`accent`), like **All**,
+  **Open** and **Resolved** in Comments.
+- The primary colour is also an option for an editing mode or a tool that is on,
+  and for legends, states and units. Use it as well where similar controls sit
+  close together and this one has to stand out. Keep one meaning for the colour
+  within a toolbar or panel.
+- `label` names the group for screen readers. An option that is only an icon
+  needs its own `aria-label`.
+- With more options, or long names, use `Select`.
+- Options that can be on together are separate buttons, not a segmented group.
+- A single on/off control is a `Button` with `aria-pressed`: `secondary` when
+  on, `ghost` when off, like **Comments** in Visualizers. In the cases above it
+  can be `default` when on, like **Show DNP** in the 3D view.
+
+### Buttons
+
+| Variant | Use for |
+| --- | --- |
+| `default` (filled) | the one main action of the view, last in its toolbar or footer |
+| `outline` | the view's other actions, and **Cancel** in a dialog |
+| `ghost` | actions on a row, toolbar icons, clearing a filter |
+| `secondary` | a toggle that is on |
+| `destructive` | the button that confirms, not the one that opens the confirmation |
+
+- **One filled button per view**, not counting a toggle that is on. An action
+  repeated on every row is `ghost` or `outline`.
+- **Sizes:** the default size in dialogs and forms, `sm` and `icon-sm` in
+  toolbars, panels and rows, `xs` and `icon-xs` only where a row is too dense
+  for `sm`. Pick a size instead of setting a height with `h-*`.
+
+### Titles
+
+`Heading` has a `level` for each of the three: `section`, `group` and `block`.
 
 | Level | Style | Example |
 | --- | --- | --- |
@@ -327,6 +364,30 @@ The app runs at <URL>, signed in as <ROLE>. The change adds or alters:
 Never suggest adding helper text, hints or tooltips. If something needs
 explaining, propose a change to the UI instead.
 ```
+
+## What lint checks
+
+`npm run lint` stops a change that has one of these. The rules are in
+`frontend/eslint-ui-style.js`, and CI runs them on every pull request.
+
+| Rule | Stops |
+| --- | --- |
+| `ui-style/theme-colours` | palette classes, colours written in a class, `text-white` and `text-black` |
+| `ui-style/no-faded-text` | text with a transparent colour, such as `text-muted-foreground/60` |
+| `ui-style/scale` | text sizes other than the Tailwind ones and `text-[10px]`; padding, margins and gaps in `[px]` |
+| `ui-style/layers` | `z-40` and above, and `z-[…]`, in place of a named layer |
+| `ui-style/shared-controls` | a native select, progress bar, checkbox, radio, slider or visible file field |
+| `ui-style/ellipsis` | three dots at the end of a text |
+| `no-alert` | `alert`, `confirm` and `prompt` |
+
+Screens from before the rules are counted in `frontend/eslint-suppressions.json`.
+Don't add to it. When you fix one of them, lint fails until you shorten the list:
+
+```sh
+npm run lint -- --prune-suppressions
+```
+
+Lint does not read stylesheets, and it can't judge layout, wording or contrast.
 
 ## Before you open the pull request
 

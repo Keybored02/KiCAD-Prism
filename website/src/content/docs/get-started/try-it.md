@@ -124,7 +124,7 @@ The bundle starts five containers: `kicad-prism-postgres`,
 4. Pick the **Branch**, select the projects to import, and select **Import**.
 5. When the import finishes, open the project.
 
-The project page has **Overview**, **History**, **Visualizers**,
+The project page has **Overview**, **History**, **Visualizers**, **Review**,
 **Workflows**, **Release Studio**, **Assets Portal** and **Documentation**.
 Start with **Visualizers** for the schematic, PCB and 3D views, then try
 **History** to compare two commits.
