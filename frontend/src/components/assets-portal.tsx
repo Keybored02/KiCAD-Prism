@@ -7,6 +7,7 @@ import { LoadError } from "@/components/ui/load-error";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FileItem, TreeNode, formatBytes, buildFileTree, calculateTotalSize } from "@/lib/file-utils";
 import { fetchApi, readApiError } from "@/lib/api";
+import { BoardFileDialog } from "@/components/board-file-dialog";
 import { FabricationDialog } from "@/components/fabrication-viewer/fabrication-dialog";
 import { RepositoryModels, outputModelPath, useModelSelection, useRepositoryModels } from "@/components/repository-models/repository-models";
 import { holdsLayers, isLayerName, outputsSource, type OutputType } from "@/components/fabrication-viewer/sources";
@@ -74,6 +75,7 @@ function TreeNodeComponent({
     onDownload,
     onPreview,
     onViewFabrication,
+    onViewBoard,
     modelPreview,
     level = 0
 }: {
@@ -83,6 +85,7 @@ function TreeNodeComponent({
     onDownload: (path: string, type: string) => void;
     onPreview: (path: string, type: string) => void;
     onViewFabrication: (folder: string, focusFile?: string) => void;
+    onViewBoard: (path: string) => void;
     /** Opens the STEP preview for a file, or null when it has none. */
     modelPreview: (path: string) => (() => void) | null;
     level?: number;
@@ -92,6 +95,7 @@ function TreeNodeComponent({
     const hasChildren = node.children.length > 0;
     const isPdf = node.type.toLowerCase() === 'pdf';
     const openModel = node.isDir ? null : modelPreview(node.path);
+    const isBoard = !node.isDir && node.name.toLowerCase().endsWith(".kicad_pcb");
     const isLayer = !node.isDir && isLayerName(node.name);
     const opensAsPackage = node.isDir && holdsLayers(node.children);
 
@@ -155,6 +159,18 @@ function TreeNodeComponent({
                                     <CircuitBoard className="h-4 w-4" />
                                 </Button>
                             )}
+                            {isBoard && (
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => onViewBoard(node.path)}
+                                    className="flex-shrink-0"
+                                    title="Open in the PCB viewer"
+                                    aria-label={`Open ${node.name} in the PCB viewer`}
+                                >
+                                    <CircuitBoard className="h-4 w-4" />
+                                </Button>
+                            )}
                             {isPdf && (
                                 <Button
                                     size="sm"
@@ -203,6 +219,7 @@ function TreeNodeComponent({
                             onDownload={onDownload}
                             onPreview={onPreview}
                             onViewFabrication={onViewFabrication}
+                            onViewBoard={onViewBoard}
                             modelPreview={modelPreview}
                             level={level + 1}
                         />
@@ -222,6 +239,7 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
     const retry = () => setAttempt((count) => count + 1);
     const [loading, setLoading] = useState(true);
     const [viewing, setViewing] = useState<FabricationTarget | null>(null);
+    const [board, setBoard] = useState<{ type: OutputType; path: string } | null>(null);
     const models = useRepositoryModels(projectId, commit);
     const selectModel = useModelSelection();
     const modelPreview = useCallback((type: "design" | "manufacturing") => (path: string) => {
@@ -297,9 +315,10 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
         return () => controller.abort();
     }, [projectId, appendCommit, attempt]);
 
+    const downloadUrl = (path: string, type: string) =>
+        appendCommit(`/api/projects/${projectId}/download?path=${encodeURIComponent(path)}&type=${type}`);
     const handleDownload = (path: string, type: string) => {
-        const url = appendCommit(`/api/projects/${projectId}/download?path=${encodeURIComponent(path)}&type=${type}`);
-        window.open(url, '_blank', 'noopener,noreferrer');
+        window.open(downloadUrl(path, type), '_blank', 'noopener,noreferrer');
     };
 
     const handlePreview = (path: string, type: string) => {
@@ -353,6 +372,7 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
                                     onDownload={handleDownload}
                                     onPreview={handlePreview}
                                     onViewFabrication={(folder, focusFile) => setViewing({ type: "design", folder, focusFile })}
+                                    onViewBoard={(path) => setBoard({ type: "design", path })}
                                     modelPreview={modelPreview("design")}
                                 />
                             ))}
@@ -384,6 +404,7 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
                                     onDownload={handleDownload}
                                     onPreview={handlePreview}
                                     onViewFabrication={(folder, focusFile) => setViewing({ type: "manufacturing", folder, focusFile })}
+                                    onViewBoard={(path) => setBoard({ type: "manufacturing", path })}
                                     modelPreview={modelPreview("manufacturing")}
                                 />
                             ))}
@@ -394,6 +415,7 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
 
             <RepositoryModels projectId={projectId} commit={commit} />
 
+            {board && <BoardFileDialog url={downloadUrl(board.path, board.type)} name={board.path} onClose={() => setBoard(null)} />}
             {viewing && (
                 <FabricationDialog
                     source={outputsSource(projectId, viewing.type, viewing.folder, commit)}

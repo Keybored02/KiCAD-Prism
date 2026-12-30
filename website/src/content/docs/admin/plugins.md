@@ -34,6 +34,9 @@ A plugin can also be published in more than one place, with different contents:
 
 The KiKit in KiCad's repository is only its window in KiCad, without the command.
 
+**New workflow** has a workflow ready for each of the two: **KiKit panel** and
+**Interactive BOM**.
+
 ## Install a plugin
 
 From KiCad's repository:

@@ -50,9 +50,10 @@ function serve(workflows: Workflow[], jobs: Route = {}, runs: LastRun[] = []) {
         if (method !== "GET") {
             sent.push({
                 method, path,
-                body: init?.body ? JSON.parse(String(init.body)) : undefined,
+                body: init?.body instanceof FormData ? init.body.get("file") : init?.body ? JSON.parse(String(init.body)) : undefined,
                 etag: new Headers(init?.headers).get("If-Match"),
             });
+            if (init?.body instanceof FormData) return Response.json({ name: (init.body.get("file") as File).name, sha256: "a".repeat(64), size: 1 });
             return Response.json(path === "workflows" ? { job_id: "j1" } : path.endsWith("/commit") ? { job_id: "c1" } : workflows[0]);
         }
         if (path === "workflow-definitions") return Response.json({ workflows, jobset: null, separate_steps: {}, can_create: true });
@@ -263,6 +264,18 @@ describe("the editor", () => {
         fireEvent.click(screen.getByRole("button", { name: "Workflows" }));
         expect(await screen.findByRole("button", { name: "Archive for the fab" })).toBeInTheDocument();
         expect(sent).toEqual([]);
+    });
+
+    it("uploads the files that a workflow to start from needs", async () => {
+        serve([]);
+        show();
+        await openNew("KiKit panel");
+        expect(await screen.findByRole("heading", { name: "KiKit panel" })).toBeInTheDocument();
+        expect(sent.map(({ path, body }) => [path, (body as File).name])).toEqual(
+            ["vcuts.json", "mouse-bites.json", "panel_drc.py"].map((name) => ["workflow-definitions/files", name]),
+        );
+        expect(screen.getByText("panel_drc.py")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Edit Separate boards with" })).toBeInTheDocument();
     });
 
     it("opens a workflow from its card", async () => {

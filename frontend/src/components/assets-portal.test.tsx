@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { forgetServerState } from "@/lib/server-state";
+import { FakeEcadViewer, fakeEcadViewer } from "@/test/fake-ecad-viewer";
 import { AssetsPortal } from "./assets-portal";
 
-const api = vi.hoisted(() => ({ fetchJson: vi.fn(), fetchApi: vi.fn(), readApiError: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchJson: vi.fn(), fetchApi: vi.fn(), fetchChecked: vi.fn(), readApiError: vi.fn() }));
 vi.mock("@/lib/api", () => api);
 vi.mock("@/components/repository-models/model-viewport", () => ({ ModelViewport: () => null }));
 function Location() { return <output data-testid="location">{useLocation().search}</output>; }
@@ -31,6 +32,32 @@ it("previews STEP and GLB files in an output folder through the repository model
     expect(screen.getByTestId("location").textContent).toContain("model=sub%2FDesign-Outputs%2Fboard.step");
     fireEvent.click(glb);
     expect(screen.getByTestId("location").textContent).toContain("model=sub%2FDesign-Outputs%2Fboard.glb");
+});
+
+it("opens a board file, such as a panel, in the PCB viewer", async () => {
+    fakeEcadViewer(); // Registers the fake as <ecad-viewer>.
+    const sha = "f".repeat(40);
+    api.fetchJson.mockResolvedValue({ commit: sha, outputFolders: {}, items: [] });
+    api.fetchApi.mockImplementation(async (url: string) => ({
+        ok: true, json: async () => url.includes("type=design") ? [] : [file("usb-panel.kicad_pcb"), file("usb-panel.zip")],
+    }));
+    api.fetchChecked.mockResolvedValue({ text: async () => "(kicad_pcb)" });
+    render(<MemoryRouter><AssetsPortal projectId="p1" commit={sha} /></MemoryRouter>);
+    expect(await screen.findByText("usb-panel.zip")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /in the PCB viewer/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Open usb-panel.kicad_pcb in the PCB viewer" }));
+    expect(await screen.findByRole("dialog", { name: "PCB" })).toBeTruthy();
+    await waitFor(() => expect(api.fetchChecked.mock.calls[0]?.[0]).toBe(
+        `/api/projects/p1/download?path=usb-panel.kicad_pcb&type=manufacturing&commit=${sha}`,
+    ));
+    const viewer = await waitFor(() => {
+        const element = document.querySelector("ecad-viewer");
+        expect(element).toBeInstanceOf(FakeEcadViewer);
+        return element as FakeEcadViewer;
+    });
+    await waitFor(() => expect(viewer.replaceSources).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("clears stale commit files and shows an error state instead of 'No files found' when fetching fails", async () => {

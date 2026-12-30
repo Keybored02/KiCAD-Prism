@@ -134,7 +134,7 @@ it over the page, or select the button at its foot to keep it open there.
 | **Visualizers** | Schematic, PCB, 3D, BOM, Stackup and Assembly Assistant; see [View a design](/KiCAD-Prism/use/viewing-designs/) |
 | **Workflows** | What makes the project's files: **Design Outputs**, **Manufacturing Outputs**, **3D Renders** and the workflows added to the project; see [Run a workflow](#run-a-workflow) |
 | **Release Studio** | Builds and sign-off of a release; see [Release Studio](/KiCAD-Prism/use/release-studio/) |
-| **Assets Portal** | Files the workflows produced and committed 3D models |
+| **Assets Portal** | Files the workflows produced and committed 3D models. The board icon opens Gerbers, or a `.kicad_pcb` such as a panel, in a viewer |
 | **Documentation** | Markdown and other documents from the project's documentation folder |
 
 <video autoplay loop muted playsinline poster="/KiCAD-Prism/media/project-tour-poster.jpg">
@@ -201,8 +201,9 @@ The **⋯** menu of a card has:
 Designers write the workflows of a project. An administrator can keep that to
 administrators, under **Settings → Access control**.
 
-1. Select **New workflow**. **Archive for the fab** starts with a step that
-   works, **Empty** with one to fill in.
+1. Select **New workflow**. **Empty** starts with a step to fill in. The others
+   work as they are: **Archive for the fab**, **Interactive BOM** and
+   [**KiKit panel**](#make-a-panel).
 2. In **Details**, give it a name and choose the folder its files go to. Design
    and manufacturing outputs are the folders of the project's settings.
 3. Write the **Command** of each step as you would in a terminal. **Insert**
@@ -241,6 +242,37 @@ file.
 
 A changed or new workflow runs in the workflow container, which an
 administrator turns on.
+
+### Make a panel
+
+**New workflow → KiKit panel** repeats the board on a panel. It needs the KiKit
+plugin, which an administrator [installs](/KiCAD-Prism/admin/plugins/#choose-a-plugin-that-has-a-command).
+
+Whoever runs it chooses the rows, the columns, the space between the boards,
+**V-cuts** or **Mouse bites**, and whether there are rails above and below. The
+files go to the `Panel` folder of the manufacturing outputs:
+
+- The panel's board. In **Assets Portal**, the icon beside it opens it in the PCB
+  viewer.
+- Its Gerbers and drill files, which open in the Gerber viewer, and a zip with
+  both.
+- `drc.md`, which compares KiCad's DRC of the panel with the DRC of the board. For
+  each rule it shows what the board has, what that many boards would have and
+  what the panel has. Rules that only the panel breaks are listed with their
+  positions.
+
+:::caution
+Read `drc.md` before you order. The panel can break a rule on purpose, such as a
+connector that overhangs the next board, so a difference doesn't stop the
+workflow.
+:::
+
+The BOM, the positions and the packages for a manufacturer stay those of one
+board.
+
+For a panel that the options can't describe, change the **Panel** step. The files
+`vcuts.json` and `mouse-bites.json` are KiKit presets: replace them with your
+own.
 
 ## Organize projects in folders
 

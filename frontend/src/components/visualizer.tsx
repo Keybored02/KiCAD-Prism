@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, useCallback, useRef, useLayoutEffect, useMemo, useReducer, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, useCallback, useRef, useMemo, useReducer } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Cpu, MessageSquare } from "lucide-react";
@@ -9,6 +9,7 @@ import { filterLabelInstances, netLabelInstances, type LabelInstanceRef } from "
 import { WebGpu3dTab } from "./webgpu-3d-tab";
 import { PrismInsetScene3D } from "@/lib/inset-scene-3d";
 import { EcadViewerPair, useEcadViewer, type EcadSource, type EcadViewer, type EcadViewerState } from "@/lib/ecad-viewer";
+import { CanvasBar, EcadViewerHost } from "./ecad-viewer-host";
 import { MeasureReadout } from "./pcb-measure";
 import { EcadViewerControls } from "./ecad-viewer-controls";
 import { VisualizerToolbar } from "./visualizer-toolbar";
@@ -88,7 +89,6 @@ import {
 import type { User } from "@/types/auth";
 import type {
     EcadSemanticSelectionDetail,
-    EcadViewportInsets,
     EcadCommentAnchorResolution,
 } from "@/types/ecad-viewer";
 import type { PrismSelection, PrismSelectionContext, PrismSemanticIndex } from "@/types/prism-selection";
@@ -125,40 +125,6 @@ function reportLoadError(cause: unknown) {
         cause instanceof Error && cause.message
             ? `Could not draw this sheet: ${cause.message}`
             : "Could not draw this sheet.",
-    );
-}
-
-type EcadViewerHostProps = {
-    viewer: EcadViewer;
-    revisionKey: string;
-    sources: EcadSource[];
-    active: boolean;
-    viewportInsets: EcadViewportInsets;
-};
-
-/** Mounts one element and hands it its sources, visibility and insets; the adapter does the rest. */
-function EcadViewerHost({ viewer, revisionKey, sources, active, viewportInsets }: EcadViewerHostProps) {
-    const left = viewportInsets.left ?? 0;
-    const right = viewportInsets.right ?? 0;
-    const top = viewportInsets.top ?? 0;
-    const bottom = viewportInsets.bottom ?? 0;
-    useLayoutEffect(() => {
-        viewer.load(revisionKey, sources);
-    }, [revisionKey, sources, viewer]);
-    useEffect(() => viewer.setActive(active), [active, viewer]);
-    useLayoutEffect(
-        () => viewer.setViewportInsets({ left, right, top, bottom }),
-        [bottom, left, right, top, viewer],
-    );
-    return (
-        <ecad-viewer
-            ref={viewer.attach}
-            style={{ width: "100%", height: "100%" }}
-            show-header="false"
-            show-selection-panel="false"
-            hide-chrome="true"
-            source-mode="host"
-        />
     );
 }
 
@@ -248,26 +214,6 @@ function useViewerVariant(
  * failure: it keeps its own state so a screen can offer "Check again" instead
  * of claiming the build failed.
  */
-/**
- * A bar floating over a canvas, centred in the part the side panels leave
- * visible rather than under them.
- */
-function CanvasBar({ edge, left, right, children }: {
-    edge: "top" | "bottom";
-    left: number;
-    right: number;
-    children: ReactNode;
-}) {
-    return (
-        <div
-            className={`pointer-events-none absolute z-20 flex justify-center px-2 ${edge === "top" ? "top-2" : "bottom-3"}`}
-            style={{ left, right }}
-        >
-            {children}
-        </div>
-    );
-}
-
 type DesignDataReadFailure =
     | { kind: "pending" }
     | { kind: "failed"; detail: string };

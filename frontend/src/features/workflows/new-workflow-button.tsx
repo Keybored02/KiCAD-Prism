@@ -7,8 +7,8 @@ import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-import { importWorkflow } from "./api";
-import { STARTERS } from "./editor/starters";
+import { importWorkflow, uploadFile } from "./api";
+import { STARTERS, type Starter } from "./editor/starters";
 import { freeName } from "./names";
 import type { Workflow, WorkflowDefinition } from "./types";
 
@@ -31,6 +31,19 @@ export function NewWorkflowButton({ projectId, workflows, onNew, onImported }: {
             await onImported();
         } catch (error) {
             toast.error(error instanceof Error ? error.message : "Could not import the workflow");
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const start = async ({ label, make, files = {} }: Starter) => {
+        setBusy(true);
+        try {
+            const uploaded = await Promise.all(Object.entries(files).map(([name, text]) => uploadFile(projectId, new File([text], name))));
+            const definition = make(freeName(label === "Empty" ? "New workflow" : label, workflows));
+            onNew({ ...definition, files: uploaded.map(({ name, sha256 }) => ({ name, sha256 })) });
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Could not start the workflow");
         } finally {
             setBusy(false);
         }
@@ -59,9 +72,9 @@ export function NewWorkflowButton({ projectId, workflows, onNew, onImported }: {
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
-                    {STARTERS.map(({ label, make }) => (
-                        <DropdownMenuItem key={label} onSelect={() => onNew(make(freeName(label === "Empty" ? "New workflow" : label, workflows)))}>
-                            {label}
+                    {STARTERS.map((starter) => (
+                        <DropdownMenuItem key={starter.label} onSelect={() => void start(starter)}>
+                            {starter.label}
                         </DropdownMenuItem>
                     ))}
                     <DropdownMenuSeparator />
