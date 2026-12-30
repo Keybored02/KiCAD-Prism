@@ -6,6 +6,7 @@ import { MIN_QUERY_LENGTH, useTypedRead } from "@/hooks/use-typed-read";
 import { fetchDesignJson, fetchJson } from "@/lib/api";
 import type { PaletteCommand } from "@/lib/command-registry";
 import { searchDesignEntities, type DesignSearchHit } from "@/lib/design-search";
+import { formatDate } from "@/lib/format-date";
 import { getPaletteProject, subscribeToPaletteProject, type PaletteProject, type ProjectSearchAnswer } from "@/lib/palette-project";
 import { useServerState } from "@/lib/server-state";
 import type { PrismSemanticIndex } from "@/types/prism-selection";
@@ -48,10 +49,6 @@ function best(hits: readonly DesignSearchHit[], kind: DesignSearchHit["kind"], q
   return [...ofKind.filter((hit) => isExact(hit, query)), ...ofKind.filter((hit) => !isExact(hit, query))].slice(0, KIND_LIMIT);
 }
 
-function shortDate(date: string): string {
-  return new Date(date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-}
-
 /** Whether the query is the file's name, its suffix whole, in part or left out. */
 function isFileName(name: string, query: string): boolean {
   const text = query.toLowerCase();
@@ -80,7 +77,7 @@ function foundCommands(answer: ProjectSearchAnswer, project: PaletteProject, clo
       label: commit.message,
       group: "Commits",
       icon: GitCommitHorizontal,
-      detail: `${commit.hash.slice(0, 7)} · ${shortDate(commit.date)}`,
+      detail: `${commit.hash.slice(0, 7)} · ${formatDate(commit.date)}`,
       run: then(() => project.openCommit(commit.hash, "history")),
       alt: opensUnderName(commit.earlier_project_file)
         ? { label: "Open in Visualizers", run: then(() => project.openCommit(commit.hash, "visualizers")) }
@@ -91,7 +88,7 @@ function foundCommands(answer: ProjectSearchAnswer, project: PaletteProject, clo
       label: threadExcerpt(thread),
       group: "Comments",
       icon: MessageSquare,
-      detail: [thread.status === "RESOLVED" && "Resolved", thread.author, shortDate(thread.timestamp)].filter(Boolean).join(" · "),
+      detail: [thread.status === "RESOLVED" && "Resolved", thread.author, formatDate(thread.timestamp)].filter(Boolean).join(" · "),
       run: then(() => project.openThread(thread)),
     })),
   ];
@@ -170,7 +167,7 @@ export function useProjectCommands(open: boolean, query: string, close: () => vo
       label: release.tag,
       group: "Releases",
       icon: Tag,
-      detail: shortDate(release.date),
+      detail: formatDate(release.date),
       keywords: "release tag version",
       run: show("history"),
       alt: { label: "Open in Visualizers", run: show("visualizers") },
