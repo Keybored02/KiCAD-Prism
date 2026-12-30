@@ -26,13 +26,14 @@ const RAIL_LABELS: Record<ViewerRightRailTab, { label: string; icon: LucideIcon 
 };
 
 /**
- * The view tabs, then on the right whatever the visualizer adds (`trailing`),
+ * What comes before the tabs (`leading`), the view tabs, then on the right whatever the visualizer adds (`trailing`),
  * the history of the file on screen, commenting mode (when it applies) and what the rail on the right shows.
  */
 export function VisualizerToolbar({
     activeTab,
     onTab,
     onTabIntent,
+    leading,
     trailing,
     shownFile,
     commentMode,
@@ -45,6 +46,7 @@ export function VisualizerToolbar({
     activeTab: VisualizerTab;
     onTab: (tab: VisualizerTab) => void;
     onTabIntent?: (tab: VisualizerTab) => void;
+    leading?: ReactNode;
     trailing?: ReactNode;
     /** The sheet or board on screen, from the top of the repository; null in the other views. */
     shownFile?: string | null;
@@ -60,6 +62,7 @@ export function VisualizerToolbar({
 }) {
     return (
         <div className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b bg-muted/20 px-1.5 py-1">
+            {leading}
             <ViewSwitch label="View">
                 {VIEWER_TABS.map((tab, index) => {
                     const { label, icon } = TAB_LABELS[tab];

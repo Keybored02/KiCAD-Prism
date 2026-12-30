@@ -4,13 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FakeEcadViewer, fakeEcadViewer } from "@/test/fake-ecad-viewer";
 
+// Loaded with the page only when it opens; read here so that no test waits for it.
+import "./comment-panel";
 import { Visualizer } from "./visualizer";
 
 // The comment socket and the WebGPU tab are other modules' concerns.
-vi.mock("@/features/live-comments/use-live-comments", () => {
-    const live = { comments: [], setComments: () => {}, refresh: () => {}, status: "live", error: null, hasLoaded: true };
-    return { useLiveComments: () => live };
-});
+const { live } = vi.hoisted(() => ({
+    live: { comments: [] as unknown[], setComments: () => {}, refresh: () => {}, status: "live", error: null, hasLoaded: true },
+}));
+vi.mock("@/features/live-comments/use-live-comments", () => ({ useLiveComments: () => live }));
 vi.mock("./webgpu-3d-tab", () => ({ WebGpu3dTab: () => <div data-testid="webgpu-3d-tab" /> }));
 
 // A pending answer settles at once in these tests; the polling window itself
@@ -66,6 +68,36 @@ beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => serve(String(input))));
 });
 afterEach(() => vi.unstubAllGlobals());
+
+describe("Visualizer opened on a comment", () => {
+    const comment = {
+        id: "c1", author: "Ada", timestamp: "2026-12-26T10:00:00Z", status: "OPEN", context: "PCB", scope: "canvas",
+        location: { x: 10, y: 20, layer: "F.Cu" }, content: "Move J4 away from the edge", contentFormat: "plain",
+        replies: [], commentClass: "task", severity: "major", mentions: [],
+    };
+    const open = (search: string) => render(
+        <MemoryRouter initialEntries={[`/?${search}`]}><Visualizer projectId="p1" user={null} /></MemoryRouter>,
+    );
+    afterEach(() => {
+        live.comments = [];
+    });
+
+    it("shows its view and the thread in the comments panel, once", async () => {
+        live.comments = [comment];
+        open("comment=c1");
+        expect(await screen.findByText("Move J4 away from the edge")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /^PCB/ })).toHaveClass("bg-secondary");
+        expect(screen.getAllByText("Move J4 away from the edge")).toHaveLength(1);
+        expect(screen.getAllByRole("button", { name: /^Comments/, pressed: true })).not.toHaveLength(0);
+    });
+
+    it("leaves a comment on a comparison to the comparison", async () => {
+        live.comments = [comment];
+        open("comment=c1&base=a&compare=b");
+        await waitFor(() => expect(viewers()).toHaveLength(1));
+        expect(screen.queryByText("Move J4 away from the edge")).toBeNull();
+    });
+});
 
 describe("Visualizer through the ecad-viewer adapter", () => {
     it("loads the schematic into its element and parses the board only on its first visit", async () => {

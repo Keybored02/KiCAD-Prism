@@ -39200,6 +39200,29 @@
         "title": "ReuseAssetRequest",
         "type": "object"
       },
+      "ReviewAuthor": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "count"
+        ],
+        "title": "ReviewAuthor",
+        "type": "object"
+      },
       "ReviewCounts": {
         "additionalProperties": true,
         "properties": {
@@ -39362,6 +39385,51 @@
           "changeIds"
         ],
         "title": "ReviewGroupOut",
+        "type": "object"
+      },
+      "ReviewThreads": {
+        "properties": {
+          "authors": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewAuthor"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "cursor": {
+            "title": "Cursor",
+            "type": "integer"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          },
+          "threads": {
+            "items": {
+              "$ref": "#/components/schemas/CommentView"
+            },
+            "title": "Threads",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "threads",
+          "total",
+          "authors",
+          "cursor"
+        ],
+        "title": "ReviewThreads",
         "type": "object"
       },
       "RevisionComparison": {
@@ -70014,6 +70082,169 @@
         "summary": "Preview one committed STEP or GLB model",
         "tags": [
           "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/review-threads": {
+      "get": {
+        "description": "Threads on the design and on every comparison, with their replies. `commentClass`,\n`severity` and `author` can be repeated to accept more than one value.",
+        "operationId": "list_review_threads",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "enum": [
+                "open",
+                "resolved",
+                "all"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only threads on the design (canvas), or only those on a comparison",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "canvas",
+                    "comparison"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only threads on the design (canvas), or only those on a comparison",
+              "title": "Scope"
+            }
+          },
+          {
+            "in": "query",
+            "name": "commentClass",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "enum": [
+                  "general",
+                  "observation",
+                  "question",
+                  "task"
+                ],
+                "type": "string"
+              },
+              "title": "Commentclass",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "enum": [
+                  "info",
+                  "minor",
+                  "major",
+                  "critical"
+                ],
+                "type": "string"
+              },
+              "title": "Severity",
+              "type": "array"
+            }
+          },
+          {
+            "description": "The `key` of one of the `authors`",
+            "in": "query",
+            "name": "author",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The `key` of one of the `authors`",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 50,
+              "title": "Author",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewThreads"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List a project's review threads",
+        "tags": [
+          "comments"
         ]
       }
     },

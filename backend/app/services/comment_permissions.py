@@ -179,6 +179,14 @@ def resolve_actor(user: AuthenticatedUser) -> ActorIdentity:
     )
 
 
+def resolve_reader(user: AuthenticatedUser) -> Optional[ActorIdentity]:
+    """``resolve_actor`` for a read: a caller who may not write still sees the threads."""
+    try:
+        return resolve_actor(user)
+    except CommentPermissionError:
+        return None
+
+
 def require_write_scope(user: AuthenticatedUser) -> None:
     """Bearer callers need ``comments:write`` (``api:write`` implies it); session cookies carry no scopes."""
     if user.auth_type == "session":

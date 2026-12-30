@@ -69,6 +69,7 @@ vi.mock("@/lib/jobs", () => ({
 }));
 
 import * as api from "./api";
+import { forgetServerState } from "@/lib/server-state";
 
 /** What the router believes the URL is, which `window.location` cannot show in a memory router. */
 function LocationProbe() {
@@ -946,6 +947,73 @@ describe("ReleaseStudioPanel", () => {
         expect(window.localStorage.getItem("prism.releaseStudio.checksRailCollapsed")).toBe("false");
         fireEvent.click(screen.getByRole("button", { name: "Hide release checks" }));
         expect(screen.queryByRole("button", { name: "Approve Designer" })).toBeNull();
+    });
+
+    describe("open comments", () => {
+        const threads = vi.fn();
+        const approved = { ...detail, approvals: { ...detail.approvals!, both_approved: true, can_publish: true, blocked_reason: "" } };
+        beforeEach(() => {
+            forgetServerState(["project", "p1", "open-comments"]);
+            threads.mockReset().mockReturnValue({ total: 3 });
+            vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => (String(input).includes("/review-threads")
+                ? new Response(JSON.stringify(threads(String(input))), { status: 200, headers: { "Content-Type": "application/json" } })
+                : new Response("{}", { status: 404 }))));
+        });
+        const row = async () => (await screen.findByRole("link", { name: "Open comments" })).parentElement!;
+
+        it("counts them in the checks, with a link to the review, and does not block the release", async () => {
+            vi.mocked(api.getBuild).mockResolvedValue(approved);
+            renderPanel(<ReleaseStudioPanel projectId="p1" canMutate />);
+            await openOutputs();
+            await waitFor(async () => expect(await row()).toHaveTextContent("Open comments3"));
+            expect(threads.mock.calls[0][0]).toContain("/api/projects/p1/review-threads?status=open&limit=1");
+            const href = new URLSearchParams((await screen.findByRole("link", { name: "Open comments" })).getAttribute("href")!.split("?")[1]);
+            expect(href.get("section")).toBe("review");
+            expect(href.get("review")).toBe("status=open");
+
+            fireEvent.click(screen.getByRole("button", { name: /^Continue$/i }));
+            expect(await screen.findByRole("link", { name: "3 open comments" })).toBeTruthy();
+            expect(screen.getByRole("button", { name: /Hold to publish to GitHub/i })).not.toBeDisabled();
+        });
+
+        it("says that there are none, and nothing before publishing", async () => {
+            threads.mockReturnValue({ total: 0 });
+            vi.mocked(api.getBuild).mockResolvedValue(approved);
+            renderPanel(<ReleaseStudioPanel projectId="p1" canMutate />);
+            await openOutputs();
+            await waitFor(async () => expect(await row()).toHaveTextContent("Open comments0"));
+            fireEvent.click(screen.getByRole("button", { name: /^Continue$/i }));
+            expect(await screen.findByRole("button", { name: /Hold to publish to GitHub/i })).toBeTruthy();
+            expect(screen.queryByRole("link", { name: /open comment/ })).toBeNull();
+        });
+
+        it("says when they could not be read", async () => {
+            threads.mockImplementation(() => { throw new Error("offline"); });
+            renderPanel(<ReleaseStudioPanel projectId="p1" canMutate />);
+            await openOutputs();
+            await waitFor(async () => expect(await row()).toHaveTextContent("Not loaded"));
+        });
+
+        it("leaves them out of a published release", async () => {
+            vi.mocked(api.getBuild).mockResolvedValue({
+                ...approved,
+                approvals: {
+                    ...approved.approvals,
+                    published: { id: "pub-1", build_id: "build-1", tag: "v1.0.0", forge_url: "https://github.com/org/repo/releases/tag/v1.0.0" },
+                } as BuildDetail["approvals"],
+            });
+            renderPanel(<ReleaseStudioPanel projectId="p1" canMutate />);
+            await openOutputs();
+            expect(await screen.findByText("Release checks")).toBeTruthy();
+            expect(screen.queryByRole("link", { name: "Open comments" })).toBeNull();
+        });
+
+        it("asks nothing while another section is on screen", async () => {
+            renderPanel(<ReleaseStudioPanel projectId="p1" canMutate active={false} />);
+            await openOutputs();
+            await row();
+            expect(threads).not.toHaveBeenCalled();
+        });
     });
 
     it("renders designer and QA sign-off as separate pending cards", async () => {

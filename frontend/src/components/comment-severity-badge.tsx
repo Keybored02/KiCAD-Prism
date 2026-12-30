@@ -32,7 +32,7 @@ export function CommentSeverityBadge({ severity, className }: CommentSeverityBad
     return (
         <Badge
             variant={commentSeverityBadgeVariant(severity)}
-            className={cn("h-5 text-[10px]", className)}
+            className={cn("h-5 border-transparent text-[10px]", className)}
         >
             {commentSeverityLabel(severity)}
         </Badge>
@@ -64,7 +64,7 @@ export function CommentSeverityPicker({
                         onClick={() => onChange(severity)}
                         className={cn(
                             badgeVariants({ variant: commentSeverityBadgeVariant(severity) }),
-                            "h-7 cursor-pointer px-2.5 text-xs transition-shadow",
+                            "h-7 cursor-pointer border-transparent px-2.5 text-xs transition-shadow",
                             selected
                                 ? "ring-2 ring-ring ring-offset-1 ring-offset-background"
                                 : "opacity-70 hover:opacity-100",

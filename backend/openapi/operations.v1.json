@@ -1749,6 +1749,11 @@
     "path": "/api/v1/projects/{project_id}/repository-models",
     "typed": true
   },
+  "list_review_threads": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/review-threads",
+    "typed": true
+  },
   "list_run_children": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/sim/a0/runs/{run_id}/children",

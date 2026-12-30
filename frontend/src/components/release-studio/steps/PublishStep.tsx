@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { OpenCommentsNotice } from "@/features/review/open-comments";
 import { hasProjectUsage, readReleaseBom } from "@/features/supply/release-check-api";
 import { ReleaseSnapshotCard } from "@/features/supply/release-snapshot-card";
 import { ReleaseSupplySummary } from "@/features/supply/release-supply-check";
@@ -22,12 +23,15 @@ export function PublishStep({
     detail,
     canMutate,
     busy,
+    active,
     onRun,
 }: {
     projectId: string;
     detail: BuildDetail;
     canMutate: boolean;
     busy: string;
+    /** Release Studio is the section on screen. */
+    active: boolean;
     onRun: RunFn;
 }) {
     const forge = detail.forge;
@@ -105,6 +109,7 @@ export function PublishStep({
             </div>
             {tokenHint && <Alert variant="destructive"><CircleAlert /><AlertDescription>{tokenHint}</AlertDescription></Alert>}
             {blocked && <Alert variant="destructive"><CircleAlert /><AlertDescription>{blocked}</AlertDescription></Alert>}
+            <OpenCommentsNotice projectId={projectId} watch={active} />
             {supplyAvailable() ? <ReleaseSupplySummary projectId={projectId} buildId={detail.build.id} /> : null}
             <dl className="grid gap-3 rounded-md border p-3 text-sm sm:grid-cols-2">
                 <div>

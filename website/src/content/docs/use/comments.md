@@ -98,6 +98,37 @@ Comments update live for everyone who has the project open. If the
 connection drops, the panel says **Live comments reconnecting; updates may be
 delayed.** and keeps refreshing in the background until it reconnects.
 
+## Go through every thread
+
+**Review**, in the project's sidebar, lists the threads of the whole project:
+those on the schematic and the board, and those on comparisons. The most recent
+is first. It opens on the threads that are still open.
+
+- **All**, **Open** and **Resolved** choose the status. The menus beside them
+  narrow the list by where the thread is, its class, its severity and its
+  author.
+- **Where** shows the view and the object, and the page the thread opens on:
+  **Visualizers**, or **Comparison** with its two revisions, by tag when they
+  have one.
+- The filters are part of the page's address, so you can share a filtered list.
+
+Select a thread to open it where it was written, with its place in the design
+and the thread highlighted in its panel. Reply or resolve there. In the toolbar:
+
+- **Previous** and **Next** open the other threads of the list, in the same
+  order and with the same filters. A thread that you resolve keeps its place
+  until you go back.
+- **Review** goes back to the list.
+
+You can also click another thread in the panel to go to it.
+
+A thread opens on the page it was written on. One written in the Visualizers
+is about the design; one written in Design Comparison is about what changed
+between two revisions, and has no place outside that comparison.
+
+A thread on a comparison opens that comparison. The first time, Prism has to
+prepare it, which can take a while on a large design.
+
 ## When the design has moved on
 
 A comment remembers the commit it was written on and the object it points
@@ -158,7 +189,7 @@ Connecting a tracker is an administrator task; see
 ## Comments on a comparison
 
 Design Comparison has its own discussion panel, tied to the two revisions
-being compared. See
+being compared. Its threads are in **Review** too. See
 [Compare two revisions](/KiCAD-Prism/use/design-comparison/#discuss-a-change).
 
 ## Export comments

@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { BookOpen, Box, FileText, FlaskConical, FolderOpen, History, PlayCircle, ShieldCheck } from "lucide-react";
+import { BookOpen, Box, FileText, FlaskConical, FolderOpen, History, MessagesSquare, PlayCircle, ShieldCheck } from "lucide-react";
 
 import { SupplyNavIcon } from "@/features/supply/supply-nav-icon";
 import { canOpenSupply } from "@/lib/roles";
@@ -29,6 +29,7 @@ const SECTIONS = [
     { id: "overview", label: "Overview", icon: FileText, revision: "selected" },
     { id: "history", label: "History", icon: History, revision: "selected" },
     { id: "visualizers", label: "Visualizers", icon: Box, revision: "selected", rail: true },
+    { id: "review", label: "Review", icon: MessagesSquare, revision: "own", uses: "shows the threads of every revision" },
     { id: "workflows", label: "Workflows", icon: PlayCircle, revision: "checkout" },
     {
         id: "release-studio",

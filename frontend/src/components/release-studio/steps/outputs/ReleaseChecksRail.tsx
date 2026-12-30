@@ -11,6 +11,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
+import { OpenCommentsCheck } from "@/features/review/open-comments";
 import { cn } from "@/lib/utils";
 
 import { UnpinnedModelsAck, useModelAcknowledgement } from "../../UnpinnedModels";
@@ -25,7 +26,7 @@ const COLLAPSE_BELOW = 1280;
 
 /**
  * Everything a reviewer decides about a finished build, beside its outputs:
- * the electrical checks and unpinned models, Designer and QA sign-off, and
+ * the electrical checks, open comments and unpinned models, Designer and QA sign-off, and
  * the manufacturer pack. It used to stack under the preview and squeeze it.
  */
 export function ReleaseChecksRail({
@@ -33,6 +34,7 @@ export function ReleaseChecksRail({
     detail,
     profiles,
     busy,
+    active,
     onContinue,
     onRun,
     onRefresh,
@@ -41,6 +43,8 @@ export function ReleaseChecksRail({
     detail: BuildDetail;
     profiles: VendorProfile[];
     busy: string;
+    /** Release Studio is the section on screen. */
+    active: boolean;
     onContinue: () => void;
     onRun: RunFn;
     onRefresh?: () => Promise<unknown> | void;
@@ -102,6 +106,8 @@ export function ReleaseChecksRail({
                             )}
                         </div>
                     ))}
+                    {/* Today's threads say nothing about a release that is already out. */}
+                    {!published && <OpenCommentsCheck projectId={projectId} watch={active} />}
                     {unpinned.length > 0 && (
                         <div className="pt-1">
                             {!published && canApprove ? (

@@ -51,6 +51,8 @@ export type ComparisonUrlState = ComparisonUrlView & {
     setSelection: Dispatch<SetStateAction<ComparisonSelection>>;
     setShowSecondary: Dispatch<SetStateAction<boolean>>;
     setVisibleLayers: Dispatch<SetStateAction<string[]>>;
+    /** Opens a discussion thread: its tab and the change it is about, with its id, in one navigation. */
+    openThread: (id: string, view: Pick<ComparisonUrlView, "activeTab" | "selection">) => void;
 };
 
 /**
@@ -138,7 +140,7 @@ export function useComparisonUrlState(
     }, [searchParams]);
 
     const update = useCallback(
-        (change: (current: ComparisonUrlView) => Partial<ComparisonUrlView>) => {
+        (change: (current: ComparisonUrlView) => Partial<ComparisonUrlView>, threadId?: string) => {
             const current = pendingRef.current ?? searchParams;
             const currentView = readComparisonUrlView(current);
             const next = applyWorkspaceComparisonParams(current, {
@@ -147,6 +149,7 @@ export function useComparisonUrlState(
                 ...currentView,
                 ...change(currentView),
             });
+            if (threadId) next.set("comment", threadId);
             /**
              * A write that would not change the address bar must not navigate.
              *
@@ -187,6 +190,7 @@ export function useComparisonUrlState(
             setSelection: setter("selection"),
             setShowSecondary: setter("showSecondary"),
             setVisibleLayers: setter("visibleLayers"),
+            openThread: (id: string, view: Pick<ComparisonUrlView, "activeTab" | "selection">) => update(() => view, id),
         };
     }, [update]);
 
