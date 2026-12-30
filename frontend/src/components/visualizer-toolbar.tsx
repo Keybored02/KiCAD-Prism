@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Box, CircuitBoard, Cpu, FileText, Layers3, MessageSquare, MessageSquarePlus, PackageCheck, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 
 import { VIEWER_TABS, type VisualizerTab } from "./viewer-modes";
 
@@ -43,25 +44,25 @@ export function VisualizerToolbar({
 }) {
     return (
         <div className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b bg-muted/20 px-1.5 py-1">
-            {VIEWER_TABS.map((tab, index) => {
-                const { label, icon: Icon } = TAB_LABELS[tab];
-                return (
-                    <Button
-                        key={tab}
-                        variant={activeTab === tab ? "secondary" : "ghost"}
-                        size="sm"
-                        data-visualizer-tab={tab}
-                        onClick={() => onTab(tab)}
-                        onMouseEnter={() => onTabIntent?.(tab)}
-                        onFocus={() => onTabIntent?.(tab)}
-                        title={`${label} (${index + 1})`}
-                        className="text-xs"
-                    >
-                        <Icon />
-                        {label}
-                    </Button>
-                );
-            })}
+            <ViewSwitch label="View">
+                {VIEWER_TABS.map((tab, index) => {
+                    const { label, icon: Icon } = TAB_LABELS[tab];
+                    return (
+                        <ViewSwitchItem
+                            key={tab}
+                            active={activeTab === tab}
+                            data-visualizer-tab={tab}
+                            onClick={() => onTab(tab)}
+                            onMouseEnter={() => onTabIntent?.(tab)}
+                            onFocus={() => onTabIntent?.(tab)}
+                            title={`${label} (${index + 1})`}
+                        >
+                            <Icon />
+                            {label}
+                        </ViewSwitchItem>
+                    );
+                })}
+            </ViewSwitch>
             <div className="flex-1" />
             {trailing}
             {commentMode !== null ? (

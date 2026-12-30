@@ -12,7 +12,7 @@ import {
     Square,
     ToggleLeft,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import {
     Dialog,
     DialogContent,
@@ -652,43 +652,30 @@ export function DesignComparisonWorkspace({
     // whichever shell is on screen. Rendering it inside the shell would put two
     // in the DOM under one accessible name, one of them hidden.
     const presentationSwitcher = (
-        <div
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-md border bg-background p-0.5"
-            role="group"
-            aria-label="Presentation mode"
-        >
-            <Button
-                variant={presentationMode === "composite" ? "secondary" : "ghost"}
-                size="sm"
-                className="h-7 text-xs"
+        <ViewSwitch label="Presentation mode">
+            <ViewSwitchItem
+                active={presentationMode === "composite"}
                 onClick={() => choosePresentationMode("composite")}
-                aria-pressed={presentationMode === "composite"}
             >
-                <Square className="mr-1.5 h-3.5 w-3.5" />
+                <Square />
                 Composite
-            </Button>
-            <Button
-                variant={presentationMode === "side-by-side" ? "secondary" : "ghost"}
-                size="sm"
-                className="h-7 text-xs"
+            </ViewSwitchItem>
+            <ViewSwitchItem
+                active={presentationMode === "side-by-side"}
                 onClick={() => choosePresentationMode("side-by-side")}
-                aria-pressed={presentationMode === "side-by-side"}
             >
-                <Columns2 className="mr-1.5 h-3.5 w-3.5" />
+                <Columns2 />
                 Side by side
-            </Button>
-            <Button
-                variant={presentationMode === "old-new" ? "secondary" : "ghost"}
-                size="sm"
-                className="h-7 text-xs"
+            </ViewSwitchItem>
+            <ViewSwitchItem
+                active={presentationMode === "old-new"}
                 onClick={() => choosePresentationMode("old-new")}
                 aria-label="Single revision presentation mode"
-                aria-pressed={presentationMode === "old-new"}
             >
-                <ToggleLeft className="mr-1.5 h-3.5 w-3.5" />
+                <ToggleLeft />
                 Old / New
-            </Button>
-        </div>
+            </ViewSwitchItem>
+        </ViewSwitch>
     );
 
     const renderDomainShell = (
@@ -784,36 +771,28 @@ export function DesignComparisonWorkspace({
                             className="flex shrink-0 items-center gap-1 overflow-x-auto border-b bg-muted/20 px-2 py-1"
                             aria-label="Comparison domain"
                         >
-                            <div
-                                className="inline-flex items-center gap-0.5 rounded-md border bg-background p-0.5"
-                                role="group"
-                            >
+                            <ViewSwitch label="Domain">
                                 {tabs.map((tab) => {
                                     const Icon = tab.icon;
                                     return (
-                                        <Button
+                                        <ViewSwitchItem
                                             key={tab.id}
-                                            variant={activeTab === tab.id ? "secondary" : "ghost"}
-                                            size="sm"
+                                            active={activeTab === tab.id}
                                             onClick={() => chooseTab(tab.id)}
-                                            className="h-7 shrink-0 text-xs"
-                                            aria-pressed={activeTab === tab.id}
                                             disabled={tab.status !== "ready"}
                                         >
-                                            <Icon className="mr-2 h-3.5 w-3.5" />
+                                            <Icon />
                                             {tab.label}
-                                            {tab.status === "building" && (
-                                                <Loader2 className="ml-2 h-3 w-3 animate-spin" />
-                                            )}
+                                            {tab.status === "building" && <Loader2 className="animate-spin" />}
                                             {!!tab.badge && (
-                                                <span className="ml-2 rounded-full bg-muted px-1.5 text-[10px] text-muted-foreground">
+                                                <span className="rounded-full bg-muted px-1.5 text-[10px] text-muted-foreground">
                                                     {tab.badge}
                                                 </span>
                                             )}
-                                        </Button>
+                                        </ViewSwitchItem>
                                     );
                                 })}
-                            </div>
+                            </ViewSwitch>
                         </nav>
 
                         {error && (

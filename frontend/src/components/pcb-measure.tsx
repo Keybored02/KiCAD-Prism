@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Ruler, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import { shortcutKeys } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { useCommittedRef } from "@/hooks/use-committed-ref";
@@ -139,24 +140,13 @@ export function MeasureReadout({ viewer }: { viewer: EcadViewer | null }) {
                     </span>
                 </>
             ) : null}
-            <div className="flex shrink-0 items-center rounded-md bg-muted p-0.5" role="group" aria-label="Units">
+            <ViewSwitch label="Units">
                 {(["mm", "mil"] as const).map((option) => (
-                    <button
-                        key={option}
-                        type="button"
-                        aria-pressed={units === option}
-                        onClick={() => setUnits(option)}
-                        className={cn(
-                            "h-6 rounded-sm px-2 font-medium transition-colors",
-                            units === option
-                                ? "bg-background text-foreground shadow-sm"
-                                : "text-muted-foreground hover:text-foreground",
-                        )}
-                    >
+                    <ViewSwitchItem key={option} active={units === option} onClick={() => setUnits(option)}>
                         {option}
-                    </button>
+                    </ViewSwitchItem>
                 ))}
-            </div>
+            </ViewSwitch>
             <Button
                 type="button"
                 variant="ghost"

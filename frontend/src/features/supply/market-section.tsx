@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import { cn } from "@/lib/utils";
 import type { SupplyMarket, SupplyMarketScope } from "@/types/supply";
 import { ChartCard } from "./chart-card";
@@ -69,10 +69,10 @@ export function MarketSection({ market, trends = {}, onOpenGroup }: { market: Su
         <MarketHistory column={column} />
       </ChartCard>
       <div className="space-y-2">
-        <div role="group" aria-label="Group by" className="flex gap-1">
-          <Button size="sm" variant={kind === "manufacturer" ? "secondary" : "ghost"} aria-pressed={kind === "manufacturer"} onClick={() => setKind("manufacturer")}>Makers</Button>
-          <Button size="sm" variant={kind === "category" ? "secondary" : "ghost"} aria-pressed={kind === "category"} onClick={() => setKind("category")}>Categories</Button>
-        </div>
+        <ViewSwitch label="Group by">
+          <ViewSwitchItem active={kind === "manufacturer"} onClick={() => setKind("manufacturer")}>Makers</ViewSwitchItem>
+          <ViewSwitchItem active={kind === "category"} onClick={() => setKind("category")}>Categories</ViewSwitchItem>
+        </ViewSwitch>
         {groups.length === 0 ? null : (
           <div className="themed-scrollbar overflow-x-auto border">
             <table className="w-full text-sm">

@@ -1,6 +1,6 @@
 import { LayoutList, Rows3 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import type { PartsLayout } from "./parts-layout";
 
 const CHOICES = [
@@ -11,22 +11,12 @@ const CHOICES = [
 /** Two icons that switch a parts list between its compact and detailed layouts. */
 export function LayoutToggle({ layout, onChange }: { layout: PartsLayout; onChange: (layout: PartsLayout) => void }) {
   return (
-    <div role="group" aria-label="Layout" className="flex">
+    <ViewSwitch label="Layout">
       {CHOICES.map(({ id, label, icon: Icon }) => (
-        <Button
-          key={id}
-          type="button"
-          size="icon"
-          variant={layout === id ? "secondary" : "outline"}
-          className="h-8 w-8"
-          aria-pressed={layout === id}
-          aria-label={label}
-          title={label}
-          onClick={() => onChange(id)}
-        >
-          <Icon className="h-4 w-4" />
-        </Button>
+        <ViewSwitchItem key={id} active={layout === id} aria-label={label} title={label} onClick={() => onChange(id)}>
+          <Icon />
+        </ViewSwitchItem>
       ))}
-    </div>
+    </ViewSwitch>
   );
 }
