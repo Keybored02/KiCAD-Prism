@@ -5,6 +5,8 @@ Needs ``PRISM_DATABASE_URL``. Requests go through the real router into a disposa
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
 import sys
@@ -275,6 +277,56 @@ class SavedBomCheckTests(unittest.TestCase):
         found = self.call("POST", f"/{made['id']}/again", status=201)
         self.assertTrue(found["reading"]["settled"])
         self.assertEqual({change["what"] for change in found["reading"]["changes"]["acme|r-1"]} - {"status"}, {"lifecycle"})
+
+    # --- export -----------------------------------------------------------
+
+    def export(self, check_id: str, query: str, *, role: str = "qa", status: int = 200):
+        response = _request(self.app, "GET", f"{BASE}/{check_id}/export", user=self.users[role], query=query)
+        self.assertEqual(response.status, status, response.text)
+        return response
+
+    def test_a_check_exports_as_csv_with_the_day_each_line_was_read(self) -> None:
+        self.offer(self.part("R-1"), stock=5, price="0.50", lead=14)
+        made = self.save(self.line("R-1", 10, references=["R1", "=HYPERLINK(1)"]), self.line("=2+2"), name="Offerta\r\ncittà")
+        response = self.export(made["id"], "format=csv")
+        self.assertIn("Offerta%20citt%C3%A0%202026-03-01.csv", response.headers["content-disposition"])
+        table = list(csv.DictReader(io.StringIO(response.text.lstrip("\ufeff"))))
+        self.assertEqual({key: table[0][key] for key in ("Reference", "Needed", "Stock", "Unit price", "Currency", "Extended", "Distributor", "Lead time (days)", "Read at (UTC)", "Note")}, {
+            "Reference": "R1 =HYPERLINK(1)", "Needed": "10", "Stock": "5", "Unit price": "0.5", "Currency": "EUR", "Extended": "5.0", "Distributor": "Our quotes",
+            "Lead time (days)": "14", "Read at (UTC)": "2026-03-01 12:00", "Note": "Short for this build"})
+        self.assertEqual((table[1]["Manufacturer Part Number"], table[1]["Read at (UTC)"], table[1]["Note"]), ("'=2+2", "", "Unchecked"))
+
+    def test_a_check_exports_as_a_workbook_with_numbers_and_no_formula(self) -> None:
+        from openpyxl import load_workbook
+
+        from app.services.supply import bom_check_export
+
+        self.offer(self.part("R-1"), stock=100, price="0.50")
+        made = self.save(self.line("R-1", 10), self.line("=2+2"))
+        book = load_workbook(io.BytesIO(bom_check_export.as_xlsx(made)))
+        head, first, second = book["Lines"].iter_rows()
+        self.assertEqual(tuple(cell.value for cell in head), bom_check_export.COLUMNS)
+        by_name = {cell.value: index for index, cell in enumerate(head)}
+        self.assertEqual([first[by_name[name]].value for name in ("Stock", "Unit price", "Extended")], [100, 0.5, 5])
+        self.assertEqual((second[by_name["Manufacturer Part Number"]].value, second[by_name["Manufacturer Part Number"]].data_type), ("=2+2", "s"))
+        about = {row[0].value: row[1].value for row in book["Check"].iter_rows()}
+        self.assertEqual((about["Name"], about["Checked at (UTC)"], about["Lines priced"], about["Cost"]), ("Quote 12", "2026-03-01 12:00", 1, 5))
+
+    def test_an_export_holds_no_figure_that_may_not_be_kept(self) -> None:
+        self.offer(self.part("R-1"), connector="strict")
+        made = self.save(self.line("R-1"))
+        self.at(NOW + timedelta(days=2))
+        (row,) = csv.DictReader(io.StringIO(self.export(made["id"], "format=csv").text.lstrip("\ufeff")))
+        self.assertEqual((row["Stock"], row["Unit price"], row["Note"]), ("", "", "Stock and price not kept"))
+
+    def test_an_export_is_of_a_finished_reading_and_for_who_reads_supply(self) -> None:
+        made = self.save(self.line("R-1"))
+        self.at(NOW + timedelta(days=2))
+        self.call("POST", f"/{made['id']}/again", status=201)
+        self.export(made["id"], "format=xlsx", status=409)
+        self.export(made["id"], f"format=xlsx&reading={made['reading']['id']}")
+        self.export(made["id"], "format=pdf", status=422)
+        self.export(made["id"], "format=csv", role="viewer", status=403)
 
     # --- who may ----------------------------------------------------------
 

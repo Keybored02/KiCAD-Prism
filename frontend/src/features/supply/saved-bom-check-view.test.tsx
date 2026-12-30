@@ -5,7 +5,7 @@ import { forgetServerState } from "@/lib/server-state";
 import type { User } from "@/types/auth";
 import type { SavedBomCheckDetail } from "@/types/supply.generated";
 
-vi.mock("./bom-checks-api", () => ({ getBomCheck: vi.fn(), checkBomAgain: vi.fn(), deleteBomCheck: vi.fn() }));
+vi.mock("./bom-checks-api", async (importOriginal) => ({ ...(await importOriginal<typeof import("./bom-checks-api")>()), getBomCheck: vi.fn(), checkBomAgain: vi.fn(), deleteBomCheck: vi.fn() }));
 vi.mock("./part-sheet", () => ({ PartSheet: () => null }));
 
 import { checkBomAgain, deleteBomCheck, getBomCheck } from "./bom-checks-api";
@@ -77,6 +77,14 @@ describe("a saved BOM check", () => {
     expect((await screen.findByRole("status")).textContent).toBe("Checking: 1 of 2 parts read");
     expect((screen.getByRole("button", { name: "Check again" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("columnheader", { name: "Changes" })).toBeNull();
+  });
+
+  it("exports the reading on screen", async () => {
+    vi.mocked(getBomCheck).mockResolvedValue(check());
+    show();
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Export" }), { key: "Enter" });
+    expect((await screen.findByRole("menuitem", { name: "Excel (XLSX)" })).getAttribute("href")).toBe("/api/supply/bom/checks/s1/export?format=xlsx&reading=r2");
+    expect(screen.getByRole("menuitem", { name: "CSV" }).getAttribute("href")).toBe("/api/supply/bom/checks/s1/export?format=csv&reading=r2");
   });
 
   it("asks before deleting, and offers it only to who may", async () => {

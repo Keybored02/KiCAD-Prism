@@ -1,14 +1,15 @@
 import { useCallback, useMemo, useState } from "react";
-import { Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { Download, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { canFollowSupply } from "@/lib/roles";
 import type { User } from "@/types/auth";
 import type { SavedBomCheckDetail } from "@/types/supply.generated";
-import { checkBomAgain, deleteBomCheck, getBomCheck } from "./bom-checks-api";
+import { bomCheckExportUrl, checkBomAgain, deleteBomCheck, getBomCheck } from "./bom-checks-api";
 import type { FileLine } from "./bom-file-model";
 import { BomLinesTable } from "./bom-lines-table";
 import { LoadError } from "./load-error";
@@ -64,6 +65,13 @@ function Opened({ check, user, onReading, onDeleted, refresh }: {
           {check.readings.map((item) => <option key={item.id} value={item.id}>{formatDateTime(item.checked_at)}{item.settled ? "" : " (checking)"}</option>)}
         </select>
         <div className="ml-auto flex items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button size="sm" variant="outline" disabled={!shown.settled}><Download className="h-4 w-4" />Export</Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem asChild><a href={bomCheckExportUrl(check.id, shown.id, "xlsx")} download>Excel (XLSX)</a></DropdownMenuItem>
+              <DropdownMenuItem asChild><a href={bomCheckExportUrl(check.id, shown.id, "csv")} download>CSV</a></DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {canFollowSupply(user?.role) ? (
             <Button size="sm" variant="outline" disabled={busy || running} onClick={() => void act(() => checkBomAgain(check.id), () => onReading(null))}>
               {busy || running ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}Check again

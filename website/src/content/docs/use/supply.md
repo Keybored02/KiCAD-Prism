@@ -159,6 +159,8 @@ same page:
   the reading before: status, lifecycle, price, lead time, and lines that are now
   short or covered. The date above the table opens an earlier reading. The last
   10 are kept.
+- **Export** downloads the reading on screen as an Excel or CSV file, each line
+  with its price, stock, distributor and when they were read.
 - Whoever saved a check, or an administrator, can delete it.
 
 :::caution

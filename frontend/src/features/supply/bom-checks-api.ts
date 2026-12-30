@@ -16,6 +16,10 @@ export function getBomCheck(id: string, reading: string | null, signal?: AbortSi
   return fetchJson(`${one(id)}${reading ? `?reading=${encodeURIComponent(reading)}` : ""}`, { signal }, "Could not open the saved check");
 }
 
+/** Where a reading of a saved check downloads from; without one, the last. */
+export const bomCheckExportUrl = (id: string, reading: string | null, format: "xlsx" | "csv") =>
+  `${one(id)}/export?format=${format}${reading ? `&reading=${encodeURIComponent(reading)}` : ""}`;
+
 function saveBomCheckRequest(check: NewBomCheck): Promise<SavedBomCheckDetail> {
   return fetchJson(BASE, { method: "POST", body: JSON.stringify(check) }, "Could not save the check");
 }
