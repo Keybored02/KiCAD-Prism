@@ -344,8 +344,8 @@ class PluginCase(OnlineCase):
 
     def run_command(self, definition: WorkflowDefinition, name: str) -> subprocess.CompletedProcess[str]:
         shutil.rmtree(self.root / "run", ignore_errors=True)
-        staged = use.stage(use.used_by(definition), self.root / "run")
-        assert staged is not None
+        staged = self.root / "run"
+        use.stage(use.used_by(definition), staged)
         return subprocess.run([sys.executable, "-I", staged / "bin" / name], capture_output=True, text=True, check=False)
 
 
