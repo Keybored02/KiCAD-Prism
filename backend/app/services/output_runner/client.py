@@ -175,6 +175,14 @@ class OutputRunner:
         for name in ("project", "files", "plugins", "steps"):
             shutil.rmtree(self.inbox / name, ignore_errors=True)
 
+    def _write(self, plugins: Callable[[Path], object]) -> None:
+        try:
+            plugins(self.inbox / "plugins")
+        except OSError as error:
+            if error.errno == errno.ENOSPC:
+                raise DoesNotFit("the plugins don't fit in the runner's memory") from error
+            raise
+
     def _clean_start(self, cancel: CancelCheck) -> str:
         """The name of a start of the container that no workflow used."""
 
@@ -195,13 +203,13 @@ class OutputRunner:
         project: Path,
         *,
         files: Path | None = None,
-        plugins: Path | None = None,
+        plugins: Callable[[Path], object] | None = None,
         cancel: CancelCheck | None = None,
     ) -> Iterator["Workflow"]:
         """Run the steps of one workflow on ``project``, a staged copy. ``files`` came with the workflow,
-        and ``plugins`` are the ones it uses (``plugins/use.py``).
+        and ``plugins`` writes the ones it uses (``plugins/use.py``) in the folder it gets.
 
-        Raises ``RunnerUnavailable``, ``DoesNotFit`` for the project, and what ``cancel`` raises.
+        Raises ``RunnerUnavailable``, ``DoesNotFit`` for the project and the plugins, and what ``cancel`` raises.
         """
 
         cancel = cancel or (lambda: None)
@@ -213,9 +221,10 @@ class OutputRunner:
                 self._clear()
                 (self.inbox / "steps").mkdir(mode=0o755)
                 copy_in(project, self.inbox / "project")
-                for name, folder in {"files": files, "plugins": plugins}.items():
-                    if folder is not None:
-                        copy_in(folder, self.inbox / name)
+                if files is not None:
+                    copy_in(files, self.inbox / "files")
+                if plugins is not None:
+                    self._write(plugins)
                 yield running
             finally:
                 self._clear()
@@ -291,7 +300,9 @@ class Workflow:
         """What the runner said about the current step, or None when it is gone."""
 
         runner = self._runner
-        while time.monotonic() < deadline and runner.silence() < SILENCE_SECONDS:
+        heard = time.monotonic()
+        while (now := time.monotonic()) < deadline and now - heard < SILENCE_SECONDS:
+            heard = max(heard, now - runner.silence())  # The command can take the heartbeat away for a moment.
             self._cancel()
             answer = _read_json(runner.outbox / "ended.json")
             if answer.get("boot") == self._boot and answer.get("number") == self._number:
