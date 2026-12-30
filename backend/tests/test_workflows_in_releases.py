@@ -92,8 +92,10 @@ class BuildTests(unittest.TestCase):
         self.enterContext(mock.patch.dict(replayed.CANDIDATE, {"commit_sha": self.commit}))
 
     @contextmanager
-    def start(self, project: Path, *, files: Path, plugins: Path | None, cancel):
-        self.project, self.plugins = project, plugins
+    def start(self, project: Path, *, files: Path, plugins, cancel):
+        self.project = project
+        if plugins:
+            plugins(self.root)
         fake = FakeWorkflow(Path(tempfile.mkdtemp(dir=self.root)))
         self.fakes.append(fake)
         yield fake
@@ -167,16 +169,12 @@ class BuildTests(unittest.TestCase):
 
     def test_a_build_uses_the_versions_of_plugins_it_was_asked_with(self) -> None:
         plugin = {"id": "kikit", "name": "KiKit", "version": "1.8.1", "digest": "d" * 64, "commands": {"kikit": "kikit.ui:cli"}}
-        seen: list[tuple] = []
-
-        def stage(plugins, folder: Path) -> Path | None:
-            seen.append(tuple(plugins))
-            return folder if plugins else None
 
         lock = [{**plugin, "files": [{"name": "numpy", "sha256": "e" * 64}]}]
+        stage = mock.Mock()
         with mock.patch.multiple(release.plugins, stage=stage, locked=lambda _plugins: lock):
             self.build(chosen(workflow(step("one", "make a=1", "a")), plugins=[plugin]), chosen(workflow(step("two", "make b=1", "b"))))
-        self.assertEqual(seen, [(plugin,), ()])
+        stage.assert_called_once_with([plugin], self.root)
         self.assertEqual([order.env.get("PATH", "")[-15:] for fake in self.fakes for order in fake.orders], ["/in/plugins/bin", ""])
         first, second = self.dossier.manifest["workflows"]
         self.assertEqual(first["plugins"], [{"name": "KiKit", "version": "1.8.1", "digest": "d" * 64}])

@@ -17,6 +17,7 @@ import shutil
 import tempfile
 import time
 import unittest
+from functools import partial
 from pathlib import Path
 
 from app.services.output_runner.client import (
@@ -177,7 +178,7 @@ class LiveTests(unittest.TestCase):
             command = plugins / "bin" / name
             command.write_text(use.command("", name, name, f"{name}:main", system.python))
             command.chmod(0o755)
-        with self.runner.workflow(self.project, plugins=plugins) as workflow:
+        with self.runner.workflow(self.project, plugins=partial(shutil.copytree, plugins)) as workflow:
             result = self.shell(workflow, "both", "one && two && ! python3 -c 'import lib'", env=use.ENVIRONMENT)
             self.assertTrue(result.ok, result)
             self.assertTrue(result.log.startswith("one\ntwo\n"), result)
