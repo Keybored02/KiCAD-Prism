@@ -659,6 +659,11 @@
     "path": "/api/v1/ops/event-health",
     "typed": true
   },
+  "export_check": {
+    "method": "GET",
+    "path": "/api/v1/supply/bom/checks/{check_id}/export",
+    "typed": true
+  },
   "export_import_proposals_csv": {
     "method": "GET",
     "path": "/api/v1/catalog/import-sessions/{session_id}/proposals.csv",

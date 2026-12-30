@@ -1,19 +1,20 @@
-"""Saved checks of BOM files: keep one, open it with that day's figures, check it again, delete it."""
+"""Saved checks of BOM files: keep one, open it with that day's figures, export it, check it again, delete it."""
 
 from __future__ import annotations
 
 from functools import partial
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Response
 
+from app.api._helpers import attachment_disposition
 from app.api.supply_bom_checks_models import NewBomCheck, SavedBomCheck, SavedBomCheckDetail
 from app.api.supply_call import run_supply
 from app.api.supply_models import Items
 from app.api.supply_store import store as _store
 from app.core import policy
 from app.core.security import AuthenticatedUser, require_supply_reader, require_supply_tracker
-from app.services.supply import bom_checks
+from app.services.supply import bom_check_export, bom_checks
 
 router = APIRouter(prefix="/api/supply/bom/checks", tags=["supply"])
 _run = partial(run_supply, invalid="invalid_bom_check")
@@ -54,6 +55,32 @@ async def open_check(check_id: str, reading: str | None = None, user: Authentica
             return _detail(conn, check_id, user, reading)
 
     return await _run(read)
+
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@router.get(
+    "/{check_id}/export", response_class=Response,
+    responses={200: {"description": "The lines of one reading, each with when it was read.", "content": {"text/csv": {}, XLSX: {}}}},
+)
+async def export_check(
+    check_id: str, format: Literal["csv", "xlsx"] = "xlsx", reading: str | None = None, _user: AuthenticatedUser = Depends(require_supply_reader),
+) -> Response:
+    """A saved check as a CSV or Excel file, from its last reading or ``reading``."""
+
+    def run() -> tuple[bytes, str]:
+        with _store().connection() as conn:
+            check = bom_checks.get(conn, check_id, reading)
+        if not check["reading"]["settled"]:
+            raise bom_checks.CheckRunning("This check is still running.")
+        write = bom_check_export.as_csv if format == "csv" else bom_check_export.as_xlsx
+        return write(check), bom_check_export.file_name(check, format)
+
+    content, name = await _run(run)
+    return Response(
+        content=content, media_type="text/csv; charset=utf-8" if format == "csv" else XLSX, headers={"Content-Disposition": attachment_disposition(name)},
+    )
 
 
 @router.post("/{check_id}/again", status_code=201, response_model=SavedBomCheckDetail, response_model_exclude_unset=True)

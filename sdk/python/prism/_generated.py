@@ -10248,6 +10248,15 @@ class GeneratedClient:
             "/api/v1/ops/event-health",
         )
 
+    def export_check(self, check_id: str, *, format: str = 'xlsx', reading: str | None = None) -> Any:
+        """Export Check"""
+        return self._request(
+            "GET",
+            "/api/v1/supply/bom/checks/{check_id}/export",
+            path_params={"check_id": check_id},
+            query={"format": format, "reading": reading},
+        )
+
     def export_import_proposals_csv(self, session_id: str) -> Any:
         """Export import proposals as CSV"""
         return self._request(

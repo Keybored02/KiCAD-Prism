@@ -1,10 +1,11 @@
 import { Loader2 } from "lucide-react";
 
+import { formatDateTime } from "@/lib/format-date";
 import type { SavedBomCheck } from "@/types/supply.generated";
 import { listBomChecks } from "./bom-checks-api";
 import { LoadError } from "./load-error";
 import { StatusDot } from "./status-dot";
-import { formatDateTime, formatPrice } from "./supply-format";
+import { formatPrice } from "./supply-format";
 import { useLoaded } from "./use-loaded";
 
 /** The BOM files that were checked and saved, the last checked first. */

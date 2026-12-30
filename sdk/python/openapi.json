@@ -73614,6 +73614,76 @@
         ]
       }
     },
+    "/api/v1/supply/bom/checks/{check_id}/export": {
+      "get": {
+        "description": "A saved check as a CSV or Excel file, from its last reading or ``reading``.",
+        "operationId": "export_check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "xlsx",
+              "enum": [
+                "csv",
+                "xlsx"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reading",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reading"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {},
+              "text/csv": {}
+            },
+            "description": "The lines of one reading, each with when it was read."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Check",
+        "tags": [
+          "supply"
+        ]
+      }
+    },
     "/api/v1/supply/bom/components-status": {
       "post": {
         "description": "Where each catalog component stands, for the catalog table: distributor status, stock and price, and its stores state\n(``stores``; ``local_available`` is its available figure). Without stores data, components with no distributor data are left out.",
