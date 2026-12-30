@@ -67522,6 +67522,81 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/package.zip": {
+      "get": {
+        "description": "The files the design uses at one commit. ``PACK.txt`` in the zip lists what could not be included.\n\nEvery download is in the event log.",
+        "operationId": "get_project_package",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Default: the project's default branch",
+            "in": "query",
+            "name": "commit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default: the project's default branch",
+              "title": "Commit"
+            }
+          },
+          {
+            "description": "The design only, with its libraries, or with its libraries and 3D models",
+            "in": "query",
+            "name": "contents",
+            "required": false,
+            "schema": {
+              "default": "libraries",
+              "description": "The design only, with its libraries, or with its libraries and 3D models",
+              "enum": [
+                "design",
+                "libraries",
+                "models"
+              ],
+              "title": "Contents",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "The project's KiCad files, zipped"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download a project as a zip",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/pcb": {
       "get": {
         "operationId": "get_project_pcb",

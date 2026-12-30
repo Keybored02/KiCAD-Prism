@@ -372,6 +372,28 @@ Prism learns what a self-hosted server runs from your
 either, the entry reads **Open Repository** and opens the repository's main
 page. A repository without a remote, or hosted by Prism, has no entry.
 
+## Download a project
+
+**⋯ → Download Project** in the project header gives a zip of the KiCad files
+at the commit you are looking at. It opens in KiCad on a computer that has no
+access to the repository. Choose what it holds:
+
+- **Design only**: the project file, every schematic, the board and its rules.
+- **Design and libraries**: also the symbol and footprint libraries the design
+  uses.
+- **With 3D models**: also the 3D models on the board.
+
+Library paths in the zip are relative to the project. `PACK.txt` names the
+commit and lists anything that could not be included, such as a library that
+exists only on one computer. The libraries that come with KiCad are listed
+there and not copied. Outputs, documents, backups and local settings are left
+out.
+
+You need the `designer` or `admin` role. Each download is recorded as a
+`project.downloaded` [event](/KiCAD-Prism/automate/webhooks/#events). The role
+limits an easy copy, it does not hide a design: everyone who can open the
+project sees its files in Visualizers.
+
 
 ## Preview 3D models
 

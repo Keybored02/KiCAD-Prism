@@ -37,6 +37,7 @@ A webhook posts one signed JSON request to your service for each event you choos
 | `comment.changed` | a comment or reply was added, edited or resolved |
 | `release.candidate_built`, `release.approved` | a Release Studio candidate built, or a person approved it |
 | `release.published` | a Release Studio build was published to GitHub or GitLab |
+| `project.downloaded` | a person or a token downloaded a project as a zip: the commit, what the zip holds, and the email of who did it |
 
 ## What Prism sends
 

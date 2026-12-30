@@ -1229,6 +1229,11 @@
     "path": "/api/v1/projects/{project_id}/overview",
     "typed": true
   },
+  "get_project_package": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/package.zip",
+    "typed": true
+  },
   "get_project_pcb": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/pcb",

@@ -2,7 +2,7 @@
 
 One row is one thing that happened: a revision synced, a bundle built or failed,
 job progress, a comparison finished, a comment changed, a release candidate
-built, approved or published. Producers append with :func:`record`; readers poll with
+built, approved or published, a project downloaded. Producers append with :func:`record`; readers poll with
 :func:`list_after`. The table is the record, so a reader that reconnects replays
 from its cursor. ``NOTIFY prism_events`` is only a wake-up hint for the live
 socket (MCP-08b), never the delivery itself: workers write from other processes.
@@ -40,6 +40,7 @@ EVENT_KINDS: tuple[str, ...] = (
     "release.candidate_built",
     "release.approved",
     "release.published",
+    "project.downloaded",
 )
 
 #: The channel the live socket listens on. Payload: JSON with id/topic/projectId
