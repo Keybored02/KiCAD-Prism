@@ -165,6 +165,8 @@ export type ReleaseSource = {
     organization_bom_presets?: string[];
     default_bom_preset: string;
     variant?: string;
+    /** How the next tag should start, in a repository with several boards. */
+    tag_prefix?: string;
 };
 
 export type ReleaseIdentity = {

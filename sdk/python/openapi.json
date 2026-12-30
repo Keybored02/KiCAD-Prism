@@ -42474,6 +42474,11 @@
             "title": "Schematics",
             "type": "array"
           },
+          "tag_prefix": {
+            "default": "",
+            "title": "Tag Prefix",
+            "type": "string"
+          },
           "variant": {
             "title": "Variant",
             "type": "string"
@@ -69281,7 +69286,7 @@
     },
     "/api/v1/projects/{project_id}/releases": {
       "get": {
-        "description": "Get paginated Git releases/tags for a project.\nFor Type-2 projects, uses parent repo with subproject file tracking.\nA tag published from Prism names its Release Studio build and who approved it.",
+        "description": "Get paginated Git releases/tags for a project.\nFor Type-2 projects, uses parent repo with subproject file tracking, and leaves out the tags of other boards.\nA tag published from Prism names its Release Studio build and who approved it.",
         "operationId": "get_project_releases",
         "parameters": [
           {

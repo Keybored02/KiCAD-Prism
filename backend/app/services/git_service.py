@@ -1,4 +1,6 @@
 from collections import OrderedDict
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass, field
 import logging
 import hashlib
 import os
@@ -448,6 +450,16 @@ def get_commits_list_filtered(
     )
 
 
+@dataclass(frozen=True)
+class PublishedTags:
+    """The tags that a repository's projects published from Release Studio."""
+
+    #: This project's, with the commit each was published at.
+    own: Mapping[str, str] = field(default_factory=dict)
+    #: Those of the other projects.
+    others: frozenset[str] = frozenset()
+
+
 def _count_tree_entries(commit, relative_path: str) -> int | None:
     try:
         target = commit.tree / relative_path
@@ -473,8 +485,7 @@ def _merged_tags(repo: Repo, resolved_ref_sha: str) -> set[str]:
 def _commits_touching_path(
     repo: Repo,
     commit_shas: list[str],
-    relative_path: str,
-    *,
+    *pathspecs: str,
     include_root: bool = False,
 ) -> set[str]:
     if not commit_shas:
@@ -490,7 +501,7 @@ def _commits_touching_path(
     ]
     if include_root:
         args.append("--root")
-    args.extend(["-s", "--format=%H", "--", relative_path])
+    args.extend(["-s", "--format=%H", "--", *pathspecs])
     result = subprocess.run(
         args,
         input="\n".join(commit_shas) + "\n",
@@ -504,6 +515,89 @@ def _commits_touching_path(
     return {line for line in result.stdout.split("\n") if line}
 
 
+def _other_board_pathspecs(repo: Repo, ref_sha: str, relative_path: str) -> list[str]:
+    """Pathspecs of the design files, and of every folder that ever held another ``.kicad_pro``.
+
+    Looks in the history of ``ref_sha`` and of the tags.
+    """
+    listed = repo.git.log(
+        ref_sha, "--tags", "--no-renames", "--diff-filter=A", "--name-only", "--format=", "-z", "--", "*.kicad_pro"
+    )
+    own = PurePosixPath(relative_path)
+    folders = {PurePosixPath(path).parent for path in listed.split("\0") if path}
+    # The design files stand for a board without a project file, and for one at the
+    # root, which does not own the whole repository.
+    return ["*.kicad_pro", "*.kicad_pcb", "*.kicad_sch"] + [
+        f":(top,literal){folder}"
+        for folder in sorted(folders)
+        if folder != PurePosixPath(".") and not folder.is_relative_to(own)
+    ]
+
+
+def _shallow_boundary(repo: Repo) -> set[str]:
+    """Commits of a shallow clone whose parents are missing, so what they changed is unknown."""
+    try:
+        return set((Path(repo.common_dir) / "shallow").read_text(encoding="ascii").split())
+    except FileNotFoundError:
+        return set()
+
+
+def _board_tags(
+    repo: Repo, tags: list[tuple[str, Any]], ref_sha: str, relative_path: str, published: PublishedTags
+) -> list[tuple[str, Any]]:
+    """The ``(tag, commit)`` pairs that belong to the board in ``relative_path``.
+
+    These are the tags it was published under, those whose commit changed its
+    folder, and those of the whole repository: the commit changed no board, and
+    no other board was published under them.
+    """
+    non_root_shas = list(dict.fromkeys(commit.hexsha for _, commit in tags if commit.parents))
+    root_shas = list(dict.fromkeys(commit.hexsha for _, commit in tags if not commit.parents))
+    changed = _commits_touching_path(repo, non_root_shas, relative_path, include_root=False)
+    if root_shas:
+        changed |= _commits_touching_path(repo, root_shas, relative_path, include_root=True)
+
+    def is_own(tag: str, commit: Any) -> bool:
+        return commit.hexsha in changed or published.own.get(tag) == commit.hexsha
+
+    unknown = _shallow_boundary(repo)
+    rest = {
+        commit.hexsha: commit
+        for tag, commit in tags
+        if not is_own(tag, commit) and tag not in published.others and commit.hexsha not in unknown
+    }
+    shared: set[str] = set()
+    if rest:
+        others = _other_board_pathspecs(repo, ref_sha, relative_path)
+        taken: set[str] = set()
+        # In parts, because a command line has a maximum length.
+        for start in range(0, len(others), 200):
+            taken |= _commits_touching_path(repo, list(rest), *others[start : start + 200], include_root=True)
+        shared = {sha for sha, commit in rest.items() if sha not in taken and _commit_has_path(commit, relative_path)}
+    return [
+        (tag, commit)
+        for tag, commit in tags
+        if is_own(tag, commit) or (commit.hexsha in shared and tag not in published.others)
+    ]
+
+
+def _unfetched_tags(
+    repo: Repo, known: Collection[str], published: PublishedTags, ref_sha: str | None
+) -> list[tuple[str, Any]]:
+    """Published tags that are only on GitHub or GitLab until the next sync, up to ``ref_sha`` if given."""
+    found: list[tuple[str, Any]] = []
+    for tag, sha in published.own.items():
+        if tag in known:
+            continue
+        try:
+            commit = repo.commit(sha)
+            if ref_sha is None or repo.is_ancestor(commit, ref_sha):
+                found.append((tag, commit))
+        except (BadName, GitCommandError, ValueError):
+            continue
+    return found
+
+
 def _get_releases(
     repo_path: str,
     relative_path: str = None,
@@ -511,6 +605,7 @@ def _get_releases(
     limit: int | None = None,
     offset: int = 0,
     include_total: bool = True,
+    published: PublishedTags = PublishedTags(),
 ):
     repo = _open_repo(repo_path)
     resolved_ref_sha = _resolve_commit(repo, ref).hexsha
@@ -526,6 +621,8 @@ def _get_releases(
         "relative_path": relative_path or "",
         "filter_to_ref": bool(ref),
         "tag_fingerprint": tag_fingerprint,
+        "published": sorted(published.own.items()),
+        "published_by_others": sorted(published.others),
     }
     cached = git_read_cache.unwrap(
         git_read_cache.get(
@@ -539,26 +636,23 @@ def _get_releases(
     try:
         if not isinstance(cached, list):
             repo_tags = list(repo.tags)
+            tags: list[tuple[str, Any]] = []
             if repo_tags:
                 reachable = _merged_tags(repo, resolved_ref_sha) if ref else None
                 tags = [
-                    (tag, tag.commit)
+                    (tag.name, tag.commit)
                     for tag in repo_tags
                     if reachable is None or tag.name in reachable
                 ]
                 if relative_path and tags:
-                    non_root_shas = list(dict.fromkeys(commit.hexsha for _, commit in tags if commit.parents))
-                    root_shas = list(dict.fromkeys(commit.hexsha for _, commit in tags if not commit.parents))
-                    touched = _commits_touching_path(repo, non_root_shas, relative_path, include_root=False)
-                    if root_shas:
-                        touched |= _commits_touching_path(repo, root_shas, relative_path, include_root=True)
-                    tags = [(tag, commit) for tag, commit in tags if commit.hexsha in touched]
-            else:
-                tags = []
+                    tags = _board_tags(repo, tags, resolved_ref_sha, relative_path, published)
+            tags += _unfetched_tags(
+                repo, {tag.name for tag in repo_tags}, published, resolved_ref_sha if ref else None
+            )
 
             for tag, commit in tags:
                 release = {
-                    "tag": tag.name,
+                    "tag": tag,
                     "commit_hash": commit.hexsha[:7],
                     "full_hash": commit.hexsha,
                     "date": datetime.datetime.fromtimestamp(commit.committed_date).isoformat(),
@@ -603,10 +697,12 @@ def get_releases_filtered(
     limit: int | None = None,
     offset: int = 0,
     include_total: bool = True,
+    published: PublishedTags = PublishedTags(),
 ):
     """
     Get Git tags/releases from repository.
-    For Type-2 projects, shows file count under relative_path for each tag.
+    For Type-2 projects, only the board's own tags and those of the whole repository,
+    with the file count under relative_path for each (``_board_tags``).
     When limit is set, returns {releases, total, limit, offset}; otherwise a list.
     """
     return _get_releases(
@@ -616,6 +712,7 @@ def get_releases_filtered(
         limit,
         offset,
         include_total,
+        published,
     )
 
 
@@ -625,6 +722,7 @@ def get_releases(
     limit: int | None = None,
     offset: int = 0,
     include_total: bool = True,
+    published: PublishedTags = PublishedTags(),
 ):
     """
     Get list of Git tags/releases from repository.
@@ -636,6 +734,7 @@ def get_releases(
         limit=limit,
         offset=offset,
         include_total=include_total,
+        published=published,
     )
 
 def get_commit_distance(repo_path: str, commit_hash: str, relative_path: str = None, ref: str = None) -> int:

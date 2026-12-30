@@ -106,7 +106,8 @@ def discover_source(
     """
 
     root = Path(repo_root)
-    files = _scoped(_ls_tree(root, commit_sha), relative_path)
+    tree = _ls_tree(root, commit_sha)
+    files = _scoped(tree, relative_path)
     boards = [path for path in files if path.endswith(".kicad_pcb")]
     schematics = [path for path in files if path.endswith(".kicad_sch")]
     projects = [path for path in files if path.endswith(".kicad_pro")]
@@ -133,6 +134,7 @@ def discover_source(
         "bom_presets": presets,
         "default_bom_preset": presets[0] if presets else CURRENT_SETTINGS,
         "variant": "",
+        "shares_repository": sum(path.endswith(".kicad_pro") for path in tree) > len(projects),
     }
     return apply_source_defaults(discovered)
 

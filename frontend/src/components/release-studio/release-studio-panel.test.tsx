@@ -239,6 +239,20 @@ describe("ReleaseStudioPanel", () => {
         vi.mocked(api.tagExists).mockResolvedValue(false);
     });
 
+    it("suggests a tag of its own to one of several boards", async () => {
+        const discovered = await vi.mocked(api.getSource)("p1", "a".repeat(40));
+        vi.mocked(api.getSource).mockResolvedValue({ ...discovered, source: { ...source, tag_prefix: "psu-" } });
+        renderPanel(<ReleaseStudioPanel projectId="p1" canMutate />);
+        await continueToIdentity();
+
+        const tag = screen.getByLabelText("Tag");
+        expect(screen.getByRole("button", { name: "Use psu-v1.0.0" })).toBeInTheDocument();
+        fireEvent.change(tag, { target: { value: "v2.1" } });
+        fireEvent.click(screen.getByRole("button", { name: "Use psu-v2.1" }));
+        expect(tag).toHaveValue("psu-v2.1");
+        expect(screen.queryByText(/Tags are shared/)).not.toBeInTheDocument();
+    });
+
     it("keeps a viewer out of the New release wizard", async () => {
         renderPanel(<ReleaseStudioPanel projectId="p1" canMutate={false} userRole="viewer" />);
         const current = await screen.findByRole("tab", { name: /^Current$/i });

@@ -21,6 +21,7 @@ const FORGE_TAG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 export function IdentityStep({
     projectId,
     identity,
+    tagPrefix = "",
     canMutate,
     busy,
     onChange,
@@ -28,6 +29,8 @@ export function IdentityStep({
 }: {
     projectId: string;
     identity: ReleaseIdentity;
+    /** How the tags of this board start, when the repository has other boards. */
+    tagPrefix?: string;
     canMutate: boolean;
     busy: string;
     onChange: (next: ReleaseIdentity) => void;
@@ -36,6 +39,7 @@ export function IdentityStep({
     const [tagError, setTagError] = useState("");
     const [checking, setChecking] = useState(false);
     const tag = identity.tag.trim();
+    const prefixed = `${tagPrefix}${tag || "v1.0.0"}`;
     const malformed = Boolean(tag) && !FORGE_TAG.test(tag);
     const ready = Boolean(tag && !malformed && identity.document_name.trim() && identity.date.trim());
 
@@ -78,9 +82,21 @@ export function IdentityStep({
                         id="rs-identity-tag"
                         value={identity.tag}
                         onChange={(event) => onChange({ ...identity, tag: event.target.value })}
-                        placeholder="v1.0.0"
+                        placeholder={`${tagPrefix}v1.0.0`}
                         disabled={!canMutate}
                     />
+                    {canMutate && !malformed && tagPrefix && !tag.startsWith(tagPrefix) && (
+                        <p className="text-xs text-muted-foreground">
+                            Tags are shared by all the boards in this repository.{" "}
+                            <button
+                                type="button"
+                                className="font-medium text-foreground underline underline-offset-2"
+                                onClick={() => onChange({ ...identity, tag: prefixed })}
+                            >
+                                Use {prefixed}
+                            </button>
+                        </p>
+                    )}
                     {malformed && (
                         <p className="text-xs text-destructive" role="alert">
                             Start with a letter or digit. Letters, digits, dots, underscores and hyphens only.

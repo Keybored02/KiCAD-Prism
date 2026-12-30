@@ -1119,12 +1119,13 @@ async def get_project_releases(
 ):
     """
     Get paginated Git releases/tags for a project.
-    For Type-2 projects, uses parent repo with subproject file tracking.
+    For Type-2 projects, uses parent repo with subproject file tracking, and leaves out the tags of other boards.
     A tag published from Prism names its Release Studio build and who approved it.
     """
     def _load_releases():
         project = get_project_for_role_or_404(project_id, user.role)
         repo_path, relative_path = project_outputs.repo_context(project)
+        published = release_tag_builds.published_tags(project.id)
         if relative_path:
             page = get_releases_filtered(
                 repo_path,
@@ -1133,6 +1134,7 @@ async def get_project_releases(
                 limit,
                 offset,
                 include_total,
+                published,
             )
         else:
             page = get_releases(
@@ -1141,6 +1143,7 @@ async def get_project_releases(
                 limit,
                 offset,
                 include_total,
+                published,
             )
         return {**page, "releases": release_tag_builds.with_builds(project.id, page["releases"])}
 
