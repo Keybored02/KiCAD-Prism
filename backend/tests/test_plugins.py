@@ -440,6 +440,11 @@ class InstallTests(PluginCase):
             self.assertEqual(self.run_command(workflow("tool"), "tool").stdout, "tool 1\n")
         again = self.upload("tool.zip", zipped({"metadata.json": json.dumps({**about, "versions": [{"version": "1.3"}]}), **files}))
         self.assertEqual((again.status, self.queue[-1][0]["version"]), (202, "1.3"))
+        newer = self.queue[-1][0]["source"]
+        self.work()
+        self.assertEqual(self.call("GET", "/org-example-tool").json["plugin"]["source"], newer)
+        self.call("POST", "/org-example-tool/install", {})
+        self.assertEqual(self.queue[-1][0]["source"], newer)
         self.assertEqual(self.upload("t.txt", b"x").status, 422)
 
     def test_a_command_that_can_not_start_says_why(self) -> None:
