@@ -137,8 +137,8 @@ def last_changes(repo_path: str, commit: str | None, folder: str) -> dict[str, d
     ]).split("\0"))
     changes: dict[str, dict[str, str]] = {}
     change: dict[str, str] = {}
-    for field in fields:
-        text = field.removeprefix("\n")
+    for item in fields:
+        text = item.removeprefix("\n")
         if _LOG_COMMIT.fullmatch(text):
             author, seconds = next(fields), int(next(fields))
             change = {
