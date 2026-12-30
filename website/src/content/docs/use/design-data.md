@@ -32,6 +32,10 @@ data…** while it is built, then fills in by itself.
 
 You don't need to stay on the page; the build continues on the server.
 
+In the meantime, the schematic and the board are drawn from the files of the
+revision, if they were saved with KiCad 7 or newer. Selecting parts, the 3D
+view and the BOM work when the design data is ready.
+
 ## "Design data could not be built"
 
 When reading a revision fails, the view shows **Design data could not be

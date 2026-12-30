@@ -66290,6 +66290,18 @@
               ],
               "title": "Commit"
             }
+          },
+          {
+            "description": "While the design data is being built, answer with the files as committed instead of 202",
+            "in": "query",
+            "name": "early",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "While the design data is being built, answer with the files as committed instead of 202",
+              "title": "Early",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -68117,6 +68129,18 @@
               ],
               "title": "Commit"
             }
+          },
+          {
+            "description": "While the design data is being built, answer with the files as committed instead of 202",
+            "in": "query",
+            "name": "early",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "While the design data is being built, answer with the files as committed instead of 202",
+              "title": "Early",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -68189,6 +68213,18 @@
                 }
               ],
               "title": "Include"
+            }
+          },
+          {
+            "description": "While the design data is being built, answer with the files as committed instead of 202",
+            "in": "query",
+            "name": "early",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "While the design data is being built, answer with the files as committed instead of 202",
+              "title": "Early",
+              "type": "boolean"
             }
           }
         ],
@@ -70776,6 +70812,18 @@
                 }
               ],
               "title": "Commit"
+            }
+          },
+          {
+            "description": "While the design data is being built, answer with the files as committed instead of 202",
+            "in": "query",
+            "name": "early",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "While the design data is being built, answer with the files as committed instead of 202",
+              "title": "Early",
+              "type": "boolean"
             }
           }
         ],

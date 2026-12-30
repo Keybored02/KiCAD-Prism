@@ -2,9 +2,9 @@
 
 import mimetypes
 from pathlib import Path
-from typing import Optional
+from typing import Annotated, Callable, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 
 from app.api._blocking import run_large_read
@@ -26,11 +26,18 @@ from app.services import (
     project_service,
     project_viewer_sources_bundle as viewer_sources_bundle,
     project_viewer_subsheets_cache as subsheets_cache,
+    viewer_sources_committed,
 )
 from app.services.design_bundle.consumer import bundle_read
+from app.services.design_bundle.errors import DesignDataPending
 from app.services.path_config_service import PathConfig
 
 router = APIRouter(dependencies=[Depends(require_viewer)])
+
+Early = Annotated[
+    bool,
+    Query(description="While the design data is being built, answer with the files as committed instead of 202"),
+]
 
 
 class SubsheetFile(BaseModel):
@@ -82,6 +89,34 @@ def _project_metadata_bundle(
         [viewer_sources_bundle.PROJECT_JSON],
         requested_by=requested_by,
     )
+
+
+def _or_committed(
+    answer: Callable[[], Response],
+    committed: Callable[[viewer_sources_committed.CommittedSources], Optional[Response]],
+    project_id: str,
+    commit: Optional[str],
+    early: bool,
+) -> Response:
+    """``answer`` from the bundle or, when the caller wants it early, ``committed`` while the bundle builds."""
+
+    try:
+        return answer()
+    except DesignDataPending:
+        sources = viewer_sources_committed.committed_sources(project_id, commit) if early else None
+        response = committed(sources) if sources else None
+        if response is None:
+            raise
+        return response
+
+
+def _committed_document(document: Optional[file_service.CommitFile], request: Request) -> Optional[Response]:
+    # The bundle's answer replaces this one at the same address, so the browser asks again.
+    return document and commit_file_response(document, headers=revision_cache_headers(None), request=request)
+
+
+def _committed_list(files: Optional[list[dict[str, str]]], request: Request) -> Optional[Response]:
+    return None if files is None else gzip_json_response(request, {"files": files}, revision_cache_headers(None))
 
 
 class _BundleCommitFile:
@@ -176,9 +211,17 @@ async def get_project_schematic(
     project_id: str,
     request: Request,
     commit: Optional[str] = None,
+    early: Early = False,
     user: AuthenticatedUser = Depends(require_viewer),
 ):
-    return await run_large_read(_schematic_response, project_id, commit, user, request)
+    return await run_large_read(
+        _or_committed,
+        lambda: _schematic_response(project_id, commit, user, request),
+        lambda sources: _committed_document(sources.schematic(), request),
+        project_id,
+        commit,
+        early,
+    )
 
 
 def _schematic_response(
@@ -203,9 +246,17 @@ async def get_project_subsheets(
     request: Request,
     commit: Optional[str] = None,
     include: Optional[str] = None,
+    early: Early = False,
     user: AuthenticatedUser = Depends(require_viewer),
 ):
-    return await run_large_read(_subsheets_response, project_id, commit, include, user, request)
+    return await run_large_read(
+        _or_committed,
+        lambda: _subsheets_response(project_id, commit, include, user, request),
+        lambda sources: _committed_list(sources.subsheets(project_id, commit), request),
+        project_id,
+        commit,
+        early,
+    )
 
 
 def _subsheets_response(
@@ -261,6 +312,7 @@ async def get_project_viewer_support_files(
     project_id: str,
     request: Request,
     commit: Optional[str] = None,
+    early: Early = False,
     user: AuthenticatedUser = Depends(require_viewer),
 ):
     """Return the small project/worksheet sources required by ecad-viewer.
@@ -270,7 +322,14 @@ async def get_project_viewer_support_files(
     here rather than with each document. The host loads them together with the
     document: the viewer does not repaint a sheet when they arrive afterwards.
     """
-    return await run_large_read(_support_files_response, project_id, commit, user, request)
+    return await run_large_read(
+        _or_committed,
+        lambda: _support_files_response(project_id, commit, user, request),
+        lambda sources: _committed_list(sources.support_files(), request),
+        project_id,
+        commit,
+        early,
+    )
 
 
 def _support_files_response(
@@ -299,9 +358,17 @@ async def get_project_pcb(
     project_id: str,
     request: Request,
     commit: Optional[str] = None,
+    early: Early = False,
     user: AuthenticatedUser = Depends(require_viewer),
 ):
-    return await run_large_read(_pcb_response, project_id, commit, user, request)
+    return await run_large_read(
+        _or_committed,
+        lambda: _pcb_response(project_id, commit, user, request),
+        lambda sources: _committed_document(sources.pcb(), request),
+        project_id,
+        commit,
+        early,
+    )
 
 
 def _pcb_response(project_id: str, commit: Optional[str], user: AuthenticatedUser, request: Request):
