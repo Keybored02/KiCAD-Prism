@@ -21,6 +21,8 @@ import {
     TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Settings, RefreshCw, Check, AlertCircle, FileSearch } from "lucide-react";
+import { fetchApi, fetchJson } from "@/lib/api";
+import { DesignDataSection } from "@/components/design-data-section";
 
 interface PathConfig {
     schematic?: string;
@@ -88,6 +90,8 @@ const PATH_LABELS: Record<string, { label: string; description: string }> = {
     },
 };
 
+// react-doctor-disable-next-line no-giant-component - config form, workflow editor, and path resolution share one fetch/save flow
+// react-doctor-disable-next-line prefer-useReducer - the states belong to separate concerns: form draft, fetch results, busy flags
 export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDialogProps) {
     const [config, setConfig] = useState<PathConfig>({});
     const [originalConfig, setOriginalConfig] = useState<PathConfig>({});
@@ -105,18 +109,14 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
 
     const fetchConfig = useCallback(async (signal?: AbortSignal) => {
         try {
-            const response = await fetch(`/api/projects/${projectId}/config`, { signal });
-
-            if (response.ok) {
-                const data = (await response.json()) as PathConfigResponse;
-                const nextConfig = data.config || {};
-                setConfig(nextConfig);
-                setOriginalConfig(nextConfig);
-                setResolvedPaths(data.resolved || {});
-                setSource(data.source || "auto-detected");
-                setWorkflowsText(formatWorkflows(nextConfig.workflows));
-                setWorkflowsError(null);
-            }
+            const data = await fetchJson<PathConfigResponse>(`/api/projects/${projectId}/config`, { signal });
+            const nextConfig = data.config || {};
+            setConfig(nextConfig);
+            setOriginalConfig(nextConfig);
+            setResolvedPaths(data.resolved || {});
+            setSource(data.source || "auto-detected");
+            setWorkflowsText(formatWorkflows(nextConfig.workflows));
+            setWorkflowsError(null);
         } catch (err) {
             if (err instanceof DOMException && err.name === "AbortError") {
                 return;
@@ -128,14 +128,11 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
     const detectPaths = async () => {
         setDetecting(true);
         try {
-            const response = await fetch(`/api/projects/${projectId}/detect-paths`, {
+            const data = await fetchJson<{ detected?: Partial<PathConfig> }>(`/api/projects/${projectId}/detect-paths`, {
                 method: "POST",
             });
-            if (response.ok) {
-                const data = await response.json();
-                setConfig((prev) => ({ ...prev, ...(data.detected || {}) }));
-                setSource("auto-detected (preview)");
-            }
+            setConfig((prev) => ({ ...prev, ...(data.detected || {}) }));
+            setSource("auto-detected (preview)");
         } catch (err) {
             console.error("Failed to detect paths:", err);
         } finally {
@@ -174,15 +171,13 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
             delete configPayload.project_name;
 
             const [configResponse, nameResponse] = await Promise.all([
-                fetch(`/api/projects/${projectId}/config`, {
+                fetchApi(`/api/projects/${projectId}/config`, {
                     method: "PUT",
-                    headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(configPayload),
                 }),
                 shouldSaveName
-                    ? fetch(`/api/projects/${projectId}/name`, {
+                    ? fetchApi(`/api/projects/${projectId}/name`, {
                         method: "PUT",
-                        headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ display_name: config.project_name?.trim() }),
                     })
                     : Promise.resolve({ ok: true })
@@ -235,9 +230,9 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
         const resolved = resolvedPaths[key];
         if (!resolved) return <AlertCircle className="h-4 w-4 text-muted-foreground" />;
         if (key === "thumbnail" && resolved) {
-            return <Check className="h-4 w-4 text-green-500" />;
+            return <Check className="h-4 w-4 text-success" />;
         }
-        return <Check className="h-4 w-4 text-green-500" />;
+        return <Check className="h-4 w-4 text-success" />;
     };
 
     const getResolvedPath = (key: string) => {
@@ -350,7 +345,7 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
                                 className="min-h-40 font-mono text-xs"
                             />
                             {workflowsError ? (
-                                <p className="text-xs text-red-500">{workflowsError}</p>
+                                <p className="text-xs text-destructive">{workflowsError}</p>
                             ) : (
                                 <p className="text-xs text-muted-foreground">
                                     Configure project workflows directly in `.prism.json` from this dialog.
@@ -393,10 +388,17 @@ export function PathConfigDialog({ projectId, open, onOpenChange }: PathConfigDi
                                     </p>
                                 )}
                                 {key === "subsheets" && !config.subsheets && (
-                                    <p className="text-xs text-blue-500">Using project root (all .kicad_sch files)</p>
+                                    <p className="text-xs text-primary">Using project root (all .kicad_sch files)</p>
                                 )}
                             </div>
                         ))}
+
+                        <Separator />
+
+                        {/* The settings button only mounts this dialog for users who
+                            may manage the project (ProjectDetailPage gates it on
+                            canManageProjects), so editing is always allowed here. */}
+                        <DesignDataSection projectId={projectId} canEdit={true} />
                     </div>
                 </ScrollArea>
 

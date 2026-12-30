@@ -1,0 +1,25 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.cache/
+node_modules/
+*.egg-info/
+
+# Reference repositories are cloned locally for inspection, not vendored here.
+references/
+
+# Generated viewer bundles and KiCad export artifacts.
+samples/
+/dist/
+*.glb
+*.xao
+*.step
+*.stp
+*.stpz
+*.bin
+
+# Pixel-diff harness output.
+/tests/browser/pixel-diff/out/
+/tests/browser/perf/out/
+/tests/browser/mesh/out/

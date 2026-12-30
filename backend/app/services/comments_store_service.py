@@ -2,56 +2,57 @@
 Comments storage service.
 
 Design:
-- SQLite is the single source of truth for comments/replies.
+- PostgreSQL is the single source of truth for comments/replies.
 - Per-project isolation is enforced via project_id on every row.
 - Existing .comments/comments.json is imported once per project on first access.
 - comments.json is exported from DB when users press "Push Comments".
+- Authorship is a stable actor key (``author_user_id``/``author_kind``) with the
+  display text kept beside it; rows written before that existed are ``legacy``
+  and have no owner. Edits advance ``revision`` and append to
+  ``comment_revisions``; deletes are tombstones. Reads only return live rows.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import sqlite3
 import tempfile
 import threading
-import uuid
-from datetime import datetime, timezone
+from contextlib import contextmanager
 from typing import Dict, List, Optional, Tuple
 
-from app.services import project_service
+from app.services import comment_attachments, comment_bundle, comment_live_events, comment_social, comments_schema_migrations
+from app.services.comments_revisions import Editor, RevisionConflict  # noqa: F401  (re-exported for callers)
+from app.services.comments_store_codec import (  # noqa: F401  (constants re-exported for the API)
+    COMMENT_CLASSES,
+    COMMENT_SEVERITIES,
+    COMMENTS_META,
+    DEFAULT_COMMENT_CLASS,
+    DEFAULT_COMMENT_SEVERITY,
+    _COMMENT_COLUMNS,
+    _REPLY_COLUMNS,
+    _row_to_comment_dict,
+    _row_to_reply_dict,
+    _utc_now_iso,
+    get_project_comments_json_path,
+    import_comments_payload,
+)
+from app.services.comments_store_media import CommentsStoreMediaMixin
+from app.services.comments_store_writes import CommentsStoreWritesMixin
+from app.services.postgres_database import database
+from app.services.trackers.projections import attach_tracker_projection, attach_tracker_projections
 
-COMMENTS_META = {
-    "version": "1.0",
-    "generator": "KiCad-Prism-Web",
-}
 
+class CommentsStoreService(CommentsStoreWritesMixin, CommentsStoreMediaMixin):
+    """PostgreSQL-backed comments service: reads, import/export and project lifecycle here;
+    root and reply writes in ``comments_store_writes``; attachments and history in
+    ``comments_store_media``."""
 
-def _utc_now_iso() -> str:
-    """Return UTC timestamp in ISO-8601 format with Z suffix."""
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-
-
-def get_project_comments_json_path(project_path: str) -> str:
-    """Return canonical comments.json path for a project."""
-    return os.path.join(project_path, ".comments", "comments.json")
-
-
-class CommentsStoreService:
-    """SQLite-backed comments service."""
+    # Tests point a subclass at a disposable schema; production is "comments".
+    schema = "comments"
+    workspace_schema = "workspace"
 
     def __init__(self) -> None:
-        configured = os.environ.get("KICAD_COMMENTS_DB_PATH", "").strip()
-
-        if configured:
-            self._db_path = os.path.abspath(os.path.expanduser(configured))
-        else:
-            self._db_path = os.path.join(
-                project_service.PROJECTS_ROOT,
-                ".kicad-prism",
-                "comments.sqlite3",
-            )
-
         self._init_lock = threading.Lock()
         self._initialized = False
 
@@ -64,75 +65,30 @@ class CommentsStoreService:
             if self._initialized:
                 return
 
-            os.makedirs(os.path.dirname(self._db_path), exist_ok=True)
-
-            with self._connect() as conn:
-                conn.execute("PRAGMA journal_mode = WAL")
-                conn.execute("PRAGMA busy_timeout = 5000")
-                conn.executescript(
-                    """
-                    CREATE TABLE IF NOT EXISTS comments (
-                        id TEXT PRIMARY KEY,
-                        project_id TEXT NOT NULL,
-                        author TEXT NOT NULL,
-                        timestamp TEXT NOT NULL,
-                        status TEXT NOT NULL,
-                        context TEXT NOT NULL,
-                        location_x REAL NOT NULL,
-                        location_y REAL NOT NULL,
-                        location_layer TEXT NOT NULL DEFAULT '',
-                        location_page TEXT NOT NULL DEFAULT '',
-                        content TEXT NOT NULL
-                    );
-
-                    CREATE TABLE IF NOT EXISTS comment_replies (
-                        id TEXT PRIMARY KEY,
-                        comment_id TEXT NOT NULL,
-                        project_id TEXT NOT NULL,
-                        author TEXT NOT NULL,
-                        timestamp TEXT NOT NULL,
-                        content TEXT NOT NULL,
-                        FOREIGN KEY(comment_id) REFERENCES comments(id) ON DELETE CASCADE
-                    );
-
-                    CREATE TABLE IF NOT EXISTS project_comment_state (
-                        project_id TEXT PRIMARY KEY,
-                        imported_from_json INTEGER NOT NULL DEFAULT 0,
-                        imported_at TEXT,
-                        last_exported_at TEXT,
-                        last_export_commit TEXT
-                    );
-
-                    CREATE INDEX IF NOT EXISTS idx_comments_project
-                        ON comments(project_id, timestamp, id);
-                    CREATE INDEX IF NOT EXISTS idx_replies_project_comment
-                        ON comment_replies(project_id, comment_id, timestamp, id);
-                    """
-                )
+            comments_schema_migrations.COMMENTS_LEDGER.migrate(self._connect, schema=self.schema)
 
             self._initialized = True
 
-    def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self._db_path, timeout=30)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON")
-        conn.execute("PRAGMA journal_mode = WAL")
-        conn.execute("PRAGMA synchronous = NORMAL")
-        conn.execute("PRAGMA busy_timeout = 5000")
-        conn.execute("PRAGMA wal_autocheckpoint = 1000")
-        return conn
+    @contextmanager
+    def _connect(self):
+        with database.connection() as conn:
+            # Tracker projections and outbound hooks read workspace tables
+            # (connectors, project destinations) through this connection.
+            conn.execute(f'SET search_path TO "{self.schema}", "{self.workspace_schema}", public')
+            yield conn
 
-    def _bootstrap_project_if_needed(self, conn: sqlite3.Connection, project_id: str, project_path: str) -> None:
+    def _bootstrap_project_if_needed(self, conn, project_id: str, project_path: str) -> None:
         conn.execute(
             """
-            INSERT OR IGNORE INTO project_comment_state(project_id, imported_from_json)
-            VALUES(?, 0)
+            INSERT INTO project_comment_state(project_id, imported_from_json)
+            VALUES(%s, FALSE)
+            ON CONFLICT (project_id) DO NOTHING
             """,
             (project_id,),
         )
 
         state_row = conn.execute(
-            "SELECT imported_from_json FROM project_comment_state WHERE project_id = ?",
+            "SELECT imported_from_json FROM project_comment_state WHERE project_id = %s",
             (project_id,),
         ).fetchone()
 
@@ -141,21 +97,22 @@ class CommentsStoreService:
             return
 
         existing_count = conn.execute(
-            "SELECT COUNT(1) AS count FROM comments WHERE project_id = ?",
+            "SELECT COUNT(1) AS count FROM comments WHERE project_id = %s",
             (project_id,),
         ).fetchone()["count"]
 
         if existing_count == 0:
             payload = self._read_comments_json(project_path)
             if payload:
-                self._import_comments_payload(conn, project_id, payload)
+                bundle_dir = os.path.dirname(get_project_comments_json_path(project_path))
+                import_comments_payload(conn, project_id, payload, bundle_dir)
 
         conn.execute(
             """
             UPDATE project_comment_state
-            SET imported_from_json = 1,
-                imported_at = ?
-            WHERE project_id = ?
+            SET imported_from_json = TRUE,
+                imported_at = %s
+            WHERE project_id = %s
             """,
             (_utc_now_iso(), project_id),
         )
@@ -180,110 +137,25 @@ class CommentsStoreService:
 
         return payload
 
-    def _import_comments_payload(self, conn: sqlite3.Connection, project_id: str, payload: Dict) -> None:
-        comments = payload.get("comments", [])
-
-        for raw_comment in comments:
-            if not isinstance(raw_comment, dict):
-                continue
-
-            context = str(raw_comment.get("context", "PCB")).upper()
-            if context not in {"PCB", "SCH"}:
-                context = "PCB"
-
-            status = str(raw_comment.get("status", "OPEN")).upper()
-            if status not in {"OPEN", "RESOLVED"}:
-                status = "OPEN"
-
-            location = raw_comment.get("location", {})
-            if not isinstance(location, dict):
-                location = {}
-
-            comment_id = str(raw_comment.get("id") or f"c_{uuid.uuid4().hex[:8]}")
-            author = str(raw_comment.get("author") or "anonymous")
-            timestamp = str(raw_comment.get("timestamp") or _utc_now_iso())
-            content = str(raw_comment.get("content") or "")
-
-            try:
-                loc_x = float(location.get("x", 0.0))
-                loc_y = float(location.get("y", 0.0))
-            except (TypeError, ValueError):
-                loc_x = 0.0
-                loc_y = 0.0
-
-            loc_layer = str(location.get("layer") or "")
-            loc_page = str(location.get("page") or "")
-
-            conn.execute(
-                """
-                INSERT OR IGNORE INTO comments(
-                    id, project_id, author, timestamp, status, context,
-                    location_x, location_y, location_layer, location_page, content
-                )
-                VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    comment_id,
-                    project_id,
-                    author,
-                    timestamp,
-                    status,
-                    context,
-                    loc_x,
-                    loc_y,
-                    loc_layer,
-                    loc_page,
-                    content,
-                ),
-            )
-
-            replies = raw_comment.get("replies", [])
-            if not isinstance(replies, list):
-                continue
-
-            for raw_reply in replies:
-                if not isinstance(raw_reply, dict):
-                    continue
-
-                reply_id = str(raw_reply.get("id") or f"r_{uuid.uuid4().hex[:8]}")
-                reply_author = str(raw_reply.get("author") or "anonymous")
-                reply_timestamp = str(raw_reply.get("timestamp") or _utc_now_iso())
-                reply_content = str(raw_reply.get("content") or "")
-
-                conn.execute(
-                    """
-                    INSERT OR IGNORE INTO comment_replies(
-                        id, comment_id, project_id, author, timestamp, content
-                    )
-                    VALUES(?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        reply_id,
-                        comment_id,
-                        project_id,
-                        reply_author,
-                        reply_timestamp,
-                        reply_content,
-                    ),
-                )
-
-    def _build_snapshot(self, conn: sqlite3.Connection, project_id: str) -> Dict:
+    def _build_snapshot(self, conn, project_id: str) -> Dict:
+        # Read the cursor before the rows. Under READ COMMITTED a concurrent
+        # commit after this read is then replayable, never silently skipped.
+        cursor = comment_live_events.current_cursor(conn, project_id)
         comment_rows = conn.execute(
-            """
-            SELECT id, author, timestamp, status, context,
-                   location_x, location_y, location_layer, location_page, content
+            f"""
+            SELECT {_COMMENT_COLUMNS}
             FROM comments
-            WHERE project_id = ?
+            WHERE project_id = %s AND scope <> 'comparison' AND deleted_at IS NULL
             ORDER BY timestamp ASC, id ASC
             """,
             (project_id,),
         ).fetchall()
 
         reply_rows = conn.execute(
-            """
-            SELECT id, comment_id, author, timestamp, content
+            f"""
+            SELECT {_REPLY_COLUMNS}
             FROM comment_replies
-            WHERE project_id = ?
+            WHERE project_id = %s AND deleted_at IS NULL
             ORDER BY timestamp ASC, id ASC
             """,
             (project_id,),
@@ -292,46 +164,35 @@ class CommentsStoreService:
         replies_by_comment: Dict[str, List[Dict]] = {}
 
         for row in reply_rows:
-            replies_by_comment.setdefault(row["comment_id"], []).append(
-                {
-                    "author": row["author"],
-                    "timestamp": row["timestamp"],
-                    "content": row["content"],
-                }
-            )
+            replies_by_comment.setdefault(row["comment_id"], []).append(_row_to_reply_dict(row))
 
-        comments: List[Dict] = []
-        for row in comment_rows:
-            comments.append(
-                {
-                    "id": row["id"],
-                    "author": row["author"],
-                    "timestamp": row["timestamp"],
-                    "status": row["status"],
-                    "context": row["context"],
-                    "location": {
-                        "x": row["location_x"],
-                        "y": row["location_y"],
-                        "layer": row["location_layer"],
-                        "page": row["location_page"],
-                    },
-                    "content": row["content"],
-                    "replies": replies_by_comment.get(row["id"], []),
-                }
-            )
+        comments: List[Dict] = [
+            _row_to_comment_dict(row, replies_by_comment.get(row["id"], []))
+            for row in comment_rows
+        ]
+        attach_tracker_projections(conn, project_id, comments, workspace_schema=self.workspace_schema)
+        comment_attachments.decorate(conn, project_id, comments)
+        comment_social.decorate(conn, project_id, comments)
 
         return {
             "meta": dict(COMMENTS_META),
             "comments": comments,
+            "cursor": cursor,
         }
 
-    def _get_comment_with_replies(self, conn: sqlite3.Connection, project_id: str, comment_id: str) -> Optional[Dict]:
+    def _get_comment_with_replies(
+        self,
+        conn,
+        project_id: str,
+        comment_id: str,
+        *,
+        unsynced_reply_ids: Optional[set[str]] = None,
+    ) -> Optional[Dict]:
         row = conn.execute(
-            """
-            SELECT id, author, timestamp, status, context,
-                   location_x, location_y, location_layer, location_page, content
+            f"""
+            SELECT {_COMMENT_COLUMNS}
             FROM comments
-            WHERE project_id = ? AND id = ?
+            WHERE project_id = %s AND id = %s AND deleted_at IS NULL
             """,
             (project_id, comment_id),
         ).fetchone()
@@ -340,186 +201,158 @@ class CommentsStoreService:
             return None
 
         reply_rows = conn.execute(
-            """
-            SELECT author, timestamp, content
+            f"""
+            SELECT {_REPLY_COLUMNS}
             FROM comment_replies
-            WHERE project_id = ? AND comment_id = ?
+            WHERE project_id = %s AND comment_id = %s AND deleted_at IS NULL
             ORDER BY timestamp ASC, id ASC
             """,
             (project_id, comment_id),
         ).fetchall()
 
-        return {
-            "id": row["id"],
-            "author": row["author"],
-            "timestamp": row["timestamp"],
-            "status": row["status"],
-            "context": row["context"],
-            "location": {
-                "x": row["location_x"],
-                "y": row["location_y"],
-                "layer": row["location_layer"],
-                "page": row["location_page"],
-            },
-            "content": row["content"],
-            "replies": [
-                {
-                    "author": reply["author"],
-                    "timestamp": reply["timestamp"],
-                    "content": reply["content"],
-                }
-                for reply in reply_rows
-            ],
-        }
+        comment = _row_to_comment_dict(row, [_row_to_reply_dict(reply) for reply in reply_rows])
+        comment_attachments.decorate(conn, project_id, [comment])
+        comment_social.decorate(conn, project_id, [comment])
+        attach_tracker_projection(
+            conn, project_id, comment,
+            workspace_schema=self.workspace_schema, unsynced_reply_ids=unsynced_reply_ids,
+        )
+        return comment
 
     def get_comments_file(self, project_id: str, project_path: str) -> Dict:
         self.initialize()
         with self._connect() as conn:
-            with conn:
+            with conn.transaction():
                 self._bootstrap_project_if_needed(conn, project_id, project_path)
                 return self._build_snapshot(conn, project_id)
 
-    def create_comment(
+    def get_comparison_comments(
         self,
         project_id: str,
         project_path: str,
-        context: str,
-        location: Dict,
-        content: str,
-        author: str,
+        base_commit: str,
+        compare_commit: str,
+        comparison_domain: Optional[str] = None,
     ) -> Dict:
         self.initialize()
-        context_norm = context.upper()
-        timestamp = _utc_now_iso()
-
         with self._connect() as conn:
-            with conn:
+            with conn.transaction():
                 self._bootstrap_project_if_needed(conn, project_id, project_path)
+                cursor = comment_live_events.current_cursor(conn, project_id)
+                query = f"""
+                    SELECT {_COMMENT_COLUMNS}
+                    FROM comments
+                    WHERE project_id = %s
+                      AND scope = 'comparison'
+                      AND deleted_at IS NULL
+                      AND base_commit = %s
+                      AND compare_commit = %s
+                """
+                params: List[object] = [project_id, base_commit, compare_commit]
+                if comparison_domain:
+                    query += " AND comparison_domain = %s"
+                    params.append(comparison_domain)
+                query += " ORDER BY timestamp ASC, id ASC"
+                rows = conn.execute(query, tuple(params)).fetchall()
+                comment_ids = [row["id"] for row in rows]
+                replies_by_comment: Dict[str, List[Dict]] = {}
+                if comment_ids:
+                    reply_rows = conn.execute(
+                        f"""
+                        SELECT {_REPLY_COLUMNS}
+                        FROM comment_replies
+                        WHERE project_id = %s AND comment_id = ANY(%s) AND deleted_at IS NULL
+                        ORDER BY timestamp ASC, id ASC
+                        """,
+                        (project_id, comment_ids),
+                    ).fetchall()
+                    for reply in reply_rows:
+                        replies_by_comment.setdefault(reply["comment_id"], []).append(_row_to_reply_dict(reply))
+                comments = [
+                    _row_to_comment_dict(row, replies_by_comment.get(row["id"], []))
+                    for row in rows
+                ]
+                comment_attachments.decorate(conn, project_id, comments)
+                comment_social.decorate(conn, project_id, comments)
+                return {
+                    "meta": dict(COMMENTS_META),
+                    "cursor": cursor,
+                    "comments": comments,
+                }
 
-                comment_id = f"c_{uuid.uuid4().hex[:8]}"
-                conn.execute(
-                    """
-                    INSERT INTO comments(
-                        id, project_id, author, timestamp, status, context,
-                        location_x, location_y, location_layer, location_page, content
-                    )
-                    VALUES(?, ?, ?, ?, 'OPEN', ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        comment_id,
-                        project_id,
-                        author,
-                        timestamp,
-                        context_norm,
-                        float(location.get("x", 0.0)),
-                        float(location.get("y", 0.0)),
-                        str(location.get("layer", "")),
-                        str(location.get("page", "")),
-                        content,
-                    ),
-                )
-
-                created = self._get_comment_with_replies(conn, project_id, comment_id)
-                if not created:
-                    raise RuntimeError("Failed to fetch created comment.")
-
-                return created
-
-    def update_comment_status(
-        self,
-        project_id: str,
-        project_path: str,
-        comment_id: str,
-        status: str,
-    ) -> Optional[Dict]:
+    def get_comment(self, project_id: str, project_path: str, comment_id: str) -> Optional[Dict]:
+        """One live root with its live replies, or None."""
         self.initialize()
-
         with self._connect() as conn:
-            with conn:
+            with conn.transaction():
                 self._bootstrap_project_if_needed(conn, project_id, project_path)
-
-                cur = conn.execute(
-                    """
-                    UPDATE comments
-                    SET status = ?
-                    WHERE project_id = ? AND id = ?
-                    """,
-                    (status, project_id, comment_id),
-                )
-
-                if cur.rowcount == 0:
-                    return None
-
                 return self._get_comment_with_replies(conn, project_id, comment_id)
 
-    def add_reply(
-        self,
-        project_id: str,
-        project_path: str,
-        comment_id: str,
-        content: str,
-        author: str,
-    ) -> Optional[Tuple[Dict, Dict]]:
+    def get_thread(self, project_id: str, project_path: str, comment_id: str) -> Tuple[Optional[Dict], int]:
+        """One thread for a live refresh, with the stream cursor read before it.
+
+        ``None`` means the thread is gone (deleted or never existed), which the
+        client applies as a removal.
+        """
         self.initialize()
-        timestamp = _utc_now_iso()
-        reply_id = f"r_{uuid.uuid4().hex[:8]}"
+        with self._connect() as conn:
+            with conn.transaction():
+                self._bootstrap_project_if_needed(conn, project_id, project_path)
+                # Same ordering as the snapshot: cursor first, then the row.
+                cursor = comment_live_events.current_cursor(conn, project_id)
+                return self._get_comment_with_replies(conn, project_id, comment_id), cursor
+
+    def _live_root_exists(self, conn, project_id: str, comment_id: str) -> bool:
+        return bool(conn.execute(
+            "SELECT 1 FROM comments WHERE project_id = %s AND id = %s AND deleted_at IS NULL",
+            (project_id, comment_id),
+        ).fetchone())
+
+    def _live_reply(self, conn, project_id: str, comment_id: str, reply_id: str):
+        return conn.execute(
+            f"""
+            SELECT {_REPLY_COLUMNS} FROM comment_replies
+            WHERE project_id = %s AND comment_id = %s AND id = %s AND deleted_at IS NULL
+            """,
+            (project_id, comment_id, reply_id),
+        ).fetchone()
+
+    def get_reply(self, project_id: str, comment_id: str, reply_id: str) -> Optional[Dict]:
+        self.initialize()
+        with self._connect() as conn:
+            row = self._live_reply(conn, project_id, comment_id, reply_id)
+            return _row_to_reply_dict(row) if row else None
+
+    def delete_project_comments(self, project_id: str) -> None:
+        """Remove every comment listing stored for a deleted project."""
+        self.initialize()
 
         with self._connect() as conn:
-            with conn:
-                self._bootstrap_project_if_needed(conn, project_id, project_path)
-
-                exists = conn.execute(
-                    "SELECT 1 FROM comments WHERE project_id = ? AND id = ?",
-                    (project_id, comment_id),
-                ).fetchone()
-
-                if not exists:
-                    return None
-
+            with conn.transaction():
+                conn.execute("DELETE FROM comment_revisions WHERE project_id = %s", (project_id,))
+                conn.execute("DELETE FROM comment_change_events WHERE project_id = %s", (project_id,))
+                conn.execute("DELETE FROM comment_stream_heads WHERE project_id = %s", (project_id,))
                 conn.execute(
-                    """
-                    INSERT INTO comment_replies(id, comment_id, project_id, author, timestamp, content)
-                    VALUES(?, ?, ?, ?, ?, ?)
-                    """,
-                    (reply_id, comment_id, project_id, author, timestamp, content),
+                    "DELETE FROM comments WHERE project_id = %s",
+                    (project_id,),
                 )
-
-                updated_comment = self._get_comment_with_replies(conn, project_id, comment_id)
-                if not updated_comment:
-                    return None
-
-                return (
-                    updated_comment,
-                    {
-                        "author": author,
-                        "timestamp": timestamp,
-                        "content": content,
-                    },
+                conn.execute(
+                    "DELETE FROM project_comment_state WHERE project_id = %s",
+                    (project_id,),
                 )
-
-    def delete_comment(self, project_id: str, project_path: str, comment_id: str) -> bool:
-        self.initialize()
-
-        with self._connect() as conn:
-            with conn:
-                self._bootstrap_project_if_needed(conn, project_id, project_path)
-
-                cur = conn.execute(
-                    "DELETE FROM comments WHERE project_id = ? AND id = ?",
-                    (project_id, comment_id),
-                )
-                return cur.rowcount > 0
 
     def export_comments_json(self, project_id: str, project_path: str) -> str:
         self.initialize()
 
         with self._connect() as conn:
-            with conn:
+            with conn.transaction():
                 self._bootstrap_project_if_needed(conn, project_id, project_path)
                 snapshot = self._build_snapshot(conn, project_id)
+                comment_social.strip(snapshot["comments"])
 
                 comments_path = get_project_comments_json_path(project_path)
                 os.makedirs(os.path.dirname(comments_path), exist_ok=True)
+                comment_bundle.write_bundle(conn, project_id, os.path.dirname(comments_path), snapshot)
 
                 fd, tmp_path = tempfile.mkstemp(
                     prefix=".comments-",
@@ -539,8 +372,8 @@ class CommentsStoreService:
                 conn.execute(
                     """
                     UPDATE project_comment_state
-                    SET last_exported_at = ?
-                    WHERE project_id = ?
+                    SET last_exported_at = %s
+                    WHERE project_id = %s
                     """,
                     (_utc_now_iso(), project_id),
                 )
@@ -553,20 +386,21 @@ class CommentsStoreService:
 
         self.initialize()
         with self._connect() as conn:
-            with conn:
+            with conn.transaction():
                 conn.execute(
                     """
-                    INSERT OR IGNORE INTO project_comment_state(project_id, imported_from_json)
-                    VALUES(?, 1)
+                    INSERT INTO project_comment_state(project_id, imported_from_json)
+                    VALUES(%s, TRUE)
+                    ON CONFLICT (project_id) DO NOTHING
                     """,
                     (project_id,),
                 )
                 conn.execute(
                     """
                     UPDATE project_comment_state
-                    SET last_exported_at = ?,
-                        last_export_commit = ?
-                    WHERE project_id = ?
+                    SET last_exported_at = %s,
+                        last_export_commit = %s
+                    WHERE project_id = %s
                     """,
                     (_utc_now_iso(), commit_sha, project_id),
                 )

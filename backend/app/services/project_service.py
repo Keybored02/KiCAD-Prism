@@ -1,19 +1,19 @@
 import os
+import hashlib
 import json
-import time
-import uuid
-import shutil
-import threading
 import datetime
-import subprocess
 from typing import Any, Dict, List, Optional
 from urllib.parse import quote
 
-from git import Repo, RemoteProgress
-from pydantic import BaseModel
+from git import Repo
+from pydantic import BaseModel, Field
 
-from app.services import path_config_service
+from app.core.config import settings
+from app.release_studio.jobset import WORKFLOW_OUTPUT_IDS as _WORKFLOW_OUTPUT_IDS
+from app.services import kicad_jobset_service, path_config_service, project_settings_service
 from app.services.workspace_service import workspace
+from app.services.job_runtime import JobContext, JobResult
+from app.services.job_kinds import JobKind, JobSubject, memory_units, repository_lock
 
 class Project(BaseModel):
     id: str
@@ -23,345 +23,96 @@ class Project(BaseModel):
     path: str
     last_modified: str
     registered_at: Optional[str] = None
+    # When Prism last fetched the project's repository; what "Last updated" shows.
+    last_synced_at: Optional[str] = None
     thumbnail_url: Optional[str] = None
+    # Where the thumbnail came from: "generated" (kicad-cli render), "custom"
+    # (uploaded in the workspace) or "repository" (an image committed in the
+    # repo, used only when there is nothing to render). The workspace needs
+    # this to know which thumbnail actions to offer.
+    thumbnail_source: Optional[str] = None
     sub_path: Optional[str] = None  # Relative path within parent repo
+    # This project's own file inside its directory (its .kicad_pro, or the board
+    # KiCad would regenerate one from). A directory can hold several KiCad
+    # projects, and this is what tells them apart. Empty for projects registered
+    # before Prism recorded it, which are the only project in their directory.
+    project_file: Optional[str] = None
+    import_branch: Optional[str] = Field(default=None, exclude=True)
     parent_repo: Optional[str] = None  # Parent monorepo name
     repo_url: Optional[str] = None  # Original Git URL
+    # The repository's real git origin, asked of git rather than trusting `url`
+    # (which for a local import is a filesystem path). origin_owner is
+    # "external" (a real remote like GitLab), "prism" (Prism hosts it), or
+    # "none". The desktop agent's Open-in-KiCad needs these to know what it can
+    # clone from.
+    origin_url: Optional[str] = None
+    origin_owner: Optional[str] = None
     import_type: Optional[str] = None  # "type1" or "type2_subproject"
     parent_repo_path: Optional[str] = None  # Path to parent repo for Type-2
     folder_id: Optional[str] = None  # Optional folder assignment for workspace organization
     portfolio: Optional[Dict[str, Any]] = None  # Portfolio scene/detail metadata
 
 
-class RegisteredProjectRecord(BaseModel):
-    id: str
-    name: str
-    path: str
-    description: str
-    last_modified: str
-    registered_at: Optional[str] = None
-    sub_path: Optional[str] = None
-    parent_repo: Optional[str] = None
-    repo_url: Optional[str] = None
-    import_type: Optional[str] = None
-    parent_repo_path: Optional[str] = None
-    folder_id: Optional[str] = None
-
 # PROJECTS_ROOT is where imported projects are stored.
 # In Docker, this should be a persistent volume mount.
-PROJECTS_ROOT = os.environ.get("KICAD_PROJECTS_ROOT", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../data/projects")))
+PROJECTS_ROOT = settings.KICAD_PROJECTS_ROOT
 
 # MONOREPOS_ROOT is where monorepos are cloned (Type-2 sub-projects)
 MONOREPOS_ROOT = os.path.join(PROJECTS_ROOT, "type2")
-
-# PROJECT_REGISTRY_FILE tracks all registered projects with metadata
-PROJECT_REGISTRY_FILE = os.path.join(PROJECTS_ROOT, ".project_registry.json")
 
 # Ensure directories exist
 os.makedirs(PROJECTS_ROOT, exist_ok=True)
 os.makedirs(MONOREPOS_ROOT, exist_ok=True)
 os.makedirs(os.path.join(PROJECTS_ROOT, "type1"), exist_ok=True)
 
-PROJECTS_CACHE_TTL = 5.0  # seconds
-
-_project_records_cache: List[RegisteredProjectRecord] = []
-_project_records_cache_time: float = 0
-_projects_cache: List[Project] = []
-_projects_cache_time: float = 0
-
-def _load_project_registry() -> Dict[str, dict]:
-    """Load the project registry from JSON file."""
-    if os.path.exists(PROJECT_REGISTRY_FILE):
-        try:
-            with open(PROJECT_REGISTRY_FILE, 'r') as f:
-                return json.load(f)
-        except (json.JSONDecodeError, IOError):
-            pass
-    return {}
-
-def _save_project_registry(registry: Dict[str, dict]) -> None:
-    """Save the project registry to JSON file."""
-    try:
-        with open(PROJECT_REGISTRY_FILE, 'w') as f:
-            json.dump(registry, f, indent=2)
-        invalidate_project_caches()
-    except IOError as e:
-        print(f"Warning: Failed to save project registry: {e}")
+# The project file that identifies one project inside a shared directory.
+# Accepts either a `Project` or a raw workspace row, because callers hold one or
+# the other depending on how deep in the stack they are.
+project_anchor = path_config_service.anchor_for_project
 
 
-def invalidate_project_caches() -> None:
-    from app.services import project_properties_service
-
-    global _project_records_cache, _project_records_cache_time
-    global _projects_cache, _projects_cache_time
-    _project_records_cache = []
-    _project_records_cache_time = 0
-    _projects_cache = []
-    _projects_cache_time = 0
-    project_properties_service.invalidate_project_properties_cache()
-
-def register_project(project_id: str, name: str, path: str, repo_url: str,
-                     sub_path: Optional[str] = None, parent_repo: Optional[str] = None,
-                     description: Optional[str] = None, folder_id: Optional[str] = None) -> None:
-    """Register a project in the registry."""
-    registry = _load_project_registry()
-    
-    # Get last modified time
-    try:
-        mtime = os.path.getmtime(path)
-        last_modified = datetime.datetime.fromtimestamp(mtime).strftime('%Y-%m-%d')
-    except:
-        last_modified = "Unknown"
-    
-    registry[project_id] = {
-        "name": name,
-        "path": path,
-        "repo_url": repo_url,
-        "sub_path": sub_path,
-        "parent_repo": parent_repo,
-        "description": description or f"Project {name}",
-        "last_modified": last_modified,
-        "registered_at": datetime.datetime.now().isoformat(),
-        "folder_id": folder_id
-    }
-    
-    _save_project_registry(registry)
-
-def _normalize_path(path: str) -> str:
-    """
-    Normalize project paths to work in both Docker and terminal environments.
-    Converts between /app/projects and absolute local paths.
-    """
-    # If path is already correct for current environment and exists, return as-is
-    if os.path.exists(path):
-        return os.path.abspath(path)
-    
-    # Convert Docker path to local path (running on host, registry has docker paths)
-    if path.startswith("/app/projects"):
-        local_path = path.replace("/app/projects", PROJECTS_ROOT)
-        if os.path.exists(local_path):
-            return local_path
-            
-    # Convert Host path to Docker path (running in docker, registry has host paths)
-    # Strategy: locate 'data/projects/' or 'type1'/'type2' and append to current PROJECTS_ROOT
-    for marker in ["data/projects/", "type1/", "type2/", "monorepos/"]:
-        if marker in path:
-            parts = path.split(marker)
-            # Reconstruct using current PROJECTS_ROOT
-            # If marker is data/projects/, we just want the part after it
-            # If marker is type1/, we want type1/ + suffix
-            suffix = parts[-1]
-            if marker == "data/projects/":
-                remapped = os.path.join(PROJECTS_ROOT, suffix)
-            else:
-                remapped = os.path.join(PROJECTS_ROOT, marker.strip("/"), suffix)
-                
-            if os.path.exists(remapped):
-                return remapped
-    
-    # Convert relative path to absolute
-    if not os.path.isabs(path):
-        abs_path = os.path.abspath(os.path.join(PROJECTS_ROOT, "..", "..", path))
-        if os.path.exists(abs_path):
-            return abs_path
-        
-        # Try relative to PROJECTS_ROOT
-        abs_path = os.path.abspath(os.path.join(PROJECTS_ROOT, path))
-        if os.path.exists(abs_path):
-            return abs_path
-    
-    # Return original path if no conversion worked
-    return path
-
-def _record_last_modified(path: str, fallback: str) -> str:
-    try:
-        mtime = os.path.getmtime(path)
-        return datetime.datetime.fromtimestamp(mtime).strftime('%Y-%m-%d')
-    except OSError:
-        return fallback
+def _project_path_of(project: Any) -> str:
+    if isinstance(project, dict):
+        return str(project.get("path") or "")
+    return str(getattr(project, "path", "") or "")
 
 
-def _to_relative_project_path(project_path: str, file_path: Optional[str]) -> Optional[str]:
-    if not file_path:
-        return None
-    try:
-        relative = os.path.relpath(file_path, project_path)
-    except ValueError:
-        return None
-    if relative.startswith(".."):
-        return None
-    return relative.replace(os.sep, "/")
-
-
-def _resolve_thumbnail_from_path(project_path: str) -> Optional[str]:
-    config = path_config_service.get_path_config(project_path)
-    resolved = path_config_service.resolve_paths(project_path, config)
-    thumbnail_path = resolved.thumbnail_dir
-
-    if not thumbnail_path or not os.path.exists(thumbnail_path):
-        return None
-
-    if os.path.isfile(thumbnail_path):
-        return thumbnail_path
-
-    for file_name in sorted(os.listdir(thumbnail_path)):
-        if file_name.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
-            return os.path.join(thumbnail_path, file_name)
-
-    return None
-
-
-def _build_portfolio_metadata(project_id: str, project_path: str) -> Optional[Dict[str, Any]]:
-    configured = path_config_service.get_portfolio_config(project_path)
-    portfolio: Dict[str, Any] = dict(configured) if configured else {}
-
-    model_path = portfolio.get("modelPath")
-    if not model_path:
-        detected_model = find_3d_model(project_path)
-        model_path = _to_relative_project_path(project_path, detected_model)
-
-    thumbnail_path = portfolio.get("thumbnailPath")
-    if not thumbnail_path:
-        detected_thumbnail = _resolve_thumbnail_from_path(project_path)
-        thumbnail_path = _to_relative_project_path(project_path, detected_thumbnail)
-
-    if model_path:
-        encoded_model_path = quote(model_path, safe="/")
-        portfolio["modelPath"] = model_path
-        portfolio["modelUrl"] = f"/api/projects/{quote(project_id, safe='')}/asset/{encoded_model_path}"
-
-    if thumbnail_path:
-        encoded_thumbnail_path = quote(thumbnail_path, safe="/")
-        portfolio["thumbnailPath"] = thumbnail_path
-        portfolio["thumbnailUrl"] = f"/api/projects/{quote(project_id, safe='')}/asset/{encoded_thumbnail_path}"
-
-    if "tags" not in portfolio:
-        portfolio["tags"] = []
-
-    return portfolio or None
-
-
-def _record_to_project(record: RegisteredProjectRecord) -> Project:
-    custom_display_name = path_config_service.get_project_display_name(record.path)
-    custom_description = path_config_service.get_project_description(record.path)
-    portfolio = _build_portfolio_metadata(record.id, record.path)
-    thumbnail_path = _resolve_thumbnail_from_path(record.path)
-
-    return Project(
-        id=record.id,
-        name=record.name,
-        display_name=custom_display_name,
-        description=custom_description or record.description,
-        path=record.path,
-        last_modified=record.last_modified,
-        registered_at=record.registered_at,
-        thumbnail_url=f"/api/projects/{record.id}/thumbnail" if thumbnail_path else None,
-        sub_path=record.sub_path,
-        parent_repo=record.parent_repo,
-        repo_url=record.repo_url,
-        import_type=record.import_type,
-        parent_repo_path=record.parent_repo_path,
-        folder_id=record.folder_id,
-        portfolio=portfolio,
+def path_config_for(project: Any, use_cache: bool = True) -> path_config_service.PathConfig:
+    """Load a project's path configuration, honouring its anchor."""
+    return path_config_service.get_path_config(
+        _project_path_of(project), use_cache, anchor=project_anchor(project)
     )
 
 
-def get_registered_project_records() -> List[RegisteredProjectRecord]:
-    """
-    Return normalized registry-backed project records without hydrating `.prism.json`.
-    """
-    global _project_records_cache, _project_records_cache_time
+def resolved_paths_for(
+    project: Any,
+    config: Optional[path_config_service.PathConfig] = None,
+) -> path_config_service.ResolvedPaths:
+    """Resolve a project's paths, honouring its anchor."""
+    return path_config_service.resolve_paths(
+        _project_path_of(project), config, anchor=project_anchor(project)
+    )
 
-    current_time = time.time()
-    if _project_records_cache and (current_time - _project_records_cache_time) < PROJECTS_CACHE_TTL:
-        return _project_records_cache
 
-    registry = _load_project_registry()
-    records: List[RegisteredProjectRecord] = []
-    for project_id, data in registry.items():
-        normalized_path = _normalize_path(data["path"])
-        if not os.path.exists(normalized_path):
-            continue
+def save_path_config_for(project: Any, config: path_config_service.PathConfig) -> None:
+    """Store a project's path configuration in Prism, never in its checkout."""
+    project_settings_service.save(project, config)
 
-        records.append(
-            RegisteredProjectRecord(
-                id=project_id,
-                name=data["name"],
-                path=normalized_path,
-                description=data.get("description", f"Project {data['name']}"),
-                last_modified=_record_last_modified(normalized_path, data.get("last_modified", "Unknown")),
-                registered_at=data.get("registered_at"),
-                sub_path=data.get("sub_path"),
-                parent_repo=data.get("parent_repo"),
-                repo_url=data.get("repo_url"),
-                import_type=data.get("import_type"),
-                parent_repo_path=(
-                    _normalize_path(data.get("parent_repo_path"))
-                    if data.get("import_type") == "type2_subproject" and data.get("parent_repo_path")
-                    else None
-                ),
-                folder_id=data.get("folder_id"),
-            )
-        )
 
-    _project_records_cache = records
-    _project_records_cache_time = current_time
-    return records
-
-def get_registered_projects() -> List[Project]:
-    """
-    Get all registered projects from the registry.
-    Uses a short-term cache to avoid excessive I/O.
-    """
-    global _projects_cache, _projects_cache_time
-    
-    current_time = time.time()
-    if _projects_cache and (current_time - _projects_cache_time) < PROJECTS_CACHE_TTL:
-        return _projects_cache
-        
-    projects = [_record_to_project(record) for record in get_registered_project_records()]
-    
-    _projects_cache = projects
-    _projects_cache_time = current_time
-    return projects
+def thumbnail_url_for_row(row: dict) -> Optional[str]:
+    if not row.get("thumbnail_rel"):
+        return None
+    project_id = quote(str(row["id"]), safe="")
+    digest = str(row.get("thumbnail_digest") or "")
+    if digest:
+        return f"/api/projects/{project_id}/thumbnail/{quote(digest, safe='')}"
+    return f"/api/projects/{project_id}/thumbnail"
 
 
 def get_project_by_id(project_id: str) -> Optional[Project]:
-    """
-    Efficiently get a single project by its ID without scanning all projects if possible.
-    """
-    # Try cache first
-    global _projects_cache, _projects_cache_time
-    current_time = time.time()
-    if _projects_cache and (current_time - _projects_cache_time) < PROJECTS_CACHE_TTL:
-        project = next((p for p in _projects_cache if p.id == project_id), None)
-        if project:
-            return project
-
-    record = next((item for item in get_registered_project_records() if item.id == project_id), None)
-    if not record:
-        return None
-
-    return _record_to_project(record)
-
-# Global job store: {job_id: {status: str, message: str, percent: float, project_id: str, error: str, logs: list[str], type: str}}
-jobs = {}
-
-
-def _persist_job(job_id: str) -> None:
-    job = jobs.get(job_id)
-    if job:
-        workspace.update_job(
-            job_id,
-            status=job.get("status", "running"),
-            message=job.get("message", ""),
-            percent=job.get("percent", 0),
-            **{
-                key: value
-                for key, value in job.items()
-                if key not in {"job_id", "status", "message", "percent"}
-            },
-        )
+    """Resolve a project from the workspace database, the only project registry."""
+    workspace_row = workspace.get_project_by_id(project_id)
+    return _workspace_row_to_project(workspace_row) if workspace_row else None
 
 
 def _workspace_row_to_project(row: dict) -> Project:
@@ -373,8 +124,17 @@ def _workspace_row_to_project(row: dict) -> Project:
         path=row.get("path", ""),
         last_modified=row.get("last_modified", ""),
         registered_at=row.get("registered_at"),
-        thumbnail_url=f"/api/projects/{quote(row['id'])}/thumbnail" if row.get("thumbnail_rel") else None,
+        last_synced_at=row.get("repo_last_synced"),
+        thumbnail_url=thumbnail_url_for_row(row),
+        thumbnail_source=row.get("thumbnail_source") or "generated",
         sub_path=row.get("relative_path") if row.get("relative_path") != "." else None,
+        # Background jobs resolve their project through here, not through the
+        # API's converter. Dropping the anchor sent every WebGPU render,
+        # semantic index and KiCad workflow back to "the first .kicad_pro that
+        # sorts", so a directory holding two projects built the wrong one while
+        # the workspace, reading the other converter, showed the right one.
+        project_file=row.get("project_file_rel") or None,
+        import_branch=row.get("import_branch"),
         parent_repo=row.get("parent_repo"),
         repo_url=row.get("repo_url"),
         import_type=row.get("import_type"),
@@ -383,395 +143,116 @@ def _workspace_row_to_project(row: dict) -> Project:
         portfolio=row.get("portfolio"),
     )
 
-class CloneProgress(RemoteProgress):
-    def __init__(self, job_id):
-        super().__init__()
-        self.job_id = job_id
-        
-    def update(self, op_code, cur_count, max_count=None, message=''):
-        if self.job_id in jobs:
-            job = jobs[self.job_id]
-            # Calculate percentage if max_count is available
-            percent = 0
-            if max_count:
-                percent = (cur_count / max_count) * 100
-                
-            job['percent'] = percent
-            job['message'] = message or f"Processing... {int(percent)}%"
-            # Add to logs only if message makes sense
-            if message:
-                job['logs'].append(f"[GIT] {message}")
-            _persist_job(self.job_id)
-
-def _run_clone_job(job_id: str, repo_url: str, selected_paths: Optional[List[str]] = None):
-    job = jobs[job_id]
-    
-    # Extract project name
-    project_name = repo_url.rstrip('/').split('/')[-1]
-    if project_name.endswith('.git'):
-        project_name = project_name[:-4]
-    
-    # Clone to monorepos directory
-    target_path = os.path.join(MONOREPOS_ROOT, project_name)
-    target_path_abs = os.path.abspath(target_path)
-    
-    # Check if monorepo already exists
-    if os.path.exists(target_path):
-        job['status'] = 'failed'
-        job['error'] = f"Monorepo '{project_name}' already exists"
-        job['logs'].append(f"Error: Monorepo '{project_name}' already exists")
-        _persist_job(job_id)
-        return
-
-    try:
-        job['logs'].append(f"Cloning {repo_url} into {target_path}...")
-        _persist_job(job_id)
-        # Prevent git from asking for credentials (avoid hanging)
-        env = os.environ.copy()
-        env['GIT_TERMINAL_PROMPT'] = '0'
-        
-        Repo.clone_from(
-            repo_url, 
-            target_path, 
-            progress=CloneProgress(job_id),
-            env=env
-        )
-        
-        # Register project(s)
-        if selected_paths and len(selected_paths) > 0:
-            # Multi-project import
-            imported_projects = []
-            for sub_path in selected_paths:
-                # Generate unique project ID
-                safe_name = sub_path.replace('/', '-').replace(' ', '_')
-                project_id = f"{project_name}-{safe_name}"
-                
-                # Check for duplicate ID
-                registry = _load_project_registry()
-                if project_id in registry:
-                    existing_path = _normalize_path(registry[project_id].get("path", ""))
-                    if existing_path != os.path.abspath(os.path.join(target_path, sub_path)):
-                        # Different project with same ID - add numeric suffix
-                        suffix = 1
-                        original_id = project_id
-                        while f"{original_id}-{suffix}" in registry:
-                            suffix += 1
-                        project_id = f"{original_id}-{suffix}"
-                        job['logs'].append(f"Warning: ID collision detected, using {project_id}")
-                
-                full_project_path = os.path.join(target_path, sub_path)
-                
-                # Get project name from the .kicad_pro file
-                pro_files = [f for f in os.listdir(full_project_path) if f.endswith('.kicad_pro')]
-                board_name = pro_files[0].replace('.kicad_pro', '') if pro_files else os.path.basename(sub_path)
-                
-                register_project(
-                    project_id=project_id,
-                    name=board_name,
-                    path=full_project_path,
-                    repo_url=repo_url,
-                    sub_path=sub_path,
-                    parent_repo=project_name,
-                    description=f"{project_name} / {board_name}"
-                )
-                imported_projects.append(project_id)
-                job['logs'].append(f"Registered sub-project: {project_id}")
-            
-            job['project_ids'] = imported_projects
-            job['message'] = f'Imported {len(imported_projects)} projects'
-        else:
-            # Single project import (root level)
-            # Check if root has .kicad_pro files
-            pro_files = [f for f in os.listdir(target_path) if f.endswith('.kicad_pro')]
-            
-            if pro_files:
-                # Root has KiCAD project
-                project_id = project_name
-                
-                # Check for duplicate ID
-                registry = _load_project_registry()
-                if project_id in registry:
-                    existing_path = _normalize_path(registry[project_id].get("path", ""))
-                    if existing_path != target_path_abs:
-                        # Different project with same ID - add numeric suffix
-                        suffix = 1
-                        original_id = project_id
-                        while f"{original_id}-{suffix}" in registry:
-                            suffix += 1
-                        project_id = f"{original_id}-{suffix}"
-                        job['logs'].append(f"Warning: ID collision detected, using {project_id}")
-                
-                register_project(
-                    project_id=project_id,
-                    name=project_name,
-                    path=target_path,
-                    repo_url=repo_url,
-                    sub_path=None,
-                    parent_repo=None,
-                    description=f"Project {project_name}"
-                )
-                job['project_id'] = project_id
-            else:
-                # No KiCAD files at root - register as monorepo container
-                job['logs'].append("Warning: No .kicad_pro files found at root level")
-                job['project_id'] = project_name
-        
-        job['status'] = 'completed'
-        job['percent'] = 100
-        job['logs'].append("Clone and registration successful.")
-        _persist_job(job_id)
-        
-    except Exception as e:
-        job['status'] = 'failed'
-        job['error'] = str(e)
-        job['logs'].append(f"Error: {str(e)}")
-        _persist_job(job_id)
-        # Cleanup
-        if os.path.exists(target_path):
-            try:
-                shutil.rmtree(target_path)
-            except:
-                pass
-
-def start_import_job(repo_url: str, selected_paths: Optional[List[str]] = None) -> str:
-    job_id = str(uuid.uuid4())
-    jobs[job_id] = {
-        "job_id": job_id,
-        "status": "running",
-        "message": "Starting import...",
-        "percent": 0,
-        "project_id": None,
-        "project_ids": [],
-        "error": None,
-        "logs": [],
-        "type": "import"
-    }
-    workspace.create_job(
-        job_id,
-        "legacy_import",
-        status=jobs[job_id]["status"],
-        message=jobs[job_id]["message"],
-        percent=jobs[job_id]["percent"],
-        **{
-            key: value
-            for key, value in jobs[job_id].items()
-            if key not in {"job_id", "status", "message", "percent"}
-        },
-    )
-    
-    thread = threading.Thread(target=_run_clone_job, args=(job_id, repo_url, selected_paths))
-    thread.daemon = True
-    thread.start()
-    
-    return job_id
-
-def get_job_status(job_id: str):
-    return jobs.get(job_id) or workspace.get_job(job_id)
-
 # Workflow Jobs
-def _find_cli_path():
-    # Check standard Mac path first
-    mac_path = "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
-    if os.path.exists(mac_path):
-        return mac_path
-    return "kicad-cli" # Fallback to PATH
+def start_workflow_job(
+    project_id: str,
+    workflow_type: str,
+    author: str = "anonymous",
+    force: bool = False,
+) -> str:
+    if workflow_type not in {"design", "manufacturing", "render"}:
+        raise ValueError(f"Unknown workflow type: {workflow_type}")
+    row = workspace.get_project_by_id(project_id)
+    if not row:
+        raise ValueError("Project not found")
+    project_file_rel = str(row.get("project_file_rel") or "")
 
-def _run_workflow_job(job_id: str, project_id: str, workflow_type: str):
-    job = jobs[job_id]
-    
-    try:
-        row = workspace.get_project_by_id(project_id)
-        project = _workspace_row_to_project(row) if row else get_project_by_id(project_id)
-        if not project:
-            raise ValueError("Project not found")
+    active_key = hashlib.sha256(
+        json.dumps(
+            {
+                "project": project_id,
+                "projectFileRel": project_file_rel,
+                "workflow": workflow_type,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+    ).hexdigest()
+    queued = KICAD_WORKFLOW.enqueue(
+        {
+            "project_id": project_id,
+            "workflow_type": workflow_type,
+            "author": author,
+            "project_file_rel": project_file_rel,
+        },
+        subject=JobSubject.of_project(row, project_id),
+        artifact_key=active_key,
+        requested_by=author,
+    )
+    return str(queued["job_id"])
 
-        job['logs'].append(f"Starting workflow: {workflow_type}")
-        cli_path = _find_cli_path()
-        job['logs'].append(f"Using KiCAD CLI: {cli_path}")
-        _persist_job(job_id)
 
-        # Find .kicad_pro file
-        pro_file = None
-        for file in os.listdir(project.path):
-            if file.endswith(".kicad_pro"):
-                pro_file = file
-                break
-        
-        if not pro_file:
-            raise ValueError(".kicad_pro file not found in project root")
-
-        output_id = ""
-        if workflow_type == "design":
-            output_id = "28dab1d3-7bf2-4d8a-9723-bcdd14e1d814"
-        elif workflow_type == "manufacturing":
-            output_id = "9e5c254b-cb26-4a49-beea-fa7af8a62903"
-        elif workflow_type == "render":
-            output_id = "81c80ad4-e8b9-4c9a-8bed-df7864fdefc6"
-        else:
-            raise ValueError(f"Unknown workflow type: {workflow_type}")
-
-        # Resolve workflow jobset from project settings (.prism.json) / auto-detection.
-        config = path_config_service.get_path_config(project.path)
-        resolved_paths = path_config_service.resolve_paths(project.path, config)
-        jobset_path = resolved_paths.jobset_path
-        configured_jobset = config.jobset or "Outputs.kicad_jobset"
-
-        if not jobset_path:
-            raise ValueError(f"{configured_jobset} not found in project root")
-
-        # Prefer a path relative to project root for CLI invocation/log readability.
-        try:
-            project_root_abs = os.path.abspath(project.path)
-            jobset_abs = os.path.abspath(jobset_path)
-            if os.path.commonpath([project_root_abs, jobset_abs]) == project_root_abs:
-                jobset_file = os.path.relpath(jobset_abs, project_root_abs)
-            else:
-                jobset_file = jobset_path
-        except ValueError:
-            # Fallback for uncommon path edge cases (e.g., different mount roots).
-            jobset_file = jobset_path
-
-        cmd = [
-            cli_path,
-            "jobset",
-            "run",
-            "-f", jobset_file,
-            "--output", output_id,
-            pro_file
-        ]
-        
-        job['logs'].append(f"Command: {' '.join(cmd)}")
-        _persist_job(job_id)
-        
-        process = subprocess.Popen(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            cwd=project.path,
-            text=True,
-            bufsize=1,
-            universal_newlines=True
+def run_kicad_workflow_job_v3(context: JobContext) -> JobResult:
+    payload = context.payload
+    project_id = str(payload["project_id"])
+    workflow_type = str(payload["workflow_type"])
+    author = str(payload.get("author") or "anonymous")
+    row = workspace.get_project_by_id(project_id)
+    if not row:
+        raise ValueError("Project not found")
+    expected_anchor = str(payload.get("project_file_rel") or "")
+    current_anchor = str(row.get("project_file_rel") or "")
+    if current_anchor != expected_anchor:
+        raise RuntimeError(
+            "Project anchor changed after the KiCad workflow was queued; retry the job"
         )
+    output_id = _WORKFLOW_OUTPUT_IDS.get(workflow_type)
+    if output_id is None:
+        raise ValueError(f"Unknown workflow type: {workflow_type}")
 
-        for line in process.stdout:
-            line = line.strip()
-            if line:
-                job['logs'].append(line)
-                _persist_job(job_id)
-        
-        return_code = process.wait()
-        
-        if return_code == 0:
-            job['percent'] = 100
-            job['message'] = 'Processing outputs...'
-            job['logs'].append("Job completed successfully.")
-            _persist_job(job_id)
-            
-            # --- Git Push Logic ---
-            try:
-                job['logs'].append("Starting Git Sync...")
-                _persist_job(job_id)
-                repo = Repo(project.path)
-                
-                # Check for changes
-                if not repo.is_dirty(untracked_files=True):
-                    job['logs'].append("No changes detected to commit.")
-                    _persist_job(job_id)
-                else:
-                    # Add all changes
-                    job['logs'].append("Staging files...")
-                    repo.git.add('.')
-                    job['logs'].append("Files staged.")
-                    _persist_job(job_id)
-                    
-                    # Commit
-                    timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                    author_name = job.get('author', 'anonymous')
-                    commit_message = f"Generated {workflow_type} outputs - {timestamp} by {author_name}"
-                    job['logs'].append(f"Committing with message: '{commit_message}'")
-                    _persist_job(job_id)
-                    
-                    # Set local config for this commit to ensure it works even if global config is missing
-                    # Or just use author argument in commit
-                    repo.git.commit(
-                        m=commit_message, 
-                        author="KiCAD Prism <prism@example.com>"
-                    )
-                    job['logs'].append("Commit created.")
-                    _persist_job(job_id)
-                    
-                    # Push
-                    job['logs'].append("Pushing to remote...")
-                    _persist_job(job_id)
-                    # Disable interactive prompt for push
-                    env = os.environ.copy()
-                    env['GIT_TERMINAL_PROMPT'] = '0'
-                    
-                    origin = repo.remote(name='origin')
-                    push_info = origin.push(env=env)
-                    
-                    # Check push results
-                    for info in push_info:
-                        if info.flags & info.ERROR:
-                            raise Exception(f"Push failed: {info.summary}")
-                            
-                    job['logs'].append("Successfully pushed to remote.")
-                    _persist_job(job_id)
-                    
-            except Exception as e:
-                job['logs'].append(f"Git Sync Warning: {str(e)}")
-                # We don't fail the job if push fails, just warn
-                _persist_job(job_id)
-            # ----------------------
+    project = _workspace_row_to_project(row)
+    context.progress(
+        stage="resolve-inputs",
+        message=f"Preparing {workflow_type} workflow",
+        percent=5,
+        force=True,
+    )
+    context.check_cancelled()
 
-            job['status'] = 'completed'
-            job['message'] = 'Workflow completed successfully'
-            _persist_job(job_id)
-            
-        else:
-            job['status'] = 'failed'
-            job['error'] = f"Process exited with code {return_code}"
-            job['logs'].append(f"Job failed with exit code {return_code}")
-            _persist_job(job_id)
+    # This project's own .kicad_pro, not whichever one sorts first: a directory
+    # holding two projects would otherwise build the wrong board.
+    pro_file = project_anchor(project)
+    if not pro_file or not pro_file.endswith(".kicad_pro"):
+        pro_file = next(
+            (name for name in sorted(os.listdir(project.path)) if name.endswith(".kicad_pro")),
+            None,
+        )
+    if not pro_file:
+        raise ValueError(".kicad_pro file not found in project root")
 
-    except Exception as e:
-        job['status'] = 'failed'
-        job['error'] = str(e)
-        job['logs'].append(f"Error: {str(e)}")
-        _persist_job(job_id)
+    config = path_config_for(project)
+    resolved_paths = resolved_paths_for(project, config)
+    jobset_path = resolved_paths.jobset_path
+    configured_jobset = config.jobset or "Outputs.kicad_jobset"
+    if not jobset_path:
+        raise ValueError(f"{configured_jobset} not found in project root")
 
+    execution = kicad_jobset_service.execute_kicad_jobset(
+        context,
+        project_path=project.path,
+        jobset_path=jobset_path,
+        project_file=pro_file,
+        output_id=output_id,
+        workflow_type=workflow_type,
+        author=author,
+        routing="repository",
+        # A multi-project import's checkout is a subdirectory of the clone.
+        repository_root=getattr(project, "parent_repo_path", None) or None,
+        # Keep the old project_service.Repo patch seam for the legacy handler
+        # while the generic service remains independently testable.
+        repository_factory=Repo,
+        timestamp_factory=datetime.datetime.now,
+    )
 
-def start_workflow_job(project_id: str, workflow_type: str, author: str = "anonymous") -> str:
-    job_id = str(uuid.uuid4())
-    jobs[job_id] = {
-        "job_id": job_id,
-        "status": "running",
-        "message": "Queued...",
-        "percent": 0,
-        "project_id": project_id,
-        "error": None,
-        "logs": [],
-        "type": workflow_type,
-        "author": author
-    }
-    workspace.create_job(
-        job_id,
-        "workflow",
-        status=jobs[job_id]["status"],
-        message=jobs[job_id]["message"],
-        percent=jobs[job_id]["percent"],
-        **{
-            key: value
-            for key, value in jobs[job_id].items()
-            if key not in {"job_id", "status", "message", "percent"}
+    return JobResult(
+        message="Workflow completed successfully",
+        details={
+            "project_id": project_id,
+            "workflow_type": workflow_type,
+            "generated_commit": execution.generated_commit,
+            "warnings": list(execution.warnings),
         },
     )
-    
-    thread = threading.Thread(target=_run_workflow_job, args=(job_id, project_id, workflow_type))
-    thread.daemon = True
-    thread.start()
-    
-    return job_id
 
 def get_project_thumbnail_path(project_id: str) -> Optional[str]:
     project = get_project_by_id(project_id)
@@ -780,8 +261,8 @@ def get_project_thumbnail_path(project_id: str) -> Optional[str]:
         return None
     
     # Use path config service to get thumbnail path
-    config = path_config_service.get_path_config(project.path)
-    resolved = path_config_service.resolve_paths(project.path, config)
+    config = path_config_for(project)
+    resolved = resolved_paths_for(project, config)
     thumbnail_path = resolved.thumbnail_dir
     
     print(f"[DEBUG] Project: {project.path}")
@@ -789,7 +270,7 @@ def get_project_thumbnail_path(project_id: str) -> Optional[str]:
     print(f"[DEBUG] Resolved thumbnail_dir: {thumbnail_path}")
     
     if not thumbnail_path or not os.path.exists(thumbnail_path):
-        print(f"[DEBUG] Thumbnail path does not exist or is None")
+        print("[DEBUG] Thumbnail path does not exist or is None")
         return None
     
     # If thumbnail path points to a specific file, return it directly
@@ -805,17 +286,17 @@ def get_project_thumbnail_path(project_id: str) -> Optional[str]:
                 print(f"[DEBUG] Returning file from directory: {result}")
                 return result
     
-    print(f"[DEBUG] No valid thumbnail found")
+    print("[DEBUG] No valid thumbnail found")
     return None
 
-def find_schematic_file(project_path: str) -> Optional[str]:
+def find_schematic_file(project_path: str, anchor: Optional[str] = None) -> Optional[str]:
     """Find the main .kicad_sch file using path config."""
-    resolved = path_config_service.resolve_paths(project_path)
+    resolved = path_config_service.resolve_paths(project_path, anchor=anchor)
     return resolved.schematic
 
-def find_pcb_file(project_path: str) -> Optional[str]:
+def find_pcb_file(project_path: str, anchor: Optional[str] = None) -> Optional[str]:
     """Find the main .kicad_pcb file using path config."""
-    resolved = path_config_service.resolve_paths(project_path)
+    resolved = path_config_service.resolve_paths(project_path, anchor=anchor)
     return resolved.pcb
 
 def find_3d_model(project_path: str) -> Optional[str]:
@@ -850,90 +331,6 @@ def find_ibom_file(project_path: str) -> Optional[str]:
             return os.path.join(resolved.design_outputs_dir, file)
     return None
 
-def delete_project(project_id: str) -> bool:
-    """
-    Delete a project from the registry and optionally remove its files.
-    Returns True if project was found and deleted, False otherwise.
-    """
-    project = get_project_by_id(project_id)
-    if not project:
-        return False
-
-    registry = _load_project_registry()
-    if project_id not in registry:
-        return False
-
-    project_path = project.path
-    parent_repo = project.parent_repo
-    import_type = project.import_type
-    
-    # Remove from registry
-    del registry[project_id]
-    _save_project_registry(registry)
-    
-    if import_type == "type2_subproject" and parent_repo:
-        # Check if there are any remaining subprojects for this parent repo
-        remaining_subprojects = [
-            p for p in registry.values()
-            if p.get("parent_repo") == parent_repo and p.get("import_type") == "type2_subproject"
-        ]
-        
-        # If no remaining subprojects, delete the parent repo directory
-        if not remaining_subprojects and project_path:
-            parent_repo_path = project.parent_repo_path or os.path.dirname(project_path)
-            if os.path.exists(parent_repo_path):
-                try:
-                    shutil.rmtree(parent_repo_path)
-                    print(f"Deleted Type-2 parent repo: {parent_repo_path}")
-                except Exception as e:
-                    print(f"Warning: Failed to delete parent repo directory {parent_repo_path}: {e}")
-    elif not parent_repo and project_path and os.path.exists(project_path):
-        # For Type-1 projects (standalone), delete the directory
-        try:
-            shutil.rmtree(project_path)
-        except Exception as e:
-            print(f"Warning: Failed to delete project directory {project_path}: {e}")
-    
-    return True
-
-
-def update_project_folder_id(project_id: str, folder_id: Optional[str]) -> bool:
-    """
-    Persist workspace folder assignment for a project.
-    Returns False if project does not exist.
-    """
-    registry = _load_project_registry()
-    if project_id not in registry:
-        return False
-
-    registry[project_id]["folder_id"] = folder_id
-    _save_project_registry(registry)
-
-    return True
-
-
-def update_project_description(project_id: str, description: str) -> bool:
-    """
-    Persist project description in .prism.json.
-    Falls back to registry only for project lookup and backward compatibility.
-    Returns False if project does not exist.
-    """
-    project = get_project_by_id(project_id)
-    if not project:
-        return False
-
-    config = path_config_service.get_path_config(project.path)
-    config.description = description
-    path_config_service.save_path_config(project.path, config)
-
-    # Keep registry mirrored for legacy fallback/search compatibility on older code paths.
-    registry = _load_project_registry()
-    if project_id in registry:
-        registry[project_id]["description"] = description
-        _save_project_registry(registry)
-
-    return True
-
 def get_subsheets(project_path: str, main_schematic: str) -> List[str]:
     """Find all .kicad_sch files using path config."""
     subsheets = []
@@ -957,3 +354,16 @@ def get_subsheets(project_path: str, main_schematic: str) -> List[str]:
                 subsheets.append(subsheet_rel)
                 
     return subsheets
+
+
+KICAD_WORKFLOW = JobKind(
+    "kicad_workflow",
+    run_kicad_workflow_job_v3,
+    # DRC is the heaviest kicad-cli load this job runs (1.1 GiB); ERC follows
+    # it sequentially in the same job.
+    resources={"prism_worker": 1, "workflow": 1, **memory_units(1280)},
+    lock=repository_lock("write"),
+    max_attempts=1,
+)
+JOB_KINDS = (KICAD_WORKFLOW,)
+

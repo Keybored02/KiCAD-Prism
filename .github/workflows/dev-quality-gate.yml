@@ -1,0 +1,869 @@
+name: Quality gate
+
+on:
+  pull_request:
+    branches:
+      - dev
+      - main
+      - feature/release-studio
+      - feature/system-builder
+      - feature/native-design-bundle
+      - feature/scripting-mcp
+      - feature/supply
+      # Work packages of the native design bundle stack on each other (ADR §9.1).
+      - wp/**
+      - fix/architecture-consolidation
+  push:
+    branches:
+      - dev
+      - main
+      - feature/release-studio
+      - feature/native-design-bundle
+      - feature/scripting-mcp
+      - feature/supply
+      - fix/architecture-consolidation
+  schedule:
+    # Full cross-platform and live KiCad validation runs nightly.
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+env:
+  # Rust in CI: no incremental state (nothing reuses it, and it bloats the caches) and line tables
+  # only in dev and test builds, which keeps links fast and caches small. Release builds keep
+  # their own profile (native/Cargo.toml).
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Changed areas
+    # Shallow checkout + GitHub API file list (no full-history clone). Pull requests and non-main
+    # pushes run only jobs their changed files can affect; main pushes, nightly, and manual runs
+    # run everything.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.areas.outputs.backend }}
+      frontend: ${{ steps.areas.outputs.frontend }}
+      viewer: ${{ steps.areas.outputs.viewer }}
+      agent: ${{ steps.areas.outputs.agent }}
+      native: ${{ steps.areas.outputs.native }}
+      wasm32: ${{ steps.areas.outputs.wasm32 }}
+      deploy: ${{ steps.areas.outputs.deploy }}
+      deps: ${{ steps.areas.outputs.deps }}
+      image: ${{ steps.areas.outputs.image }}
+      image_live: ${{ steps.areas.outputs.image_live }}
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Test CI path rules and engine fetch
+        run: python3 -m unittest scripts.test_ci_changes scripts.test_fetch_sim_engines
+
+      - name: Decide which jobs this change needs
+        id: areas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          ZERO_SHA="0000000000000000000000000000000000000000"
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_NUMBER" ]; then
+            gh api "repos/${REPO}/pulls/${PR_NUMBER}/files" --paginate --jq '.[].filename' \
+              | python3 scripts/ci_changes.py --files-from - >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$REF" != "refs/heads/main" ] \
+               && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "$ZERO_SHA" ]; then
+            # GitHub's Compare API caps .files at 300 entries; fall back to --all
+            # on large merges so jobs sorted past entry 300 are never skipped.
+            if gh api "repos/${REPO}/compare/${PUSH_BEFORE}...${HEAD_SHA}" --jq '.files[].filename' > /tmp/changed.txt 2>/dev/null \
+               && [ -s /tmp/changed.txt ] \
+               && [ "$(wc -l < /tmp/changed.txt)" -lt 300 ]; then
+              python3 scripts/ci_changes.py --files-from /tmp/changed.txt >> "$GITHUB_OUTPUT"
+            else
+              python3 scripts/ci_changes.py --all >> "$GITHUB_OUTPUT"
+            fi
+          else
+            python3 scripts/ci_changes.py --all >> "$GITHUB_OUTPUT"
+          fi
+          cat "$GITHUB_OUTPUT"
+
+  frontend:
+    name: Frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache ESLint results
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: frontend/node_modules/.cache/eslint
+          key: eslint-${{ runner.os }}-${{ hashFiles('frontend/eslint.config.js', 'frontend/package-lock.json') }}-${{ github.sha }}
+          restore-keys: eslint-${{ runner.os }}-${{ hashFiles('frontend/eslint.config.js', 'frontend/package-lock.json') }}-
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check the wasm inlined in the viewer bundles
+        run: node ../scripts/check-embedded-wasm.mjs public/ecad-viewer.js public/ecad-renderer.js
+
+      - name: Build application
+        run: npm run build
+
+      - name: Build Remote Symbol Provider panel
+        run: npm run build:panel
+
+  frontend-tests:
+    name: Frontend tests
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+  backend:
+    name: Backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: kicad_prism_test
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d kicad_prism_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      AUTH_ENABLED: "false"
+      DEV_GUEST_ROLE: admin
+      KICAD_PROJECTS_ROOT: ${{ github.workspace }}/.ci-data/projects
+      PRISM_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/kicad_prism_test
+      # The catalog integration suite refuses to run against the application
+      # database, because it drops and rebuilds schema objects.
+      TEST_POSTGRES_URL: postgresql://postgres@127.0.0.1:5432/kicad_prism_catalog_test
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version-file: .python-version
+
+      - name: Cache uv downloads
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ hashFiles('.python-version', 'requirements/runtime.lock', 'requirements/test.txt') }}
+          restore-keys: uv-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: |
+          version="$(sed -n 's/^ARG UV_VERSION=//p' Dockerfile | head -n 1)"
+          test -n "$version"
+          python -m pip install --disable-pip-version-check "uv==${version}"
+          uv pip install --system -r requirements.txt -r ../requirements/test.txt
+
+      - name: Create the isolated catalog test database
+        run: psql "$PRISM_DATABASE_URL" -c 'CREATE DATABASE kicad_prism_catalog_test'
+
+      - name: Compile Python sources
+        run: python -m compileall -q app
+
+      - name: Lint Python sources
+        working-directory: .
+        run: ruff check backend/app scripts sdk/python/prism
+
+      - name: Run SDK and example tests
+        working-directory: .
+        run: python -m pytest sdk/python/tests examples/webhooks -q
+
+      - name: Run backend tests
+        run: python -m pytest -n auto -q -rs --junitxml=results.xml
+
+      - name: Require the integration suites to have run
+        run: |
+          python - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          required = {
+              "test_component_catalog_postgres_integration": "TEST_POSTGRES_URL",
+              "test_agent_api": "httpx (requirements/test.txt) and PRISM_DATABASE_URL",
+          }
+          ran = dict.fromkeys(required, 0)
+          failed = False
+          cases = list(ET.parse("results.xml").iter("testcase"))
+          if not cases:
+              sys.exit("no backend results found")
+          for case in cases:
+              module = case.get("classname", "").split(".")[-2] if "." in case.get("classname", "") else ""
+              if module not in required:
+                  continue
+              if case.find("skipped") is not None:
+                  print(f"{module}.{case.get('name')} skipped; check {required[module]}.", file=sys.stderr)
+                  failed = True
+              else:
+                  ran[module] += 1
+          for module, count in ran.items():
+              if not count:
+                  print(f"{module}: no test ran; check {required[module]}.", file=sys.stderr)
+                  failed = True
+          sys.exit(1 if failed else 0)
+          PY
+
+  agent-plugin:
+    name: Agent and plugin
+    needs: changes
+    if: needs.changes.outputs.agent == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version-file: .python-version
+
+      - name: Cache uv downloads
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.cache/uv
+          key: uv-agent-${{ runner.os }}-${{ hashFiles('.python-version', 'tools/prism_agent/requirements.txt') }}
+          restore-keys: uv-agent-${{ runner.os }}-
+
+      - name: Install test dependencies
+        run: |
+          version="$(sed -n 's/^ARG UV_VERSION=//p' backend/Dockerfile | head -n 1)"
+          test -n "$version"
+          python -m pip install --disable-pip-version-check "uv==${version}"
+          uv pip install --system pytest==9.1.1 pytest-xdist==3.8.0 ruff==0.17.6 -r tools/prism_agent/requirements.txt
+
+      - name: Compile and lint agent and plugin sources
+        run: |
+          python -m compileall -q tools/prism_agent tools/kicad_plugin
+          ruff check tools/kicad_plugin tools/prism_agent
+
+      - name: Run agent and plugin tests
+        run: python -m pytest tools/tests -n auto -q
+
+  semantic-viewer:
+    name: Semantic viewer
+    needs: changes
+    if: needs.changes.outputs.viewer == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: kicad-prism-viewer
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: kicad-prism-viewer/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test viewer
+        run: npm run test:viewer
+
+      - name: Test pixel-diff harness helpers
+        run: npm run test:harness
+
+      - name: Build viewer bundles
+        run: npm run build
+
+      - name: Require the served semantic viewer to match source
+        working-directory: ${{ github.workspace }}
+        run: >-
+          git diff --exit-code --
+          frontend/public/prism-semantic-viewer.js
+          frontend/public/prism-semantic-viewer-lower.js
+          frontend/public/prism-kicad-analytic.wasm
+          frontend/index.html
+
+  native-contracts:
+    name: Native contracts and parity
+    needs: changes
+    if: needs.changes.outputs.native == 'true' || needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: native
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version-file: .python-version
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+
+      - name: Install contract toolchain
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Check parity corpus and Prism contracts
+        if: needs.changes.outputs.native == 'true'
+        run: |
+          python3 scripts/parity_corpus.py check
+          npm run check:prism-contracts
+
+      - name: Validate parity runner and goldens
+        run: |
+          python3 -m unittest discover -s parity/tests -v
+          (cd parity && python3 -m prism_parity inputs)
+          node parity/validate.mjs --quiet parity/goldens
+          (cd parity && python3 -m prism_parity selftest)
+
+  native-lint:
+    name: Native lint
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: native
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Install the pinned toolchain
+        run: |
+          set -euo pipefail
+          channel="$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)"
+          test -n "$channel"
+          rustup toolchain install "$channel" --profile minimal --component rustfmt --component clippy
+          cargo --version
+
+      - name: Cache crates and dependency builds
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: native -> target
+          save-if: ${{ github.event_name != 'pull_request' }}
+
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22
+        with:
+          tool: cargo-deny@0.18.3
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        env:
+          FULL_WORKSPACE: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        run: |
+          if [ "$FULL_WORKSPACE" = "true" ]; then
+            cargo clippy --workspace --all-targets --locked -- -D warnings
+          else
+            cargo clippy --workspace --exclude prism-docs-lab --lib --bins --tests --locked -- -D warnings
+          fi
+
+      - name: Generated contract types are current
+        run: cargo run --locked -q -p prism-kicad-codegen -- --check
+
+      - name: Dependency licences and sources
+        run: cargo deny check licenses sources
+
+  native-workspace:
+    name: Native workspace
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        working-directory: native
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Install the pinned toolchain
+        run: |
+          set -euo pipefail
+          channel="$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)"
+          test -n "$channel"
+          rustup toolchain install "$channel" --profile minimal --component rustfmt --component clippy
+          cargo --version
+
+      - name: Cache crates and dependency builds
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: native -> target
+          save-if: ${{ github.event_name != 'pull_request' }}
+
+      - name: Test
+        env:
+          FULL_WORKSPACE: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        run: |
+          if [ "$FULL_WORKSPACE" = "true" ]; then
+            cargo test --workspace --locked --no-fail-fast
+          else
+            cargo test --workspace --exclude prism-docs-lab --lib --bins --tests --locked --no-fail-fast
+          fi
+
+      - name: Parity corpus round trip
+        run: python3 scripts/parity_corpus.py sexpr-gate --committed-only --debug
+
+      - name: Projection parity on the committed fixtures
+        env:
+          PARITY_MEMBERS: semantic-index,project,stackup,placements,system-interface,board-objects,occurrences,route-metrics
+        run: |
+          set -euo pipefail
+          cargo build --locked -p prism-kicad-cli
+          cd parity
+          python3 -m prism_parity bundles --prism-kicad ../target/debug/prism-kicad \
+            --out "$RUNNER_TEMP/parity-bundles" --no-upgrade
+          python3 -m prism_parity compare --bundles "$RUNNER_TEMP/parity-bundles" \
+            --members "$PARITY_MEMBERS" --quiet
+
+  native-platforms:
+    name: Native workspace (${{ matrix.platform }})
+    # Cross-platform determinism checks (linux-arm64, macos-arm64, windows-x64).
+    # Runs on release promotion to main, pushes to main, nightly schedule, and manual dispatch
+    # rather than blocking every day-to-day PR or push on dev.
+    needs: changes
+    if: >-
+      needs.changes.outputs.native == 'true'
+      && (github.event_name == 'schedule'
+          || github.event_name == 'workflow_dispatch'
+          || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+          || (github.event_name == 'pull_request' && github.base_ref == 'main'))
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04-arm
+            platform: linux-arm64
+          - os: macos-15
+            platform: macos-arm64
+          - os: windows-2025
+            platform: windows-x64
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: native
+
+    steps:
+      - name: Keep line endings as committed
+        if: runner.os == 'Windows'
+        working-directory: ${{ github.workspace }}
+        run: git config --global core.autocrlf false
+
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Install the pinned toolchain
+        run: |
+          set -euo pipefail
+          channel="$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)"
+          test -n "$channel"
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install "$channel" --profile minimal --component rustfmt --component clippy
+          cargo --version
+
+      - name: Cache crates and dependency builds
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: native -> target
+          save-if: ${{ github.event_name != 'pull_request' }}
+
+      - name: Producer, pack, bundle and CLI tests
+        run: scripts/ci_native_platform.sh
+
+  native-wasm32:
+    name: Native wasm32
+    needs: changes
+    if: >-
+      needs.changes.outputs.wasm32 == 'true'
+      && (github.event_name != 'pull_request' || github.base_ref == 'dev' || github.base_ref == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    defaults:
+      run:
+        working-directory: native
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .node-version
+
+      - name: Install the pinned toolchain and wasm32 target
+        id: toolchain
+        run: |
+          set -euo pipefail
+          channel="$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)"
+          test -n "$channel"
+          rustup toolchain install "$channel" --profile minimal --component rustfmt --component clippy --target wasm32-unknown-unknown
+          bindgen="$(sed -n '/^name = "wasm-bindgen"$/{n;s/^version = "\(.*\)"$/\1/p;}' Cargo.lock)"
+          test -n "$bindgen"
+          echo "bindgen=$bindgen" >> "$GITHUB_OUTPUT"
+
+      - name: Install wasm-bindgen at the Cargo.lock version
+        uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22
+        with:
+          tool: wasm-bindgen@${{ steps.toolchain.outputs.bindgen }}
+
+      - name: Cache crates and dependency builds
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: native -> target
+          save-if: ${{ github.event_name != 'pull_request' }}
+
+      - name: wasm32 clippy and wasm-bindgen tests
+        run: scripts/ci_native_wasm32.sh
+
+  deployment-config:
+    name: Deployment configuration
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Validate Compose configurations
+        run: |
+          set -euo pipefail
+          docker compose --env-file .env.example -f docker-compose.yml config --quiet
+          docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.proxy.yml config --quiet
+          touch loadtest/.env.loadtest
+          docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.loadtest.yml config --quiet
+          docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.local-kicad-monkey.yml config --quiet
+
+      - name: Validate pull-only release Compose configuration
+        env:
+          POSTGRES_PASSWORD: ci-release-validation
+          PRISM_ENV_FILE: .env.example
+        working-directory: deploy/release
+        run: |
+          docker compose --env-file .env.example -f compose.yml config --quiet
+          docker compose --env-file .env.example -f compose.yml --profile proxy config --quiet
+          if grep -Eq '^[[:space:]]*build:' compose.yml; then
+            echo "Release Compose must not contain build directives." >&2
+            exit 1
+          fi
+
+      - name: Test Compose env forwarding and release bundle scripts
+        run: python3 -m unittest scripts.test_compose_env_forwarding scripts.test_release_bundle -v
+
+      - name: Test deployment installer and backup tool
+        working-directory: scripts
+        run: python3 -m unittest test_prism_deploy test_prism_backup
+
+      - name: Validate generated Compose configuration for every scheme
+        env:
+          BUILD_CADDY_IMAGE: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        run: |
+          set -euo pipefail
+          DEPLOY_IMAGE_FLAG="--skip-image-build"
+          if [ "$BUILD_CADDY_IMAGE" = "true" ]; then
+            DEPLOY_IMAGE_FLAG=""
+          fi
+          for scheme in tailscale tailscale-host dns-01 http-01 internal-ca external-proxy plain-http; do
+            python3 - "$scheme" > /tmp/answers.json <<'PY'
+          import json, sys
+          scheme = sys.argv[1]
+          answers = {
+              "scheme": scheme,
+              "hostname": "prism.example.com",
+              "oidc_issuer": "https://sso.example.com",
+              "oidc_client_id": "kicad-prism",
+              "oidc_client_secret": "ci-placeholder",
+              "bootstrap_admins": "admin@example.com",
+          }
+          if scheme == "dns-01":
+              answers.update(
+                  dns_provider="cloudflare",
+                  dns_credential="abcdefghij0123456789ABCDEFGHIJ0123456789",
+              )
+          if scheme == "internal-ca":
+              answers["certificate_dir"] = "./deploy/certs"
+          if scheme.startswith("tailscale"):
+              answers["scheme"] = "tailscale"
+              answers["hostname"] = "prism.tail1a2b3c.ts.net"
+              if scheme == "tailscale-host":
+                  answers["ts_mode"] = "host"
+              else:
+                  answers["ts_authkey"] = "tskey-auth-ci-placeholder"
+          print(json.dumps(answers))
+          PY
+            mkdir -p deploy/certs && touch deploy/certs/prism.crt deploy/certs/prism.key
+            python3 -m scripts.prism_deploy --answers /tmp/answers.json --skip-preflight ${DEPLOY_IMAGE_FLAG}
+            eval "$(python3 -c "
+          import json, sys
+          sys.path.insert(0, 'scripts')
+          from prism_deploy import render
+          answers = render.normalise(json.load(open('/tmp/answers.json')))
+          print(' '.join(render.compose_command(answers, 'config', '--quiet')))
+          ")"
+            echo "  $scheme: compose configuration is valid"
+          done
+
+  dependency-identity:
+    name: Dependency identity
+    needs: changes
+    if: needs.changes.outputs.deps == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .node-version
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version-file: .python-version
+
+      - name: Cache uv downloads
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.cache/uv
+          key: uv-deps-${{ runner.os }}-${{ hashFiles('.python-version', 'requirements/runtime.lock') }}
+          restore-keys: uv-deps-${{ runner.os }}-
+
+      - name: Install uv
+        run: |
+          version="$(sed -n 's/^ARG UV_VERSION=//p' backend/Dockerfile | head -n 1)"
+          test -n "$version"
+          python -m pip install --disable-pip-version-check "uv==${version}"
+
+      - name: Reproduce the locked Python runtime
+        run: |
+          uv venv .identity-venv --python "$(cat .python-version)"
+          uv pip sync --python .identity-venv/bin/python requirements/runtime.lock
+
+      - name: Verify runtime identity
+        run: .identity-venv/bin/python scripts/verify_dependency_identity.py
+
+  image:
+    name: Backend image
+    needs: changes
+    if: >-
+      github.event_name == 'pull_request' && github.base_ref != 'main' && github.base_ref != 'dev'
+      && needs.changes.outputs.image == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build backend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          platforms: linux/amd64
+          build-args: KICAD_BASE_PLATFORM=linux/amd64
+          push: false
+
+  kicad-live:
+    name: Release Studio live KiCad
+    needs: changes
+    if: >-
+      github.event_name == 'schedule'
+      || github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      || (github.event_name == 'pull_request' && github.base_ref == 'main')
+      || (needs.changes.outputs.image_live == 'true'
+          && ((github.event_name == 'pull_request' && github.base_ref == 'dev')
+              || (github.event_name == 'push' && github.ref == 'refs/heads/dev')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build backend image from Dockerfile KiCad default
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          platforms: linux/amd64
+          build-args: KICAD_BASE_PLATFORM=linux/amd64
+          load: true
+          push: false
+          tags: release-studio-live-kicad:ci
+
+      - name: Run Release Studio live KiCad tests
+        run: |
+          set -euo pipefail
+          BAKED_IMAGE="$(docker run --rm --entrypoint /bin/cat release-studio-live-kicad:ci /etc/prism/kicad-base-image | tr -d '\r\n')"
+          if [[ ! "$BAKED_IMAGE" =~ @sha256:[0-9a-f]{64}$ ]]; then
+            echo "baked KiCad base image must end with @sha256:<64 lowercase hex>; got: ${BAKED_IMAGE}" >&2
+            exit 1
+          fi
+          export PRISM_RELEASE_EXECUTOR_IMAGE="$BAKED_IMAGE"
+          echo "PRISM_RELEASE_EXECUTOR_IMAGE=${PRISM_RELEASE_EXECUTOR_IMAGE}"
+
+          docker run --rm \
+            --platform linux/amd64 \
+            --env "PRISM_RELEASE_EXECUTOR_IMAGE=${PRISM_RELEASE_EXECUTOR_IMAGE}" \
+            --volume "${GITHUB_WORKSPACE}/backend/tests:/app/tests:ro" \
+            --volume "${GITHUB_WORKSPACE}/fixtures/release-studio:/fixtures/release-studio:ro" \
+            --entrypoint /app/venv/bin/python \
+            release-studio-live-kicad:ci \
+            -m tests.release_studio_live_runner
+
+  quality-gate:
+    name: Quality gate
+    if: ${{ always() }}
+    needs:
+      - changes
+      - frontend
+      - frontend-tests
+      - backend
+      - agent-plugin
+      - semantic-viewer
+      - native-contracts
+      - native-lint
+      - native-workspace
+      - native-platforms
+      - native-wasm32
+      - deployment-config
+      - dependency-identity
+      - image
+      - kicad-live
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Require every quality job
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+
+          results = {job: info["result"] for job, info in json.loads(os.environ["RESULTS"]).items()}
+          for job, result in sorted(results.items()):
+              print(f"{job}: {result}")
+          bad = [job for job, result in results.items()
+                 if result != "success" and not (result == "skipped" and job != "changes")]
+          if bad:
+              sys.exit(f"failed or missing: {', '.join(sorted(bad))}")
+          PY

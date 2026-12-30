@@ -1,0 +1,26 @@
+{
+  "name": "kicad-prism-semantic-viewer",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.19.1",
+  "engines": {
+    "node": "24.22.x",
+    "npm": "11.19.x"
+  },
+  "scripts": {
+    "build:element": "esbuild viewer/src/element-entry.js --bundle --minify --format=esm --platform=browser --loader:.css=text --external:node:fs --external:node:path --outfile=dist/prism-semantic-viewer.js && esbuild viewer/src/analytic-lower-worker.js --bundle --minify --format=esm --platform=browser --log-override:empty-import-meta=silent --outfile=dist/prism-semantic-viewer-lower.js && esbuild viewer/src/gltf-decode-worker.js --bundle --minify --format=esm --platform=browser --external:node:fs --external:node:path --outfile=dist/prism-semantic-viewer-gltf.js && node scripts/sync-served-element.mjs",
+    "build:analytic-wasm": "node scripts/build-analytic-wasm.mjs",
+    "build": "npm run build:element",
+    "test:viewer": "node --test viewer/src/*.test.mjs",
+    "test:harness": "node --test tests/browser/pixel-diff/*.test.mjs",
+    "mesh:live": "node tests/browser/mesh/run.mjs --live",
+    "mesh:check": "node tests/browser/mesh/run.mjs",
+    "bench:schematic-dom": "node tools/schematic-dom-benchmark.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "^4.4.2",
+    "@gltf-transform/extensions": "^4.4.2",
+    "esbuild": "^0.25.5",
+    "meshoptimizer": "^0.24.0"
+  }
+}

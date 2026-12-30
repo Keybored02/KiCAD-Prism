@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 import hashlib
 import hmac
 import json
@@ -12,6 +11,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from app.core.config import settings
+from app.core.b64url import b64_decode as _b64_decode, b64_encode as _b64_encode
 from app.core.roles import normalize_role
 
 SECRET_PREFIX = "kp_sc_"
@@ -35,15 +35,6 @@ def _utc_now_iso() -> str:
 
 def _now() -> int:
     return int(time.time())
-
-
-def _b64_encode(raw: bytes) -> str:
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
-
-
-def _b64_decode(value: str) -> bytes:
-    pad = "=" * ((4 - len(value) % 4) % 4)
-    return base64.urlsafe_b64decode((value + pad).encode("ascii"))
 
 
 def _sign(message: str) -> str:
@@ -126,12 +117,12 @@ def create_service_client(*, name: str, role: str, scopes: list[str]) -> dict[st
     client_id = f"prism_{secrets.token_urlsafe(12)}"
     client_secret = f"{SECRET_PREFIX}{secrets.token_urlsafe(32)}"
     now = _utc_now_iso()
-    with _db()._connect() as conn:  # noqa: SLF001 - shared catalog DB owns auth tables.
+    with _db().connection() as conn:  # shared catalog DB owns auth tables.
         conn.execute(
             """
             INSERT INTO oauth_service_clients
                 (client_id, name, secret_hash, role, scopes, enabled, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+            VALUES (%s, %s, %s, %s, %s, 1, %s, %s)
             """,
             (
                 client_id,
@@ -147,7 +138,7 @@ def create_service_client(*, name: str, role: str, scopes: list[str]) -> dict[st
             """
             SELECT client_id, name, role, scopes, enabled, created_at, updated_at, last_used_at
             FROM oauth_service_clients
-            WHERE client_id = ?
+            WHERE client_id = %s
             """,
             (client_id,),
         ).fetchone()
@@ -158,7 +149,7 @@ def create_service_client(*, name: str, role: str, scopes: list[str]) -> dict[st
 
 
 def list_service_clients() -> list[dict[str, Any]]:
-    with _db()._connect() as conn:  # noqa: SLF001
+    with _db().connection() as conn:
         rows = conn.execute(
             """
             SELECT client_id, name, role, scopes, enabled, created_at, updated_at, last_used_at
@@ -172,12 +163,12 @@ def list_service_clients() -> list[dict[str, Any]]:
 def rotate_service_client_secret(client_id: str) -> dict[str, Any]:
     client_secret = f"{SECRET_PREFIX}{secrets.token_urlsafe(32)}"
     now = _utc_now_iso()
-    with _db()._connect() as conn:  # noqa: SLF001
+    with _db().connection() as conn:
         conn.execute(
             """
             UPDATE oauth_service_clients
-            SET secret_hash = ?, updated_at = ?
-            WHERE client_id = ?
+            SET secret_hash = %s, updated_at = %s
+            WHERE client_id = %s
             """,
             (_hash_secret(client_secret), now, client_id),
         )
@@ -185,7 +176,7 @@ def rotate_service_client_secret(client_id: str) -> dict[str, Any]:
             """
             SELECT client_id, name, role, scopes, enabled, created_at, updated_at, last_used_at
             FROM oauth_service_clients
-            WHERE client_id = ?
+            WHERE client_id = %s
             """,
             (client_id,),
         ).fetchone()
@@ -199,12 +190,12 @@ def rotate_service_client_secret(client_id: str) -> dict[str, Any]:
 
 def set_service_client_enabled(client_id: str, enabled: bool) -> dict[str, Any]:
     now = _utc_now_iso()
-    with _db()._connect() as conn:  # noqa: SLF001
+    with _db().connection() as conn:
         conn.execute(
             """
             UPDATE oauth_service_clients
-            SET enabled = ?, updated_at = ?
-            WHERE client_id = ?
+            SET enabled = %s, updated_at = %s
+            WHERE client_id = %s
             """,
             (1 if enabled else 0, now, client_id),
         )
@@ -212,7 +203,7 @@ def set_service_client_enabled(client_id: str, enabled: bool) -> dict[str, Any]:
             """
             SELECT client_id, name, role, scopes, enabled, created_at, updated_at, last_used_at
             FROM oauth_service_clients
-            WHERE client_id = ?
+            WHERE client_id = %s
             """,
             (client_id,),
         ).fetchone()
@@ -223,19 +214,19 @@ def set_service_client_enabled(client_id: str, enabled: bool) -> dict[str, Any]:
 
 
 def delete_service_client(client_id: str) -> bool:
-    with _db()._connect() as conn:  # noqa: SLF001
-        result = conn.execute("DELETE FROM oauth_service_clients WHERE client_id = ?", (client_id,))
+    with _db().connection() as conn:
+        result = conn.execute("DELETE FROM oauth_service_clients WHERE client_id = %s", (client_id,))
         conn.commit()
     return bool(result.rowcount)
 
 
 def issue_client_credentials_token(*, client_id: str, client_secret: str, requested_scope: str = "") -> dict[str, Any]:
-    with _db()._connect() as conn:  # noqa: SLF001
+    with _db().connection() as conn:
         row = conn.execute(
             """
             SELECT client_id, name, secret_hash, role, scopes, enabled
             FROM oauth_service_clients
-            WHERE client_id = ?
+            WHERE client_id = %s
             """,
             (client_id,),
         ).fetchone()
@@ -249,7 +240,7 @@ def issue_client_credentials_token(*, client_id: str, client_secret: str, reques
             raise HTTPException(status_code=403, detail="Requested scope is not allowed for this client")
 
         conn.execute(
-            "UPDATE oauth_service_clients SET last_used_at = ? WHERE client_id = ?",
+            "UPDATE oauth_service_clients SET last_used_at = %s WHERE client_id = %s",
             (_utc_now_iso(), client_id),
         )
         conn.commit()
@@ -277,9 +268,9 @@ def issue_client_credentials_token(*, client_id: str, client_secret: str, reques
 def validate_service_access_token(token: str) -> dict[str, Any]:
     payload = _decode_payload(token)
     client_id = str(payload.get("client_id") or "")
-    with _db()._connect() as conn:  # noqa: SLF001
+    with _db().connection() as conn:
         row = conn.execute(
-            "SELECT client_id, name, role, scopes, enabled FROM oauth_service_clients WHERE client_id = ?",
+            "SELECT client_id, name, role, scopes, enabled FROM oauth_service_clients WHERE client_id = %s",
             (client_id,),
         ).fetchone()
     if not row or not bool(row["enabled"]):
@@ -295,6 +286,7 @@ def validate_service_access_token(token: str) -> dict[str, Any]:
         "picture": "",
         "role": role,
         "client_id": client_id,
+        "token_id": str(payload.get("jti") or ""),
         "scopes": scopes,
         "auth_type": "service_client",
     }

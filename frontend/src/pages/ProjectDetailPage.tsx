@@ -1,18 +1,51 @@
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { Suspense, lazy, useEffect, useMemo, useState, type ComponentType } from "react";
+import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, FileText, History, Box, FolderOpen, ChevronLeft, ChevronRight, GitBranch, RotateCcw, PlayCircle, RefreshCw, Menu, Settings } from "lucide-react";
-import { fetchApi, fetchJson, readApiError } from "@/lib/api";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useSimStudioAvailable } from "@/components/sim-studio/use-sim-studio-available";
+import { ErrorBoundary } from "@/components/error-boundary";
+import { ArrowLeft, RefreshCw } from "lucide-react";
+import { fetchJson } from "@/lib/api";
+import { toast } from "sonner";
+import { throwIfJobFailed, watchPrismJob } from "@/lib/jobs";
+import { invalidateServerState, useServerState } from "@/lib/server-state";
 import { cn } from "@/lib/utils";
 import { User } from "@/types/auth";
+import {
+    comparisonIsOpen,
+    readComparisonUrlState,
+} from "@/components/design-comparison/comparison-url";
+import {
+    ProjectSectionPanel,
+    useVisitedProjectSections,
+    type ProjectSection,
+} from "./project-section-cache";
 
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { VISUALIZER_DESIGN_SEARCH_SLOT_ID } from "@/lib/design-search";
+import { installPrismScriptApi } from "@/lib/prism-script-api";
+import { canAdministerWorkspace, canCommentOnProjects, canManageProjects } from "@/lib/roles";
+import { projectLastUpdated } from "@/lib/project-dates";
+import { getDisplayName } from "@/lib/project-display-name";
+import { HelpMenu } from "@/features/bug-report/help-menu";
+import { LibraryUsageButton } from "@/features/library-usage/library-usage-button";
+import { canOpenSupply } from "@/lib/roles";
+import { BranchSelect, type ProjectBranch } from "./project-detail/branch-select";
+import { ProjectActionsMenu } from "./project-detail/project-actions-menu";
+import { ProjectMobileNav, ProjectSidebar, projectNavItems } from "./project-detail/project-nav";
+import { RevisionBanner } from "./project-detail/revision-banner";
+import { WorkflowsPanel } from "./project-detail/workflows-panel";
 
 const AssetsPortal = lazy(() =>
     import("@/components/assets-portal").then((module) => ({ default: module.AssetsPortal }))
 );
-const PathConfigDialog = lazy(() =>
-    import("@/components/path-config-dialog").then((module) => ({ default: module.PathConfigDialog }))
+const ReleaseStudioPanel = lazy(() =>
+    import("@/components/release-studio/ReleaseStudioPanel").then((module) => ({
+        default: module.ReleaseStudioPanel,
+    }))
+);
+// Experimental, and its charts are heavy: loaded when the section first opens.
+const SimStudioPanel = lazy(() =>
+    import("@/components/sim-studio/SimStudioPanel").then((module) => ({ default: module.SimStudioPanel }))
 );
 const DocumentationBrowser = lazy(() =>
     import("@/components/documentation-browser").then((module) => ({ default: module.DocumentationBrowser }))
@@ -26,6 +59,9 @@ const Visualizer = lazy(() =>
 const MarkdownContent = lazy(() =>
     import("@/components/markdown-content").then((module) => ({ default: module.MarkdownContent }))
 );
+const ProjectSupplyTab = lazy(() =>
+    import("@/features/supply/project-supply-tab").then((module) => ({ default: module.ProjectSupplyTab }))
+);
 
 interface Project {
     id: string;
@@ -35,6 +71,7 @@ interface Project {
     path: string;
     folder_id?: string | null;
     last_modified: string;
+    last_synced_at?: string | null;
 }
 
 interface CommitDistanceResponse {
@@ -46,77 +83,161 @@ interface ProjectOverviewResponse {
     readme: string | null;
 }
 
-interface ProjectBranch {
-    name: string;
-    ref: string;
-    source: "local" | "remote" | string;
-    is_current: boolean;
-    hash: string;
-    commit: string;
-}
-
 interface ProjectBranchesResponse {
     branches: ProjectBranch[];
+    default_ref?: string | null;
 }
 
-interface WorkflowJobResponse {
-    job_id: string;
+const NO_BRANCHES: ProjectBranch[] = [];
+const projectBranchesKey = (projectId: string) => ["project", projectId, "branches"] as const;
+
+function sectionFromSearchParams(searchParams: URLSearchParams): ProjectSection {
+    const section = searchParams.get("section");
+    if (
+        section === "history"
+        || section === "visualizers"
+        || section === "assets"
+        || section === "documentation"
+        || section === "workflows"
+        || section === "release-studio"
+        || section === "supply"
+        || section === "simulation-studio"
+    ) {
+        return section;
+    }
+    return "overview";
 }
 
-interface WorkflowJobStatus {
-    status: string;
-    logs?: string[];
-}
-
-type Section = "overview" | "history" | "visualizers" | "assets" | "documentation" | "workflows";
-
-
-
+// react-doctor-disable-next-line no-giant-component - page aggregating tabs, builds, and branch state for one project
 export function ProjectDetailPage({ user }: { user: User | null }) {
     const { projectId } = useParams<{ projectId: string }>();
     const navigate = useNavigate();
+    const location = useLocation();
+    const [searchParams, setSearchParams] = useSearchParams();
     const [project, setProject] = useState<Project | null>(null);
+    // Where the Supply section puts its buttons: on its title row, a little higher than its own controls.
+    const [supplyActions, setSupplyActions] = useState<HTMLElement | null>(null);
     const [readme, setReadme] = useState<string>("");
     const [loading, setLoading] = useState(true);
-    const [activeSection, setActiveSection] = useState<Section>("overview");
-    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-    const [sidebarHovered, setSidebarHovered] = useState(false);
-    const [searchParams, setSearchParams] = useSearchParams();
+    const [activeSection, setActiveSection] = useState<ProjectSection>(() => (
+        sectionFromSearchParams(searchParams)
+    ));
     const [commitsBehind, setCommitsBehind] = useState<number>(0);
     const [syncing, setSyncing] = useState(false);
-    const [syncMessage, setSyncMessage] = useState<string | null>(null);
-    const [visualizerLoaded, setVisualizerLoaded] = useState(false);
     const [refreshKey, setRefreshKey] = useState(0);
-    const [pathConfigOpen, setPathConfigOpen] = useState(false);
-    const [branches, setBranches] = useState<ProjectBranch[]>([]);
-    const [branchesLoading, setBranchesLoading] = useState(false);
-    const [branchError, setBranchError] = useState<string | null>(null);
-    const canMutateProject = user?.role === "admin" || user?.role === "designer";
-
-    // Helper function to get display name
-    const getDisplayName = (project: Project) => {
-        return project.display_name || project.name;
-    };
-
-    useEffect(() => {
-        if (activeSection === 'visualizers') {
-            setVisualizerLoaded(true);
-        }
-    }, [activeSection]);
+    // One poller per project, kept fresh while the tab is visible. It does not
+    // restart when the section, branch or commit changes.
+    const branchesRead = useServerState(
+        projectId ? projectBranchesKey(projectId) : null,
+        (signal) => fetchJson<ProjectBranchesResponse>(
+            `/api/projects/${projectId}/branches`,
+            { signal },
+            "Failed to load branches"
+        ),
+        { pollMs: 30_000, whileVisible: true },
+    );
+    const branches = branchesRead.data?.branches ?? NO_BRANCHES;
+    const branchesLoading = branchesRead.loading;
+    const branchError = branchesRead.error?.message ?? null;
+    const canMutateProject = canManageProjects(user?.role);
+    const simStudioAvailable = useSimStudioAvailable();
+    const canComment = canCommentOnProjects(user?.role);
 
     const selectedBranchRef = searchParams.get('branch');
     const currentCommit = searchParams.get('commit');
+    // Matched on ref first, then on name. Prism's clone never checks branches out, so
+    // a branch somebody pushed exists in it only as origin/<name> and its ref reads
+    // "origin/test" where the user (and anything linking here, like the KiCad plugin)
+    // calls it "test". Without the fallback that link selected nothing and the picker
+    // fell back to its first option, showing the wrong branch for the commit on screen.
     const selectedBranch = useMemo(
-        () => branches.find((branch) => branch.ref === selectedBranchRef) || null,
+        () =>
+            branches.find((branch) => branch.ref === selectedBranchRef) ||
+            branches.find((branch) => branch.name === selectedBranchRef) ||
+            null,
         [branches, selectedBranchRef]
     );
-    const activeCommit = currentCommit || selectedBranch?.commit || null;
+    const currentBranch = useMemo(
+        () => branches.find((branch) => branch.is_current) || null,
+        [branches]
+    );
+    const defaultBranch = branches.find((branch) => branch.ref === branchesRead.data?.default_ref)
+        || currentBranch || branches[0] || null;
+    const activeBranchRef = selectedBranchRef || defaultBranch?.ref || null;
+    const activeCommit = currentCommit || selectedBranch?.commit || defaultBranch?.commit || null;
+    const viewerSelectionKey = `${projectId ?? ""}:${activeBranchRef ?? ""}:${currentCommit ?? ""}`;
+    const [viewerPin, setViewerPin] = useState<{ key: string; commit: string } | null>(null);
+    const viewerCommit = currentCommit
+        || (viewerPin?.key === viewerSelectionKey ? viewerPin.commit : activeCommit);
+    // On the visualizers without a pinned commit, the viewer holds the commit it
+    // opened on; a newer branch head is offered, not loaded.
+    if (activeSection === "visualizers" && !currentCommit && activeCommit && viewerPin?.key !== viewerSelectionKey) {
+        setViewerPin({ key: viewerSelectionKey, commit: activeCommit });
+    }
+    const newerViewerRevisionAvailable = activeSection === "visualizers" && !currentCommit
+        && !!activeCommit && !!viewerCommit && activeCommit !== viewerCommit;
+    const comparisonUrl = useMemo(
+        () => readComparisonUrlState(searchParams),
+        [searchParams],
+    );
+    const comparisonOpen = comparisonIsOpen(comparisonUrl);
+    const comparisonVisible = comparisonOpen && activeSection === "history";
+
+    useEffect(() => {
+        setActiveSection(sectionFromSearchParams(searchParams));
+    }, [searchParams]);
+
+    // `window.prism` (MCP-21) lives for the project page, not one section:
+    // link/open work from anywhere on the page, and the viewer reports what it
+    // can read when it is mounted.
+    const latestSearch = useRef(searchParams);
+    const latestPath = useRef(location.pathname);
+    useEffect(() => {
+        latestSearch.current = searchParams;
+        latestPath.current = location.pathname;
+    }, [location.pathname, searchParams]);
+    useEffect(() => {
+        if (!projectId) return;
+        return installPrismScriptApi(projectId, {
+            search: () => latestSearch.current,
+            pathname: () => latestPath.current,
+            navigate: (url) => navigate(url),
+        });
+    }, [navigate, projectId]);
+
+    const visitedSections = useVisitedProjectSections(projectId, activeSection);
+    const navItems = useMemo(
+        () => projectNavItems(user?.role, simStudioAvailable),
+        [user?.role, simStudioAvailable],
+    );
+
+    const handleSectionChange = (section: ProjectSection) => {
+        if (section === "visualizers" && !currentCommit && activeCommit) {
+            setViewerPin((previous) => previous?.key === viewerSelectionKey
+                ? previous : { key: viewerSelectionKey, commit: activeCommit });
+        }
+        setActiveSection(section);
+        const next = new URLSearchParams(searchParams);
+        next.set("section", section);
+        setSearchParams(next);
+    };
 
     const handleViewCommit = (commitHash: string) => {
-        const next: Record<string, string> = { commit: commitHash };
-        if (selectedBranchRef) {
-            next.branch = selectedBranchRef;
-        }
+        const next = new URLSearchParams(searchParams);
+        next.set("section", "history");
+        next.set("commit", commitHash);
+        setSearchParams(next);
+    };
+
+    // Open the design at a commit directly in the visualizer, read-only. Distinct
+    // from handleViewCommit, which keeps you in the history section. An optional
+    // tab opens straight onto a specific view (e.g. a changed .kicad_pcb).
+    const handleOpenCommitVisualizer = (commitHash: string, tab?: string) => {
+        const next = new URLSearchParams(searchParams);
+        next.set("section", "visualizers");
+        next.set("commit", commitHash);
+        if (tab) next.set("tab", tab);
+        else next.delete("tab");
         setSearchParams(next);
     };
 
@@ -129,67 +250,56 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
     };
 
     const handleBranchChange = (branchRef: string) => {
-        setSearchParams(branchRef ? { branch: branchRef } : {});
+        const branch = branches.find((entry) => entry.ref === branchRef)
+            || (branchRef ? null : defaultBranch);
+        if (activeSection === "visualizers" && branch?.commit) {
+            setViewerPin({
+                key: `${projectId ?? ""}:${branchRef || defaultBranch?.ref || ""}:`,
+                commit: branch.commit,
+            });
+        }
+        const next = new URLSearchParams(searchParams);
+        if (branchRef) next.set("branch", branchRef);
+        else next.delete("branch");
+        setSearchParams(next);
     };
 
     const handleSync = async () => {
         if (!projectId || syncing || !canMutateProject) return;
 
         setSyncing(true);
-        setSyncMessage(null);
+        // One toast, updated in place, so progress and outcome share a slot
+        // instead of the app having two feedback systems. Success and failure
+        // come from the job's own state rather than from reading its prose.
+        const toastId = toast.loading("Syncing repository");
 
         try {
-            const data = await fetchJson<{ message?: string }>(
+            const data = await fetchJson<{ job_id: string; message?: string }>(
                 `/api/projects/${projectId}/sync`,
                 { method: "POST" },
                 "Sync failed"
             );
-            setSyncMessage(data.message || "Sync completed.");
+            const job = await watchPrismJob(data.job_id, {
+                onUpdate: (update) => {
+                    toast.loading(
+                        `${update.message || "Syncing repository"} (${Math.round(update.percent)}%)`,
+                        { id: toastId },
+                    );
+                },
+            });
+            throwIfJobFailed(job, "Sync failed");
+            toast.success(job.message || "Sync completed", { id: toastId });
             // Refresh project data and readme without full reload
             setRefreshKey((prev) => prev + 1);
+            void invalidateServerState(projectBranchesKey(projectId));
         } catch (err) {
             const message = err instanceof Error ? err.message : "Sync failed";
-            setSyncMessage(`Sync failed: ${message}`);
+            toast.error(message, { id: toastId });
         } finally {
             setSyncing(false);
         }
     };
 
-    useEffect(() => {
-        if (!projectId) {
-            setBranches([]);
-            return;
-        }
-
-        const controller = new AbortController();
-        setBranchesLoading(true);
-        setBranchError(null);
-
-        const fetchBranches = async () => {
-            try {
-                const data = await fetchJson<ProjectBranchesResponse>(
-                    `/api/projects/${projectId}/branches`,
-                    { signal: controller.signal },
-                    "Failed to load branches"
-                );
-                if (!controller.signal.aborted) {
-                    setBranches(data.branches || []);
-                }
-            } catch (err) {
-                if (!controller.signal.aborted) {
-                    setBranches([]);
-                    setBranchError(err instanceof Error ? err.message : "Failed to load branches");
-                }
-            } finally {
-                if (!controller.signal.aborted) {
-                    setBranchesLoading(false);
-                }
-            }
-        };
-
-        void fetchBranches();
-        return () => controller.abort();
-    }, [projectId, refreshKey]);
 
     useEffect(() => {
         if (!projectId) {
@@ -198,6 +308,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
         }
 
         const controller = new AbortController();
+        let cancelled = false;
         setLoading(true);
 
         const fetchProjectData = async () => {
@@ -211,28 +322,31 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                     "Failed to fetch project overview"
                 );
 
-                if (controller.signal.aborted) {
+                if (cancelled) {
                     return;
                 }
 
                 setProject(overview.project);
                 setReadme(overview.readme ?? "");
             } catch (err) {
-                if (controller.signal.aborted) {
+                if (cancelled) {
                     return;
                 }
                 console.error("Failed to fetch project details", err);
                 setProject(null);
                 setReadme("");
             } finally {
-                if (!controller.signal.aborted) {
+                if (!cancelled) {
                     setLoading(false);
                 }
             }
         };
 
         void fetchProjectData();
-        return () => controller.abort();
+        return () => {
+            cancelled = true;
+            controller.abort();
+        };
     }, [projectId, activeCommit, refreshKey]);
 
     // Calculate commits behind when viewing specific commit
@@ -251,7 +365,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
             }
 
             try {
-                const refQuery = selectedBranchRef ? `&ref=${encodeURIComponent(selectedBranchRef)}` : "";
+                const refQuery = activeBranchRef ? `&ref=${encodeURIComponent(activeBranchRef)}` : "";
                 const data = await fetchJson<CommitDistanceResponse>(
                     `/api/projects/${projectId}/commits/distance?commit=${encodeURIComponent(currentCommit)}${refQuery}`,
                     { signal: controller.signal },
@@ -273,24 +387,17 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
 
         void calculateCommitsBehind();
         return () => controller.abort();
-    }, [currentCommit, projectId, selectedBranchRef]);
+    }, [activeBranchRef, currentCommit, projectId]);
 
-    if (loading) {
-        return <div className="flex items-center justify-center h-screen">Loading...</div>;
+    // Only a project not shown yet blanks the page. Reading the overview again for another commit (the branch head, once it is known)
+    // keeps the page up: blanking it unmounted every open section, which then loaded everything a second time.
+    if (loading && project?.id !== projectId) {
+        return <div className="flex items-center justify-center h-app-viewport">Loading...</div>;
     }
 
     if (!project) {
-        return <div className="flex items-center justify-center h-screen">Project not found</div>;
+        return <div className="flex items-center justify-center h-app-viewport">Project not found</div>;
     }
-
-    const navItems = [
-        { id: "overview" as Section, label: "Overview", icon: FileText },
-        { id: "history" as Section, label: "History", icon: History },
-        { id: "visualizers" as Section, label: "Visualizers", icon: Box },
-        { id: "workflows" as Section, label: "Workflows", icon: PlayCircle },
-        { id: "assets" as Section, label: "Assets Portal", icon: FolderOpen },
-        { id: "documentation" as Section, label: "Documentation", icon: FileText },
-    ];
 
     const handleBackNavigation = () => {
         if (project.folder_id) {
@@ -308,442 +415,281 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
     };
 
     return (
-        <div className="h-screen flex flex-col bg-background">
-            <header className="border-b px-4 md:px-6 py-4 flex items-center gap-4">
-                {/* Mobile Menu */}
-                <Sheet>
-                    <SheetTrigger asChild>
-                        <Button variant="ghost" size="icon" className="md:hidden">
-                            <Menu className="h-5 w-5" />
-                        </Button>
-                    </SheetTrigger>
-                    <SheetContent side="left" className="w-[240px] sm:w-[300px] p-0">
-                        <div className="py-4">
-                            <h2 className="px-4 text-lg font-semibold tracking-tight mb-2">Project Navigation</h2>
-                            <nav className="space-y-1 p-2">
-                                {navItems.map((item) => {
-                                    const Icon = item.icon;
-                                    return (
-                                        <button
-                                            key={item.id}
-                                            onClick={() => {
-                                                setActiveSection(item.id);
-                                                // Close sheet hack
-                                                document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-                                            }}
-                                            className={cn(
-                                                "w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors",
-                                                activeSection === item.id
-                                                    ? "bg-primary text-primary-foreground"
-                                                    : "hover:bg-muted text-foreground"
-                                            )}
-                                        >
-                                            <Icon className="h-4 w-4" />
-                                            <span className="flex-1 text-left">{item.label}</span>
-                                        </button>
-                                    );
-                                })}
-                            </nav>
-                        </div>
-                    </SheetContent>
-                </Sheet>
+        <div className="h-app-viewport flex flex-col bg-background">
+            <header className="flex min-h-12 items-center gap-3 border-b px-3 py-1.5 md:px-4">
+                <ProjectMobileNav items={navItems} active={activeSection} onSelect={handleSectionChange} />
 
-                <Button variant="ghost" size="sm" onClick={handleBackNavigation} className="hidden md:flex">
-                    <ArrowLeft className="h-4 w-4 mr-2" />
-                    Back
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={handleBackNavigation}
+                    className="hidden md:inline-flex"
+                    title="Back"
+                    aria-label="Back"
+                >
+                    <ArrowLeft className="h-4 w-4" />
                 </Button>
-                <div className="flex-1">
-                    <h1 className="text-xl font-bold truncate max-w-[200px] md:max-w-none">{project ? getDisplayName(project) : ''}</h1>
-                    <p className="text-sm text-muted-foreground hidden md:block">{project?.description}</p>
+                {/* The title takes whatever the header has left; it truncates only when
+                    there is genuinely no room, rather than at a fixed pixel cap. */}
+                <div className="min-w-[7rem] flex-1">
+                    <h1 className={cn(
+                        "truncate text-base font-semibold tracking-tight",
+                        activeSection === "visualizers" ? "" : "max-w-[200px] md:max-w-none",
+                    )}>
+                        {project ? getDisplayName(project) : ""}
+                    </h1>
+                    <p className={cn(
+                        "truncate text-xs text-muted-foreground",
+                        activeSection === "visualizers" ? "hidden" : "hidden md:block",
+                    )}>
+                        {project?.description}
+                    </p>
                 </div>
+                {activeSection === "visualizers" ? (
+                    <div
+                        id={VISUALIZER_DESIGN_SEARCH_SLOT_ID}
+                        // Compact at rest so the project name is not squeezed; grows while
+                        // the search field or its results have focus.
+                        className="flex w-full min-w-0 max-w-sm shrink justify-center px-2 transition-[max-width] duration-150 focus-within:max-w-lg"
+                    />
+                ) : null}
 
-                <div className="hidden min-w-0 items-center gap-2 md:flex">
-                    <GitBranch className="h-4 w-4 text-muted-foreground" />
-                    <select
-                        value={selectedBranchRef || ""}
-                        onChange={(event) => handleBranchChange(event.target.value)}
-                        disabled={branchesLoading}
-                        title={branchError || "View this project on another branch"}
-                        className="h-9 max-w-[260px] rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                        <option value="">{branchesLoading ? "Loading branches..." : "Current checkout"}</option>
-                        {branches.map((branch) => (
-                            <option key={branch.ref} value={branch.ref}>
-                                {branch.source === "remote" ? branch.ref : branch.name}
-                                {branch.is_current ? " (current)" : ""}
-                            </option>
-                        ))}
-                    </select>
-                </div>
+                <BranchSelect
+                    branches={branches}
+                    selected={selectedBranch}
+                    current={defaultBranch}
+                    loading={branchesLoading}
+                    error={branchError}
+                    onChange={handleBranchChange}
+                />
 
-                {/* Sync Button */}
+                {newerViewerRevisionAvailable && activeCommit && (
+                    <Button variant="outline" size="sm"
+                        onClick={() => setViewerPin({ key: viewerSelectionKey, commit: activeCommit })}>
+                        New revision available · View
+                    </Button>
+                )}
+
+                {projectId && <LibraryUsageButton projectId={projectId} canScan={canMutateProject} />}
+
                 {canMutateProject && (
                     <Button
                         variant="outline"
                         size="sm"
                         onClick={handleSync}
                         disabled={syncing}
-                        className="flex items-center gap-2"
                         title="Sync with remote repository"
                     >
-                        <RefreshCw className={cn("h-4 w-4", syncing && "animate-spin")} />
-                        {syncing ? 'Syncing...' : 'Sync'}
+                        <RefreshCw className={cn(syncing && "animate-spin")} />
+                        {syncing ? "Syncing…" : "Sync"}
                     </Button>
                 )}
 
-                {canMutateProject && (
-                    <Button
-                        variant="outline"
-                        size="icon"
-                        onClick={() => setPathConfigOpen(true)}
-                        title="Project settings"
-                    >
-                        <Settings className="h-4 w-4" />
-                    </Button>
+                {projectId && (
+                    <ProjectActionsMenu
+                        projectId={projectId}
+                        canManage={canMutateProject}
+                        isAdmin={canAdministerWorkspace(user?.role)}
+                    />
                 )}
 
-                {projectId && pathConfigOpen && (
-                    <Suspense fallback={null}>
-                        <PathConfigDialog
-                            projectId={projectId}
-                            open={pathConfigOpen}
-                            onOpenChange={setPathConfigOpen}
-                        />
-                    </Suspense>
-                )}
+                <HelpMenu />
             </header>
 
-            {/* Sync Message Banner */}
-            {syncMessage && (
-                <div className={cn(
-                    "px-6 py-2 text-sm border-b",
-                    syncMessage.includes('failed')
-                        ? "bg-red-500/10 border-red-500/20 text-red-500"
-                        : "bg-green-500/10 border-green-500/20 text-green-500"
-                )}>
-                    {syncMessage}
-                    <button
-                        onClick={() => setSyncMessage(null)}
-                        className="ml-2 text-xs underline"
-                    >
-                        Dismiss
-                    </button>
-                </div>
-            )}
-
-            {/* Version Banner */}
             {(currentCommit || selectedBranch) && (
-                <div className="bg-amber-500/10 border-b border-amber-500/20 px-6 py-3 flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm">
-                        <GitBranch className="h-4 w-4 text-amber-500" />
-                        <span className="font-medium">
-                            {currentCommit
-                                ? `Viewing commit ${currentCommit.substring(0, 7)}`
-                                : `Viewing branch ${selectedBranch?.ref || selectedBranchRef}`}
-                            {selectedBranch && (
-                                <span className="text-muted-foreground ml-2">@ {selectedBranch.hash}</span>
-                            )}
-                            {currentCommit && commitsBehind > 0 && (
-                                <span className="text-muted-foreground ml-2">
-                                    ({commitsBehind} {commitsBehind === 1 ? 'commit' : 'commits'} behind latest)
-                                </span>
-                            )}
-                        </span>
-                    </div>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleResetToLatest}
-                        className="h-7"
-                    >
-                        <RotateCcw className="h-3 w-3 mr-2" />
-                        {currentCommit && selectedBranchRef ? "Return to Branch Head" : "Return to Current Checkout"}
-                    </Button>
-                </div>
+                <RevisionBanner
+                    commit={currentCommit}
+                    branchRef={selectedBranch?.ref || selectedBranchRef}
+                    branchHash={selectedBranch?.hash ?? null}
+                    commitsBehind={commitsBehind}
+                    onReset={handleResetToLatest}
+                />
             )}
 
             <div className="flex flex-1 overflow-hidden">
-                <aside
-                    className={cn(
-                        "hidden md:block border-r bg-muted/10 p-4 transition-all duration-300 relative",
-                        (!sidebarCollapsed || sidebarHovered) ? "w-64" : "w-16"
-                    )}
-                    onMouseEnter={() => setSidebarHovered(true)}
-                    onMouseLeave={() => setSidebarHovered(false)}
-                >
-                    <div className="absolute top-4 right-2 z-10">
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-                            className="h-6 w-6 p-0"
+                <ProjectSidebar
+                    items={navItems}
+                    active={activeSection}
+                    onSelect={handleSectionChange}
+                    railByDefault={activeSection === "visualizers"}
+                />
+
+                <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
+                    {visitedSections.has("overview") && (
+                        <ProjectSectionPanel
+                            key={`${projectId}:overview`}
+                            active={activeSection === "overview"}
                         >
-                            {sidebarCollapsed ? (
-                                <ChevronRight className="h-4 w-4" />
-                            ) : (
-                                <ChevronLeft className="h-4 w-4" />
-                            )}
-                        </Button>
-                    </div>
-
-                    <nav className="space-y-1 mt-8">
-                        {navItems.map((item) => {
-                            const Icon = item.icon;
-                            const isExpanded = !sidebarCollapsed || sidebarHovered;
-                            return (
-                                <button
-                                    key={item.id}
-                                    onClick={() => setActiveSection(item.id)}
-                                    className={cn(
-                                        "w-full flex items-center rounded-md text-sm transition-colors",
-                                        isExpanded ? "gap-3 px-3 py-2" : "justify-center py-2",
-                                        activeSection === item.id
-                                            ? "bg-primary text-primary-foreground"
-                                            : "hover:bg-muted text-foreground"
+                            <ErrorBoundary label="the project overview" resetKeys={[projectId, activeCommit, refreshKey]}>
+                                <div className="space-y-6">
+                                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                        <span>Last updated: {projectLastUpdated(project)}</span>
+                                    </div>
+                                    {readme ? (
+                                        <Suspense fallback={<div className="text-sm text-muted-foreground">Loading README...</div>}>
+                                            <MarkdownContent
+                                                content={readme}
+                                                resolveImageSrc={resolveProjectAssetSrc}
+                                            />
+                                        </Suspense>
+                                    ) : (
+                                        <p className="text-muted-foreground">No README.md found for this project.</p>
                                     )}
-                                    title={!isExpanded ? item.label : undefined}
-                                >
-                                    <Icon className="h-4 w-4 flex-shrink-0" />
-                                    {isExpanded && (
-                                        <span className="flex-1 text-left">{item.label}</span>
-                                    )}
-                                </button>
-                            );
-                        })}
-                    </nav>
-                </aside>
-
-                <main className="flex-1 overflow-auto p-6">
-                    {activeSection === "overview" && (
-                        <div className="space-y-6">
-                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                <span>Last Updated: {project.last_modified}</span>
-                            </div>
-
-                            {readme && (
-                                <Suspense fallback={<div className="text-sm text-muted-foreground">Loading README...</div>}>
-                                    <MarkdownContent
-                                        content={readme}
-                                        resolveImageSrc={resolveProjectAssetSrc}
-                                    />
-                                </Suspense>
-                            )}
-
-                            {!readme && (
-                                <p className="text-muted-foreground">No README.md found for this project.</p>
-                            )}
-                        </div>
+                                </div>
+                            </ErrorBoundary>
+                        </ProjectSectionPanel>
                     )}
 
-                    {activeSection === "assets" && (
-                        <div>
-                            <h2 className="text-2xl font-bold mb-6">Assets Portal</h2>
-                            {projectId && (
-                                <Suspense fallback={<div className="text-sm text-muted-foreground">Loading assets...</div>}>
-                                    <AssetsPortal projectId={projectId} commit={activeCommit} />
-                                </Suspense>
-                            )}
-                        </div>
-                    )}
-
-                    {activeSection === "documentation" && (
-                        <div>
-                            <h2 className="text-2xl font-bold mb-6">Documentation</h2>
-                            {projectId && (
-                                <Suspense fallback={<div className="text-sm text-muted-foreground">Loading documentation...</div>}>
-                                    <DocumentationBrowser projectId={projectId} commit={activeCommit} key={activeSection} />
-                                </Suspense>
-                            )}
-                        </div>
-                    )}
-
-                    {activeSection === "history" && (
-                        <div>
-                            <h2 className="text-2xl font-bold mb-6">History</h2>
-                            {projectId && (
-                                <Suspense fallback={<div className="text-sm text-muted-foreground">Loading history...</div>}>
-                                    <HistoryViewer
-                                        key={refreshKey}
-                                        projectId={projectId}
-                                        branchRef={selectedBranchRef}
-                                        onViewCommit={handleViewCommit}
-                                        canCompareDiffs={canMutateProject}
-                                    />
-                                </Suspense>
-                            )}
-                        </div>
-                    )}
-
-                    {visualizerLoaded && ( // Render only if visualizer has been loaded at least once
-                        <div
-                            className={cn(
-                                "h-full flex flex-col",
-                                activeSection !== "visualizers" && "hidden" // Hide if not active
-                            )}
+                    {visitedSections.has("assets") && (
+                        <ProjectSectionPanel
+                            key={`${projectId}:assets`}
+                            active={activeSection === "assets"}
                         >
-                            <h2 className="text-2xl font-bold mb-6">Visualizers</h2>
-                            <div className="flex-1 min-h-0">
+                            <ErrorBoundary label="the assets portal" resetKeys={[projectId, activeCommit, refreshKey]}>
+                                <h2 className="mb-6 text-2xl font-bold">Assets Portal</h2>
                                 {projectId && (
-                                    <Suspense fallback={<div className="text-sm text-muted-foreground">Loading visualizers...</div>}>
-                                        <Visualizer projectId={projectId} user={user} commit={activeCommit} />
+                                    <Suspense fallback={<div className="text-sm text-muted-foreground">Loading assets...</div>}>
+                                        <AssetsPortal projectId={projectId} commit={activeCommit} />
                                     </Suspense>
                                 )}
-                            </div>
-                        </div>
+                            </ErrorBoundary>
+                        </ProjectSectionPanel>
                     )}
 
-                    {activeSection === "workflows" && (
-                        <div>
-                            <WorkflowsPanel projectId={projectId!} user={user} canRun={canMutateProject} />
-                        </div>
+                    {visitedSections.has("documentation") && (
+                        <ProjectSectionPanel
+                            key={`${projectId}:documentation`}
+                            active={activeSection === "documentation"}
+                        >
+                            <ErrorBoundary label="the documentation browser" resetKeys={[projectId, activeCommit, refreshKey]}>
+                                <h2 className="mb-6 text-2xl font-bold">Documentation</h2>
+                                {projectId && (
+                                    <Suspense fallback={<div className="text-sm text-muted-foreground">Loading documentation...</div>}>
+                                        <DocumentationBrowser projectId={projectId} commit={activeCommit} />
+                                    </Suspense>
+                                )}
+                            </ErrorBoundary>
+                        </ProjectSectionPanel>
                     )}
 
+                    {visitedSections.has("history") && (
+                        <ProjectSectionPanel
+                            key={`${projectId}:history`}
+                            active={activeSection === "history"}
+                        >
+                            <h2 className="mb-6 text-2xl font-bold">History</h2>
+                            {projectId && (
+                                <ErrorBoundary label="the history viewer" resetKeys={[projectId, activeBranchRef, refreshKey]}>
+                                    <Suspense fallback={<div className="text-sm text-muted-foreground">Loading history...</div>}>
+                                        <HistoryViewer
+                                            // The identity the ErrorBoundary
+                                            // above already resets on.
+                                            key={`${projectId}:${activeBranchRef}:${refreshKey}`}
+                                            projectId={projectId}
+                                            branchRef={activeBranchRef}
+                                            onViewCommit={handleViewCommit}
+                                            onOpenVisualizer={handleOpenCommitVisualizer}
+                                            canCompareDiffs
+                                            canComment={canComment}
+                                            active={activeSection === "history"}
+                                        />
+                                    </Suspense>
+                                </ErrorBoundary>
+                            )}
+                        </ProjectSectionPanel>
+                    )}
 
+                    {visitedSections.has("visualizers") && (
+                        <ProjectSectionPanel
+                            key={`${projectId}:visualizers`}
+                            active={activeSection === "visualizers"}
+                            fill
+                        >
+                            {projectId && (currentCommit || !branchesLoading) ? (
+                                <ErrorBoundary label="the visualizer" resetKeys={[projectId, viewerCommit]}>
+                                    <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading visualizers...</div>}>
+                                        <Visualizer
+                                            // The identity the ErrorBoundary
+                                            // beside it already resets on.
+                                            key={`${projectId}:${viewerCommit ?? ""}`}
+                                            projectId={projectId}
+                                            user={user}
+                                            commit={viewerCommit}
+                                            supplyAtHead={!currentCommit}
+                                            active={!comparisonVisible && activeSection === "visualizers"}
+                                        />
+                                    </Suspense>
+                                </ErrorBoundary>
+                            ) : projectId ? (
+                                <div className="p-6 text-sm text-muted-foreground">Loading visualizers...</div>
+                            ) : null}
+                        </ProjectSectionPanel>
+                    )}
+
+                    {simStudioAvailable && visitedSections.has("simulation-studio") && (
+                        <ProjectSectionPanel
+                            key={`${projectId}:simulation-studio`}
+                            active={activeSection === "simulation-studio"}
+                            fill
+                        >
+                            <ErrorBoundary label="the simulation studio panel" resetKeys={[projectId]}>
+                                <Suspense fallback={null}>
+                                    <SimStudioPanel key={projectId} projectId={projectId!} canMutate={canMutateProject} active={activeSection === "simulation-studio"} headCommit={currentBranch?.commit ?? undefined} />
+                                </Suspense>
+                            </ErrorBoundary>
+                        </ProjectSectionPanel>
+                    )}
+
+                    {visitedSections.has("release-studio") && (
+                        <ProjectSectionPanel
+                            key={`${projectId}:release-studio`}
+                            active={activeSection === "release-studio"}
+                            fill
+                        >
+                            <ErrorBoundary label="the release studio panel" resetKeys={[projectId]}>
+                                <Suspense fallback={<Skeleton className="h-full w-full" />}>
+                                    <ReleaseStudioPanel
+                                        projectId={projectId!}
+                                        canMutate={canMutateProject}
+                                        userRole={user?.role}
+                                    />
+                                </Suspense>
+                            </ErrorBoundary>
+                        </ProjectSectionPanel>
+                    )}
+
+                    {visitedSections.has("supply") && canOpenSupply(user?.role) && (
+                        <ProjectSectionPanel
+                            key={`${projectId}:supply`}
+                            active={activeSection === "supply"}
+                            className="themed-scrollbar"
+                        >
+                            <ErrorBoundary label="the project's supply" resetKeys={[projectId]}>
+                                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                    <h2 className="text-2xl font-bold">Supply</h2>
+                                    <div ref={setSupplyActions} className="flex flex-wrap items-center gap-2" />
+                                </div>
+                                {projectId && (
+                                    <Suspense fallback={<Skeleton className="h-48 w-full" aria-label="Loading the project's supply" />}>
+                                        <ProjectSupplyTab projectId={projectId} user={user} actionsSlot={supplyActions} />
+                                    </Suspense>
+                                )}
+                            </ErrorBoundary>
+                        </ProjectSectionPanel>
+                    )}
+
+                    {visitedSections.has("workflows") && (
+                        <ProjectSectionPanel
+                            key={`${projectId}:workflows`}
+                            active={activeSection === "workflows"}
+                        >
+                            <ErrorBoundary label="the workflows panel" resetKeys={[projectId]}>
+                                <WorkflowsPanel projectId={projectId!} user={user} canRun={canMutateProject} />
+                            </ErrorBoundary>
+                        </ProjectSectionPanel>
+                    )}
                 </main>
             </div>
         </div>
-    );
-}
-
-// Workflows Sub-component
-function WorkflowsPanel({ projectId, user, canRun }: { projectId: string, user: User | null, canRun: boolean }) {
-    const [runningJob, setRunningJob] = useState<{ id: string, type: string } | null>(null);
-    const [logs, setLogs] = useState<string[]>([]);
-    const [status, setStatus] = useState<string>("idle");
-
-    useEffect(() => {
-        let pollInterval: ReturnType<typeof window.setInterval> | null = null;
-
-        if (runningJob) {
-            pollInterval = setInterval(async () => {
-                try {
-                    const job = await fetchJson<WorkflowJobStatus>(`/api/projects/jobs/${runningJob.id}`);
-                    setLogs(job.logs || []);
-                    setStatus(job.status);
-
-                    if (job.status === 'completed' || job.status === 'failed') {
-                        // Keep logs visible but stop polling after a short delay to ensure final update
-                        setTimeout(() => {
-                            if (pollInterval) {
-                                clearInterval(pollInterval);
-                                pollInterval = null;
-                            }
-                            // Optional: Reset running job after some time? No, let user see result.
-                        }, 1000);
-                    }
-                } catch (e) {
-                    console.error("Poll error", e);
-                }
-            }, 1000);
-        }
-
-        return () => {
-            if (pollInterval) {
-                clearInterval(pollInterval);
-            }
-        };
-    }, [runningJob]);
-
-    const runWorkflow = async (type: string) => {
-        if (!canRun) {
-            alert("You do not have permission to run workflows.");
-            return;
-        }
-        setLogs([]);
-        setStatus("running");
-        try {
-            const res = await fetchApi(`/api/projects/${projectId}/workflows`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    type,
-                    author: user?.name || "anonymous"
-                })
-            });
-
-            if (res.ok) {
-                const data = (await res.json()) as WorkflowJobResponse;
-                setRunningJob({ id: data.job_id, type });
-            } else {
-                const message = await readApiError(res, "Failed to start workflow");
-                alert(`Error: ${message}`);
-                setStatus("idle");
-            }
-        } catch (e) {
-            const message = e instanceof Error ? e.message : "Failed to start workflow";
-            alert(message);
-            setStatus("idle");
-        }
-    };
-
-    return (
-        <div className="max-w-5xl">
-            <h2 className="text-2xl font-bold mb-6">Workflows</h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                <WorkflowCard
-                    title="Design Outputs"
-                    desc="Generate Schematics, Netlists, and BOMs."
-                    icon={FileText}
-                    onClick={() => runWorkflow("design")}
-                    disabled={status === "running" || !canRun}
-                />
-                <WorkflowCard
-                    title="Manufacturing Outputs"
-                    desc="Generate Gerbers, Drill Files, and Pick & Place."
-                    icon={Box}
-                    onClick={() => runWorkflow("manufacturing")}
-                    disabled={status === "running" || !canRun}
-                />
-                <WorkflowCard
-                    title="3D Renders"
-                    desc="Generate Ray-Traced Renders of the PCB."
-                    icon={Box}
-                    onClick={() => runWorkflow("render")}
-                    disabled={status === "running" || !canRun}
-                />
-            </div>
-
-            {/* Terminal / Logs Area */}
-            {runningJob && (
-                <div className="bg-zinc-950 rounded-lg border border-zinc-800 p-4 font-mono text-xs md:text-sm h-96 overflow-auto shadow-inner text-zinc-300">
-                    <div className="flex items-center justify-between mb-2 text-zinc-500 border-b border-zinc-800 pb-2">
-                        <span>Job: {runningJob.type.toUpperCase()} ({status})</span>
-                        {status === 'running' && <span className="animate-pulse text-amber-500">Running...</span>}
-                        {status === 'completed' && <span className="text-green-500">Completed</span>}
-                        {status === 'failed' && <span className="text-red-500">Failed</span>}
-                    </div>
-                    <div className="space-y-1">
-                        {logs.map((log, i) => (
-                            <div key={i} className="break-all whitespace-pre-wrap">{log}</div>
-                        ))}
-                        {logs.length === 0 && <span className="text-zinc-600">Initializing...</span>}
-                    </div>
-                </div>
-            )}
-        </div>
-    );
-}
-
-interface WorkflowCardProps {
-    title: string;
-    desc: string;
-    icon: ComponentType<{ className?: string }>;
-    onClick: () => void;
-    disabled: boolean;
-}
-
-function WorkflowCard({ title, desc, icon: Icon, onClick, disabled }: WorkflowCardProps) {
-    return (
-        <button
-            onClick={onClick}
-            disabled={disabled}
-            className="flex flex-col items-start p-6 rounded-lg border bg-card text-card-foreground shadow-sm hover:border-primary/50 transition-all text-left disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-            <div className="p-2 bg-primary/10 rounded-md mb-4 text-primary">
-                <Icon className="h-6 w-6" />
-            </div>
-            <h3 className="font-semibold mb-1">{title}</h3>
-            <p className="text-sm text-muted-foreground">{desc}</p>
-        </button>
     );
 }

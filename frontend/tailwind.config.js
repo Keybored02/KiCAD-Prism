@@ -2,10 +2,19 @@
 module.exports = {
     content: [
         "./index.html",
+        "./panel.html",
         "./src/**/*.{js,ts,jsx,tsx}",
     ],
     theme: {
         extend: {
+            // The one stacking scale. Local overlays inside a view use 10-30;
+            // everything that floats over the app uses these names.
+            zIndex: {
+                rail: '40', // panels sliding over a canvas
+                float: '60', // comment cards pinned over a canvas
+                modal: '100', // dialogs and sheets, with their backdrops
+                popover: '110', // menus, popovers, tooltips: above dialogs, so they work inside one
+            },
             colors: {
                 background: 'hsl(var(--background))',
                 foreground: 'hsl(var(--foreground))',
@@ -36,6 +45,21 @@ module.exports = {
                 destructive: {
                     DEFAULT: 'hsl(var(--destructive))',
                     foreground: 'hsl(var(--destructive-foreground))',
+                },
+                success: {
+                    DEFAULT: 'hsl(var(--success))',
+                    foreground: 'hsl(var(--success-foreground))',
+                },
+                warning: {
+                    DEFAULT: 'hsl(var(--warning))',
+                    foreground: 'hsl(var(--warning-foreground))',
+                },
+                kind: {
+                    board: 'hsl(var(--kind-board))',
+                    module: 'hsl(var(--kind-module))',
+                    subsystem: 'hsl(var(--kind-subsystem))',
+                    harness: 'hsl(var(--kind-harness))',
+                    link: 'hsl(var(--kind-link))',
                 },
                 border: 'hsl(var(--border))',
                 input: 'hsl(var(--input))',

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 import hashlib
 import hmac
 import json
@@ -12,7 +11,11 @@ from urllib.parse import urlparse
 from fastapi import HTTPException
 
 from app.core.config import settings
+from app.core.b64url import pkce_challenge as _pkce_challenge
+from app.core.b64url import b64_decode as _b64_decode, b64_encode as _b64_encode
 from app.core.roles import Role, normalize_role
+from app.core.session import create_oidc_transaction_token, decode_oidc_transaction_token
+from app.services import access_service
 from app.services.auth_service import ResolvedSessionUser, authenticate_oidc_auth_code, build_oidc_authorization_url
 
 REMOTE_SYMBOL_SCOPE = "remote_symbols.read"
@@ -26,15 +29,6 @@ def _db():
 
 def _now() -> int:
     return int(time.time())
-
-
-def _b64_encode(raw: bytes) -> str:
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
-
-
-def _b64_decode(value: str) -> bytes:
-    pad = "=" * ((4 - len(value) % 4) % 4)
-    return base64.urlsafe_b64decode((value + pad).encode("ascii"))
 
 
 def _sign(message: str) -> str:
@@ -96,24 +90,43 @@ def build_oauth_metadata(base_url: str) -> dict[str, str]:
     }
 
 
-def build_oidc_login_url(base_url: str, return_to: str) -> str:
+def build_oidc_login_url(base_url: str, return_to: str) -> tuple[str, str]:
+    """Return the IdP redirect plus a transaction token the caller must set as a cookie.
+
+    The PKCE verifier deliberately never travels in the `state` parameter. State is
+    visible to anyone who can observe the redirect URL, and a verifier disclosed
+    alongside its own authorization code would make PKCE pointless.
+    """
     redirect_uri = f"{base_url.rstrip('/')}/oauth/oidc/callback"
-    nonce = secrets.token_urlsafe(16)
+    nonce = secrets.token_urlsafe(32)
+    code_verifier = secrets.token_urlsafe(64)
     state = _encode_payload(
         {
             "type": "provider_oidc_state",
             "return_to": return_to,
-            "nonce": nonce,
             "jti": secrets.token_urlsafe(8),
             "exp": _now() + 600,
         }
     )
-    return build_oidc_authorization_url(redirect_uri=redirect_uri, state=state, nonce=nonce)
+    authorization_url = build_oidc_authorization_url(
+        redirect_uri=redirect_uri,
+        state=state,
+        nonce=nonce,
+        code_verifier=code_verifier,
+    )
+    transaction_token = create_oidc_transaction_token(
+        state=state,
+        nonce=nonce,
+        code_verifier=code_verifier,
+        redirect_uri=redirect_uri,
+    )
+    return authorization_url, transaction_token
 
 
 def resolve_oidc_callback(
     code: str,
     state_token: str,
+    transaction_token: str,
     base_url: str,
     callback_path: str = "/oauth/oidc/callback",
 ) -> tuple[ResolvedSessionUser, str]:
@@ -121,11 +134,21 @@ def resolve_oidc_callback(
     if state.get("type") != "provider_oidc_state":
         raise HTTPException(status_code=401, detail="Invalid OAuth state")
 
+    transaction = decode_oidc_transaction_token(transaction_token)
+    if not transaction:
+        raise HTTPException(status_code=400, detail="Login session expired. Please sign in again.")
+    if not hmac.compare_digest(transaction["state"], state_token):
+        raise HTTPException(status_code=400, detail="Invalid login state. Please sign in again.")
+
     redirect_uri = f"{base_url.rstrip('/')}{callback_path}"
+    if transaction["redirect_uri"] != redirect_uri:
+        raise HTTPException(status_code=400, detail="Login redirect mismatch. Please sign in again.")
+
     session_user = authenticate_oidc_auth_code(
         code=code,
         redirect_uri=redirect_uri,
-        expected_nonce=str(state.get("nonce") or ""),
+        expected_nonce=transaction["nonce"],
+        code_verifier=transaction["code_verifier"],
     )
     return session_user, str(state["return_to"])
 
@@ -195,11 +218,6 @@ def issue_authorization_code(
     return code
 
 
-def _pkce_challenge(code_verifier: str) -> str:
-    digest = hashlib.sha256(code_verifier.encode("utf-8")).digest()
-    return _b64_encode(digest)
-
-
 def exchange_authorization_code(
     *,
     code: str,
@@ -251,12 +269,18 @@ def refresh_access_token(*, refresh_token: str, client_id: str) -> dict[str, Any
     if payload.get("client_id") != client_id:
         raise HTTPException(status_code=401, detail="client_id mismatch")
 
+    email = str(payload["email"])
+    current = access_service.get_user_by_email(email)
+    role = access_service.resolve_user_role(email)
+    if current is None or role is None:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+
     access_token = issue_token(
         token_type="access",
-        email=str(payload["email"]),
-        name=str(payload["name"]),
-        picture=str(payload.get("picture") or ""),
-        role=str(payload["role"]),
+        email=str(current["email"]),
+        name=str(current["name"]),
+        picture=str(current.get("picture") or ""),
+        role=role,
         scope=str(payload.get("scope") or ""),
         ttl_seconds=settings.REMOTE_PROVIDER_ACCESS_TOKEN_TTL_SECONDS,
     )
@@ -314,15 +338,20 @@ def validate_access_token(token: str) -> dict[str, Any]:
     return payload
 
 
-def build_bootstrap_nonce_url(base_url: str, access_token: str, next_url: str) -> str:
-    payload = validate_access_token(access_token)
+def _bootstrap_url_for(base_url: str, identity: dict[str, Any], next_url: str) -> str:
+    """A one-shot URL that turns a proven identity into a browser session.
+
+    Short-lived and single-use by construction: it expires in two minutes and its jti
+    is revoked the moment it is consumed, so the URL is worthless the instant after it
+    has been followed, and worthless anyway two minutes later.
+    """
     token = _encode_payload(
         {
             "type": "bootstrap",
-            "email": payload["email"],
-            "name": payload["name"],
-            "picture": payload.get("picture", ""),
-            "role": payload["role"],
+            "email": identity["email"],
+            "name": identity["name"],
+            "picture": identity.get("picture", ""),
+            "role": identity["role"],
             "next_url": next_url,
             "jti": secrets.token_urlsafe(12),
             "exp": _now() + 120,
@@ -331,12 +360,44 @@ def build_bootstrap_nonce_url(base_url: str, access_token: str, next_url: str) -
     return f"{base_url.rstrip('/')}/oauth/bootstrap?token={token}"
 
 
+def build_bootstrap_nonce_url(base_url: str, access_token: str, next_url: str) -> str:
+    return _bootstrap_url_for(base_url, validate_access_token(access_token), next_url)
+
+
+def build_bootstrap_nonce_url_for_agent(
+    base_url: str, agent_token: str, next_url: str
+) -> tuple[str, str]:
+    """The same handoff, for a user the KiCad agent has already signed in.
+
+    THE security boundary of this path. The agent cannot vouch for itself: a
+    compromised one would simply claim to be signed in. So the backend, which issues
+    and revokes these tokens, is the only thing that decides whether one is good, and
+    a revoked, expired, forged or unknown token raises here.
+
+    The session this leads to is a NORMAL user session carrying the user's own role
+    and no agent scopes: this is the user signing in, by proving their identity with a
+    credential they already hold, not the agent acting on their behalf.
+
+    Returns the URL together with the email it was minted for, so the caller can name
+    the account before anyone commits to it. That email is the validated one, not a
+    claim the agent made about itself.
+    """
+    from app.services import agent_auth_service
+
+    payload = agent_auth_service.validate_agent_token(agent_token)
+    # D-P2-32: the browser session can do everything the user's role allows, so only an
+    # agent the user trusted to write may open one. A read-only agent signs in normally.
+    if not {"api:write", "*"} & set(str(payload.get("scope") or "").split()):
+        raise HTTPException(status_code=403, detail="A read-only agent cannot open a signed-in session")
+    return _bootstrap_url_for(base_url, payload, next_url), str(payload["email"])
+
+
 def consume_bootstrap_token(token: str) -> dict[str, Any]:
     payload = _decode_payload(token)
     if payload.get("type") != "bootstrap":
         raise HTTPException(status_code=401, detail="Invalid bootstrap token")
     token_id = str(payload.get("jti") or "")
     exp = int(payload.get("exp", 0))
-    if token_id and exp > _now():
-        _db().add_revoked_token(token_id, exp)
+    if not token_id or exp <= _now() or not _db().claim_revocation(token_id, exp):
+        raise HTTPException(status_code=401, detail="Invalid bootstrap token")
     return payload

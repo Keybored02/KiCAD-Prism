@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 
 import { LogTerminal } from "@/panel/components/LogTerminal";
 import {
   installBridge,
+  uninstallBridge,
   waitForSession,
   getSourceInfo,
   triggerRemoteLogin,
@@ -11,40 +13,83 @@ import {
 } from "@/panel/lib/kicad-bridge";
 import { getCategories, isAuthError, setApiToken } from "@/panel/lib/panel-api";
 import type { PanelComponent } from "@/panel/lib/panel-api";
+import { appendPanelLog, emptyPanelLog } from "@/panel/lib/panel-log";
+import {
+  emptyCategoryBrowse,
+  emptyFinderView,
+  type CategoryBrowseState,
+} from "@/panel/lib/view-state";
 
 import { PanelLoginScreen } from "@/panel/screens/PanelLoginScreen";
 import { SymbolFinderScreen } from "@/panel/screens/SymbolFinderScreen";
 import { CategoryListScreen } from "@/panel/screens/CategoryListScreen";
 import { PartDetailScreen } from "@/panel/screens/PartDetailScreen";
 
+type DetailReturnTarget =
+  | { kind: "finder" }
+  | { kind: "category"; name: string };
+
 type Screen =
+  | { kind: "checking" }
   | { kind: "login" }
   | { kind: "finder" }
   | { kind: "category"; name: string }
-  | { kind: "detail"; componentId: string; prefetched: PanelComponent | null };
+  | {
+      kind: "detail";
+      componentId: string;
+      prefetched: PanelComponent | null;
+      returnTo: DetailReturnTarget;
+    };
+
+/** The component to open once signed in: the one whose part page in Prism was just closed (``?component=``). */
+function componentInAddress(): string | null {
+  return new URL(window.location.href).searchParams.get("component");
+}
+
+/** Drops ``?component=`` once it has been opened, so a reload starts at the finder. */
+function forgetComponentInAddress(): void {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("component")) return;
+  url.searchParams.delete("component");
+  window.history.replaceState(window.history.state, "", url);
+}
 
 export function PanelApp() {
-  const [screen, setScreen] = useState<Screen>({ kind: "login" });
-  const [logEntries, setLogEntries] = useState<string[]>([]);
+  const [componentToOpen] = useState(componentInAddress);
+  // Taken by the first successful sign-in check only: a later one (KiCad handing over a token) leaves the screen alone.
+  const componentOpened = useRef(false);
+  const [screen, setScreen] = useState<Screen>({ kind: "checking" });
+  const [finderView, setFinderView] = useState(emptyFinderView);
+  const [categoryView, setCategoryView] = useState<CategoryBrowseState>(
+    () => emptyCategoryBrowse(""),
+  );
+  const [log, setLog] = useState(emptyPanelLog);
   const [sessionReady, setSessionReady] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
-  const initializedRef = useRef(false);
 
   const appendLog = useCallback((msg: string) => {
     const stamp = new Date().toLocaleTimeString();
-    setLogEntries((prev) => [...prev, `[${stamp}] ${msg}`]);
+    setLog((prev) => appendPanelLog(prev, `[${stamp}] ${msg}`));
   }, []);
 
-  const clearLog = useCallback(() => setLogEntries([]), []);
+  const clearLog = useCallback(() => setLog(emptyPanelLog()), []);
 
-  const testAuthAndRoute = useCallback(async () => {
+  const testAuthAndRoute = useCallback(async (signal?: AbortSignal) => {
     try {
       // This succeeds if we have a valid cookie session or valid token.
-      await getCategories(undefined);
+      await getCategories(signal);
+      if (signal?.aborted) return;
       appendLog("Session authenticated — entering finder.");
-      setScreen({ kind: "finder" });
+      const opened = componentOpened.current ? null : componentToOpen;
+      componentOpened.current = true;
+      forgetComponentInAddress();
+      setScreen((current) => {
+        if (opened) return { kind: "detail", componentId: opened, prefetched: null, returnTo: { kind: "finder" } };
+        return current.kind === "login" || current.kind === "checking" ? { kind: "finder" } : current;
+      });
     } catch (err) {
+      if (signal?.aborted) return;
       if (isAuthError(err)) {
         appendLog("Session not authenticated.");
         setScreen({ kind: "login" });
@@ -54,49 +99,57 @@ export function PanelApp() {
         setScreen({ kind: "finder" });
       }
     }
-  }, [appendLog]);
+  }, [appendLog, componentToOpen]);
 
   // ─── Initialize bridge ──────────────────────────────────────────
 
   useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
-
     setLogCallback(appendLog);
     installBridge();
+    const sessionWait = new AbortController();
 
     (async () => {
       try {
         // 1. Start waiting for KiCad session in background
-        waitForSession().then(async () => {
+        waitForSession({ signal: sessionWait.signal }).then(async () => {
+          if (sessionWait.signal.aborted) return;
           setSessionReady(true);
           appendLog("KiCad session ready.");
           try {
             const sourceInfo = await getSourceInfo();
+            if (sessionWait.signal.aborted) return;
             const params = (sourceInfo.parameters || {}) as Record<string, unknown>;
             if (params.token) {
               setApiToken(params.token as string);
               appendLog("Extracted token from KiCad session.");
               // We got a new token, try routing again just in case we were stuck on login
-              testAuthAndRoute();
+              void testAuthAndRoute(sessionWait.signal);
             }
             if (params.auth_type === "oauth2" && !params.authenticated) {
               appendLog("KiCad reports authentication required.");
               // Only override to login if currently in finder (could wait for search failure)
             }
           } catch (e) {
+            if (sessionWait.signal.aborted) return;
             appendLog(`Source info error: ${(e as Error).message}`);
           }
         }).catch((err) => {
+          if (sessionWait.signal.aborted || (err as Error).name === "AbortError") return;
           appendLog(`KiCad init error: ${(err as Error).message}`);
         });
 
         // 2. Immediately check if we have a valid cookie session via the API
-        await testAuthAndRoute();
+        await testAuthAndRoute(sessionWait.signal);
       } catch (err) {
+        if (sessionWait.signal.aborted) return;
         appendLog(`Init error: ${(err as Error).message}`);
       }
     })();
+
+    return () => {
+      sessionWait.abort();
+      uninstallBridge();
+    };
   }, [appendLog, testAuthAndRoute]);
 
   // ─── Login handler ──────────────────────────────────────────────
@@ -141,23 +194,62 @@ export function PanelApp() {
   const goToFinder = useCallback(() => setScreen({ kind: "finder" }), []);
   const goToLogin = useCallback(() => setScreen({ kind: "login" }), []);
 
-  const goToCategory = useCallback(
-    (name: string) => setScreen({ kind: "category", name }),
-    []
+  const goToCategory = useCallback((name: string, total?: number | null) => {
+    setCategoryView((prev) =>
+      prev.name === name ? prev : emptyCategoryBrowse(name, total ?? null),
+    );
+    setScreen({ kind: "category", name });
+  }, []);
+
+  const goToDetailFromFinder = useCallback((comp: PanelComponent) => {
+    setScreen({
+      kind: "detail",
+      componentId: comp.id,
+      prefetched: comp,
+      returnTo: { kind: "finder" },
+    });
+  }, []);
+
+  const goToDetailFromCategory = useCallback(
+    (comp: PanelComponent) => {
+      if (screen.kind !== "category") return;
+      setScreen({
+        kind: "detail",
+        componentId: comp.id,
+        prefetched: comp,
+        returnTo: { kind: "category", name: screen.name },
+      });
+    },
+    [screen]
   );
 
-  const goToDetail = useCallback(
-    (comp: PanelComponent) =>
-      setScreen({ kind: "detail", componentId: comp.id, prefetched: comp }),
-    []
-  );
+  const goBackFromDetail = useCallback(() => {
+    setScreen((current) => {
+      if (current.kind !== "detail") return current;
+      const { returnTo } = current;
+      if (returnTo.kind === "category") {
+        return { kind: "category", name: returnTo.name };
+      }
+      return { kind: "finder" };
+    });
+  }, []);
 
   // ─── Render ─────────────────────────────────────────────────────
 
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-[460px] flex-col">
       {/* Main content area */}
-      <main className="flex-1 px-3 py-3">
+      <main className="flex flex-1 flex-col px-3 py-3">
+        {screen.kind === "checking" && (
+          <div
+            role="status"
+            aria-label="Checking session"
+            className="flex min-h-[calc(100vh-3rem)] items-center justify-center"
+          >
+            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          </div>
+        )}
+
         {screen.kind === "login" && (
           <PanelLoginScreen
             onLogin={handleLogin}
@@ -169,8 +261,10 @@ export function PanelApp() {
 
         {screen.kind === "finder" && (
           <SymbolFinderScreen
+            viewState={finderView}
+            onViewStateChange={setFinderView}
             onSelectCategory={goToCategory}
-            onSelectComponent={goToDetail}
+            onSelectComponent={goToDetailFromFinder}
             onAuthRequired={goToLogin}
             appendLog={appendLog}
           />
@@ -179,8 +273,10 @@ export function PanelApp() {
         {screen.kind === "category" && (
           <CategoryListScreen
             category={screen.name}
+            viewState={categoryView}
+            onViewStateChange={setCategoryView}
             onBack={goToFinder}
-            onSelectComponent={goToDetail}
+            onSelectComponent={goToDetailFromCategory}
             onAuthRequired={goToLogin}
             appendLog={appendLog}
           />
@@ -188,9 +284,11 @@ export function PanelApp() {
 
         {screen.kind === "detail" && (
           <PartDetailScreen
+            key={screen.componentId}
             componentId={screen.componentId}
             prefetched={screen.prefetched}
-            onBack={goToFinder}
+            onBack={goBackFromDetail}
+            onAuthRequired={goToLogin}
             appendLog={appendLog}
           />
         )}
@@ -198,7 +296,7 @@ export function PanelApp() {
 
       {/* Log terminal — always at bottom */}
       <div className="px-3 pb-3">
-        <LogTerminal entries={logEntries} onClear={clearLog} />
+        <LogTerminal entries={log.entries} dropped={log.dropped} onClear={clearLog} />
       </div>
     </div>
   );

@@ -1,0 +1,208 @@
+---
+title: Check power integrity (experimental)
+description: Set up a board's power tree in Simulation Studio, run DC IR drop and impedance checks, and read the voltage drop, each load's impedance against its target, and the plane noise.
+sidebar:
+  order: 11
+---
+
+Simulation Studio runs board-level simulations on a revision of your project.
+Its **Power Integrity** workspace holds one power tree (sources, converters,
+rails and loads) and runs two checks on it: **DC drop**, the voltage drop and
+current density in the copper, and **Impedance**, the impedance each load sees
+against its target, with the plane resonances behind it.
+
+![Simulation Studio: Power integrity available, with Decoupling and Thermal with DC marked Planned](../../../assets/screenshots/simulation-studio.jpg)
+
+:::note
+Simulation Studio is experimental and off by default. If you don't see
+**Simulation Studio** in a project's navigation, your administrator has not
+turned it on. The settings are in
+[Configuration](/KiCAD-Prism/admin/configuration/).
+:::
+
+## Who can do what
+
+Viewers can open setups and results. Designers and admins can create and edit
+setups and start runs.
+
+## Create a setup
+
+A setup holds one power tree, its loads and its solver settings. You can keep
+several setups per project, for example one per operating mode.
+
+1. Open the project and choose **Simulation Studio**.
+2. Select **Power integrity**. Analyses marked **Planned** are not available yet.
+3. Select **New setup**.
+4. Enter a **Setup name**.
+5. In **Start from**, choose **Inferred power tree** to begin with the power
+   tree Prism reads from the netlist, or **Blank canvas** to build it
+   yourself.
+6. Select **Create**.
+
+The setup uses the project's current revision. That revision's
+[design data](/KiCAD-Prism/use/design-data/) must be ready before you can
+run it.
+
+## Build the power tree
+
+The **Overview** tab shows the power tree as a canvas.
+
+![The Overview tab of an OpenSwitch LAN969x setup: the power tree canvas from the 20 V input through its converters to the loads, and the Settings panel listing the rails to solve and the accuracy](../../../assets/screenshots/sim-setup.jpg)
+
+- **Add elements** adds a **Source**, **Converter**, **Rail** or **Load**.
+  Pick the part or net it belongs to from the board.
+- Select an element to edit it in the inspector: for example a source's
+  **Voltage**, a converter's **Input rail**, **Output rail** and type
+  (**Switching (efficiency)** or **Linear (passes its current)**), or a load's
+  **Current**.
+- **Infer** fills an empty canvas from the netlist (`Shift+I`). On a canvas
+  that already has elements, choose **Add missing** to keep your elements and
+  values, or **Replace tree**, which discards the currents and efficiencies
+  you set.
+- **Inference notes** lists what the inference could not work out on its own.
+- **Arrange** lays the tree out again (`A`).
+- **Settings** holds the solver settings, such as **Accuracy** (**Draft · 5
+  %**, **Standard · 3 %** or **Fine · 1 %**) and the rails to solve. Settings
+  you change from the default are marked.
+
+You can also search the board from the header and jump to a part or net in
+the tree.
+
+Prism saves each edit as a new revision of the setup. If someone else saved
+the setup since you opened it, your edit is refused instead of overwriting
+theirs; reload and try again.
+
+## Check and run
+
+The header has three steps, left to right:
+
+1. **Validate** checks the setup for missing or inconsistent values.
+2. **Pre-flight** checks that the solver can run it against this board.
+3. **Run** freezes this revision of the setup and queues the DC drop run.
+   The Impedance and Plane noise tabs have their own **Run**.
+
+Validate and Pre-flight run by themselves after each save, and you can run
+them again from their buttons. **Run** is available once Pre-flight passes.
+Any problems from the last check are listed in the issues button; select one
+to jump to the element it concerns.
+
+If the revision's design data is still being prepared, the run fails with a
+message asking you to run again when it is ready.
+
+## Read the results
+
+Open the **DC drop** tab. It shows a spinner while a run is queued or
+running. With more than one run, pick the one to show from the run list.
+
+![Results for the same board: the copper coloured by voltage on the +0V9 rail with its scale, a power-flow chart from the input through each rail to the loads and losses, and the Loads table with each load's drop, supply and return share against its budget](../../../assets/screenshots/sim-results.jpg)
+
+- The board view colours the copper by voltage drop, current density or power
+  density, with optional current arrows. **Colours and arrows** adjusts how
+  they look.
+- The side panel summarises each rail and load, with a **Chart** of the
+  results.
+- The analysis drawer has the power budget (supply, converter loss, copper
+  loss), via currents, convergence, and a **Profile**: draw a line on the
+  copper to plot the field along it.
+- **Back to setup** returns to the setup that produced the run.
+
+<div class="prism-pair">
+
+![Current density on the copper with current arrows, and the arrow scale](../../../assets/screenshots/sim-results-current.jpg)
+
+![The Rails tab: each rail's voltage, current, copper loss, peak density, worst load and worst drop against its budget](../../../assets/screenshots/sim-results-rails.jpg)
+
+</div>
+
+## Check impedance
+
+The **Impedance** tab checks each rail with loads. The first time, select
+**Impedance checks from the tree**; afterwards the refresh button rebuilds
+the checks when the tree changes, keeping the targets you set.
+
+Prism solves the bare board once per rail, with a port at each load, at the
+regulator and at every two-pin footprint between the rail and ground, fitted
+or not. Each part's model is then attached to that solution, so changing a
+part reruns in seconds.
+
+![The Impedance tab on Cynthion's +1V1 rail: IC1's impedance with parts and without derating against a 50 mΩ target from 1 to 100 MHz, findings pinned on the curve, the nine decoupling parts ranked by what removing each costs (models from Samsung's published data for their part numbers), and the plane voltage on In3.Cu at 99.2 MHz](../../../assets/screenshots/sim-impedance.jpg)
+
+- The rail list shows each rail's worst margin to its targets.
+- The chart plots a load's impedance **With parts**, **Without derating**, on
+  the **Bare board**, and its **Target**, with the findings pinned on it.
+  Below the chart, **Board at** shows the plane voltage for 1 A drawn by the
+  load, at the worst finding's frequency; select a point on the chart to
+  pick another. The board shows one copper layer at a time from above,
+  starting on the rail's plane; pick another layer in its corner. Drag to
+  turn the board and scroll to zoom; the blue **Z** on the axes returns to
+  the view from above.
+- **Parts** lists every two-pin part between the rail and ground, with its
+  value and model, and after a run, how much the margin drops if each is
+  removed. **Findings** lists what the check found, such as a load over its
+  target or an anti-resonance between two parts. **Target** sets a load's
+  target impedance and, optionally, the frequency it applies up to.
+
+### Give parts a model
+
+A part without a model is **open**: the check leaves its footprint empty.
+Select a part in **Parts** to give it a capacitance, ESR and ESL, and
+optionally its dielectric. The capacitance starts from the part's value
+when the value states one; ESR and ESL come from the part's datasheet and
+are never filled in for you. **All** applies the model to every part with
+the same value and symbol on the rail. A model whose capacitance is more
+than a factor of two from the part's value is marked.
+
+The rail's regulator is listed above the parts; a rail fed straight from the
+board's input lists the part where the supply enters as its **source**. A
+switching regulator whose output reaches the rail through its inductor has
+its port at the inductor's output, against the regulator's ground pins.
+Without a model its port is left open, so nothing holds the impedance down
+at low frequency. Give it a
+**Network** model (R0, L out, R flat and L skew, from its output impedance)
+or an **AVP** model (the droop resistance inside the control loop's band,
+and the loop's band) from its datasheet or a measurement.
+
+A part can also take its model from the vendor's file: in its editor choose
+**File** and pick a Touchstone file (`.s2p`, with how it was measured,
+series-through or shunt-through) or a SPICE netlist of R, L and C elements
+(`.cir`, `.lib`, `.mod`, with its subcircuit when the file holds several).
+Prism stores the file with the project and the setup pins its exact
+contents, so a later run reads the same file. A file model holds its own
+DC-bias behaviour: use the vendor's file for the rail's voltage.
+
+## Read the plane noise
+
+The **Plane noise** tab lists each rail's plane resonances (modes), with
+their frequency, quality factor and the load where each is strongest, and the
+coupling between loads. Select a mode to see its voltage on the board.
+
+## Script the studio from the browser
+
+While Simulation Studio is open, the browser console has a
+`window.prismSimStudio` object that performs the same operations as the
+interface, as the signed-in user. For example:
+
+```js
+const s = await prismSimStudio.newSetup("Max load", { seed: "inferred" });
+await prismSimStudio.updateElement(s.setup_id, "load:u1-0v9", { values: { current_a: 3 } });
+await prismSimStudio.validate(s.setup_id);
+await prismSimStudio.preflight(s.setup_id);
+await prismSimStudio.submit(s.setup_id);
+```
+
+For the impedance checks, `prismSimStudio.refreshImpedance(setupId)` builds
+one check per rail (`z-<rail>`), `submit(setupId, "z-3v3")` runs one,
+`results(runId)` and `findings(runId)` read it, and
+`whatIf(runId, operations)` reruns it with a change to its parts without
+saving the change.
+
+Elements are named `kind:id`, such as `rail:3v3`, `converter:u3-3v3`,
+`load:u1-0v9` or `source:j1-20v0`. `prismSimStudio.tree(setupId)` shows the
+names in a setup.
+
+## Limits
+
+- The impedance sweep starts at 30 kHz.
+- Droop and Thermal are not available yet.
+- Prism keeps a limited number of runs per setup and deletes older ones
+  automatically. Ask your administrator if you need runs kept longer.

@@ -1,10 +1,4 @@
-"""
-Workspace Service for KiCAD Prism.
-
-SQLite-backed project registry and folder tree, replacing the old
-JSON-file persistence in project_service.py and folder_service.py.
-Tables live inside the shared prism.sqlite3 (WAL mode).
-"""
+"""PostgreSQL-backed project registry, folder tree, and workspace jobs."""
 
 from __future__ import annotations
 
@@ -12,7 +6,7 @@ import hashlib
 import json
 import logging
 import os
-import sqlite3
+import subprocess
 import threading
 import uuid
 from contextlib import contextmanager
@@ -20,13 +14,44 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
 
+from app.core import errors
 from app.core.config import settings
-from app.core.roles import Role, role_matches_allowed_role
+from app.core.policy import folder_visibility_params, folder_visible, folder_visible_sql
+from app.core.roles import Role
+from app.services.postgres_database import database
+from app.services.project_anchor_backfill import backfill_project_anchors
+from app.services.project_settings_service import import_working_tree_settings, restore_committed_prism_json
+from app.services.workspace_schema_migrations import WORKSPACE_LEDGER
 
 logger = logging.getLogger(__name__)
 
-_DEFAULT_STORE_DIRNAME = ".kicad-prism"
-_CATALOG_DB_FILENAME = "prism.sqlite3"
+_RELEASE_IMMUTABLE_TRIGGERS = (
+    ("ws_release_approvals", "trg_ws_release_approvals_immutable"),
+    (
+        "ws_release_approval_invalidations",
+        "trg_ws_release_approval_invalidations_immutable",
+    ),
+    ("ws_release_audit_events", "trg_ws_release_audit_events_immutable"),
+    ("ws_release_waivers", "trg_ws_release_waivers_no_delete"),
+    ("ws_release_records", "trg_ws_release_records_guard"),
+)
+
+
+class WorkspaceNotFound(errors.NotFound, ValueError):
+    """A folder or project named in a workspace change does not exist (404; still a ``ValueError``)."""
+
+
+class ProjectHasSignedReleasesError(errors.Conflict):
+    """Raised when a non-admin delete is blocked by signed release records (409)."""
+
+    def __init__(self, project_id: str, record_count: int) -> None:
+        self.project_id = project_id
+        self.record_count = record_count
+        super().__init__(
+            "This project has signed release records and cannot be deleted. "
+            "An admin can permanently delete the project and its associated "
+            "release history."
+        )
 
 
 def _utc_now_iso() -> str:
@@ -46,11 +71,33 @@ def _hash_file(path: Path) -> Optional[str]:
         return None
 
 
+def _git_origin(tree: str) -> str:
+    """The `origin` remote of a working tree, or "" if it has none.
+
+    Asks git rather than trusting the stored `url`, which for a local import is a
+    filesystem path the user picked, not a remote. Returns "" for a directory that
+    is not a git repo at all, which is a legitimate state, not an error.
+    """
+    if not tree or not os.path.isdir(tree):
+        return ""
+    try:
+        result = subprocess.run(
+            ["git", "-C", tree, "remote", "get-url", "origin"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as err:
+        logger.warning("Could not read the git origin of %s: %s", tree, err)
+        return ""
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
 class WorkspaceService:
-    """SQLite-backed workspace persistence."""
+    """Native PostgreSQL workspace persistence."""
 
     def __init__(self) -> None:
-        self._db_path = self._resolve_db_path()
         self._lock = threading.Lock()
         self._initialized = False
 
@@ -58,113 +105,63 @@ class WorkspaceService:
     # Lifecycle
     # ------------------------------------------------------------------
 
-    def _resolve_db_path(self) -> Path:
-        configured = settings.CATALOG_SQLITE_PATH
-        if configured:
-            raw = configured.removeprefix("sqlite:///") if configured.startswith("sqlite:///") else configured
-            return Path(raw).expanduser().resolve()
-        return (Path(settings.KICAD_PROJECTS_ROOT) / _DEFAULT_STORE_DIRNAME / _CATALOG_DB_FILENAME).resolve()
-
     def initialize(self) -> None:
         with self._lock:
             if self._initialized:
                 return
-            self._db_path.parent.mkdir(parents=True, exist_ok=True)
-            with self._connect() as conn:
-                self._create_schema(conn)
-                conn.commit()
+            dirtied: list = []
+            WORKSPACE_LEDGER.migrate(self._connect, after=(
+                self._backfill_origin,
+                lambda conn: backfill_project_anchors(conn, self._abs_clone_path),
+                lambda conn: import_working_tree_settings(conn, self._abs_clone_path, dirtied)))
+            restore_committed_prism_json(dirtied)  # after the commit (D3)
             self._initialized = True
-            logger.info("Workspace service initialized (db=%s)", self._db_path)
+            logger.info("Workspace service initialized in PostgreSQL schema workspace")
+
+    def _backfill_origin(self, conn: Any) -> None:
+        """Fill origin_url/origin_owner for repositories that lack them.
+
+        clone_path/url is not trustworthy for this: a cloned repo holds a real
+        remote there, but a local import holds the filesystem path the user
+        picked, and the two are indistinguishable to a client. So ask git, the
+        only thing that actually knows:
+
+          origin_owner = "external"  a real remote exists (a GitLab URL, an SSH
+                                     path, a NAS share)
+          origin_owner = "none"      the tree is not a git repo, or has no remote
+
+        "none" is honest, not a failure: a project can be registered with Prism
+        and simply not be backed by a remote yet. Runs once per repository (only
+        rows where origin_owner is still NULL), so a settled workspace pays
+        nothing on later startups.
+        """
+        rows = conn.execute(
+            "SELECT id, clone_path FROM ws_repositories WHERE origin_owner IS NULL"
+        ).fetchall()
+        for row in rows:
+            clone = self._abs_clone_path(row["clone_path"] or "")
+            origin = _git_origin(clone)
+            owner = "external" if origin else "none"
+            conn.execute(
+                "UPDATE ws_repositories SET origin_url=%s, origin_owner=%s WHERE id=%s",
+                (origin, owner, row["id"]),
+            )
+            logger.info(
+                "Repository %s: origin_owner=%s origin_url=%s",
+                row["id"],
+                owner,
+                origin or "(none)",
+            )
 
     # ------------------------------------------------------------------
     # Connection
     # ------------------------------------------------------------------
 
     @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect(str(self._db_path), timeout=30)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON")
-        conn.execute("PRAGMA journal_mode = WAL")
-        conn.execute("PRAGMA synchronous = NORMAL")
-        conn.execute("PRAGMA busy_timeout = 5000")
-        conn.execute("PRAGMA temp_store = MEMORY")
-        conn.execute("PRAGMA cache_size = -64000")
-        conn.execute("PRAGMA wal_autocheckpoint = 1000")
-        try:
+    def _connect(self) -> Iterator[Any]:
+        with database.connection() as conn:
+            conn.execute("SET search_path TO workspace, public")
             yield conn
-        finally:
-            conn.close()
-
-    # ------------------------------------------------------------------
-    # Schema
-    # ------------------------------------------------------------------
-
-    def _create_schema(self, conn: sqlite3.Connection) -> None:
-        conn.executescript("""
-            CREATE TABLE IF NOT EXISTS ws_repositories (
-                id          TEXT PRIMARY KEY,
-                name        TEXT NOT NULL,
-                url         TEXT NOT NULL UNIQUE,
-                clone_path  TEXT NOT NULL UNIQUE,
-                import_type TEXT NOT NULL DEFAULT 'single',
-                cloned_at   TEXT NOT NULL,
-                last_synced_at TEXT
-            );
-
-            CREATE TABLE IF NOT EXISTS ws_folders (
-                id              TEXT PRIMARY KEY,
-                name            TEXT NOT NULL,
-                parent_id       TEXT REFERENCES ws_folders(id) ON DELETE CASCADE,
-                visibility_mode TEXT,
-                allowed_roles   TEXT NOT NULL DEFAULT '[]',
-                created_at      TEXT NOT NULL,
-                updated_at      TEXT NOT NULL,
-                UNIQUE(parent_id, name)
-            );
-            CREATE INDEX IF NOT EXISTS idx_ws_folders_parent ON ws_folders(parent_id);
-
-            CREATE TABLE IF NOT EXISTS ws_projects (
-                id              TEXT PRIMARY KEY,
-                repo_id         TEXT NOT NULL REFERENCES ws_repositories(id) ON DELETE CASCADE,
-                name            TEXT NOT NULL,
-                display_name    TEXT,
-                description     TEXT NOT NULL DEFAULT '',
-                relative_path   TEXT NOT NULL DEFAULT '.',
-                folder_id       TEXT REFERENCES ws_folders(id) ON DELETE SET NULL,
-                schematic_rel   TEXT,
-                pcb_rel         TEXT,
-                thumbnail_rel   TEXT,
-                jobset_rel      TEXT,
-                has_3d_model    INTEGER NOT NULL DEFAULT 0,
-                has_ibom        INTEGER NOT NULL DEFAULT 0,
-                registered_at   TEXT NOT NULL,
-                last_modified   TEXT NOT NULL,
-                prism_json_hash TEXT,
-                UNIQUE(repo_id, relative_path)
-            );
-            CREATE INDEX IF NOT EXISTS idx_ws_projects_folder ON ws_projects(folder_id);
-            CREATE INDEX IF NOT EXISTS idx_ws_projects_repo   ON ws_projects(repo_id);
-
-            CREATE TABLE IF NOT EXISTS ws_project_portfolio (
-                project_id  TEXT PRIMARY KEY REFERENCES ws_projects(id) ON DELETE CASCADE,
-                model_rel   TEXT,
-                tags        TEXT NOT NULL DEFAULT '[]',
-                scene_config TEXT
-            );
-
-            CREATE TABLE IF NOT EXISTS ws_jobs (
-                id         TEXT PRIMARY KEY,
-                kind       TEXT NOT NULL,
-                status     TEXT NOT NULL,
-                message    TEXT NOT NULL DEFAULT '',
-                percent    REAL NOT NULL DEFAULT 0,
-                payload    TEXT NOT NULL DEFAULT '{}',
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS idx_ws_jobs_kind_status ON ws_jobs(kind, status);
-        """)
 
     # ------------------------------------------------------------------
     # Helpers
@@ -172,10 +169,7 @@ class WorkspaceService:
 
     @staticmethod
     def _projects_root() -> str:
-        return os.environ.get(
-            "KICAD_PROJECTS_ROOT",
-            os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../data/projects")),
-        )
+        return settings.KICAD_PROJECTS_ROOT
 
     def _abs_clone_path(self, relative_clone_path: str) -> str:
         return os.path.join(self._projects_root(), relative_clone_path)
@@ -188,19 +182,21 @@ class WorkspaceService:
             return absolute_path
 
     @staticmethod
-    def _row_to_dict(row: sqlite3.Row) -> Dict[str, Any]:
-        return dict(row)
+    def _row_to_dict(row: Any) -> Dict[str, Any]:
+        # psycopg returns native datetime values for TIMESTAMPTZ columns while the
+        # existing workspace API contract exposes ISO-8601 strings. Normalize at
+        # the repository boundary so every project/folder/job consumer receives
+        # the same stable JSON shape.
+        return {
+            key: value.isoformat() if isinstance(value, datetime) else value
+            for key, value in dict(row).items()
+        }
 
     @staticmethod
     def _is_folder_visible(row: Dict[str, Any], user_role: Optional[Role]) -> bool:
-        if user_role is None:
-            return True
-        if row.get("visibility_mode") != "roles":
-            return True
-        allowed = json.loads(row.get("allowed_roles") or "[]")
-        if not allowed:
-            return True
-        return role_matches_allowed_role(user_role, allowed)
+        raw_allowed = row.get("allowed_roles") or []
+        allowed = json.loads(raw_allowed) if isinstance(raw_allowed, str) else raw_allowed
+        return folder_visible(user_role, row.get("visibility_mode"), allowed)
 
     # ------------------------------------------------------------------
     # Repository CRUD
@@ -212,45 +208,73 @@ class WorkspaceService:
         url: str,
         clone_path_abs: str,
         import_type: str = "single",
+        origin_url: str | None = None,
+        origin_owner: str | None = None,
     ) -> str:
+        """Register a repository, recording where its git actually lives.
+
+        The origin is settled here rather than left NULL for the next startup's
+        backfill. The agent reads origin_url to decide what it may clone from, and a
+        row registered mid-session would otherwise answer "nothing" until a restart.
+
+        `url` cannot be trusted for this: a clone holds a real remote there, a local
+        import holds the filesystem path the user picked, and a client cannot tell them
+        apart. So ask git, exactly as _backfill_origin does. A caller that already knows
+        (Prism hosting the origin itself) passes it instead of making us guess.
+        """
         repo_id = _new_id("repo_")
         now = _utc_now_iso()
         rel = self._rel_clone_path(clone_path_abs)
+        if origin_owner is None:
+            discovered = _git_origin(clone_path_abs)
+            origin_url = discovered
+            origin_owner = "external" if discovered else "none"
         with self._connect() as conn:
             conn.execute(
-                "INSERT INTO ws_repositories (id,name,url,clone_path,import_type,cloned_at) VALUES (?,?,?,?,?,?)",
-                (repo_id, name, url, rel, import_type, now),
+                "INSERT INTO ws_repositories (id,name,url,clone_path,import_type,cloned_at,origin_url,origin_owner)"
+                " VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                (repo_id, name, url, rel, import_type, now, origin_url or "", origin_owner),
             )
             conn.commit()
-        logger.info("Registered repository %s (%s)", name, repo_id)
+        logger.info(
+            "Registered repository %s (%s) origin_owner=%s", name, repo_id, origin_owner
+        )
         return repo_id
 
     def get_repository_by_url(self, url: str) -> Optional[Dict[str, Any]]:
         with self._connect() as conn:
-            row = conn.execute("SELECT * FROM ws_repositories WHERE url=?", (url,)).fetchone()
+            row = conn.execute("SELECT * FROM ws_repositories WHERE url=%s", (url,)).fetchone()
         return self._row_to_dict(row) if row else None
 
     def get_repository(self, repo_id: str) -> Optional[Dict[str, Any]]:
         with self._connect() as conn:
-            row = conn.execute("SELECT * FROM ws_repositories WHERE id=?", (repo_id,)).fetchone()
+            row = conn.execute("SELECT * FROM ws_repositories WHERE id=%s", (repo_id,)).fetchone()
         return self._row_to_dict(row) if row else None
+
+    def repository_clone_path(self, repository: Dict[str, Any]) -> str:
+        """Absolute checkout path for a repository row.
+
+        Rows carry `clone_path` relative to the projects root so the workspace
+        stays portable; callers that touch the filesystem need it resolved.
+        """
+        return self._abs_clone_path(str(repository.get("clone_path") or ""))
 
     def get_repositories(self, import_type: Optional[str] = None) -> List[Dict[str, Any]]:
         with self._connect() as conn:
             if import_type:
-                rows = conn.execute("SELECT * FROM ws_repositories WHERE import_type=? ORDER BY name", (import_type,)).fetchall()
+                rows = conn.execute("SELECT * FROM ws_repositories WHERE import_type=%s ORDER BY name", (import_type,)).fetchall()
             else:
                 rows = conn.execute("SELECT * FROM ws_repositories ORDER BY name").fetchall()
         return [self._row_to_dict(r) for r in rows]
 
     def update_repository_synced(self, repo_id: str) -> None:
         with self._connect() as conn:
-            conn.execute("UPDATE ws_repositories SET last_synced_at=? WHERE id=?", (_utc_now_iso(), repo_id))
+            conn.execute("UPDATE ws_repositories SET last_synced_at=%s WHERE id=%s", (_utc_now_iso(), repo_id))
             conn.commit()
 
     def delete_repository(self, repo_id: str) -> bool:
         with self._connect() as conn:
-            cur = conn.execute("DELETE FROM ws_repositories WHERE id=?", (repo_id,))
+            cur = conn.execute("DELETE FROM ws_repositories WHERE id=%s", (repo_id,))
             conn.commit()
         return cur.rowcount > 0
 
@@ -266,34 +290,51 @@ class WorkspaceService:
         display_name: Optional[str] = None,
         description: str = "",
         folder_id: Optional[str] = None,
+        project_file_rel: str = "",
         schematic_rel: Optional[str] = None,
         pcb_rel: Optional[str] = None,
         thumbnail_rel: Optional[str] = None,
+        thumbnail_source: str = "generated",
+        thumbnail_digest: Optional[str] = None,
+        thumbnail_media_type: Optional[str] = None,
+        thumbnail_size_bytes: Optional[int] = None,
         jobset_rel: Optional[str] = None,
         has_3d_model: bool = False,
         has_ibom: bool = False,
         prism_json_hash: Optional[str] = None,
+        project_id: Optional[str] = None,
+        import_branch: Optional[str] = None,
     ) -> str:
-        project_id = _new_id("prj_")
+        """Register a project, minting an id unless the caller already has one.
+
+        Prism-hosted creation mints the id first because the bare repo is named after
+        it (prj_abc.git). Minting a second one here would leave the repo and the row
+        pointing at different projects, and every later lookup by id would miss.
+        """
+        project_id = project_id or _new_id("prj_")
         now = _utc_now_iso()
         with self._connect() as conn:
             conn.execute(
                 """INSERT INTO ws_projects
                    (id,repo_id,name,display_name,description,relative_path,folder_id,
-                    schematic_rel,pcb_rel,thumbnail_rel,jobset_rel,
-                    has_3d_model,has_ibom,registered_at,last_modified,prism_json_hash)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    project_file_rel,
+                    schematic_rel,pcb_rel,thumbnail_rel,thumbnail_source,thumbnail_digest,
+                    thumbnail_media_type,thumbnail_size_bytes,jobset_rel,
+                    has_3d_model,has_ibom,registered_at,last_modified,prism_json_hash,import_branch)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
                 (
                     project_id, repo_id, name, display_name, description, relative_path, folder_id,
-                    schematic_rel, pcb_rel, thumbnail_rel, jobset_rel,
-                    int(has_3d_model), int(has_ibom), now, now, prism_json_hash,
+                    project_file_rel,
+                    schematic_rel, pcb_rel, thumbnail_rel, thumbnail_source, thumbnail_digest,
+                    thumbnail_media_type, thumbnail_size_bytes, jobset_rel,
+                    has_3d_model, has_ibom, now, now, prism_json_hash, import_branch,
                 ),
             )
             conn.commit()
         logger.info("Registered project %s (%s)", name, project_id)
         return project_id
 
-    def _project_row_to_dict(self, row: sqlite3.Row) -> Dict[str, Any]:
+    def _project_row_to_dict(self, row: Any) -> Dict[str, Any]:
         d = self._row_to_dict(row)
         # Resolve absolute path from repo clone_path + relative_path
         repo_clone = d.pop("repo_clone_path", None) or ""
@@ -310,6 +351,7 @@ class WorkspaceService:
             rows = conn.execute(
                 """SELECT p.*, r.clone_path AS repo_clone_path, r.url AS repo_url,
                           r.name AS parent_repo, r.import_type,
+                          r.origin_url, r.origin_owner,
                           r.last_synced_at AS repo_last_synced,
                           f.visibility_mode, f.allowed_roles
                    FROM ws_projects p
@@ -329,22 +371,55 @@ class WorkspaceService:
         with self._connect() as conn:
             row = conn.execute(
                 """SELECT p.*, r.clone_path AS repo_clone_path, r.url AS repo_url,
-                          r.name AS parent_repo, r.import_type
+                          r.name AS parent_repo, r.import_type,
+                          r.origin_url, r.origin_owner,
+                          r.last_synced_at AS repo_last_synced
                    FROM ws_projects p
                    JOIN ws_repositories r ON r.id = p.repo_id
-                   WHERE p.id=?""",
+                   WHERE p.id=%s""",
                 (project_id,),
             ).fetchone()
         return self._project_row_to_dict(row) if row else None
+
+    def get_project_for_role(
+        self,
+        project_id: str,
+        user_role: Role,
+    ) -> Optional[Dict[str, Any]]:
+        """Resolve and authorize a project in one PostgreSQL query."""
+
+        with self._connect() as conn:
+            row = conn.execute(
+                f"""
+                SELECT p.*, r.clone_path AS repo_clone_path, r.url AS repo_url,
+                       r.name AS parent_repo, r.import_type,
+                       r.origin_url, r.origin_owner,
+                       r.last_synced_at AS repo_last_synced
+                FROM ws_projects p
+                JOIN ws_repositories r ON r.id = p.repo_id
+                LEFT JOIN ws_folders f ON f.id = p.folder_id
+                WHERE p.id = %(project_id)s
+                  AND {folder_visible_sql("f")}
+                """,
+                {"project_id": project_id, **folder_visibility_params(user_role)},
+            ).fetchone()
+        return self._project_row_to_dict(row) if row else None
+
+    def get_project_counts_by_repo(self) -> Dict[str, int]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT repo_id, COUNT(*) AS project_count FROM ws_projects GROUP BY repo_id"
+            ).fetchall()
+        return {str(r["repo_id"]): int(r["project_count"]) for r in rows}
 
     def get_projects_by_repo(self, repo_id: str) -> List[Dict[str, Any]]:
         with self._connect() as conn:
             rows = conn.execute(
                 """SELECT p.*, r.clone_path AS repo_clone_path, r.url AS repo_url,
-                          r.name AS parent_repo, r.import_type
+                          r.name AS parent_repo, r.import_type, r.last_synced_at AS repo_last_synced
                    FROM ws_projects p
                    JOIN ws_repositories r ON r.id = p.repo_id
-                   WHERE p.repo_id=? ORDER BY p.name""",
+                   WHERE p.repo_id=%s ORDER BY p.name""",
                 (repo_id,),
             ).fetchall()
         return [self._project_row_to_dict(r) for r in rows]
@@ -354,31 +429,195 @@ class WorkspaceService:
             return False
         allowed = {
             "name", "display_name", "description", "folder_id",
+            "project_file_rel", "import_branch",
             "schematic_rel", "pcb_rel", "thumbnail_rel", "jobset_rel",
-            "has_3d_model", "has_ibom", "last_modified", "prism_json_hash",
+            "thumbnail_source", "thumbnail_digest", "thumbnail_media_type",
+            "thumbnail_size_bytes",
+            "has_3d_model", "has_ibom", "last_modified", "prism_json_hash", "path_settings",
         }
         fields = {k: v for k, v in kwargs.items() if k in allowed}
         if not fields:
             return False
         if "has_3d_model" in fields:
-            fields["has_3d_model"] = int(fields["has_3d_model"])
+            fields["has_3d_model"] = bool(fields["has_3d_model"])
         if "has_ibom" in fields:
-            fields["has_ibom"] = int(fields["has_ibom"])
-        sets = ", ".join(f"{k}=?" for k in fields)
+            fields["has_ibom"] = bool(fields["has_ibom"])
+        sets = ", ".join(f"{k}=%s" for k in fields)
         vals = list(fields.values()) + [project_id]
         with self._connect() as conn:
-            cur = conn.execute(f"UPDATE ws_projects SET {sets} WHERE id=?", vals)
+            cur = conn.execute(f"UPDATE ws_projects SET {sets} WHERE id=%s", vals)
             conn.commit()
         return cur.rowcount > 0
 
     def move_project_to_folder(self, project_id: str, folder_id: Optional[str]) -> bool:
-        return self.update_project(project_id, folder_id=folder_id)
+        try:
+            return self.move_projects_to_folder([project_id], folder_id) == 1
+        except ValueError as error:
+            if "project not found" in str(error).lower():
+                return False
+            raise
 
-    def delete_project(self, project_id: str) -> bool:
+    def move_projects_to_folder(self, project_ids: List[str], folder_id: Optional[str]) -> int:
+        """Move a validated set of projects in one database transaction.
+
+        Both the destination and the complete project set are locked and
+        validated before the UPDATE is issued. This prevents a partial move
+        when a stale or invalid project id is included in a bulk selection.
+        """
+        normalized_ids = list(
+            dict.fromkeys(
+                project_id.strip()
+                for project_id in project_ids
+                if project_id.strip()
+            )
+        )
+        if not normalized_ids:
+            raise ValueError("At least one project is required")
+
         with self._connect() as conn:
-            cur = conn.execute("DELETE FROM ws_projects WHERE id=?", (project_id,))
+            if folder_id is not None:
+                folder = conn.execute(
+                    "SELECT id FROM ws_folders WHERE id=%s FOR KEY SHARE",
+                    (folder_id,),
+                ).fetchone()
+                if not folder:
+                    raise WorkspaceNotFound("Folder not found")
+
+            rows = conn.execute(
+                "SELECT id FROM ws_projects WHERE id = ANY(%s) FOR UPDATE",
+                (normalized_ids,),
+            ).fetchall()
+            existing_ids = {str(row["id"]) for row in rows}
+            missing_ids = [
+                project_id
+                for project_id in normalized_ids
+                if project_id not in existing_ids
+            ]
+            if missing_ids:
+                noun = "Project" if len(missing_ids) == 1 else "Projects"
+                raise WorkspaceNotFound(f"{noun} not found: {', '.join(missing_ids)}")
+
+            cursor = conn.execute(
+                "UPDATE ws_projects SET folder_id=%s WHERE id = ANY(%s)",
+                (folder_id, normalized_ids),
+            )
+            if cursor.rowcount != len(normalized_ids):
+                raise RuntimeError("Bulk project move did not update the validated project set")
+            conn.commit()
+        return len(normalized_ids)
+
+    def delete_project(self, project_id: str, *, force: bool = False) -> bool:
+        """Remove a project and its workspace/release-studio listings.
+
+        Release Studio history uses ``ON DELETE RESTRICT`` plus immutability
+        triggers so accidental cascades cannot erase an audit chain. Project
+        deletion is the explicit teardown path: unsigned candidates, builds,
+        waivers, and audit events are always removed. Signed release records
+        require ``force=True`` (admin).
+        """
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT id FROM ws_projects WHERE id=%s FOR UPDATE",
+                (project_id,),
+            ).fetchone()
+            if not row:
+                return False
+
+            if not force:
+                signed = conn.execute(
+                    "SELECT COUNT(*) AS n FROM ws_release_records WHERE project_id=%s",
+                    (project_id,),
+                ).fetchone()
+                record_count = int(signed["n"]) if signed else 0
+                if record_count:
+                    raise ProjectHasSignedReleasesError(project_id, record_count)
+
+            self._purge_project_associated_rows(conn, project_id)
+            cur = conn.execute("DELETE FROM ws_projects WHERE id=%s", (project_id,))
+            conn.execute("DELETE FROM ws_jobs WHERE project_id=%s", (project_id,))
             conn.commit()
         return cur.rowcount > 0
+
+    def _purge_project_associated_rows(self, conn: Any, project_id: str) -> None:
+        """Drop RESTRICT/immutable rows that would otherwise block DELETE."""
+        for table, trigger in _RELEASE_IMMUTABLE_TRIGGERS:
+            conn.execute(f"ALTER TABLE {table} DISABLE TRIGGER {trigger}")
+        try:
+            conn.execute(
+                """
+                UPDATE ws_release_findings
+                   SET waiver_id = NULL
+                 WHERE waiver_id IN (
+                     SELECT id FROM ws_release_waivers WHERE project_id = %s
+                 )
+                """,
+                (project_id,),
+            )
+            conn.execute(
+                """
+                DELETE FROM ws_artifact_release_pins
+                 WHERE pin_ref IN (
+                           SELECT b.id
+                             FROM ws_release_builds b
+                             JOIN ws_release_candidates c ON c.id = b.candidate_id
+                            WHERE c.project_id = %s
+                       )
+                    OR pin_ref IN (
+                           SELECT id FROM ws_release_records WHERE project_id = %s
+                       )
+                    OR artifact_id IN (
+                           SELECT dossier_artifact_id
+                             FROM ws_release_builds b
+                             JOIN ws_release_candidates c ON c.id = b.candidate_id
+                            WHERE c.project_id = %s
+                              AND dossier_artifact_id IS NOT NULL
+                           UNION
+                           SELECT evidence_artifact_id
+                             FROM ws_release_builds b
+                             JOIN ws_release_candidates c ON c.id = b.candidate_id
+                            WHERE c.project_id = %s
+                              AND evidence_artifact_id IS NOT NULL
+                           UNION
+                           SELECT attestation_artifact_id
+                             FROM ws_release_records
+                            WHERE project_id = %s
+                              AND attestation_artifact_id IS NOT NULL
+                       )
+                """,
+                (project_id, project_id, project_id, project_id, project_id),
+            )
+            conn.execute(
+                """
+                DELETE FROM ws_release_web_shares
+                 WHERE record_id IN (
+                     SELECT id FROM ws_release_records WHERE project_id = %s
+                 )
+                """,
+                (project_id,),
+            )
+            conn.execute(
+                "UPDATE ws_release_records SET superseded_by = NULL WHERE project_id = %s",
+                (project_id,),
+            )
+            conn.execute(
+                "DELETE FROM ws_release_records WHERE project_id = %s",
+                (project_id,),
+            )
+            conn.execute(
+                "DELETE FROM ws_release_approvals WHERE project_id = %s",
+                (project_id,),
+            )
+            conn.execute(
+                "DELETE FROM ws_release_waivers WHERE project_id = %s",
+                (project_id,),
+            )
+            conn.execute(
+                "DELETE FROM ws_release_audit_events WHERE project_id = %s",
+                (project_id,),
+            )
+        finally:
+            for table, trigger in _RELEASE_IMMUTABLE_TRIGGERS:
+                conn.execute(f"ALTER TABLE {table} ENABLE TRIGGER {trigger}")
 
     # ------------------------------------------------------------------
     # Job CRUD
@@ -389,8 +628,9 @@ class WorkspaceService:
         return json.dumps(fields, separators=(",", ":"), sort_keys=True)
 
     @staticmethod
-    def _row_to_job(row: sqlite3.Row) -> Dict[str, Any]:
-        payload = json.loads(row["payload"] or "{}")
+    def _row_to_job(row: Any) -> Dict[str, Any]:
+        raw_payload = row["payload"] or {}
+        payload = json.loads(raw_payload) if isinstance(raw_payload, str) else dict(raw_payload)
         payload.update({
             "job_id": row["id"],
             "status": row["status"],
@@ -410,50 +650,55 @@ class WorkspaceService:
         fields.setdefault("type", kind)
         with self._connect() as conn:
             conn.execute(
-                """INSERT OR REPLACE INTO ws_jobs
+                """INSERT INTO ws_jobs
                    (id,kind,status,message,percent,payload,created_at,updated_at)
-                   VALUES (?,?,?,?,?,?,?,?)""",
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+                   ON CONFLICT (id) DO UPDATE SET
+                     kind=EXCLUDED.kind, status=EXCLUDED.status,
+                     message=EXCLUDED.message, percent=EXCLUDED.percent,
+                     payload=EXCLUDED.payload, updated_at=EXCLUDED.updated_at""",
                 (job_id, kind, status, message, percent, self._job_payload(fields), now, now),
             )
             conn.commit()
 
     def update_job(self, job_id: str, **fields: Any) -> bool:
         with self._connect() as conn:
-            row = conn.execute("SELECT payload FROM ws_jobs WHERE id=?", (job_id,)).fetchone()
+            row = conn.execute("SELECT payload FROM ws_jobs WHERE id=%s", (job_id,)).fetchone()
             if not row:
                 return False
-            payload = json.loads(row["payload"] or "{}")
+            raw_payload = row["payload"] or {}
+            payload = json.loads(raw_payload) if isinstance(raw_payload, str) else dict(raw_payload)
             status = fields.pop("status", None)
             message = fields.pop("message", None)
             percent = fields.pop("percent", None)
             payload.update(fields)
-            updates = ["payload=?", "updated_at=?"]
+            updates = ["payload=%s", "updated_at=%s"]
             values: List[Any] = [self._job_payload(payload), _utc_now_iso()]
             if status is not None:
-                updates.append("status=?")
+                updates.append("status=%s")
                 values.append(str(status))
             if message is not None:
-                updates.append("message=?")
+                updates.append("message=%s")
                 values.append(str(message))
             if percent is not None:
-                updates.append("percent=?")
+                updates.append("percent=%s")
                 values.append(float(percent or 0))
             values.append(job_id)
-            cur = conn.execute(f"UPDATE ws_jobs SET {', '.join(updates)} WHERE id=?", values)
+            cur = conn.execute(f"UPDATE ws_jobs SET {', '.join(updates)} WHERE id=%s", values)
             conn.commit()
         return cur.rowcount > 0
 
     def get_job(self, job_id: str, kind: Optional[str] = None) -> Optional[Dict[str, Any]]:
         with self._connect() as conn:
             if kind:
-                row = conn.execute("SELECT * FROM ws_jobs WHERE id=? AND kind=?", (job_id, kind)).fetchone()
+                row = conn.execute("SELECT * FROM ws_jobs WHERE id=%s AND kind=%s", (job_id, kind)).fetchone()
             else:
-                row = conn.execute("SELECT * FROM ws_jobs WHERE id=?", (job_id,)).fetchone()
+                row = conn.execute("SELECT * FROM ws_jobs WHERE id=%s", (job_id,)).fetchone()
         return self._row_to_job(row) if row else None
 
     def delete_job(self, job_id: str) -> bool:
         with self._connect() as conn:
-            cur = conn.execute("DELETE FROM ws_jobs WHERE id=?", (job_id,))
+            cur = conn.execute("DELETE FROM ws_jobs WHERE id=%s", (job_id,))
             conn.commit()
         return cur.rowcount > 0
 
@@ -462,13 +707,13 @@ class WorkspaceService:
         with self._connect() as conn:
             rows = conn.execute(
                 """SELECT p.*, r.clone_path AS repo_clone_path, r.url AS repo_url,
-                          r.name AS parent_repo, r.import_type,
+                          r.name AS parent_repo, r.import_type, r.last_synced_at AS repo_last_synced,
                           f.visibility_mode, f.allowed_roles
                    FROM ws_projects p
                    JOIN ws_repositories r ON r.id = p.repo_id
                    LEFT JOIN ws_folders f ON f.id = p.folder_id
-                   WHERE p.name LIKE ? OR p.description LIKE ? OR r.name LIKE ?
-                   ORDER BY p.name LIMIT ?""",
+                   WHERE p.name ILIKE %s OR p.description ILIKE %s OR r.name ILIKE %s
+                   ORDER BY p.name LIMIT %s""",
                 (like, like, like, limit),
             ).fetchall()
         results = []
@@ -480,6 +725,68 @@ class WorkspaceService:
         return results
 
     # ------------------------------------------------------------------
+    # Project metadata (descriptive facts about the KiCad files)
+    # ------------------------------------------------------------------
+
+    def get_project_metadata(self, project_id: str) -> Optional[Dict[str, Any]]:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM ws_project_metadata WHERE project_id=%s",
+                (project_id,),
+            ).fetchone()
+        if not row:
+            return None
+        record = self._row_to_dict(row)
+        for key in ("schematic", "pcb", "repository"):
+            value = record.get(key)
+            record[key] = json.loads(value) if isinstance(value, str) else value
+        return record
+
+    def upsert_project_metadata(
+        self,
+        project_id: str,
+        *,
+        schematic: Optional[Dict[str, Any]],
+        pcb: Optional[Dict[str, Any]],
+        source_fingerprint: str,
+        board_stats_source: str = "",
+        repository: Optional[Dict[str, Any]] = None,
+        repo_fingerprint: str = "",
+    ) -> None:
+        """Record what the KiCad files say about themselves.
+
+        Written by the metadata job after an import or a sync, and read by
+        ``/properties``. Deriving this per request meant scanning the board
+        every time somebody clicked a project card.
+        """
+        with self._connect() as conn:
+            conn.execute(
+                """INSERT INTO ws_project_metadata
+                       (project_id, schematic, pcb, source_fingerprint,
+                        board_stats_source, repository, repo_fingerprint,
+                        computed_at)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,NOW())
+                   ON CONFLICT(project_id) DO UPDATE SET
+                     schematic=excluded.schematic,
+                     pcb=excluded.pcb,
+                     source_fingerprint=excluded.source_fingerprint,
+                     board_stats_source=excluded.board_stats_source,
+                     repository=excluded.repository,
+                     repo_fingerprint=excluded.repo_fingerprint,
+                     computed_at=excluded.computed_at""",
+                (
+                    project_id,
+                    json.dumps(schematic) if schematic is not None else None,
+                    json.dumps(pcb) if pcb is not None else None,
+                    source_fingerprint,
+                    board_stats_source,
+                    json.dumps(repository) if repository is not None else None,
+                    repo_fingerprint,
+                ),
+            )
+            conn.commit()
+
+    # ------------------------------------------------------------------
     # Portfolio CRUD
     # ------------------------------------------------------------------
 
@@ -489,7 +796,7 @@ class WorkspaceService:
         with self._connect() as conn:
             conn.execute(
                 """INSERT INTO ws_project_portfolio (project_id,model_rel,tags,scene_config)
-                   VALUES (?,?,?,?)
+                   VALUES (%s,%s,%s,%s)
                    ON CONFLICT(project_id) DO UPDATE SET
                      model_rel=excluded.model_rel, tags=excluded.tags, scene_config=excluded.scene_config""",
                 (project_id, model_rel, tags_json, scene_config),
@@ -498,11 +805,12 @@ class WorkspaceService:
 
     def get_portfolio(self, project_id: str) -> Optional[Dict[str, Any]]:
         with self._connect() as conn:
-            row = conn.execute("SELECT * FROM ws_project_portfolio WHERE project_id=?", (project_id,)).fetchone()
+            row = conn.execute("SELECT * FROM ws_project_portfolio WHERE project_id=%s", (project_id,)).fetchone()
         if not row:
             return None
         d = self._row_to_dict(row)
-        d["tags"] = json.loads(d.get("tags") or "[]")
+        raw_tags = d.get("tags") or []
+        d["tags"] = json.loads(raw_tags) if isinstance(raw_tags, str) else raw_tags
         return d
 
     # ------------------------------------------------------------------
@@ -521,37 +829,40 @@ class WorkspaceService:
         roles_json = json.dumps(allowed_roles or [])
         with self._connect() as conn:
             if parent_id is not None:
-                parent = conn.execute("SELECT id FROM ws_folders WHERE id=?", (parent_id,)).fetchone()
+                parent = conn.execute("SELECT id FROM ws_folders WHERE id=%s", (parent_id,)).fetchone()
                 if not parent:
-                    raise ValueError("Parent folder not found")
+                    raise WorkspaceNotFound("Parent folder not found")
             try:
                 conn.execute(
                     """INSERT INTO ws_folders (id,name,parent_id,visibility_mode,allowed_roles,created_at,updated_at)
-                       VALUES (?,?,?,?,?,?,?)""",
+                       VALUES (%s,%s,%s,%s,%s,%s,%s)""",
                     (folder_id, name, parent_id, visibility_mode, roles_json, now, now),
                 )
                 conn.commit()
-            except sqlite3.IntegrityError:
-                raise ValueError("A folder with this name already exists in this location")
+            except Exception as error:
+                if getattr(error, "sqlstate", None) != "23505":
+                    raise
+                raise ValueError("A folder with this name already exists in this location") from error
         return {"id": folder_id, "name": name, "parent_id": parent_id, "visibility_mode": visibility_mode,
                 "allowed_roles": allowed_roles or [], "created_at": now, "updated_at": now}
 
     def get_folder(self, folder_id: str) -> Optional[Dict[str, Any]]:
         with self._connect() as conn:
-            row = conn.execute("SELECT * FROM ws_folders WHERE id=?", (folder_id,)).fetchone()
+            row = conn.execute("SELECT * FROM ws_folders WHERE id=%s", (folder_id,)).fetchone()
         if not row:
             return None
         d = self._row_to_dict(row)
-        d["allowed_roles"] = json.loads(d.get("allowed_roles") or "[]")
+        raw_roles = d.get("allowed_roles") or []
+        d["allowed_roles"] = json.loads(raw_roles) if isinstance(raw_roles, str) else raw_roles
         return d
 
     _UNSET = object()
 
     def update_folder(self, folder_id: str, name: Optional[str] = None, parent_id: object = None, _use_parent: bool = False) -> Dict[str, Any]:
         with self._connect() as conn:
-            row = conn.execute("SELECT * FROM ws_folders WHERE id=?", (folder_id,)).fetchone()
+            row = conn.execute("SELECT * FROM ws_folders WHERE id=%s", (folder_id,)).fetchone()
             if not row:
-                raise ValueError("Folder not found")
+                raise WorkspaceNotFound("Folder not found")
             folder = self._row_to_dict(row)
             target_name = name.strip() if name is not None else folder["name"]
             target_parent = parent_id if _use_parent else folder["parent_id"]
@@ -560,9 +871,9 @@ class WorkspaceService:
             if target_parent == folder_id:
                 raise ValueError("Folder cannot be its own parent")
             if target_parent is not None:
-                p = conn.execute("SELECT id FROM ws_folders WHERE id=?", (target_parent,)).fetchone()
+                p = conn.execute("SELECT id FROM ws_folders WHERE id=%s", (target_parent,)).fetchone()
                 if not p:
-                    raise ValueError("Parent folder not found")
+                    raise WorkspaceNotFound("Parent folder not found")
                 # Prevent cycles
                 current = target_parent
                 visited = {folder_id}
@@ -570,32 +881,35 @@ class WorkspaceService:
                     if current in visited:
                         raise ValueError("Cannot move a folder into itself or its descendants")
                     visited.add(current)
-                    anc = conn.execute("SELECT parent_id FROM ws_folders WHERE id=?", (current,)).fetchone()
+                    anc = conn.execute("SELECT parent_id FROM ws_folders WHERE id=%s", (current,)).fetchone()
                     current = anc["parent_id"] if anc else None
             now = _utc_now_iso()
             try:
                 conn.execute(
-                    "UPDATE ws_folders SET name=?, parent_id=?, updated_at=? WHERE id=?",
+                    "UPDATE ws_folders SET name=%s, parent_id=%s, updated_at=%s WHERE id=%s",
                     (target_name, target_parent, now, folder_id),
                 )
                 conn.commit()
-            except sqlite3.IntegrityError:
-                raise ValueError("A folder with this name already exists in this location")
+            except Exception as error:
+                if getattr(error, "sqlstate", None) != "23505":
+                    raise
+                raise ValueError("A folder with this name already exists in this location") from error
         folder["name"] = target_name
         folder["parent_id"] = target_parent
         folder["updated_at"] = now
-        folder["allowed_roles"] = json.loads(folder.get("allowed_roles") or "[]")
+        raw_roles = folder.get("allowed_roles") or []
+        folder["allowed_roles"] = json.loads(raw_roles) if isinstance(raw_roles, str) else raw_roles
         return folder
 
 
 
     def delete_folder(self, folder_id: str, cascade: bool = True) -> bool:
         with self._connect() as conn:
-            row = conn.execute("SELECT id FROM ws_folders WHERE id=?", (folder_id,)).fetchone()
+            row = conn.execute("SELECT id FROM ws_folders WHERE id=%s", (folder_id,)).fetchone()
             if not row:
                 return False
             if not cascade:
-                children = conn.execute("SELECT id FROM ws_folders WHERE parent_id=?", (folder_id,)).fetchall()
+                children = conn.execute("SELECT id FROM ws_folders WHERE parent_id=%s", (folder_id,)).fetchall()
                 if children:
                     raise ValueError("Folder has subfolders. Use cascade delete or move subfolders first.")
             # Move projects in deleted folder(s) to root (folder_id=NULL)
@@ -605,37 +919,37 @@ class WorkspaceService:
                 queue = [folder_id]
                 while queue:
                     fid = queue.pop()
-                    kids = conn.execute("SELECT id FROM ws_folders WHERE parent_id=?", (fid,)).fetchall()
+                    kids = conn.execute("SELECT id FROM ws_folders WHERE parent_id=%s", (fid,)).fetchall()
                     for k in kids:
                         desc_ids.append(k["id"])
                         queue.append(k["id"])
-                placeholders = ",".join("?" * len(desc_ids))
+                placeholders = ",".join(["%s"] * len(desc_ids))
                 conn.execute(f"UPDATE ws_projects SET folder_id=NULL WHERE folder_id IN ({placeholders})", desc_ids)
             else:
-                conn.execute("UPDATE ws_projects SET folder_id=NULL WHERE folder_id=?", (folder_id,))
-            conn.execute("DELETE FROM ws_folders WHERE id=?", (folder_id,))
+                conn.execute("UPDATE ws_projects SET folder_id=NULL WHERE folder_id=%s", (folder_id,))
+            conn.execute("DELETE FROM ws_folders WHERE id=%s", (folder_id,))
             conn.commit()
         return True
 
-    def get_folder_tree(self, user_role: Optional[Role] = None) -> List[Dict[str, Any]]:
-        with self._connect() as conn:
-            folders = conn.execute("SELECT * FROM ws_folders ORDER BY name").fetchall()
-            counts = conn.execute(
-                "SELECT folder_id, COUNT(*) AS cnt FROM ws_projects WHERE folder_id IS NOT NULL GROUP BY folder_id"
-            ).fetchall()
+    def _build_folder_tree(
+        self,
+        folders: List[Any],
+        counts: List[Any],
+        user_role: Optional[Role] = None,
+    ) -> List[Dict[str, Any]]:
+        """Build the API folder tree from rows already fetched in one snapshot."""
+
         count_map = {r["folder_id"]: r["cnt"] for r in counts}
         folder_list = [self._row_to_dict(f) for f in folders]
         for f in folder_list:
-            f["allowed_roles"] = json.loads(f.get("allowed_roles") or "[]")
-        # Filter by role
+            raw_roles = f.get("allowed_roles") or []
+            f["allowed_roles"] = json.loads(raw_roles) if isinstance(raw_roles, str) else raw_roles
         if user_role is not None:
             folder_list = [f for f in folder_list if self._is_folder_visible(f, user_role)]
         visible_ids = {f["id"] for f in folder_list}
-        # Build children map
         children_map: Dict[Optional[str], List[Dict]] = {}
         for f in folder_list:
             children_map.setdefault(f["parent_id"], []).append(f)
-        # DFS to build flat tree
         result: List[Dict[str, Any]] = []
 
         def _walk(pid: Optional[str], depth: int) -> int:
@@ -660,31 +974,41 @@ class WorkspaceService:
         _walk(None, 0)
         return result
 
+    def get_folder_tree(self, user_role: Optional[Role] = None) -> List[Dict[str, Any]]:
+        with self._connect() as conn:
+            folders = conn.execute("SELECT * FROM ws_folders ORDER BY name").fetchall()
+            counts = conn.execute(
+                "SELECT folder_id, COUNT(*) AS cnt FROM ws_projects WHERE folder_id IS NOT NULL GROUP BY folder_id"
+            ).fetchall()
+        return self._build_folder_tree(folders, counts, user_role)
+
     def get_folder_contents(self, folder_id: Optional[str], user_role: Optional[Role] = None) -> Dict[str, Any]:
         with self._connect() as conn:
             if folder_id is not None:
-                row = conn.execute("SELECT * FROM ws_folders WHERE id=?", (folder_id,)).fetchone()
+                row = conn.execute("SELECT * FROM ws_folders WHERE id=%s", (folder_id,)).fetchone()
                 if not row:
-                    raise ValueError("Folder not found")
+                    raise WorkspaceNotFound("Folder not found")
                 fd = self._row_to_dict(row)
-                fd["allowed_roles"] = json.loads(fd.get("allowed_roles") or "[]")
+                raw_roles = fd.get("allowed_roles") or []
+                fd["allowed_roles"] = json.loads(raw_roles) if isinstance(raw_roles, str) else raw_roles
                 if not self._is_folder_visible(fd, user_role):
-                    raise ValueError("Folder not found")
+                    raise WorkspaceNotFound("Folder not found")
             child_folders = conn.execute(
-                "SELECT * FROM ws_folders WHERE parent_id IS ? ORDER BY name",
+                "SELECT * FROM ws_folders WHERE parent_id IS NOT DISTINCT FROM %s ORDER BY name",
                 (folder_id,),
             ).fetchall()
             projects = conn.execute(
                 """SELECT p.*, r.clone_path AS repo_clone_path, r.url AS repo_url,
-                          r.name AS parent_repo, r.import_type
+                          r.name AS parent_repo, r.import_type, r.last_synced_at AS repo_last_synced
                    FROM ws_projects p JOIN ws_repositories r ON r.id=p.repo_id
-                   WHERE p.folder_id IS ? ORDER BY p.name""",
+                   WHERE p.folder_id IS NOT DISTINCT FROM %s ORDER BY p.name""",
                 (folder_id,),
             ).fetchall()
         cf_list = []
         for f in child_folders:
             fd = self._row_to_dict(f)
-            fd["allowed_roles"] = json.loads(fd.get("allowed_roles") or "[]")
+            raw_roles = fd.get("allowed_roles") or []
+            fd["allowed_roles"] = json.loads(raw_roles) if isinstance(raw_roles, str) else raw_roles
             if user_role is not None and not self._is_folder_visible(fd, user_role):
                 continue
             cf_list.append(fd)
@@ -706,9 +1030,69 @@ class WorkspaceService:
     # ------------------------------------------------------------------
 
     def get_bootstrap_data(self, user_role: Optional[Role] = None) -> Dict[str, Any]:
+        role = user_role or "admin"
+        bypass_visibility = user_role is None
+        with self._connect() as conn:
+            row = conn.execute(
+                f"""
+                WITH visible_folders AS (
+                    SELECT f.*
+                    FROM ws_folders f
+                    WHERE %(bypass)s OR {folder_visible_sql("f")}
+                ),
+                project_rows AS (
+                    SELECT p.*, r.clone_path AS repo_clone_path, r.url AS repo_url,
+                           r.name AS parent_repo, r.import_type,
+                           r.last_synced_at AS repo_last_synced,
+                           f.visibility_mode, f.allowed_roles
+                    FROM ws_projects p
+                    JOIN ws_repositories r ON r.id = p.repo_id
+                    LEFT JOIN ws_folders f ON f.id = p.folder_id
+                    WHERE f.id IS NULL
+                       OR %(bypass)s
+                       OR f.id IN (SELECT id FROM visible_folders)
+                ),
+                folder_counts AS (
+                    SELECT folder_id, COUNT(*) AS cnt
+                    FROM project_rows
+                    WHERE folder_id IS NOT NULL
+                    GROUP BY folder_id
+                )
+                SELECT
+                    COALESCE(
+                        (SELECT jsonb_agg(to_jsonb(project_rows) ORDER BY name)
+                         FROM project_rows),
+                        '[]'::jsonb
+                    ) AS projects,
+                    COALESCE(
+                        (SELECT jsonb_agg(to_jsonb(visible_folders) ORDER BY name)
+                         FROM visible_folders),
+                        '[]'::jsonb
+                    ) AS folders,
+                    COALESCE(
+                        (SELECT jsonb_agg(to_jsonb(folder_counts))
+                         FROM folder_counts),
+                        '[]'::jsonb
+                    ) AS counts,
+                    COALESCE(
+                        (SELECT version FROM ws_workspace_state WHERE id = 1),
+                        1
+                    ) AS version
+                """,
+                {"bypass": bypass_visibility, **folder_visibility_params(role)},
+            ).fetchone()
+        projects = [
+            self._project_row_to_dict(project)
+            for project in list(row["projects"] or [])
+        ]
         return {
-            "projects": self.get_all_projects(user_role),
-            "folders": self.get_folder_tree(user_role),
+            "projects": projects,
+            "folders": self._build_folder_tree(
+                list(row["folders"] or []),
+                list(row["counts"] or []),
+                None,
+            ),
+            "version": int(row["version"] or 1),
         }
 
 

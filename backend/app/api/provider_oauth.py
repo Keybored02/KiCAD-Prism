@@ -1,20 +1,27 @@
 from __future__ import annotations
 
-from urllib.parse import urlencode
+import asyncio
+from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from app.core.config import settings
-from app.core.session import create_session_token, set_session_cookie
+from app.core.session import (
+    OIDC_TRANSACTION_COOKIE_NAME,
+    clear_oidc_transaction_cookie,
+    create_session_token,
+    set_session_cookie,
+)
+from app.services import rate_limit_service, session_store_service
 from app.core.security import get_current_user
 from app.services import provider_auth_service
+from app.services.public_url_service import resolve_public_base_url
 
 router = APIRouter()
 
 
 def _base_url(request: Request) -> str:
-    return str(request.base_url).rstrip("/")
+    return resolve_public_base_url(request)
 
 
 def _require_provider_auth() -> None:
@@ -28,12 +35,12 @@ def _oauth_metadata_payload(request: Request):
 
 
 @router.get("/oauth/.well-known/oauth-authorization-server", include_in_schema=False)
-async def oauth_authorization_server_metadata(request: Request):
+def oauth_authorization_server_metadata(request: Request):
     return _oauth_metadata_payload(request)
 
 
 @router.get("/oauth/.well-known/openid-configuration", include_in_schema=False)
-async def openid_configuration(request: Request):
+def openid_configuration(request: Request):
     return _oauth_metadata_payload(request)
 
 
@@ -62,7 +69,8 @@ async def authorize(
     try:
         user = await get_current_user(request)
     except HTTPException:
-        login_url = provider_auth_service.build_oidc_login_url(_base_url(request), str(request.url))
+        next_url = str(request.url)
+        login_url = f"{_base_url(request).rstrip('/')}/?next={quote(next_url, safe='')}"
         return RedirectResponse(login_url, status_code=302)
 
     code = provider_auth_service.issue_authorization_code(
@@ -79,22 +87,30 @@ async def authorize(
 
 
 @router.get("/oauth/oidc/callback", include_in_schema=False)
-async def oidc_callback(request: Request, code: str = Query(...), state: str = Query(...)):
+def oidc_callback(request: Request, code: str = Query(...), state: str = Query(...)):
     _require_provider_auth()
-    user, return_to = provider_auth_service.resolve_oidc_callback(code, state, _base_url(request))
-    token = create_session_token(
+    user, return_to = provider_auth_service.resolve_oidc_callback(
+        code,
+        state,
+        request.cookies.get(OIDC_TRANSACTION_COOKIE_NAME) or "",
+        _base_url(request),
+    )
+    session_id, _ = session_store_service.create_session(
         email=user.email,
         name=user.name,
         picture=user.picture,
-        role=user.role,
+        user_id=getattr(user, "user_id", "") or "",
+        user_agent=request.headers.get("user-agent", ""),
+        client_ip=rate_limit_service.client_fingerprint(request),
     )
     response = RedirectResponse(return_to, status_code=302)
-    set_session_cookie(response, token)
+    set_session_cookie(response, create_session_token(session_id))
+    clear_oidc_transaction_cookie(response)
     return response
 
 
 @router.post("/oauth/token", include_in_schema=False)
-async def token(
+def token(
     grant_type: str = Form(...),
     client_id: str = Form(...),
     code: str = Form(default=""),
@@ -146,16 +162,49 @@ async def session_bootstrap(request: Request):
     return JSONResponse({"nonce_url": nonce_url})
 
 
+@router.post("/oauth/session/bootstrap-from-agent", include_in_schema=False)
+async def session_bootstrap_from_agent(request: Request):
+    """Sign the browser in as the user the KiCad agent is already signed in as.
+
+    A parallel source of CREDENTIALS, not a parallel way of authenticating: the
+    session it leads to is issued by the same /oauth/bootstrap the provider flow
+    already uses, with the user's own role, and revoking the agent's token revokes
+    this with it.
+
+    The agent token is the credential, validated by the service that issues and
+    revokes them. Nothing in the body is trusted for identity, and next_url is pinned
+    to this origin so the one-shot URL cannot be aimed elsewhere.
+    """
+    _require_provider_auth()
+    body = await request.json()
+    agent_token = str(body.get("agent_token") or "")
+    next_url = str(body.get("next_url") or "")
+    base_url = _base_url(request)
+
+    if not next_url.startswith(f"{base_url}/"):
+        raise HTTPException(status_code=400, detail="next_url must stay on the provider origin")
+
+    nonce_url, email = await asyncio.to_thread(
+        provider_auth_service.build_bootstrap_nonce_url_for_agent,
+        base_url,
+        agent_token,
+        next_url,
+    )
+    # The email names the account on the confirmation step. It is not a credential:
+    # the URL beside it is, and it is single-use and expires in two minutes.
+    return JSONResponse({"nonce_url": nonce_url, "email": email})
+
+
 @router.get("/oauth/bootstrap", include_in_schema=False)
-async def bootstrap_redirect(token: str = Query(...)):
+def bootstrap_redirect(token: str = Query(...)):
     _require_provider_auth()
     payload = provider_auth_service.consume_bootstrap_token(token)
-    session_token = create_session_token(
+    session_id, _ = session_store_service.create_session(
         email=str(payload["email"]),
         name=str(payload["name"]),
         picture=str(payload.get("picture") or ""),
-        role=str(payload["role"]),
+        user_agent="kicad-remote-provider-panel",
     )
     response = RedirectResponse(str(payload["next_url"]), status_code=302)
-    set_session_cookie(response, session_token)
+    set_session_cookie(response, create_session_token(session_id))
     return response
