@@ -46,6 +46,9 @@ beforeEach(() => {
     };
     api.fetchJson.mockImplementation(async (url: string) => {
         if (url.includes("/file-history?")) return page;
+        if (url.includes("/project-files")) {
+            return { resolved_commit: "tip", folder: "", project_folder: "", files: [{ path: "docs/new.pdf", size: 42 }] };
+        }
         if (url.includes("/releases")) return { releases: [], has_more: false };
         if (url.includes("/summary")) return { files: [{ ...summary }] };
         if (url.includes("/docs")) {
@@ -164,16 +167,17 @@ it("starts from a file of a commit", async () => {
     show(viewer, "?section=history");
     fireEvent.click(await screen.findByRole("button", { name: "commit d" }));
     fireEvent.click(await screen.findByRole("link", { name: "File history of new.pdf" }));
-    await waitFor(() => expect(urls().at(-1)).toContain("/file-history?"));
-    expect(screen.getByRole("status").textContent).toBe("?section=history&file=docs%2Fnew.pdf");
+    await waitFor(() => expect(urls().some((url) => url.includes("/file-history?"))).toBe(true));
+    expect(screen.getByRole("status").textContent).toBe("?section=history&show=files&file=docs%2Fnew.pdf");
+    expect(await screen.findByRole("navigation", { name: "Project files" })).toHaveTextContent("new.pdf");
 });
 
 it("starts from a document, which says who changed it last", async () => {
-    show(<DocumentationBrowser projectId="p1" />, "?section=documentation&branch=main");
+    show(<DocumentationBrowser projectId="p1" />, "?section=documentation&branch=main&since=v1&deleted=1&folder=hw");
     expect(await screen.findByText(/Ada, /)).toBeTruthy();
     const links = screen.getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
-        "/project/p1?section=history&branch=main&file=hw%2Fdocs%2Fplan.pdf",
+        "/project/p1?section=history&branch=main&show=files&file=hw%2Fdocs%2Fplan.pdf",
     ]);
 });
 
