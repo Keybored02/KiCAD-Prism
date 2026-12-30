@@ -311,6 +311,18 @@ KiCad on your computer. It needs the Prism agent, which comes
 with the [KiCad plugin](/KiCAD-Prism/use/kicad-plugin/), on that computer;
 without it, nothing happens.
 
+## Open the repository on its Git server
+
+**⋯ → Open on GitHub** (or GitLab, Gitea, Forgejo) opens the project's folder
+in a new tab, at the commit or branch the page shows. In the workspace, the
+project's properties link the same folder on the default branch.
+
+Prism learns what a self-hosted server runs from your
+[Git server connections](/KiCAD-Prism/admin/issue-trackers/) and
+`PRISM_FORGE_HOSTS`. Without
+either, the entry reads **Open Repository** and opens the repository's main
+page. A repository without a remote, or hosted by Prism, has no entry.
+
 
 ## Preview 3D models
 

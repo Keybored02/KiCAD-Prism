@@ -496,6 +496,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                 {projectId && (
                     <ProjectActionsMenu
                         projectId={projectId}
+                        revision={currentCommit ?? selectedBranchRef}
                         canManage={canMutateProject}
                         isAdmin={canAdministerWorkspace(user?.role)}
                     />

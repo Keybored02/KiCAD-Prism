@@ -383,7 +383,9 @@ def remote_default_ref(repo_root: Path | str) -> str | None:
     return target
 
 
-def _has_path(repo_root: Path, ref: str, relative_path: str) -> bool:
+def has_path(repo_root: Path, ref: str, relative_path: str) -> bool:
+    """Whether the repository holds this file or folder at ``ref``."""
+
     spec = f"{ref}:{relative_path}" if relative_path not in ("", ".") else f"{ref}^{{tree}}"
     return subprocess.run(
         ["git", "-C", str(repo_root), "cat-file", "-e", spec],
@@ -407,7 +409,7 @@ def default_ref(project: Any) -> str:
     except Exception:  # noqa: BLE001 - an unlocatable project keeps the old answer
         return fallback
     remote_default = remote_default_ref(location.repo_root)
-    if remote_default and _has_path(location.repo_root, remote_default, location.relative_path or ""):
+    if remote_default and has_path(location.repo_root, remote_default, location.relative_path or ""):
         return remote_default
     return fallback
 
