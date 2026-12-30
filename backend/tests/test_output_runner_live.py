@@ -173,13 +173,13 @@ class LiveTests(unittest.TestCase):
         for name in ("one", "two"):
             site = plugins / name / "site"
             site.mkdir(parents=True)
-            (site / "lib.py").write_text(f"NAME = {name!r}")
-            (site / f"{name}.py").write_text("import lib, os\ndef main(): os.system('python3 -c \"import lib; print(lib.NAME)\"')")
+            (site / "shared_lib.py").write_text(f"NAME = {name!r}")
+            (site / f"{name}.py").write_text("import shared_lib, os\ndef main(): os.system('python3 -c \"import shared_lib; print(shared_lib.NAME)\"')")
             command = plugins / "bin" / name
             command.write_text(use.command("", name, name, f"{name}:main", system.python))
             command.chmod(0o755)
         with self.runner.workflow(self.project, plugins=partial(shutil.copytree, plugins)) as workflow:
-            result = self.shell(workflow, "both", "one && two && ! python3 -c 'import lib'", env=use.ENVIRONMENT)
+            result = self.shell(workflow, "both", "one && two && ! python3 -c 'import shared_lib'", env=use.ENVIRONMENT)
             self.assertTrue(result.ok, result)
             self.assertTrue(result.log.startswith("one\ntwo\n"), result)
         with self.runner.workflow(self.project) as workflow:
