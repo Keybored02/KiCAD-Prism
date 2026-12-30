@@ -886,6 +886,8 @@ jobs:
         env:
           COMPOSE_PROJECT_NAME: kicad-prism
           COMPOSE_PROFILES: workflows
+          # The hosted runner has four CPUs, and the worker asks for six by default.
+          PRISM_WORKER_CPU_LIMIT: "2.0"
         run: |
           docker tag release-studio-live-kicad:ci kicad-prism-backend:local
           docker compose up -d --no-deps --no-build --wait output-runner
