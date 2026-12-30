@@ -228,6 +228,7 @@ class GitHubTests(OnlineCase):
         # The file chosen for one version, in another one.
         self.assertEqual(online.github_file("o/tool", "2.0", "tool-1.9.whl").filename, "tool-2.0.whl")
         self.assertEqual(online.github_file("o/tool", "2.0", "").sha256, "ab")
+        self.assertEqual(online.github_file("o/tool", "v2.0", "").sha256, "ab")
         self.assertEqual(online.github_file("o/tool", "1", "").url, "https://github.com/o/tool/archive/refs/tags/v1.zip")
         with self.assertRaisesRegex(Invalid, "has no release 9"):
             online.github_file("o/tool", "9", "")

@@ -138,7 +138,7 @@ def github_releases(repository: str) -> list[Release]:
 
 def _release(repository: str, one: dict[str, Any]) -> Release:
     tag = str(one["tag_name"])
-    version = re.sub(r"^v(?=\d)", "", tag)
+    version = _without_v(tag)
     name = repository.rpartition("/")[2]
     files = [
         RemoteFile(
@@ -158,9 +158,9 @@ def _release(repository: str, one: dict[str, Any]) -> Release:
 
 
 def github_file(repository: str, version: str, filename: str) -> RemoteFile:
-    """The file of a release to install. ``version`` empty is the newest."""
+    """The file of a release to install. ``version`` empty is the newest, and can be the name of its tag."""
 
-    releases = github_releases(repository)
+    releases, version = github_releases(repository), _without_v(version)
     wanted = [one for one in releases if (one.version == version if version else not one.prerelease)]
     if not wanted:
         raise Invalid(f"{repository} has no release {version}" if version else f"{repository} has no releases")
@@ -178,6 +178,10 @@ def github_file(repository: str, version: str, filename: str) -> RemoteFile:
         names = ", ".join(one.filename for one in choice)
         raise Invalid(f"The release {wanted[0].version} has several files. Choose one: {names}", code="choose_file")
     return choice[0] if choice else source
+
+
+def _without_v(tag: str) -> str:
+    return re.sub(r"^v(?=\d)", "", tag)
 
 
 def _without_version(file: RemoteFile) -> str:
