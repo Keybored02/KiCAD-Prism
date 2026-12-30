@@ -9,11 +9,14 @@ vi.mock("@/lib/api", () => api);
 const download = vi.hoisted(() => ({ startBrowserDownload: vi.fn() }));
 vi.mock("@/lib/browser-download", () => download);
 vi.mock("@/components/repository-models/model-viewport", () => ({ ModelViewport: () => null }));
+vi.mock("@/components/fabrication-viewer/fabrication-dialog", () => ({
+    FabricationDialog: ({ title, focusFile }: { title: string; focusFile?: string }) => <div role="dialog">{title}: {focusFile}</div>,
+}));
 function Location() { return <output data-testid="location">{useLocation().search}</output>; }
 const file = (path: string) => ({ name: path.split("/").pop(), path, size: 10, is_dir: false, type: path.split(".").pop(), modified_date: "" });
 afterEach(() => { cleanup(); forgetServerState([]); vi.resetAllMocks(); });
 
-it("previews STEP and GLB files in an output folder through the repository model list", async () => {
+it("opens a STEP or GLB file in an output folder from its name, through the repository model list", async () => {
     const sha = "c".repeat(40);
     api.fetchApi.mockImplementation(async (url: string) => ({
         ok: true,
@@ -24,11 +27,11 @@ it("previews STEP and GLB files in an output folder through the repository model
         items: [{ path: "sub/Design-Outputs/board.step", name: "board.step", sizeBytes: 10 }, { path: "sub/Design-Outputs/board.glb", name: "board.glb", sizeBytes: 10 }],
     });
     render(<MemoryRouter initialEntries={["/?section=assets"]}><AssetsPortal projectId="p1" commit={sha} /><Location /></MemoryRouter>);
-    const step = await screen.findByRole("button", { name: "Preview board.step" });
-    const glb = screen.getByRole("button", { name: "Preview board.glb" });
-    expect(screen.queryByRole("button", { name: "Preview board.pdf" })).toBeNull();
+    // The first is in Design Outputs, the second in the list of 3D models.
+    const [step] = await screen.findAllByRole("button", { name: "board.step" });
+    const [glb] = screen.getAllByRole("button", { name: "board.glb" });
     // Not in the listing at this commit, so nothing to open.
-    expect(screen.queryByRole("button", { name: "Preview other.stp" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "other.stp" })).toBeNull();
     fireEvent.click(step);
     expect(screen.getByTestId("location").textContent).toContain("model=sub%2FDesign-Outputs%2Fboard.step");
     fireEvent.click(glb);
@@ -119,6 +122,21 @@ it("isolates a rejection or malformed JSON in one pane without clobbering the ot
     const alerts = screen.getAllByRole("alert");
     expect(alerts).toHaveLength(1);
     expect(alerts[0]?.textContent).toContain("Unexpected token < in JSON");
+});
+
+it("opens a Gerber or drill file on its layer from its name", async () => {
+    api.fetchJson.mockResolvedValue({ commit: "c".repeat(40), outputFolders: {}, items: [] });
+    api.fetchApi.mockImplementation(async (url: string) => ({
+        ok: true,
+        json: async () => url.includes("type=manufacturing") ? [file("board-F_Cu.gtl"), file("board.drl")] : [],
+    }));
+    render(<MemoryRouter><AssetsPortal projectId="p1" commit={null} /></MemoryRouter>);
+    for (const name of ["board-F_Cu.gtl", "board.drl"]) {
+        fireEvent.click(await screen.findByRole("button", { name }));
+        expect(screen.getByRole("dialog").textContent).toBe(`Manufacturing Outputs: ${name}`);
+    }
+    // The whole folder has a button of its own.
+    expect(screen.getAllByTitle(/Gerber viewer/)).toHaveLength(1);
 });
 
 it("opens a PDF, an image or an HTML page from its name", async () => {
