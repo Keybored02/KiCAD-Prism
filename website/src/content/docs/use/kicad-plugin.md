@@ -5,13 +5,16 @@ sidebar:
   order: 10.5
 ---
 
-The Prism plugin adds a button to KiCad's PCB editor. It shows what you changed
-and did not commit yet, and lets you commit, push, pull and switch branch. It
-also opens the project, or one commit, in Prism.
+The Prism plugin adds a button to KiCad's PCB editor and, in KiCad 11, to the
+schematic editor too. It shows what you changed and did not commit yet, and lets
+you commit, push, pull and switch branch. It also opens the project, or one
+commit, in Prism.
+
+![The Prism window in front of the KiCad 11 PCB editor: the changed files with a Stage button each, the commit message, then the branch, its last commit and the Push button](../../../assets/screenshots/kicad-11-plugin.png)
 
 ## Before you start
 
-- KiCad 8, 9 or 10 on Windows, macOS or Linux.
+- KiCad 8, 9, 10 or 11 on Windows, macOS or Linux.
 - Git, with access to your repositories.
 - Your computer must reach the Prism server. Over HTTPS, your operating system
   must trust its certificate. If Prism works in your browser only after you
@@ -30,7 +33,9 @@ that runs Git for it.
 3. Select **Manage…**, select **+**, paste the address and save.
 4. Choose **Prism** in the repository list at the top.
 5. Select **Install** next to **Prism**, then **Apply Pending Changes**.
-6. Open the PCB editor and select the Prism button in the toolbar. If the
+6. In KiCad 11, answer **Yes** if KiCad offers to enable its API. The plugin
+   needs it.
+7. Open the PCB editor and select the Prism button in the toolbar. If the
    editor was already open, restart it first.
 
 The first time, Prism starts its agent and offers two options: start at login,
@@ -38,7 +43,17 @@ and open `prism://` links. Then enter your server in **Settings** and sign in.
 
 If the card has a download link instead of an address, your server does not
 offer the plugin. Download the file for your system, then use **Install from
-File…** in **Plugin and Content Manager**. Updates are then manual too.
+File…** in **Plugin and Content Manager**. For KiCad 11, take the file with
+`kicad11` in its name. Updates are then manual too.
+
+Each KiCad version has its own plugins. After you move to KiCad 11, add the
+address and install Prism there again. Your sign-in and settings stay.
+
+### No Prism button in KiCad 11
+
+KiCad 11 hides the button while its API is off. In KiCad, open **Preferences →
+Preferences → Plugins**, turn on **Enable KiCad API**, then open the editor
+again.
 
 ### Notes for each system
 

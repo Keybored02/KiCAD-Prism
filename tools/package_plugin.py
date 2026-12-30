@@ -27,7 +27,19 @@ tree is what shipped, which is also what makes a zip traceable back to a commit.
 does not set: a mismatch is a failed build rather than a package that disagrees with
 its own source.
 
-One zip is produced per platform, because each carries its own agent binary. A
+KiCad 11 has no Python to run that in, so it gets a second zip with only the agent and a
+plugin.json that starts it with `--window`:
+
+    archive root
+      metadata.json         <- "runtime": "ipc", without which KiCad 11 refuses it
+      plugins/
+        plugin.json
+        icon.png
+        prism-agent[.exe]
+      resources/
+        icon.png
+
+Each zip is produced once per platform, because each carries its own agent binary. A
 single zip with all three would triple the download for no reason, and KiCad has no
 notion of per-platform files inside a package.
 """
@@ -97,15 +109,38 @@ PLATFORMS = {
 EXCLUDE = {"__pycache__", ".pytest_cache"}
 
 
-def metadata(version: str, platform: str) -> dict:
+def plugin_json(binary_name: str) -> dict:
+    """The toolbar button of KiCad 11: it starts the agent's own window."""
+    return {
+        "$schema": "https://go.kicad.org/api/schemas/v1",
+        "identifier": IDENTIFIER,
+        "name": "Prism",
+        "description": "Project status and Prism integration",
+        "runtime": {"type": "exec"},
+        "actions": [
+            {
+                "identifier": "open",
+                "name": "Prism",
+                "description": "Uncommitted changes, commit, push, and open the project in Prism",
+                "show-button": True,
+                "scopes": ["pcb", "schematic"],
+                "entrypoint": binary_name,
+                "args": ["--window"],
+                "icons-light": ["icon.png"],
+                "icons-dark": ["icon.png"],
+            }
+        ],
+    }
+
+
+def metadata(version: str, platform: str, kicad_11: bool = False) -> dict:
     return {
         "$schema": "https://go.kicad.org/pcm/schemas/v1",
         "name": "Prism",
-        "description": "Project status, uncommitted changes, and cross-probe from Prism.",
+        "description": "Uncommitted changes, commit, push, and open the project in Prism.",
         "description_full": (
-            "Shows what you have changed but not yet committed, grouped the way "
-            "Prism's web UI groups a commit, with components, nets, zones and "
-            "symbols, and lets you jump straight to a changed item on the board.\n"
+            "Shows what you have changed but not yet committed. Commit, push, pull and "
+            "switch branch without leaving KiCad, and open the project in Prism.\n"
             "\n"
             "Includes the Prism agent, which does the machine-side work (git, "
             "project detection, diffing) and keeps running whether or not KiCad is "
@@ -123,10 +158,14 @@ def metadata(version: str, platform: str) -> dict:
             {
                 "version": version,
                 "status": "testing",
-                # The plugin uses pcbnew.ActionPlugin and FocusOnItem, both present
-                # since 6.0; tested on 8 and 10.
-                "kicad_version": "8.0",
                 "platforms": [platform],
+                # 10.99 is KiCad 11 before its release. A maximum of "10.0" is any 10.0.x.
+                # The two never fit the same KiCad: it picks a version by number alone.
+                **(
+                    {"kicad_version": "10.99", "runtime": "ipc"}
+                    if kicad_11
+                    else {"kicad_version": "8.0", "kicad_version_max": "10.0"}
+                ),
             }
         ],
     }
@@ -162,21 +201,30 @@ def _find_binary(binaries: Path, artifact: str, name: str) -> Path:
     )
 
 
-def build_package(version: str, binaries: Path, out: Path, artifact: str) -> Path:
+def build_package(
+    version: str, binaries: Path, out: Path, artifact: str, kicad_11: bool = False
+) -> Path:
     platform, binary_name, label = PLATFORMS[artifact]
+    if kicad_11:
+        label = f"kicad11-{label}"
     binary = _find_binary(binaries, artifact, binary_name)
 
     staging = out / f"_stage-{label}"
     shutil.rmtree(staging, ignore_errors=True)
 
     plugins = staging / "plugins"
-    _copy_plugin(plugins)
+    if kicad_11:
+        plugins.mkdir(parents=True)
+        (plugins / "plugin.json").write_text(
+            json.dumps(plugin_json(binary_name), indent=2), encoding="utf-8"
+        )
+        shutil.copy2(PLUGIN_SRC / "icon.png", plugins / "icon.png")
+    else:
+        _copy_plugin(plugins)
 
     # The agent sits beside the plugin, which is exactly where agent_launcher's
     # find_binary() looks first.
     shutil.copy2(binary, plugins / binary_name)
-    if platform != "windows":
-        (plugins / binary_name).chmod(0o755)  # zip preserves this; PCM extracts it
 
     resources = staging / "resources"
     resources.mkdir(parents=True, exist_ok=True)
@@ -185,7 +233,7 @@ def build_package(version: str, binaries: Path, out: Path, artifact: str) -> Pat
         shutil.copy2(icon, resources / "icon.png")
 
     (staging / "metadata.json").write_text(
-        json.dumps(metadata(version, platform), indent=2), encoding="utf-8"
+        json.dumps(metadata(version, platform, kicad_11), indent=2), encoding="utf-8"
     )
 
     out.mkdir(parents=True, exist_ok=True)
@@ -196,11 +244,12 @@ def build_package(version: str, binaries: Path, out: Path, artifact: str) -> Pat
         for path in sorted(staging.rglob("*")):
             if path.is_file():
                 arc = path.relative_to(staging)
-                # Preserve the executable bit, a zip that loses it gives the user a
-                # non-runnable agent and a baffling permission error.
+                # KiCad 11 refuses to start a program that is not executable. The mode is
+                # written here, so a zip made on Windows has it too.
                 info = zipfile.ZipInfo(str(arc).replace("\\", "/"))
                 info.compress_type = zipfile.ZIP_DEFLATED
-                info.external_attr = (path.stat().st_mode & 0xFFFF) << 16
+                info.create_system = 3  # Unix, which is what makes the mode count
+                info.external_attr = (0o100755 if path.name == binary_name else 0o100644) << 16
                 zf.writestr(info, path.read_bytes())
 
     shutil.rmtree(staging, ignore_errors=True)
@@ -236,7 +285,10 @@ def main() -> int:
         # Only package platforms whose binary we actually got. A macOS runner
         # failing shouldn't stop us shipping Windows and Linux.
         try:
-            built.append(build_package(version, args.binaries, args.out, artifact))
+            for kicad_11 in (False, True):
+                built.append(
+                    build_package(version, args.binaries, args.out, artifact, kicad_11)
+                )
         except SystemExit as exc:
             print(f"  skipping {artifact}: {exc}")
 

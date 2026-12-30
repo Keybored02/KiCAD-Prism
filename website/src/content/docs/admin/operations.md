@@ -247,8 +247,9 @@ Your server can be the place KiCad installs the
 [Prism plugin](/KiCAD-Prism/use/kicad-plugin/) from. The server image does not
 include the plugin, so you add its files:
 
-1. Download the plugin's zip for each system your team uses. They are named
-   `kicad-prism-<version>-<system>.zip`.
+1. Download the plugin's zip for each system your team uses:
+   `kicad-prism-<version>-<system>.zip` for KiCad 8 to 10, and
+   `kicad-prism-<version>-kicad11-<system>.zip` for KiCad 11.
 2. Copy them, without unpacking or renaming them, to
    `data/projects/.kicad-prism/kicad-plugin`. Create the folder if it is not
    there.
