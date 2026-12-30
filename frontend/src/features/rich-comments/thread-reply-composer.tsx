@@ -39,7 +39,7 @@ export function ThreadReplyComposer({ composerRef, projectId, seed, draft: resto
                 projectId={projectId}
                 ariaLabel="Reply"
                 autoFocus={autoFocus}
-                placeholder="Write a reply..."
+                placeholder="Write a reply…"
                 initialMarkdown={restored || seed}
                 onChange={(state) => {
                     setDraft(state);

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { LoadingState } from "@/components/ui/loading-state";
 import { fetchDesignJson } from "@/lib/api";
 import { useServerState } from "@/lib/server-state";
 
@@ -62,7 +63,7 @@ export function ProjectRules({ projectId, commit }: { projectId: string; commit:
         return read.data;
     });
     if (error) return <p className="text-sm text-muted-foreground">Rules unavailable</p>;
-    if (loading || !data) return <p className="text-sm text-muted-foreground">Loading rules...</p>;
+    if (loading || !data) return <LoadingState label="Loading rules" className="min-h-24" />;
     const { erc, drc } = data;
     const files = [...new Set([erc.file, drc.file])].filter((path) => path !== null);
     if (!files.length) return <p className="text-sm text-muted-foreground">This revision has no KiCad project file</p>;

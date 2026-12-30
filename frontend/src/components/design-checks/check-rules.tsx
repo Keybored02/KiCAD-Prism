@@ -126,7 +126,7 @@ function ViolationRow({ violation, selected, onShow }: Pick<RuleProps, "onShow">
             aria-current={selected ? "true" : undefined}
             className={cn(
                 "flex scroll-mt-10 items-center gap-2 py-2 pl-9 pr-3 transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                selected && "border-l-2 border-primary bg-secondary pl-[2.125rem] hover:bg-secondary",
+                selected && "bg-secondary shadow-[inset_2px_0_0_hsl(var(--primary))] hover:bg-secondary",
             )}
         >
             {text}

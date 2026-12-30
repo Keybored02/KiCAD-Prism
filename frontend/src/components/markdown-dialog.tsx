@@ -3,6 +3,8 @@ import { Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { LoadError } from "@/components/ui/load-error";
+import { LoadingState } from "@/components/ui/loading-state";
 import { fetchApi, readApiError } from "@/lib/api";
 import { startBrowserDownload } from "@/lib/browser-download";
 import { useServerState } from "@/lib/server-state";
@@ -47,11 +49,11 @@ export function MarkdownDialog({ path, fileUrl, render, onOpen, onClose }: Markd
                 </DialogHeader>
                 {/* Wider on a large screen, but not so wide that a line is hard to follow. */}
                 <div key={path} className="themed-scrollbar min-h-0 max-w-[max(56rem,36vw)] overflow-y-auto">
-                    {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
-                    {content === undefined && !error && <p className="text-sm text-muted-foreground">Loading document...</p>}
+                    {error && <LoadError error={error.message} />}
+                    {content === undefined && !error && <LoadingState label="Loading document" />}
                     {content !== undefined && render?.(content)}
                     {content !== undefined && !render && (
-                        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading document...</p>}>
+                        <Suspense fallback={<LoadingState label="Loading document" />}>
                             <MarkdownContent
                                 content={content}
                                 resolveImageSrc={(src) => {

@@ -8,15 +8,7 @@
     }
   },
   "src/components/comment-panel.tsx": {
-    "ui-style/ellipsis": {
-      "count": 1
-    },
     "ui-style/layers": {
-      "count": 1
-    }
-  },
-  "src/components/design-comparison/comparison-discussion-rail.tsx": {
-    "ui-style/scale": {
       "count": 1
     }
   },

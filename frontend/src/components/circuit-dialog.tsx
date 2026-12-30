@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { LoadError } from "@/components/ui/load-error";
+import { LoadingState } from "@/components/ui/loading-state";
 import { readCircuit } from "@/lib/circuit/read-circuit";
 import { useServerState } from "@/lib/server-state";
 import { CircuitView } from "./circuit-view";
@@ -26,8 +28,8 @@ export function CircuitDialog({ path, fileUrl, otherwise, onClose }: CircuitDial
     const name = path.slice(path.lastIndexOf("/") + 1);
     return (
         <DrawingDialog name={name} url={url} onClose={onClose}>
-            {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
-            {!drawing && !error && <p className="text-sm text-muted-foreground">Loading circuit...</p>}
+            {error && <LoadError error={error.message} />}
+            {!drawing && !error && <LoadingState label="Loading circuit" />}
             {drawing && drawing.missing.length > 0 && (
                 <p className="text-sm text-muted-foreground">{`Symbols not in the repository, shown as boxes: ${drawing.missing.join(", ")}`}</p>
             )}

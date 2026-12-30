@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { OptionSelect } from "@/components/ui/option-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { canFollowSupply } from "@/lib/roles";
 import { formatDateTime } from "@/lib/format-date";
@@ -61,9 +62,13 @@ function Opened({ check, user, onReading, onDeleted, refresh }: {
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="font-semibold">{check.name}</h3>
         <span className="text-xs text-muted-foreground">{check.file_name ? `${check.file_name} · ` : ""}{check.build_quantity.toLocaleString()} {check.build_quantity === 1 ? "board" : "boards"}</span>
-        <select aria-label="Checked on" className="h-8 border bg-background px-2 text-sm" value={shown.id} onChange={(event) => onReading(event.target.value === check.readings[0].id ? null : event.target.value)}>
-          {check.readings.map((item) => <option key={item.id} value={item.id}>{formatDateTime(item.checked_at)}{item.settled ? "" : " (checking)"}</option>)}
-        </select>
+        <OptionSelect
+          label="Checked on"
+          size="sm"
+          value={shown.id}
+          options={check.readings.map((item) => ({ value: item.id, label: `${formatDateTime(item.checked_at)}${item.settled ? "" : " (checking)"}` }))}
+          onChange={(id) => onReading(id === check.readings[0].id ? null : id)}
+        />
         <div className="ml-auto flex items-center gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button size="sm" variant="outline" disabled={!shown.settled}><Download className="h-4 w-4" />Export</Button></DropdownMenuTrigger>

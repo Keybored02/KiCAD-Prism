@@ -20,7 +20,7 @@ export function RadioOption({ value, selected, disabled = false, label, descript
                 <RadioGroupItem id={id} value={value} disabled={disabled} aria-label={label} className="mt-0.5" />
                 <Label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-0.5 font-normal">
                     <span className="text-sm font-medium">{label}</span>
-                    <span className="text-[11px] text-muted-foreground">{description}</span>
+                    <span className="text-xs text-muted-foreground">{description}</span>
                 </Label>
             </div>
             {children ? <div className="pl-6">{children}</div> : null}
