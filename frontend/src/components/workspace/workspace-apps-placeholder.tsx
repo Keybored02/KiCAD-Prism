@@ -34,12 +34,12 @@ export function WorkspaceAppsPlaceholder({ canOpenLibraryManager, onOpenLibraryM
           onClick={onOpenLibraryManager}
           disabled={!canOpenLibraryManager}
           className={cn(
-            "group flex w-full items-center justify-between rounded-2xl border border-border bg-card/40 p-6 text-left transition-colors",
+            "group flex w-full items-center justify-between rounded-lg border border-border bg-card/40 p-6 text-left transition-colors",
             canOpenLibraryManager ? "hover:bg-card/70" : "cursor-not-allowed opacity-60"
           )}
         >
           <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <Blocks className="h-5 w-5" />
             </div>
             <div className="space-y-1">

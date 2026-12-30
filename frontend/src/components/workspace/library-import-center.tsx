@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type InputHTMLAttributes } from "react";
-import { AlertTriangle, Check, ChevronRight, CircuitBoard, FolderOpen, FolderSearch, HardDrive, LoaderCircle, PanelLeftClose, PanelLeftOpen, RefreshCw, Table2, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, CircuitBoard, FolderOpen, FolderSearch, HardDrive, LoaderCircle, PanelLeftClose, PanelLeftOpen, RefreshCw, Table2, Trash2, X, SearchX } from "lucide-react";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -17,6 +17,9 @@ import type { User } from "@/types/auth";
 import type { LibraryFolderDiscovery, ProjectComponentImportProposal, ProjectComponentImportSession } from "@/types/catalog";
 import type { Project } from "@/types/project";
 import { PermissionHint } from "@/components/ui/permission-hint";
+import { ProgressBar } from "@/components/ui/progress-bar";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
 import { cn } from "@/lib/utils";
 import { LibraryImportRemediationDialog, type ProposalRemediation } from "./library-import-remediation-dialog";
 import { LibraryImportRemediationGrid } from "./library-import-remediation-grid";
@@ -481,9 +484,7 @@ export function LibraryImportCenter({ projects, user, initialSessionId }: Librar
           <div className="flex items-center gap-2 text-xs text-muted-foreground" role="status" title={folderProgress.label}>
             <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
             <span className="tabular-nums">{folderProgress.completed}/{folderProgress.total}</span>
-            <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted">
-              <div className="h-full bg-primary transition-[width]" style={{ width: `${(folderProgress.completed / folderProgress.total) * 100}%` }} />
-            </div>
+            <ProgressBar value={(folderProgress.completed / folderProgress.total) * 100} label={folderProgress.label} className="w-24" />
           </div>
         )}
       </header>
@@ -525,7 +526,7 @@ export function LibraryImportCenter({ projects, user, initialSessionId }: Librar
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto">
                 {sessions.length === 0 ? (
-                  <p className="px-3 py-6 text-sm text-muted-foreground">No imports</p>
+                  <EmptyState icon={FolderSearch} title="No imports" />
                 ) : sessions.map((session) => {
                   const name = sessionName(session, projects);
                   const active = selectedSessionId === session.id;
@@ -579,11 +580,13 @@ export function LibraryImportCenter({ projects, user, initialSessionId }: Librar
           )}
         >
           {!selectedSession ? (
-            <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground"><FolderSearch className="size-6" aria-hidden />No session selected</div>
+            <EmptyState icon={FolderSearch} title="No session selected" className="h-full" />
           ) : selectedSession.status === "failed" ? (
             <Alert variant="destructive"><AlertTriangle /><AlertTitle>Scan failed</AlertTitle><AlertDescription className="break-words">{selectedSession.error_message}</AlertDescription></Alert>
           ) : proposals.length === 0 ? (
-            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{selectedSession.status === "staged" ? "No components found" : <LoaderCircle className="h-4 w-4 animate-spin" aria-label="Scanning" />}</div>
+            selectedSession.status === "staged"
+              ? <EmptyState icon={SearchX} title="No components found" className="h-full" />
+              : <LoadingState label="Scanning" className="h-full" />
           ) : reviewMode === "grid" ? (
             <div className="h-full min-h-0">
               <LibraryImportRemediationGrid

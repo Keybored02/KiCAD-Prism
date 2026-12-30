@@ -11,7 +11,6 @@ import {
   History,
   Layers3,
   Link2,
-  Loader2,
   PackageCheck,
   RefreshCw,
   ShieldCheck,
@@ -25,6 +24,9 @@ import { KLC_VALIDATION_LABELS, WORKFLOW_BADGE_VARIANT, WORKFLOW_LABELS } from "
 import { Button } from "@/components/ui/button";
 import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import { Separator } from "@/components/ui/separator";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
+import { LoadError } from "@/components/ui/load-error";
 import { catalogPreviewUrl as previewUrl, getComponentValidation } from "./catalog-client";
 import { allowedWorkflowTransitions, workflowStage } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -47,9 +49,7 @@ import type {
 import type { Project } from "@/types/project";
 import {
   DefinitionRows,
-  EmptyState,
   humanize,
-  LoadingState,
   MetricCard,
   PanelCard,
   PreviewImage,
@@ -350,8 +350,8 @@ export function RevisionsPanel({
                 >
                   <span className="w-8 shrink-0 font-medium tabular-nums">v{revision.version}</span>
                   <span className="min-w-0 flex-1 truncate text-muted-foreground">{summary}</span>
-                  {isCurrent ? <Badge className="h-4 shrink-0 px-1 text-[10px]">Current</Badge> : null}
-                  <Badge variant={WORKFLOW_BADGE_VARIANT[revision.release_status]} className="h-4 shrink-0 px-1 text-[10px]">{WORKFLOW_LABELS[revision.release_status]}</Badge>
+                  {isCurrent ? <Badge className="h-4 shrink-0 px-1 text-xs">Current</Badge> : null}
+                  <Badge variant={WORKFLOW_BADGE_VARIANT[revision.release_status]} className="h-4 shrink-0 px-1 text-xs">{WORKFLOW_LABELS[revision.release_status]}</Badge>
                 </button>
                 {compare ? (
                   <Button size="icon-sm" variant="ghost" className="size-7 shrink-0" aria-label={compare.label} title={compare.label} onClick={compare.run}>
@@ -511,9 +511,9 @@ function KlcValidationEvidence({ component, historical }: { component: CatalogCo
         {historical ? (
           <p className="text-xs text-muted-foreground" title="Detailed reports are kept for the active revision only">Summary only</p>
         ) : loading ? (
-          <p className="inline-flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading validation evidence…</p>
+          <LoadingState label="Loading validation evidence" className="min-h-16" />
         ) : error ? (
-          <p className="border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">Could not load KLC results: {error}</p>
+          <LoadError error={`Could not load KLC results: ${error}`} />
         ) : evidence?.runs.length ? evidence.runs.map((run) => (
           <article key={run.id} className="border bg-muted/20 p-3">
             <div className="flex flex-wrap items-start justify-between gap-3">

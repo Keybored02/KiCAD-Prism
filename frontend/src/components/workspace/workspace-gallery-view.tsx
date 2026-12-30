@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { CircuitBoard, Folder } from "lucide-react";
+import { CircuitBoard, Folder, SearchX } from "lucide-react";
 
 import { FolderTreeItem, Project } from "@/types/project";
 import { ProjectCard } from "@/components/project-card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { EmptyState } from "@/components/ui/empty-state";
 
 import { FolderActionMenu, ProjectActionMenu } from "./workspace-action-menus";
 import { WorkspaceSectionHeading } from "./workspace-section-heading";
@@ -119,9 +120,7 @@ export function WorkspaceGalleryView({
             {projectsToolbar}
           </WorkspaceSectionHeading>
           {projects.length === 0 ? (
-            <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-              No projects found for "{searchQuery}".
-            </div>
+            <EmptyState icon={SearchX} title={<>No projects found for “{searchQuery}”</>} className="min-h-40 rounded-lg border border-dashed" />
           ) : (
             projectGrid
           )}
@@ -136,7 +135,7 @@ export function WorkspaceGalleryView({
                 {visibleFolders.map((folder) => (
                   <div
                     key={folder.id}
-                    className="group rounded-xl border bg-card p-4 text-left transition-colors hover:border-primary/40"
+                    className="group rounded-lg border bg-card p-4 text-left transition-colors hover:border-primary/40"
                     onClick={() => onOpenFolder(folder.id)}
                     onKeyDown={(event) => {
                       if (event.key === "Enter" || event.key === " ") {
@@ -154,7 +153,7 @@ export function WorkspaceGalleryView({
                         </div>
                         <div className="flex min-w-0 items-center gap-2">
                           <p className="line-clamp-1 text-sm font-semibold">{folder.name}</p>
-                          <span className="shrink-0 rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground">
+                          <span className="shrink-0 rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
                             {folder.total_project_count}
                           </span>
                         </div>
@@ -177,9 +176,7 @@ export function WorkspaceGalleryView({
               {projectsToolbar}
             </WorkspaceSectionHeading>
             {projects.length === 0 ? (
-              <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-                No boards in this folder.
-              </div>
+              <EmptyState icon={CircuitBoard} title="No boards" className="min-h-40 rounded-lg border border-dashed" />
             ) : (
               projectGrid
             )}

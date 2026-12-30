@@ -66,7 +66,7 @@ export function FolderActionMenu({ folder, onRename, onDelete, canManage }: Fold
           }}
         >
           <Trash2 className="h-4 w-4" />
-          Delete Folder
+          Delete folder
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -101,7 +101,7 @@ export function ProjectActionMenu({ project, projectName, onMove, onDelete, onRe
           }}
         >
           <Folder className="h-4 w-4" />
-          Move to Folder
+          Move to folder
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={(event) => {
@@ -110,7 +110,7 @@ export function ProjectActionMenu({ project, projectName, onMove, onDelete, onRe
           }}
         >
           <Image className="h-4 w-4" />
-          Regenerate Thumbnail
+          Regenerate thumbnail
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
@@ -121,7 +121,7 @@ export function ProjectActionMenu({ project, projectName, onMove, onDelete, onRe
           }}
         >
           <Trash2 className="h-4 w-4" />
-          Delete Project
+          Delete project
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

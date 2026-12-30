@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { OptionSelect } from "@/components/ui/option-select";
 
 interface MoveProjectDialogProps {
   projects: Project[];
@@ -90,7 +91,7 @@ export function MoveProjectDialog({
     <Dialog open={projects.length > 0} onOpenChange={(open) => !open && onClose()}>
       <DialogContent onKeyDown={handleDialogKeyDown}>
         <DialogHeader>
-          <DialogTitle>{projects.length === 1 ? "Move Project" : `Move ${projects.length} Projects`}</DialogTitle>
+          <DialogTitle>{projects.length === 1 ? "Move project" : `Move ${projects.length} projects`}</DialogTitle>
           <DialogDescription>
             {projects.length === 1
               ? "Select where this project should live."
@@ -104,24 +105,17 @@ export function MoveProjectDialog({
               ? `Project: ${getProjectDisplayName(projects[0])}`
               : `${projects.length} selected projects`}
           </p>
-          <select
-            aria-label="Destination folder"
-            className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+          <OptionSelect
+            label="Destination folder"
+            className="w-full"
+            placeholder="Choose a destination"
             value={targetFolderId}
-            onChange={(event) => setTargetFolderId(event.target.value)}
-          >
-            {targetFolderId === UNSELECTED_VALUE && (
-              <option value={UNSELECTED_VALUE} disabled>
-                Choose a destination
-              </option>
-            )}
-            <option value={ROOT_VALUE}>Workspace Root</option>
-            {folders.map((folder) => (
-              <option key={folder.id} value={folder.id}>
-                {folderPathById.get(folder.id) ?? folder.name}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: ROOT_VALUE, label: "Workspace Root" },
+              ...folders.map((folder) => ({ value: folder.id, label: folderPathById.get(folder.id) ?? folder.name })),
+            ]}
+            onChange={setTargetFolderId}
+          />
         </div>
 
         <DialogFooter>
@@ -132,7 +126,7 @@ export function MoveProjectDialog({
             onClick={submit}
             disabled={isMoving || projects.length === 0 || targetFolderId === UNSELECTED_VALUE}
           >
-            {isMoving ? "Moving..." : "Move"}
+            {isMoving ? "Moving…" : "Move"}
           </Button>
         </DialogFooter>
       </DialogContent>
