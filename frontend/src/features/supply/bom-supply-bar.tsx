@@ -23,7 +23,7 @@ export function BomSupplyBar({ supply }: { supply: BomSupply }) {
         </span>
       ) : null}
       {supply.truncated ? <span className="text-warning">First 2,000 parts only</span> : null}
-      {supply.projectId && unread.length > 0 ? (
+      {unread.length > 0 ? (
         <span className="ml-auto"><CheckOnceButton projectId={supply.projectId} lines={unread} onFinished={supply.refresh} /></span>
       ) : null}
     </div>

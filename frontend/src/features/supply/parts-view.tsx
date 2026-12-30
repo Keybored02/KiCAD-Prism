@@ -5,7 +5,6 @@ import { Eye, PackageSearch, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { PermissionHint } from "@/components/ui/permission-hint";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -13,7 +12,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { canEditSupply, canFollowSupply } from "@/lib/roles";
 import type { User } from "@/types/auth";
 import type { PartsScope } from "@/types/supply";
-import { BomFileView } from "./bom-file-view";
 import { LoadError } from "./load-error";
 import { PartSheet } from "./part-sheet";
 import { refreshSupplyUsage } from "./supply-api";
@@ -135,15 +133,6 @@ export function PartsView({ user, headerSlot }: { user: User | null; headerSlot?
         </div>
       </div>
 
-      <Dialog open={searchParams.get("tool") === "bom-file"} onOpenChange={(next) => { if (!next) setParams({ tool: null }); }}>
-        <DialogContent className="w-[min(95vw,72rem)] sm:max-w-none">
-          <DialogHeader>
-            <DialogTitle>Upload BOM</DialogTitle>
-            <DialogDescription>CSV · part number or LCSC number column</DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[75vh] themed-scrollbar overflow-y-auto"><BomFileView /></div>
-        </DialogContent>
-      </Dialog>
       <PartSheet partId={openPart} user={user} onClose={() => setParams({ part: null })} onWatchChanged={() => void refresh()} />
       <WatchPartDialog
         open={watching}

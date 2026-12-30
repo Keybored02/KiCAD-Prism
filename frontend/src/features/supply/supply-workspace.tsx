@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Boxes, FolderKanban, LayoutDashboard, LineChart, ListChecks, Plug, ShieldAlert, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Boxes, FileSpreadsheet, FolderKanban, LayoutDashboard, LineChart, ListChecks, Plug, ShieldAlert, type LucideIcon } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { StudioTabsList, StudioTabsTrigger } from "@/components/ui/studio-tabs";
 import { Tabs } from "@/components/ui/tabs";
 import { canOpenSupply } from "@/lib/roles";
@@ -12,6 +13,7 @@ import { resolvePlace, type SupplyTab } from "./supply-views";
 import { OutOfDateChip } from "./out-of-date-chip";
 
 const DashboardView = lazy(() => import("./dashboard-view").then((module) => ({ default: module.DashboardView })));
+const BomFileView = lazy(() => import("./bom-file-view").then((module) => ({ default: module.BomFileView })));
 const PartsView = lazy(() => import("./parts-view").then((module) => ({ default: module.PartsView })));
 const InsightsView = lazy(() => import("./insights-view").then((module) => ({ default: module.InsightsView })));
 const ProjectsView = lazy(() => import("./projects-view").then((module) => ({ default: module.ProjectsView })));
@@ -27,6 +29,9 @@ const VIEWS: ReadonlyArray<{ id: SupplyTab; label: string; title: string; icon: 
   { id: "sources", label: "Sources", title: "Sources", icon: Plug },
 ];
 
+/** The BOM file tool has a page of its own under Tracking. */
+const BOM_FILE = { title: "BOM File", icon: FileSpreadsheet };
+
 function isSupplyView(value: string): value is SupplyTab {
   return VIEWS.some((view) => view.id === value);
 }
@@ -37,7 +42,8 @@ export function SupplyWorkspace({ user }: { user: User | null }) {
   // Old addresses (overview, inbox, market, planning, bom-file) lead to the tab that took them over.
   const place = resolvePlace(searchParams.get("supplyView"), searchParams.get("tool"));
   const view = place.tab;
-  const current = VIEWS.find((item) => item.id === view) ?? VIEWS[0];
+  const bomFile = place.tool === "bom-file";
+  const current = bomFile ? BOM_FILE : (VIEWS.find((item) => item.id === view) ?? VIEWS[0]);
   // The Parts tab puts its buttons here, on the right of the page title.
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   // Counted again whenever the tab changes, so a decision made on Review shows when leaving it.
@@ -103,6 +109,9 @@ export function SupplyWorkspace({ user }: { user: User | null }) {
       </div>
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-3">
         <div className="flex items-center gap-2">
+          {bomFile ? (
+            <Button variant="ghost" size="icon-sm" aria-label="Back to Tracking" title="Back to Tracking" onClick={() => setView("tracking")}><ArrowLeft /></Button>
+          ) : null}
           <current.icon className="h-5 w-5 text-primary" />
           <h2 className="text-lg font-semibold">{current.title}</h2>
         </div>
@@ -114,9 +123,9 @@ export function SupplyWorkspace({ user }: { user: User | null }) {
       <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading…</div>}>
         <div className="min-h-0 flex-1 overflow-hidden">
           {/* Only the shown tab is mounted; a return to a tab starts from what the store kept and reads again behind it. */}
-          <div key={view} className="h-full">
+          <div key={bomFile ? "bom-file" : view} className="h-full">
             {view === "dashboard" && <DashboardView user={user} />}
-            {view === "tracking" && <PartsView user={user} headerSlot={headerSlot} />}
+            {view === "tracking" && (bomFile ? <BomFileView user={user} /> : <PartsView user={user} headerSlot={headerSlot} />)}
             {view === "projects" && <ProjectsView user={user} />}
             {view === "insights" && <InsightsView user={user} />}
             {view === "review" && <ReviewPage user={user} />}

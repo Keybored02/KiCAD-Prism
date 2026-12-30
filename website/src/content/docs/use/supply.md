@@ -140,12 +140,20 @@ at a distributor**. An administrator can also raise a connector's budget.
 **Upload BOM** checks an XLSX or CSV, such as a customer's BOM or a quote,
 without saving it. Map the manufacturer part number (or LCSC number) and
 quantity columns, set how many boards to build, and choose **Check N distinct
-parts**.
+parts**. The lines come back in the columns of a project's BOM.
+
+- The buttons above the table show only the lines that need a look: unchecked,
+  not found, short for this build, not priced or end of life. The search finds a
+  part number, a maker or a reference.
+- The arrow on a line opens its details, where you can also track the part.
+- **Check once** reads the parts nobody reads yet at your distributors, a single
+  time and without tracking them. You can close the window while it runs. A line
+  needs a manufacturer to be read.
 
 :::note
-Files are limited to 2 MB. The check uses figures Prism already holds and makes
-no distributor calls, so a part Prism doesn't read yet comes back without stock
-or price.
+Files are limited to 2 MB, and one check to 2,000 different parts. Until you
+choose **Check once**, the check uses figures Prism already holds and makes no
+distributor calls.
 :::
 
 ## Projects

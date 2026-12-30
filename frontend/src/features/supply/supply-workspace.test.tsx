@@ -7,6 +7,7 @@ import type { User, UserRole } from "@/types/auth";
 vi.mock("./dashboard-view", () => ({ DashboardView: () => <div>Dashboard content</div> }));
 vi.mock("./insights-view", () => ({ InsightsView: () => <div>Insights content</div> }));
 vi.mock("./parts-view", () => ({ PartsView: () => <div>Parts content</div> }));
+vi.mock("./bom-file-view", () => ({ BomFileView: () => <p>BOM file content</p> }));
 const getLibraryComponentOf = vi.fn();
 vi.mock("./supply-api", () => ({ getLibraryComponentOf: (id: string) => getLibraryComponentOf(id) }));
 vi.mock("./projects-view", () => ({ ProjectsView: () => <div>Projects content</div> }));
@@ -55,7 +56,16 @@ describe("the Supply section", () => {
     expect(await screen.findByText("Insights content")).toBeTruthy();
     cleanup();
     renderAt("qa", "/?section=supply&supplyView=bom-file");
+    expect(await screen.findByText("BOM file content")).toBeTruthy();
+  });
+
+  it("gives the BOM file a page under Tracking, with a way back", async () => {
+    renderAt("qa", "/?section=supply&supplyView=tracking&tool=bom-file");
+    expect(await screen.findByRole("heading", { name: "BOM File" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Tracking" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Back to Tracking" }));
     expect(await screen.findByText("Parts content")).toBeTruthy();
+    expect(screen.getByLabelText("location").textContent).not.toContain("bom-file");
   });
 
   it("opens Sources for an old Connectors address, keeping a sign-in result", async () => {

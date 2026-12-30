@@ -36,25 +36,40 @@ export interface BomSupply {
   refresh: () => Promise<void>;
 }
 
+interface BomSupplyOptions {
+  projectId?: string;
+  /** The build and spares to price for; left out, they are the project's usual ones. */
+  buildQuantity?: number;
+  attritionPercent?: number;
+}
+
 const BUILD_QUANTITY = 1;
 const EMPTY_KEYS: ReadonlySet<string> = new Set();
 
-/** Supply figures for the fitted parts of a BOM, looked up once per change of parts or build size. */
+/** Supply figures for the fitted parts of a project's BOM. */
 export function useBomSupply(fitted: readonly SemanticComponent[], user: User | null, projectId = ""): BomSupply {
   const enabled = canOpenSupply(user?.role);
-  const allLines = useMemo(() => (enabled ? buildLines(fitted) : []), [enabled, fitted]);
+  const lines = useMemo(() => (enabled ? buildLines(fitted) : []), [enabled, fitted]);
+  return useBomLinesSupply(lines, user, { projectId });
+}
+
+/** Supply figures for the lines of a BOM, looked up once per change of lines or build size. */
+export function useBomLinesSupply(
+  allLines: BomLineDetail[], user: User | null, { projectId = "", buildQuantity: boards, attritionPercent: spares }: BomSupplyOptions = {},
+): BomSupply {
+  const enabled = canOpenSupply(user?.role);
   const lines = useMemo(() => allLines.slice(0, MAX_LINES), [allLines]);
   const fittedKeys = useMemo(() => (lines.length ? new Set(lines.map((line) => line.key)) : EMPTY_KEYS), [lines]);
 
   // The server prices for the project's usual build and spares, as the project page does; one board with the workspace's spares
   // for an untracked project or none.
   const requestKey = useMemo(
-    () => (enabled && lines.length > 0 ? `${projectId}#${lines.map((line) => `${line.key}x${line.quantity}`).join(";")}` : null),
-    [enabled, lines, projectId],
+    () => (enabled && lines.length > 0 ? `${projectId}#${boards ?? "usual"}+${spares ?? "usual"}#${lines.map((line) => `${line.key}x${line.quantity}`).join(";")}` : null),
+    [enabled, lines, projectId, boards, spares],
   );
   const fetcher = useCallback(
-    (signal: AbortSignal) => lookupSupplyBom(lines.map(lineInput), { signal, projectId }),
-    [lines, projectId],
+    (signal: AbortSignal) => lookupSupplyBom(lines.map(lineInput), { signal, projectId, buildQuantity: boards, attritionPercent: spares }),
+    [lines, projectId, boards, spares],
   );
   const { status: loadStatus, data, error, retry, refresh } = useLoaded<SupplyBomLookup>(requestKey === null ? null : `bom-lookup/${requestKey}`, fetcher, "Could not look the BOM up");
   const buildQuantity = data?.build_quantity ?? BUILD_QUANTITY;

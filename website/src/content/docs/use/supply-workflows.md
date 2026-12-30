@@ -187,9 +187,9 @@ purchasing. **Supply → Projects** lists every project with its cost per board
 and the boards it can build.
 
 To check a BOM file that isn't a project, such as a customer's BOM or a quote,
-use **Supply → Tracking → Upload BOM**; it saves nothing (see
+use **Supply → Tracking → Upload BOM**; it does not save the file (see
 [Check a BOM file that isn't a project](/KiCAD-Prism/use/supply/#check-a-bom-file-that-isnt-a-project)).
-**Check once** on a project's **BOM** tab, and in the release supply check, reads
+**Check once** there, on a project's **BOM** tab and in the release supply check reads
 the parts nobody reads yet a single time, without tracking them (see
 [Supply columns in the BOM](/KiCAD-Prism/use/supply/#supply-columns-in-the-bom)).
 
