@@ -10,10 +10,10 @@ export interface SchematicFile {
     missing: string[];
 }
 
-const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
+export const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
 
 /** `name`, as written in a file of `folder`, without `.` and with `..` followed where it can be. */
-function join(folder: string, name: string): string {
+export function joinPath(folder: string, name: string): string {
     const parts: string[] = [];
     for (const part of `${folder}${name}`.split("/")) {
         if (part === ".." && parts.length > 0 && parts[parts.length - 1] !== "..") parts.pop();
@@ -24,7 +24,7 @@ function join(folder: string, name: string): string {
 
 function sheetsIn(sheet: EcadSource): string[] {
     return [...sheet.content.matchAll(SHEET_FILE)]
-        .map((match) => join(folderOf(sheet.filename), match[1].replace(/\\(["\\])/g, "$1")));
+        .map((match) => joinPath(folderOf(sheet.filename), match[1].replace(/\\(["\\])/g, "$1")));
 }
 
 /** Reads a schematic that is not the project's own, with the files KiCad would open with it. */

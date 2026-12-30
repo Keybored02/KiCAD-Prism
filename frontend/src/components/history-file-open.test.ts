@@ -56,3 +56,8 @@ describe("wayToOpen", () => {
       .toEqual(["dialog", "dialog", "browser", "download"]);
   });
 });
+
+it("opens a circuit of another program over the page", () => {
+  expect(historyFileOpenAction("sim/amp.sch")).toBe("dialog");
+  expect(historyFileOpenAction("sim/amp.asc")).toBe("dialog");
+});

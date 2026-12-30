@@ -230,6 +230,10 @@ does one of these things:
   Visualizers at that commit.
 - A schematic that is not part of the board, such as a simulation circuit, opens
   over the page with its sheets.
+- A circuit drawn with gschem, Lepton EDA, LTspice, Qucs, Qucs-S or Xschem
+  opens as a drawing you can zoom. Symbols come from the repository when they
+  are there, and parts of the program's own library are drawn by Prism. A
+  symbol that is in neither is a box with its name.
 - A Markdown file opens with its formatting, a CSV or TSV file as a table, and a
   text file as text. SPICE netlists, models and logs are text files.
 - A PDF, image or HTML file opens in a new browser tab, served from that commit.
