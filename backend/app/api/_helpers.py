@@ -15,7 +15,7 @@ from app.core.gzip_config import GZIP_EXCLUDED_CONTENT_TYPES
 from app.core.roles import Role
 from app.core.security import AuthenticatedUser
 from app.services.workspace_service import workspace
-from app.services import file_service, project_service
+from app.services import file_service, project_service, project_settings_service
 
 
 VALID_OUTPUT_TYPES = {"design", "manufacturing"}
@@ -112,6 +112,7 @@ def _row_to_project(row: dict) -> project_service.Project:
         project_file=row.get("project_file_rel") or None,
         import_branch=row.get("import_branch"),
         path_settings=row.get("path_settings"),
+        design_checks_enabled=project_settings_service.design_checks_enabled(row.get("path_settings")),
         parent_repo=row.get("parent_repo"),
         repo_url=row.get("repo_url"),
         origin_url=row.get("origin_url"),

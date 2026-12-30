@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { EcadSemanticSelectionDetail } from "@/types/ecad-viewer";
 import {
     VIEWER_TABS,
+    checkKindOf,
     commentModeAvailable,
     consumeElementEscape,
     elementModes,
@@ -30,7 +31,7 @@ const key = (overrides: Partial<ViewerKey>): ViewerKey => ({
 });
 
 const modes = (overrides: Partial<ViewerModes> = {}): ViewerModes => ({
-    ...initialViewerModes(null),
+    ...initialViewerModes(new URLSearchParams()),
     ...overrides,
 });
 
@@ -60,7 +61,7 @@ describe("initial tab", () => {
         ["PCB", "sch"],
         ["history", "sch"],
     ])("?tab=%s opens %s", (requested, tab) => {
-        expect(initialViewerModes(requested)).toEqual({
+        expect(initialViewerModes(new URLSearchParams(requested ? { tab: requested } : {}))).toEqual({
             tab,
             commentMode: false,
             draft: null,
@@ -69,6 +70,17 @@ describe("initial tab", () => {
             mounted: { pcb: tab === "pcb", "3d": tab === "3d" || tab === "stackup" },
         });
     });
+});
+
+it("has the ERC on the schematic, the DRC on the board and in 3D, and no checks elsewhere", () => {
+    expect(VIEWER_TABS.map(checkKindOf)).toEqual(["erc", "drc", "drc", null, null, null]);
+    // Checks left open behind such a tab do not keep the selection from showing.
+    const state = { ...initialViewerModes(new URLSearchParams("tab=bom")), rightRail: "checks" as const };
+    expect(viewerModesReducer(state, { type: "inspector", hasContent: true }).rightRail).toBe("selection");
+});
+
+it("opens the checks with a link to a violation", () => {
+    expect(initialViewerModes(new URLSearchParams("tab=pcb&check=drc:3"))).toMatchObject({ tab: "pcb", rightRail: "checks" });
 });
 
 describe("Esc order", () => {
@@ -348,6 +360,8 @@ describe("comments and the right rail", () => {
         ["comments", { type: "rail", tab: null }, null],
         [null, { type: "inspector", hasContent: true }, "selection"],
         ["comments", { type: "inspector", hasContent: true }, "selection"],
+        ["checks", { type: "inspector", hasContent: true }, "checks"],
+        ["checks", { type: "inspector", hasContent: false }, "checks"],
         ["selection", { type: "inspector", hasContent: false }, null],
         ["comments", { type: "inspector", hasContent: false }, "comments"],
         [null, { type: "inspector", hasContent: false }, null],

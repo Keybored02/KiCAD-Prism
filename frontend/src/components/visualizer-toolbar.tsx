@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
-import { Box, CircuitBoard, Cpu, FileText, Layers3, MessageSquare, MessageSquarePlus, PackageCheck, type LucideIcon } from "lucide-react";
+import { Box, CircuitBoard, Cpu, FileText, Layers3, ListChecks, MessageSquare, MessageSquarePlus, MousePointerClick, PackageCheck, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { ViewSwitch } from "@/components/ui/view-switch";
 
 import { FileHistoryButton } from "./file-history";
 import { ViewTab } from "./view-tab";
-import { VIEWER_TABS, type VisualizerTab } from "./viewer-modes";
+import { VIEWER_TABS, type ViewerRightRailTab, type VisualizerTab } from "./viewer-modes";
+import type { CheckKind } from "./design-checks/check-data";
 
 /** In VIEWER_TABS order, which is also the 1–6 shortcut order. */
 const TAB_LABELS: Record<VisualizerTab, { label: string; icon: LucideIcon }> = {
@@ -18,9 +19,15 @@ const TAB_LABELS: Record<VisualizerTab, { label: string; icon: LucideIcon }> = {
     assembly: { label: "Assembly Assistant", icon: PackageCheck },
 };
 
+const RAIL_LABELS: Record<ViewerRightRailTab, { label: string; icon: LucideIcon }> = {
+    selection: { label: "Selection", icon: MousePointerClick },
+    checks: { label: "Checks", icon: ListChecks },
+    comments: { label: "Comments", icon: MessageSquare },
+};
+
 /**
  * The view tabs, then on the right whatever the visualizer adds (`trailing`),
- * the history of the file on screen, commenting mode (when it applies) and the comments rail toggle.
+ * the history of the file on screen, commenting mode (when it applies) and what the rail on the right shows.
  */
 export function VisualizerToolbar({
     activeTab,
@@ -30,8 +37,9 @@ export function VisualizerToolbar({
     shownFile,
     commentMode,
     onToggleCommentMode,
-    commentsOpen,
-    onToggleComments,
+    rail,
+    checks,
+    onToggleRail,
     commentCount,
 }: {
     activeTab: VisualizerTab;
@@ -43,8 +51,11 @@ export function VisualizerToolbar({
     /** Null when commenting mode does not apply to this tab or this user. */
     commentMode: boolean | null;
     onToggleCommentMode: () => void;
-    commentsOpen: boolean;
-    onToggleComments: () => void;
+    /** What the rail shows; a click on it closes the rail. */
+    rail: ViewerRightRailTab | null;
+    onToggleRail: (tab: ViewerRightRailTab) => void;
+    /** The checks of this tab, null when it has none. */
+    checks: CheckKind | null;
     commentCount: number;
 }) {
     return (
@@ -82,21 +93,29 @@ export function VisualizerToolbar({
                     <MessageSquarePlus />
                 </Button>
             ) : null}
-            <Button
-                variant={commentsOpen ? "secondary" : "ghost"}
-                size="sm"
-                onClick={onToggleComments}
-                className="text-xs"
-                aria-pressed={commentsOpen}
-            >
-                <MessageSquare />
-                Comments
-                {commentCount > 0 ? (
-                    <span className="rounded-full bg-muted px-1.5 text-[10px] tabular-nums text-muted-foreground">
-                        {commentCount}
-                    </span>
-                ) : null}
-            </Button>
+            {(Object.keys(RAIL_LABELS) as ViewerRightRailTab[]).map((tab) => {
+                if (tab === "checks" && !checks) return null;
+                const { label, icon: Icon } = RAIL_LABELS[tab];
+                return (
+                    <Button
+                        key={tab}
+                        variant={rail === tab ? "secondary" : "ghost"}
+                        size="sm"
+                        onClick={() => onToggleRail(tab)}
+                        className="text-xs"
+                        aria-pressed={rail === tab}
+                        title={tab === "checks" ? checks?.toUpperCase() : undefined}
+                    >
+                        <Icon />
+                        {label}
+                        {tab === "comments" && commentCount > 0 ? (
+                            <span className="rounded-full bg-muted px-1.5 text-[10px] tabular-nums text-muted-foreground">
+                                {commentCount}
+                            </span>
+                        ) : null}
+                    </Button>
+                );
+            })}
         </div>
     );
 }

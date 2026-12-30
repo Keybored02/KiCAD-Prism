@@ -3,7 +3,7 @@
 Release Studio runs the same ``kicad-cli`` ERC and DRC and keeps the canonical
 reports in the dossier as ``evidence/erc.json`` and ``evidence/drc.json``. When
 a succeeded build of the same commit, made with the same KiCad release, holds
-them, a check of that revision is already answered: reading the stored members
+them for the same board and schematic, a check of that revision is already answered: reading the stored members
 costs nothing next to a board load. Anything unreadable is a miss, never an error.
 """
 
@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from typing import Any, Mapping, Sequence
+from typing import Any, Mapping
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +25,13 @@ def release_of(version: Any) -> str:
 
     match = _RELEASE.search(str(version or ""))
     return match.group(0) if match else ""
+
+
+def checked(report: Mapping[str, Any], document: str | None) -> bool:
+    """Whether KiCad made ``report`` from ``document``: a release can be built from any sheet or board of the repository."""
+
+    source = str(report.get("source") or "").replace("\\", "/")
+    return not source or source.rpartition("/")[2] == str(document or "").rpartition("/")[2]
 
 
 def _archives() -> Any:
@@ -40,11 +47,14 @@ def _store() -> Any:
 
 
 def release_reports(
-    project_id: str, commit: str, kinds: Sequence[str], kicad_release: str
+    project_id: str, commit: str, documents: Mapping[str, str], kicad_release: str
 ) -> tuple[dict[str, dict[str, Any]], str] | None:
-    """``({kind: canonical report}, build id)`` from the newest build holding every kind, else ``None``."""
+    """``({kind: canonical report}, build id)`` from the newest build holding every kind, else ``None``.
 
-    if not kicad_release or not all(kind in MEMBERS for kind in kinds):
+    ``documents`` names the schematic or board that each kind is about.
+    """
+
+    if not kicad_release or not all(kind in MEMBERS for kind in documents):
         return None
     try:
         store = _store()
@@ -52,7 +62,7 @@ def release_reports(
             if str(candidate.get("commit_sha") or "").lower() != commit.lower():
                 continue
             for build in store.list_builds(str(candidate["id"])):
-                found = _from_build(store, build, kinds, kicad_release)
+                found = _from_build(store, build, documents, kicad_release)
                 if found is not None:
                     return found, str(build["id"])
     except Exception:  # noqa: BLE001 - a release store that cannot answer is a miss
@@ -61,7 +71,7 @@ def release_reports(
 
 
 def _from_build(
-    store: Any, build: Mapping[str, Any], kinds: Sequence[str], kicad_release: str
+    store: Any, build: Mapping[str, Any], documents: Mapping[str, str], kicad_release: str
 ) -> dict[str, dict[str, Any]] | None:
     if str(build.get("status") or "") != "succeeded" or not build.get("dossier_artifact_id"):
         return None
@@ -74,15 +84,15 @@ def _from_build(
     if release_of((toolchain or {}).get("kicad_version")) != kicad_release:
         return None
     members = {str(member["path"]): member for member in store.build_members(str(build["id"]))}
-    wanted = [members[MEMBERS[kind]] for kind in kinds if MEMBERS[kind] in members]
-    if len(wanted) != len(kinds):
+    wanted = [members[MEMBERS[kind]] for kind in documents if MEMBERS[kind] in members]
+    if len(wanted) != len(documents):
         return None
     blobs = _archives().released_members(build, wanted)
     reports: dict[str, dict[str, Any]] = {}
-    for kind in kinds:
+    for kind, document in documents.items():
         data = blobs.get(MEMBERS[kind])
         parsed = json.loads(data.decode("utf-8")) if data else None
-        if not isinstance(parsed, dict):
+        if not isinstance(parsed, dict) or not checked(parsed, document):
             return None
         reports[kind] = parsed
     return reports

@@ -39,12 +39,13 @@ from app.services import path_config_service
 logger = logging.getLogger(__name__)
 
 #: Fields a Prism edit may store: the set the in-tree writer used to keep, plus
-#: ``zone_fills``, a Prism-only setting the committed file never holds. ``"saved"``
-#: builds the design bundle's board stage from the board's saved zone fills
-#: instead of a pcbnew refill; it is part of the revision key (revision-key.md §4.4).
-STORED_FIELDS = (*path_config_service.PATH_FIELDS, "project_name", "description", "workflows", "portfolio", "zone_fills")
-ZONE_FILLS_VALUES = ("saved", "")
-_IN_TREE_FIELDS = tuple(field for field in STORED_FIELDS if field != "zone_fills")
+#: two Prism-only settings the committed file never holds. ``zone_fills``:
+#: ``"saved"`` builds the design bundle's board stage from the board's saved zone
+#: fills instead of a pcbnew refill; it is part of the revision key
+#: (revision-key.md §4.4). ``design_checks``: ``"off"`` turns ERC and DRC off.
+PRISM_ONLY_VALUES = {"zone_fills": ("saved", ""), "design_checks": ("off", "")}
+_IN_TREE_FIELDS = (*path_config_service.PATH_FIELDS, "project_name", "description", "workflows", "portfolio")
+STORED_FIELDS = (*_IN_TREE_FIELDS, *PRISM_ONLY_VALUES)
 
 # Other processes (workers) see an edit within this many seconds.
 _INDEX_TTL_SECONDS = 2.0
@@ -106,6 +107,12 @@ def stored_settings(project_path: str, anchor: Optional[str] = None) -> Optional
     return dict(found) if found else None
 
 
+def design_checks_enabled(path_settings: Optional[Mapping[str, Any]]) -> bool:
+    """Whether ERC and DRC run for the project with these stored settings."""
+
+    return (path_settings or {}).get("design_checks") != "off"
+
+
 def _field(project: Any, name: str) -> Any:
     return project.get(name) if isinstance(project, dict) else getattr(project, name, None)
 
@@ -123,13 +130,15 @@ def merge_fields(
     if not project_id:
         raise ValueError(f"Project '{project_id}' not found")
     patch: Dict[str, Any] = {field: fields[field] for field in STORED_FIELDS if field in fields}
-    if "zone_fills" in patch:
-        zone_fills = patch["zone_fills"]
-        if not isinstance(zone_fills, str) or zone_fills.strip() not in ZONE_FILLS_VALUES:
+    for field, values in PRISM_ONLY_VALUES.items():
+        if field not in patch:
+            continue
+        value = patch[field]
+        if not isinstance(value, str) or value.strip() not in values:
             from app.core.errors import Invalid
 
-            raise Invalid('zone_fills is "saved" or unset ("")', code="zone_fills_invalid")
-        patch["zone_fills"] = zone_fills.strip()
+            raise Invalid(f'{field} is "{values[0]}" or unset ("")', code=f"{field}_invalid")
+        patch[field] = value.strip()
     merged = workspace.merge_project_path_settings(project_id, patch, **extra_columns)
     if merged is None:
         raise ValueError(f"Project '{project_id}' not found")

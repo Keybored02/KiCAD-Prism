@@ -25,6 +25,7 @@ Then add any of these parameters:
 | `nets=GND,VBUS` | those board nets highlighted |
 | `page=/Power/` | that schematic sheet |
 | `bbox=10,20,30,15` | that board region in view: x, y, width and height in mm |
+| `check=drc:12` | that ERC or DRC violation marked in the design and selected in **Checks**. Its number belongs to one run, so link it with a `commit` |
 | `insets=1` | the inset panes open |
 
 For example, this opens the PCB at one commit with U3 selected and the ground net highlighted:

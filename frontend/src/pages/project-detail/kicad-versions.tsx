@@ -1,25 +1,14 @@
 import { Loader2 } from "lucide-react";
 
 import { DesignDataPending } from "@/components/design-data-state";
-import { DesignDataPendingError, fetchDesignJson } from "@/lib/api";
-import { useServerState } from "@/lib/server-state";
+import { DesignDataPendingError } from "@/lib/api";
 
-import { kicadVersionLabels, type ProjectKicadVersions } from "./kicad-version-labels";
+import { kicadVersionLabels } from "./kicad-version-labels";
+import { useKicadVersions } from "@/hooks/use-kicad-versions";
 
 /** The KiCad version that saved the PCB and the schematic at the revision on screen (issue #1426). */
 export function KicadVersions({ projectId, commit }: { projectId: string; commit: string | null }) {
-    const read = useServerState(
-        ["project", projectId, "kicad-versions", commit],
-        async (signal) => {
-            const query = commit ? `?commit=${encodeURIComponent(commit)}` : "";
-            const { data } = await fetchDesignJson<ProjectKicadVersions>(
-                `/api/projects/${projectId}/kicad-versions${query}`,
-                { signal },
-                { fallbackError: "Failed to load the KiCad version" },
-            );
-            return data;
-        },
-    );
+    const read = useKicadVersions(projectId, commit);
 
     if (read.data) {
         return kicadVersionLabels(read.data).map((label) => <span key={label}>{label}</span>);

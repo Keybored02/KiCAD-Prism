@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from app.core.errors import Invalid, NotFound
+from app.core.errors import Conflict, Invalid, NotFound
 from app.release_studio import steps
 from app.release_studio.canonical import canonicalize_drc_erc_json
 from app.services import derived_assets, kicad_tools
@@ -37,6 +37,7 @@ from app.services.design_checks import evidence, report
 from app.services.design_query import revision as design_revision
 from app.services.job_kinds import JobKind, JobSubject, memory_units, repository_lock
 from app.services.job_runtime import JobContext, JobResult, JobWaiting, PermanentJobError, RetryableJobError
+from app.services.project_settings_service import design_checks_enabled
 from app.services.workspace_service import workspace
 
 logger = logging.getLogger(__name__)
@@ -60,6 +61,21 @@ class ChecksNotRun(NotFound):
     code = "checks-not-run"
 
 
+class ChecksDisabled(Conflict):
+    """An admin turned ERC and DRC off for the project."""
+
+    code = "checks-disabled"
+
+
+def _enabled_row(project_id: str) -> Mapping[str, Any]:
+    """The project's row, or a refusal when its checks are off."""
+
+    row = workspace.get_project_by_id(project_id) or {}
+    if not design_checks_enabled(row.get("path_settings")):
+        raise ChecksDisabled("ERC and DRC are turned off for this project")
+    return row
+
+
 def _jobs() -> Any:
     """The job service, looked up at call time so tests can install their own."""
 
@@ -79,8 +95,13 @@ class Sources:
     schematic: str | None
     dru_hash: str
 
+    def documents(self) -> dict[str, str]:
+        """The document each kind checks, for the kinds the revision has a source for."""
+
+        return {kind: source for kind, source in (("erc", self.schematic), ("drc", self.board)) if source}
+
     def available(self) -> tuple[str, ...]:
-        return tuple(kind for kind, source in (("erc", self.schematic), ("drc", self.board)) if source)
+        return tuple(self.documents())
 
 
 def kicad_release() -> str:
@@ -181,6 +202,20 @@ def _record(identity: str, project_id: str, commit: str, release: str, dru: str)
     }
 
 
+def _stored(project_path: str, identity: str, sources: Sources, anchor: str | None) -> dict[str, Any] | None:
+    """The record under ``identity``, without a release's report about another sheet or board."""
+
+    record = derived_assets.find_checks(project_path, identity, anchor=anchor)
+    if record is None:
+        return None
+    documents = sources.documents()
+    foreign = [kind for kind, found in record["reports"].items() if not evidence.checked(found, documents.get(kind))]
+    for kind in foreign:
+        del record["reports"][kind]
+        record["sources"].pop(kind, None)
+    return None if foreign and not record["reports"] and not record["pending"] else record
+
+
 def _write(project_path: str, record: dict[str, Any], anchor: str | None) -> None:
     record["updatedAt"] = time.time()
     derived_assets.write_checks_record(project_path, record["checksId"], record, anchor=anchor)
@@ -241,7 +276,7 @@ def start_checks(
     """
 
     project_id = str(project.id)
-    row = workspace.get_project_by_id(project_id) or {}
+    row = _enabled_row(project_id)
     anchor = _anchor(row)
     commit, sources = _resolve(project, revision, requested_by)
     wanted = normalize_kinds(kinds, sources)
@@ -249,7 +284,7 @@ def start_checks(
     identity = checks_id(project_id, commit, release, sources.dru_hash)
     path = _path(project)
     with derived_assets.checks_lock(path, anchor=anchor):
-        record = derived_assets.find_checks(path, identity, anchor=anchor) or _record(
+        record = _stored(path, identity, sources, anchor) or _record(
             identity, project_id, commit, release, sources.dru_hash
         )
         record = _refresh(path, record, anchor)
@@ -264,7 +299,9 @@ def start_checks(
             return _start_body(record, cached=False, status=str(job.get("status") or record["status"]))
 
         record.update(outcome=None, error=None)
-        reused = evidence.release_reports(project_id, commit, uncovered, release)
+        reused = evidence.release_reports(
+            project_id, commit, {kind: sources.documents()[kind] for kind in uncovered}, release
+        )
         if reused is not None:
             reports, build_id = reused
             record["reports"].update(reports)
@@ -309,17 +346,17 @@ def read_checks(project: Any, revision: str | None, *, requested_by: str = "") -
     """
 
     project_id = str(project.id)
-    row = workspace.get_project_by_id(project_id) or {}
+    row = _enabled_row(project_id)
     anchor = _anchor(row)
     commit, sources = _resolve(project, revision, requested_by)
     release = kicad_release()
     identity = checks_id(project_id, commit, release, sources.dru_hash)
     path = _path(project)
     with derived_assets.checks_lock(path, anchor=anchor):
-        record = derived_assets.find_checks(path, identity, anchor=anchor)
+        record = _stored(path, identity, sources, anchor)
         if record is None:
-            available = list(sources.available())
-            reused = evidence.release_reports(project_id, commit, available, release) if available else None
+            documents = sources.documents()
+            reused = evidence.release_reports(project_id, commit, documents, release) if documents else None
             if reused is None:
                 raise ChecksNotRun("No design checks have run for this revision; start them first")
             record = _record(identity, project_id, commit, release, sources.dru_hash)

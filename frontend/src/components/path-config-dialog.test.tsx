@@ -15,6 +15,9 @@ const toastMock = vi.hoisted(() => ({
 vi.mock("@/lib/api", () => api);
 vi.mock("sonner", () => ({ toast: toastMock }));
 vi.mock("@/components/design-data-section", () => ({ DesignDataSection: () => null }));
+vi.mock("@/components/design-checks/check-settings", () => ({ CheckSettings: () => null }));
+
+const checks = { projectId: "p1", commit: null, enabled: true, isAdmin: true, onEnabledChange: vi.fn() };
 
 afterEach(() => {
     cleanup();
@@ -25,7 +28,7 @@ describe("PathConfigDialog", () => {
     it("shows a load error and keeps Save disabled when GET /config fails", async () => {
         api.fetchJson.mockRejectedValueOnce(new Error("Config endpoint unavailable"));
 
-        render(<PathConfigDialog projectId="p1" open onOpenChange={vi.fn()} />);
+        render(<PathConfigDialog checks={checks} projectId="p1" open onOpenChange={vi.fn()} />);
 
         const alert = await screen.findByRole("alert");
         expect(alert.textContent).toContain("Config endpoint unavailable");
@@ -51,7 +54,7 @@ describe("PathConfigDialog", () => {
             source: "explicit",
         });
 
-        render(<PathConfigDialog projectId="p1" open onOpenChange={vi.fn()} />);
+        render(<PathConfigDialog checks={checks} projectId="p1" open onOpenChange={vi.fn()} />);
 
         await waitFor(() =>
             expect((screen.getByLabelText("Project name") as HTMLInputElement).value).toBe("Old Name"),
@@ -84,7 +87,7 @@ describe("PathConfigDialog", () => {
             source: "explicit",
         });
 
-        render(<PathConfigDialog projectId="p1" open onOpenChange={vi.fn()} />);
+        render(<PathConfigDialog checks={checks} projectId="p1" open onOpenChange={vi.fn()} />);
 
         await waitFor(() =>
             expect((screen.getByLabelText("Project name") as HTMLInputElement).value).toBe("Old Name"),
@@ -148,7 +151,7 @@ describe("PathConfigDialog", () => {
                 source: "explicit",
             });
 
-        const { rerender } = render(<PathConfigDialog projectId="p1" open onOpenChange={vi.fn()} />);
+        const { rerender } = render(<PathConfigDialog checks={checks} projectId="p1" open onOpenChange={vi.fn()} />);
 
         await screen.findByRole("alert");
         expect(toastMock.error).toHaveBeenCalledTimes(1);
@@ -158,7 +161,7 @@ describe("PathConfigDialog", () => {
         expect(retrySignal?.aborted).toBe(false);
 
         // Switch project while Retry for p1 is still in flight.
-        rerender(<PathConfigDialog projectId="p2" open onOpenChange={vi.fn()} />);
+        rerender(<PathConfigDialog checks={checks} projectId="p2" open onOpenChange={vi.fn()} />);
         expect(retrySignal?.aborted).toBe(true);
 
         await waitFor(() =>
@@ -189,7 +192,7 @@ describe("PathConfigDialog", () => {
                 });
             });
 
-        const { rerender } = render(<PathConfigDialog projectId="p1" open onOpenChange={vi.fn()} />);
+        const { rerender } = render(<PathConfigDialog checks={checks} projectId="p1" open onOpenChange={vi.fn()} />);
 
         await screen.findByRole("alert");
         expect(toastMock.error).toHaveBeenCalledTimes(1);
@@ -197,7 +200,7 @@ describe("PathConfigDialog", () => {
         fireEvent.click(screen.getByRole("button", { name: "Retry" }));
         expect(retrySignal?.aborted).toBe(false);
 
-        rerender(<PathConfigDialog projectId="p1" open={false} onOpenChange={vi.fn()} />);
+        rerender(<PathConfigDialog checks={checks} projectId="p1" open={false} onOpenChange={vi.fn()} />);
         expect(retrySignal?.aborted).toBe(true);
 
         // Even a non-AbortError rejection after close must be ignored.

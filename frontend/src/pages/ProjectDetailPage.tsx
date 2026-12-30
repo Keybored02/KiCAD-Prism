@@ -1,5 +1,6 @@
 import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { OverviewChecks } from "@/components/design-checks/overview-checks";
 import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -82,6 +83,8 @@ interface Project {
     folder_id?: string | null;
     last_modified: string;
     last_synced_at?: string | null;
+    /** False when an admin turned ERC and DRC off for the project. */
+    design_checks_enabled?: boolean;
 }
 
 interface CommitDistanceResponse {
@@ -505,7 +508,13 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                         commit={activeCommit}
                         canDownload={canDownloadProjects(user?.role)}
                         canManage={canMutateProject}
-                        isAdmin={canAdministerWorkspace(user?.role)}
+                        checks={{
+                            projectId,
+                            commit: activeCommit,
+                            enabled: project?.design_checks_enabled !== false,
+                            isAdmin: canAdministerWorkspace(user?.role),
+                            onEnabledChange: (enabled) => setProject((current) => current && { ...current, design_checks_enabled: enabled }),
+                        }}
                     />
                 )}
 
@@ -545,6 +554,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                         <span>Last updated: {projectLastUpdated(project)}</span>
                                         {projectId && <KicadVersions projectId={projectId} commit={activeCommit} />}
                                         {projectId && <LatestRelease projectId={projectId} commit={activeCommit} />}
+                                        {projectId && project.design_checks_enabled !== false && <OverviewChecks key={activeCommit} projectId={projectId} commit={activeCommit} />}
                                     </div>
                                     {readme ? (
                                         <Suspense fallback={<LoadingState label="Loading README" />}>
@@ -651,6 +661,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                             user={user}
                                             commit={viewerCommit}
                                             supplyAtHead={!currentCommit}
+                                            designChecks={project?.design_checks_enabled !== false}
                                             active={!comparisonVisible && activeSection === "visualizers"}
                                         />
                                     </Suspense>
