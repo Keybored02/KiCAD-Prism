@@ -1,8 +1,10 @@
 """Process-local wakeups for the durable comment change stream.
 
 Each API process owns one PostgreSQL LISTEN connection, regardless of how many
-viewers are connected. Notifications are hints only: subscribers always replay
-the committed event table, including after listener failure or reconnection.
+viewers are connected. The listener runs on its own thread: psycopg's async
+connections do not work on the event loop uvicorn uses on Windows.
+Notifications are hints only: subscribers always replay the committed event
+table, including after listener failure or reconnection.
 """
 
 from __future__ import annotations
@@ -10,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import threading
 from datetime import datetime, timezone
 from collections import defaultdict
 
@@ -21,6 +24,9 @@ from app.services.postgres_database import connection_kwargs, postgres_dsn
 
 logger = logging.getLogger(__name__)
 _PROJECT_REPLAY_CHECK_SECONDS = 5.0
+# How long one LISTEN read waits before the thread checks for shutdown.
+_LISTEN_TIMEOUT_SECONDS = 1.0
+_RECONNECT_MAX_SECONDS = 30.0
 
 
 def _project_cursor(project_id: str) -> int:
@@ -32,9 +38,11 @@ def _project_cursor(project_id: str) -> int:
 class CommentLiveBroker:
     def __init__(self) -> None:
         self._subscribers: dict[str, set[asyncio.Queue[None]]] = defaultdict(set)
-        self._listener: asyncio.Task[None] | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._listener: threading.Thread | None = None
+        self._stop = threading.Event()
         self._project_checks: dict[str, asyncio.Task[None]] = {}
-        self.ready = asyncio.Event()
+        self.ready = threading.Event()
         self._listener_reconnects = 0
         self._replay_failures = 0
         self._delivered = 0
@@ -93,7 +101,12 @@ class CommentLiveBroker:
 
     def start(self) -> None:
         if self._listener is None:
-            self._listener = asyncio.create_task(self._listen(), name="comment-live-listener")
+            self._loop = asyncio.get_running_loop()
+            self._stop.clear()
+            self._listener = threading.Thread(
+                target=self._listen, name="comment-live-listener", daemon=True
+            )
+            self._listener.start()
             for project_id in self._subscribers:
                 self._start_project_check(project_id)
 
@@ -126,14 +139,11 @@ class CommentLiveBroker:
             last_cursor = cursor
 
     async def stop(self) -> None:
-        listener = self._listener
-        self._listener = None
+        listener, self._listener = self._listener, None
+        self._stop.set()
         if listener is not None:
-            listener.cancel()
-            try:
-                await listener
-            except asyncio.CancelledError:
-                pass
+            # The LISTEN read wakes at least once a second, so the join is short.
+            await asyncio.to_thread(listener.join, _LISTEN_TIMEOUT_SECONDS * 5)
         checks = list(self._project_checks.values())
         self._project_checks.clear()
         for check in checks:
@@ -141,20 +151,37 @@ class CommentLiveBroker:
         if checks:
             await asyncio.gather(*checks, return_exceptions=True)
         self._subscribers.clear()
+        self._loop = None
         self.ready.clear()
 
-    async def _listen(self) -> None:
+    def _wake_from_listener(self, project_id: str | None = None) -> None:
+        """Wake one project's subscribers, or everyone's, from the listener thread."""
+
+        loop = self._loop
+        if loop is None:
+            return
+
+        def wake() -> None:
+            for target in (project_id,) if project_id is not None else tuple(self._subscribers):
+                self.wake(target)
+
+        try:
+            loop.call_soon_threadsafe(wake)
+        except RuntimeError:
+            pass  # The loop closed; nobody is listening.
+
+    def _listen(self) -> None:
         import psycopg
 
         delay = 1.0
         connected_once = False
-        while True:
+        while not self._stop.is_set():
             try:
                 dsn = postgres_dsn()
                 kwargs = connection_kwargs(dsn)
                 kwargs["autocommit"] = True
-                async with await psycopg.AsyncConnection.connect(dsn, **kwargs) as conn:
-                    await conn.execute(f"LISTEN {CHANNEL}")
+                with psycopg.connect(dsn, **kwargs) as conn:
+                    conn.execute(f"LISTEN {CHANNEL}")
                     if connected_once:
                         self._listener_reconnects += 1
                     connected_once = True
@@ -162,24 +189,22 @@ class CommentLiveBroker:
                     delay = 1.0
                     # Resync all active project subscribers after (re)connecting
                     # so no change committed while disconnected is missed.
-                    for project_id in tuple(self._subscribers):
-                        self.wake(project_id)
-                    async for notification in conn.notifies():
-                        try:
-                            payload = json.loads(notification.payload)
-                            project_id = payload.get("projectId")
-                            if isinstance(project_id, str):
-                                self.wake(project_id)
-                        except (TypeError, ValueError, AttributeError):
-                            logger.warning("Discarded malformed comment-change notification")
-            except asyncio.CancelledError:
-                self.ready.clear()
-                raise
+                    self._wake_from_listener()
+                    while not self._stop.is_set():
+                        for notification in conn.notifies(timeout=_LISTEN_TIMEOUT_SECONDS):
+                            try:
+                                payload = json.loads(notification.payload)
+                                project_id = payload.get("projectId")
+                                if isinstance(project_id, str):
+                                    self._wake_from_listener(project_id)
+                            except (TypeError, ValueError, AttributeError):
+                                logger.warning("Discarded malformed comment-change notification")
             except Exception:
                 logger.exception("Comment change listener disconnected; durable replay remains active")
             self.ready.clear()
-            await asyncio.sleep(delay)
-            delay = min(delay * 2, 30.0)
+            if self._stop.wait(delay):
+                break
+            delay = min(delay * 2, _RECONNECT_MAX_SECONDS)
 
 
 broker = CommentLiveBroker()

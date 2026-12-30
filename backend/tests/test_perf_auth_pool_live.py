@@ -259,15 +259,15 @@ class CommentLiveIdleBehaviorTests(unittest.IsolatedAsyncioTestCase):
     async def test_broker_skips_polling_when_listen_is_ready(self) -> None:
         broker = CommentLiveBroker()
 
-        async def ready_listener() -> None:
+        def ready_listener() -> None:
             broker.ready.set()
-            await asyncio.Event().wait()
+            broker._stop.wait()
 
         with patch.object(broker, "_listen", new=ready_listener), patch.object(
             comment_broker_module, "_project_cursor", return_value=1
         ) as read_cursor, patch.object(comment_broker_module, "_PROJECT_REPLAY_CHECK_SECONDS", 0.01):
             broker.start()
-            await broker.ready.wait()
+            self.assertTrue(await asyncio.to_thread(broker.ready.wait, 5))
             queue = broker.subscribe("project-a")
             try:
                 await asyncio.sleep(0.06)
