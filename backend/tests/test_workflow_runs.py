@@ -33,7 +33,7 @@ from app.services.plugins import store as plugin_store  # noqa: E402
 from app.services.workflows import jobs, output_folder, store  # noqa: E402
 from app.services.workflows.builtin import Destination, Jobset  # noqa: E402
 from app.services.workflows.definition import WorkflowDefinition, arguments, check  # noqa: E402
-from app.services.workflows.run import WorkflowRun, changed_files, keep_pattern, safe_path  # noqa: E402
+from app.services.workflows.run import WorkflowRun, _explained, changed_files, keep_pattern, safe_path  # noqa: E402
 from app.services.workflows.source import Source, stage  # noqa: E402
 from app.services.workspace_schema_migrations import WORKSPACE_LEDGER  # noqa: E402
 from support.postgres import requires_scratch_postgres, scratch_schema, seed_job  # noqa: E402
@@ -589,6 +589,20 @@ class JobCase(RepositoryCase):
         response = self.call("POST", "/workflows", {"type": workflow_id, **body})
         self.assertEqual(response.status, 200, response.text)
         return response.json["job_id"]
+
+
+class ExplainedTests(unittest.TestCase):
+    def test_a_command_the_container_does_not_have(self) -> None:
+        help_ = "An administrator can add it in Settings > Plugins"
+        for reason, command, said in (
+            ("kikit: No such file or directory", "kikit", f"kikit isn't installed. {help_}"),
+            ("exit code 127", "sh", f"exit code 127: a command isn't installed. {help_}"),
+            ("/in/files/a.sh: No such file or directory", "/in/files/a.sh", "/in/files/a.sh: No such file or directory"),
+            ("exit code 1", "kikit", "exit code 1"),
+            ("", "kikit", ""),
+        ):
+            with self.subTest(reason):
+                self.assertEqual(_explained(reason, command), said)
 
 
 @requires_scratch_postgres("workflow runs")

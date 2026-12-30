@@ -340,8 +340,9 @@ that for commands written by your designers, leave it off.
 
 ### Plugins
 
-Plugins add commands to workflows, such as KiKit's. Only administrators can
-change them. The code of a plugin, its installation included, only runs in the
+Plugins add commands to workflows, such as KiKit's. Administrators manage them
+under **Settings → Plugins**; see [Install plugins](/KiCAD-Prism/admin/plugins/).
+The code of a plugin, its installation included, only runs in the
 `output-runner` container. Prism downloads the files and checks the hash of each
 one, so the backend and the general worker must reach the places you install from:
 

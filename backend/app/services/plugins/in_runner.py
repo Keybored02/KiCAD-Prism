@@ -76,7 +76,7 @@ def _starts(site: Path) -> list[str]:
 
     found = []
     for path in sorted(site.rglob("*.py"), key=lambda path: (len(path.parts), path)):
-        if re.search(rb"^if __name__ *== *['\"]__main__", path.read_bytes(), re.MULTILINE):
+        if path.name != "__init__.py" and re.search(rb"^if __name__ *== *['\"]__main__", path.read_bytes(), re.MULTILINE):
             found.append(path.relative_to(site).as_posix())
     return found[:MAX_STARTS]
 

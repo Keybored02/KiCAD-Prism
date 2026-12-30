@@ -184,7 +184,11 @@ def github_file(repository: str, version: str, filename: str) -> RemoteFile:
     wheels = [one for one in assets if one.filename.endswith(".whl")]
     if len(choice := wheels or assets) > 1:
         names = ", ".join(one.filename for one in choice)
-        raise Invalid(f"The release {wanted[0].version} has several files. Choose one: {names}", code="choose_file")
+        raise Invalid(
+            f"The release {wanted[0].version} has several files. Choose one: {names}",
+            code="choose_file",
+            files=[one.filename for one in choice],
+        )
     return choice[0] if choice else source
 
 

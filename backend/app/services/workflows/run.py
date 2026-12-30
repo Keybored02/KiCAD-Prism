@@ -122,6 +122,16 @@ def _folders_of(path: str) -> list[str]:
     return ["/".join(parts[:end]) for end in range(1, len(parts))]
 
 
+def _explained(reason: str, command: str) -> str:
+    """A command the container doesn't have is most often one of a plugin."""
+
+    if reason == f"{command}: No such file or directory" and "/" not in command:
+        return f"{command} isn't installed. An administrator can add it in Settings > Plugins"
+    if reason == "exit code 127":
+        return f"{reason}: a command isn't installed. An administrator can add it in Settings > Plugins"
+    return reason
+
+
 def _shortened(log: str, size: int) -> str:
     """The start of a long log, with the command and often the error, and its end."""
 
@@ -301,7 +311,7 @@ class WorkflowRun:
         )
         if log := _COLOURS.sub("", result.log).rstrip():
             self.say(log)
-        report.elapsed_ms, report.reason = result.elapsed_ms, result.reason
+        report.elapsed_ms, report.reason = result.elapsed_ms, _explained(result.reason, self._argv[0])
         if result.ok:
             self._keep(step, variant, result, report)
 

@@ -222,8 +222,9 @@ class GitHubTests(OnlineCase):
             self.release("v2.0", "tool-2.0.whl", "tool.zip"),
             self.release("v1"),
         ]
-        with self.assertRaisesRegex(Invalid, "2.1 has several files. Choose one: pcm-tool.zip, pcm-lib.zip"):
+        with self.assertRaisesRegex(Invalid, "2.1 has several files. Choose one: pcm-tool.zip, pcm-lib.zip") as refused:
             online.github_file("o/tool", "", "")
+        self.assertEqual(refused.exception.extra["files"], ["pcm-tool.zip", "pcm-lib.zip"])
         self.assertEqual(online.github_file("o/tool", "", "pcm-tool.zip").version, "2.1")
         # The file chosen for one version, in another one.
         self.assertEqual(online.github_file("o/tool", "2.0", "tool-1.9.whl").filename, "tool-2.0.whl")
@@ -426,7 +427,8 @@ class InstallTests(PluginCase):
     def test_a_package_of_kicads_manager_starts_a_file(self) -> None:
         about = {"identifier": "org.example.tool", "name": "Tool", "versions": [{"version": "1.2", "kicad_version_max": "9.0"}]}
         run = "import helper\nif __name__ == '__main__':\n    print('tool', helper.x)\n"
-        files = {"plugins/run.py": run, "plugins/helper.py": "x = 1", "resources/icon.png": "x"}
+        window = "if __name__ == '__main__': pass"
+        files = {"plugins/run.py": run, "plugins/helper.py": "x = 1", "plugins/__init__.py": window, "resources/icon.png": "x"}
         added = self.upload("tool.zip", zipped({"metadata.json": json.dumps(about), **files}))
         self.assertEqual((added.status, added.json["id"], added.json["name"]), (202, "org-example-tool", "Tool"), added.text)
         self.work()
@@ -491,6 +493,13 @@ class AdministrationTests(PluginCase):
         self.assertEqual(self.call("PATCH", "/one", {"pinned": True}).status, 428)
         self.assertEqual(self.call("GET", "/nothing").status, 404)
         self.assertEqual([one["version"] for one in self.call("GET", "/one/releases").json], ["1.0"])
+
+    def test_a_source_that_can_not_work_is_not_added(self) -> None:
+        with mock.patch.object(online, "github_file", side_effect=Invalid("Choose one: a, b", code="choose_file", files=["a", "b"])):
+            answer = self.call("POST", "", {"source": {"kind": "github", "repository": "o/tool"}})
+        self.assertEqual((answer.status, answer.json["code"], answer.json["files"]), (422, "choose_file", ["a", "b"]))
+        self.assertEqual(self.call("POST", "", {"source": {"kind": "pypi", "package": "nothing"}}).status, 422)
+        self.assertEqual((self.call("GET").json, self.queue), ([], []))
 
     def test_sources_that_are_not_an_address(self) -> None:
         for source_ in (

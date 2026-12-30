@@ -176,10 +176,17 @@ async def add_plugin(body: PluginAdd, response: Response, user: Admin) -> dict[s
     source = body.source.model_dump()
 
     def add() -> dict[str, Any]:
+        # A source that can't work is refused here, before the plugin is in the list.
         if source["kind"] == "repository":
+            repositories.file_of(source, body.version)
             plugin, name = store.slug(source["identifier"]), repositories.name_of(source)
+        elif source["kind"] == "github":
+            online.github_file(source["repository"], body.version, source["file"])
+            name = source["repository"]
+            plugin = store.slug(name)
         else:
-            name = source["package"] if source["kind"] == "pypi" else source["repository"]
+            online.pypi_files(source["package"])
+            name = source["package"]
             plugin = store.slug(name)
         store.add(plugin, name, source, by=user.email)
         jobs.request(plugin, source, body.version, by=user.email)

@@ -223,6 +223,9 @@ A command starts in an empty folder, `{out}`, without network. If it writes
 beside the project, choose **Starts in → A copy of the project**. For pipes and
 `&&`, write `bash -c '...'`.
 
+Besides `kicad-cli` and Python, a command can be one of a plugin, such as
+`kikit`. An administrator [installs plugins](/KiCAD-Prism/admin/plugins/).
+
 **Options** are what whoever runs the workflow can choose: a text, a number, one
 of several choices, or something to turn on. The command reads one as
 `{option.name}`. Don't put a password in an option: anyone who sees the project

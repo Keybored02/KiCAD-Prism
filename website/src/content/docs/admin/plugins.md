@@ -1,0 +1,106 @@
+---
+title: Install plugins
+description: Add KiCad plugins and other tools to the server, so that workflows can use their commands.
+sidebar:
+  order: 9
+---
+
+A plugin adds commands to [workflows](/KiCAD-Prism/use/projects/#write-a-workflow).
+With KiKit installed, a workflow can make a panel. With Interactive HTML BOM, it
+can make the page people use to assemble a board.
+
+Only administrators manage plugins, under **Settings → Plugins**. They are for
+every project.
+
+## Before you start
+
+Turn on the workflow container; see
+[Commands in workflows](/KiCAD-Prism/admin/deployment/#commands-in-workflows). Plugins are installed and
+run only there. The backend and the general worker must reach the
+[places you install from](/KiCAD-Prism/admin/deployment/#plugins).
+
+## Choose a plugin that has a command
+
+Most KiCad plugins are buttons in KiCad's PCB Editor. A workflow runs without
+KiCad open, so it can only use a plugin that can be started from a terminal. The
+plugin's own documentation says if it has a command line.
+
+A plugin can also be published in more than one place, with different contents:
+
+| Plugin | Install it from | Command |
+| --- | --- | --- |
+| KiKit | PyPI, `KiKit` | `kikit` |
+| Interactive HTML BOM | PyPI, `InteractiveHtmlBom` | `generate_interactive_bom` |
+
+The KiKit in KiCad's repository is only its window in KiCad, without the command.
+
+## Install a plugin
+
+From KiCad's repository:
+
+1. Open **Settings → Plugins** and select **Available**.
+2. Find the plugin. A label says when it isn't for the server's version of KiCad,
+   or when it works only with KiCad open.
+3. Select **Install**.
+
+From anywhere else:
+
+1. Select **Install from elsewhere**.
+2. Choose **GitHub** for a file of a release, **PyPI** for a Python package, or
+   **File** for a `.zip` or `.whl` you have.
+3. Write the repository or the package. Leave **Version** empty for the newest.
+4. Select **Install**.
+
+The plugin's card shows how far the installation is, then the commands it adds.
+If it fails, **Show log** says why.
+
+:::caution
+Prism checks that the files are the ones the source published. It doesn't check
+what they do. A plugin runs without a network and sees only a copy of the
+project its workflow runs on, but it can change the files that workflow makes.
+Install the ones you trust.
+:::
+
+## Name a command
+
+A plugin from a KiCad repository usually declares no commands, and its card says
+**No commands**. If it has a file that can be started from a terminal:
+
+1. Select **⋯ → Commands**.
+2. Write a name beside the file, such as `ibom`. Leave the others empty.
+3. Select **Save**.
+
+A workflow step can then start with that name.
+
+## Update, or go back
+
+**Update** appears on the card of a plugin from a KiCad repository when there is a
+newer version that works with the server's KiCad. For every plugin,
+**⋯ → Versions** lists what its source has:
+
+- **Install** installs that version and starts using it.
+- **Use** goes back to one that is still on the server.
+
+A run that has started keeps the version it started with. **Changes** shows who
+changed the plugin and when.
+
+**⋯ → Pin this version** hides the updates of a plugin. A step never changes
+version by itself, pinned or not.
+
+## Turn off or remove a plugin
+
+**⋯ → Turn off** keeps the plugin on the server and hides its commands from
+workflows. **⋯ → Remove** takes it out of the list. In both cases, the steps that
+use its commands fail and say that the command isn't installed.
+
+## Add a repository
+
+KiCad's own repository is there from the start. To add your company's:
+
+1. Select **Repositories**.
+2. Write the address of its `repository.json`, in the format of KiCad's Plugin
+   and Content Manager.
+3. Select **Add repository**.
+
+Prism reads a repository again when someone looks at the available plugins and
+the list is more than a day old. The arrows beside a repository read it at once.
