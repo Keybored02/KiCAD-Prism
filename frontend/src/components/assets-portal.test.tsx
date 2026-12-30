@@ -30,12 +30,14 @@ it("opens a STEP or GLB file in an output folder from its name, through the repo
     // The first is in Design Outputs, the second in the list of 3D models.
     const [step] = await screen.findAllByRole("button", { name: "board.step" });
     const [glb] = screen.getAllByRole("button", { name: "board.glb" });
-    // Not in the listing at this commit, so nothing to open.
-    expect(screen.queryByRole("button", { name: "other.stp" })).toBeNull();
     fireEvent.click(step);
     expect(screen.getByTestId("location").textContent).toContain("model=sub%2FDesign-Outputs%2Fboard.step");
     fireEvent.click(glb);
     expect(screen.getByTestId("location").textContent).toContain("model=sub%2FDesign-Outputs%2Fboard.glb");
+    // Not in the listing at this commit: it opens from the output folder itself.
+    fireEvent.click(screen.getByRole("button", { name: "other.stp", hidden: true }));
+    expect(await screen.findByRole("dialog", { name: "other.stp" })).toBeTruthy();
+    expect(api.fetchApi).toHaveBeenCalledWith(expect.stringMatching(/download\?path=other\.stp&type=design/), expect.anything());
 });
 
 it("clears stale commit files and shows an error state instead of 'No files found' when fetching fails", async () => {
@@ -143,7 +145,7 @@ it("opens a PDF, an image or an HTML page from its name", async () => {
     api.fetchJson.mockResolvedValue({ commit: "c".repeat(40), outputFolders: {}, items: [] });
     api.fetchApi.mockImplementation(async (url: string) => ({
         ok: true,
-        json: async () => url.includes("type=design") ? ["fab.pdf", "top.png", "ibom.html", "pos.csv", "board.step"].map(file) : [],
+        json: async () => url.includes("type=design") ? ["fab.pdf", "top.png", "ibom.html", "pos.csv", "board.FCStd"].map(file) : [],
     }));
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     render(<MemoryRouter><AssetsPortal projectId="p1" commit="c0ffee" /></MemoryRouter>);
@@ -154,7 +156,7 @@ it("opens a PDF, an image or an HTML page from its name", async () => {
             `/api/projects/p1/download?path=${name}&type=design&inline=true&commit=c0ffee`, "_blank", "noopener,noreferrer",
         );
     }
-    expect(screen.queryByRole("button", { name: "board.step" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "board.FCStd" })).toBeNull();
 
     api.fetchApi.mockResolvedValue({ ok: true, arrayBuffer: async () => new TextEncoder().encode("Ref,Side\nR1,top").buffer });
     fireEvent.click(screen.getByRole("button", { name: "pos.csv" }));

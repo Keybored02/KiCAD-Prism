@@ -17,7 +17,7 @@ describe("3D models", () => {
     it("opens a sibling STEP at the listing's immutable commit and keeps unrelated URL state", async () => {
         const sha = "b".repeat(40);
         api.fetchJson.mockResolvedValue({ commit: sha, items: [{ path: "core/body.STP", name: "body.STP", sizeBytes: 123 }] });
-        api.fetchApi.mockResolvedValue({ ok: true, blob: async () => new Blob(["glTF"]) });
+        api.fetchApi.mockResolvedValue({ ok: true, arrayBuffer: async () => new TextEncoder().encode("glTF").buffer });
         show("?section=assets&branch=feature", null);
         fireEvent.click(await screen.findByRole("button", { name: "body.STP" }));
         expect(await screen.findByTestId("model")).toHaveTextContent("body.STP");
@@ -88,6 +88,12 @@ describe("GLB models", () => {
         expect(modelSource("p1", models, "sub/Design-Outputs/3D/board.glb")?.url)
             .toBe(`/api/projects/p1/repository-models/preview?commit=${sha}&path=sub%2FDesign-Outputs%2F3D%2Fboard.glb`);
     });
+    it("reads the formats the page converts, and every download, as committed", () => {
+        const listed = { commit: sha, items: ["case.step", "R_0603.wrl"].map((path) => ({ path, name: path, sizeBytes: 1 })) };
+        const file = (path: string) => `/api/projects/p1/repository-models/file?commit=${sha}&path=${path}`;
+        expect(modelSource("p1", listed, "R_0603.wrl")).toMatchObject({ url: file("R_0603.wrl"), fileUrl: file("R_0603.wrl") });
+        expect(modelSource("p1", listed, "case.step")?.fileUrl).toBe(file("case.step"));
+    });
     it("has no source for unlisted models", () => {
         expect(outputModelPath(models, "design", "other.glb")).toBeNull();
         expect(modelSource("p1", models, "elsewhere/board.glb")).toBeNull();
@@ -95,7 +101,7 @@ describe("GLB models", () => {
     });
     it("opens a GLB named in the URL", async () => {
         api.fetchJson.mockResolvedValue(models);
-        api.fetchApi.mockResolvedValue({ ok: true, blob: async () => new Blob(["glTF"]) });
+        api.fetchApi.mockResolvedValue({ ok: true, arrayBuffer: async () => new TextEncoder().encode("glTF").buffer });
         show("?section=assets&model=sub%2FDesign-Outputs%2F3D%2Fboard.glb");
         expect(await screen.findByTestId("model")).toHaveTextContent("board.glb");
         expect(api.fetchApi.mock.calls[0][0]).toContain("/repository-models/preview?");

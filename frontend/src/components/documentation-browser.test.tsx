@@ -132,10 +132,10 @@ describe("DocumentationBrowser", () => {
     });
 
     it("does not offer to open a file the page cannot show", async () => {
-        api.fetchJson.mockResolvedValueOnce([docFile("model.step")].map((file) => ({ ...file, type: "step" })));
+        api.fetchJson.mockResolvedValueOnce([docFile("model.FCStd")].map((file) => ({ ...file, type: "fcstd" })));
         render(<DocumentationBrowser projectId="p1" />);
-        expect(await screen.findByText("model.step")).toBeTruthy();
-        expect(screen.queryByRole("button", { name: "model.step" })).toBeNull();
+        expect(await screen.findByText("model.FCStd")).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "model.FCStd" })).toBeNull();
         expect(screen.getByTitle("Download")).toBeTruthy();
     });
 

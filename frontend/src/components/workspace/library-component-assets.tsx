@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { AlertTriangle, Download, Eye, Layers3, Loader2, Plus, RotateCcw, Save, ShieldCheck, Star, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { storedAssetUrl } from "./library-component-asset-download";
+import { isModel } from "@/components/history-file-open";
 import { TextFileDialog } from "@/components/text-file-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,11 +18,15 @@ import { EmptyState, PanelCard, formatBytes, shortHash } from "./library-compone
 import { LibraryPreviewPair } from "./library-preview-inspector";
 import { resolveLibraryPreviewPairAssetIds } from "./library-preview-pair";
 
+const ModelDialog = lazy(() =>
+  import("@/components/repository-models/model-dialog").then((module) => ({ default: module.ModelDialog })),
+);
+
 /**
  * The component workspace's Assets tab: the symbol–footprint representations,
  * the revision's files grouped by type, and one preview of the representation
- * picked in the list (the default one until another is picked). A SPICE model
- * has no drawing, so its name opens its text.
+ * picked in the list (the default one until another is picked). The name
+ * of a 3D model opens the model, and the name of a SPICE model its text.
  */
 
 const ASSET_GROUPS: ReadonlyArray<{ type: AssetType; label: string; required: boolean }> = [
@@ -229,7 +234,7 @@ function AssetRow({
   onDetach: () => void;
 }) {
   const [reading, setReading] = useState(false);
-  const readable = asset.asset_type === "spice";
+  const readable = asset.asset_type === "spice" || isModel(asset.name);
   const where = `${asset.target_library ? `${asset.target_library}:` : ""}${asset.target_name}`;
   return (
     <div className={cn("relative flex h-9 items-center gap-2 border-b px-3 text-xs last:border-b-0", readable && "transition-colors hover:bg-muted/60")}>
@@ -249,7 +254,12 @@ function AssetRow({
           <Trash2 className="h-3.5 w-3.5" />
         </Button>
       ) : null}
-      {reading ? <TextFileDialog name={asset.name} url={storedAssetUrl(asset.id)} onDownload={onDownload} onClose={() => setReading(false)} /> : null}
+      {reading && isModel(asset.name) ? (
+        <Suspense fallback={null}>
+          <ModelDialog name={asset.name} url={storedAssetUrl(asset.id)} onDownload={onDownload} onClose={() => setReading(false)} />
+        </Suspense>
+      ) : null}
+      {reading && !isModel(asset.name) ? <TextFileDialog name={asset.name} url={storedAssetUrl(asset.id)} onDownload={onDownload} onClose={() => setReading(false)} /> : null}
     </div>
   );
 }

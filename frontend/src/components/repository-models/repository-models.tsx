@@ -3,16 +3,17 @@ import { useSearchParams } from "react-router-dom";
 import { Box, Search } from "lucide-react";
 import { FileName } from "@/components/file-name";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { fetchApi, fetchJson, readApiError } from "@/lib/api";
+import { fetchJson } from "@/lib/api";
+import { isGlb, isStep } from "@/components/history-file-open";
+import { startBrowserDownload } from "@/lib/browser-download";
 import { formatBytes } from "@/lib/file-utils";
 import { useServerState } from "@/lib/server-state";
-import { ModelViewport } from "./model-viewport";
+import { ModelDialog } from "./model-dialog";
 
 interface ModelFile { path: string; name: string; sizeBytes: number }
 interface Models { commit: string; outputFolders?: Partial<Record<"design" | "manufacturing", string>>; items: ModelFile[] }
 
-/** Every committed STEP and GLB model at one pinned commit; shared by the list and the output trees. */
+/** Every committed 3D model at one pinned commit; shared by the list and the output trees. */
 export function useRepositoryModels(projectId: string, commit?: string | null) {
     return useServerState(["repository-models", projectId, commit ?? "HEAD"], (signal) =>
         fetchJson<Models>(`/api/projects/${projectId}/repository-models${commit ? `?commit=${encodeURIComponent(commit)}` : ""}`, { signal }));
@@ -28,14 +29,17 @@ export function outputModelPath(models: Models | undefined, type: OutputType, pa
     return models?.items.some((file) => file.path === repoPath) ? repoPath : null;
 }
 
-interface ModelSource { path: string; name: string; url: string }
+interface ModelSource { path: string; name: string; url: string; fileUrl: string }
 
-/** A listed model's GLB: STEP files are converted, GLB files served as committed. */
+/** What draws a listed model: STEP files come converted, the others as committed. */
 export function modelSource(projectId: string, models: Models | undefined, path: string | null): ModelSource | null {
     const file = models?.items.find((item) => item.path === path);
     if (!models || !file) return null;
     const params = new URLSearchParams({ commit: models.commit, path: file.path });
-    return { path: file.path, name: file.name, url: `/api/projects/${projectId}/repository-models/preview?${params}` };
+    const base = `/api/projects/${projectId}/repository-models`;
+    const fileUrl = `${base}/file?${params}`;
+    const converted = isStep(file.name) || isGlb(file.name);
+    return { path: file.path, name: file.name, url: converted ? `${base}/preview?${params}` : fileUrl, fileUrl };
 }
 
 /** Open a 3D model preview; the 3D Models list owns the dialog. */
@@ -47,29 +51,6 @@ export function useModelSelection() {
         else next.delete("model");
         return next;
     }), [setSearch]);
-}
-
-function Preview({ commit, source, onClose }: { commit: string; source: ModelSource; onClose: () => void }) {
-    const model = useServerState(["repository-model", source.url], async (signal) => {
-        const response = await fetchApi(source.url, { signal });
-        if (!response.ok) throw new Error(await readApiError(response, "Could not prepare this model preview"));
-        return response.blob();
-    }, { retainMs: 0 });
-    return (
-        <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-            <DialogContent className="flex h-[85vh] max-w-6xl flex-col gap-0 p-0">
-                <DialogHeader className="shrink-0 border-b px-4 py-3">
-                    <DialogTitle>{source.name}</DialogTitle>
-                    <DialogDescription className="truncate font-mono text-xs">{source.path} · {commit.slice(0, 10)}</DialogDescription>
-                </DialogHeader>
-                <div className="min-h-0 flex-1">
-                    {model.loading && <p role="status" className="p-4 text-sm">Preparing model…</p>}
-                    {model.error && <p role="alert" className="p-4 text-sm text-destructive">{model.error.message}</p>}
-                    {model.data && <ModelViewport blob={model.data} name={source.name} yUp={source.path.toLowerCase().endsWith(".glb")} />}
-                </div>
-            </DialogContent>
-        </Dialog>
-    );
 }
 
 const FILTER_FROM = 6;
@@ -131,8 +112,16 @@ export function RepositoryModels({ projectId, commit }: { projectId: string; com
                     })}
                 </div>
             </div>
-            {selected && models.data && <Preview key={selected.url} commit={models.data.commit}
-                source={selected} onClose={() => select(null)} />}
+            {selected && models.data && (
+                <ModelDialog
+                    key={selected.url}
+                    name={selected.name}
+                    url={selected.url}
+                    place={`${selected.path} · ${models.data.commit.slice(0, 10)}`}
+                    onDownload={() => startBrowserDownload(selected.fileUrl, selected.name)}
+                    onClose={() => select(null)}
+                />
+            )}
         </section>
     );
 }

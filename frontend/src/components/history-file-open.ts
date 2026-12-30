@@ -12,10 +12,14 @@ export const isImage = (name: string) => /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test
 export const isWebPage = (name: string) => /\.html?$/i.test(name);
 
 export const isSchematic = (name: string) => /\.kicad_sch$/i.test(name);
+/** STEP files, which only the server can convert for the 3D viewer. */
+export const isStep = (name: string) => /\.(step|stp|stpz|step\.gz|stp\.gz)$/i.test(name);
+export const isGlb = (name: string) => /\.glb$/i.test(name);
+export const isModel = (name: string) => isStep(name) || isGlb(name) || /\.(stl|wrl|wrz|obj|ply|3mf)$/i.test(name);
 export const isTable = (name: string) => /\.(csv|tsv)$/i.test(name);
 /** Whether the file opens over the page, in `FileDialog`. */
 export const opensInDialog = (name: string) =>
-  isMarkdown(name) || isTable(name) || isSchematic(name) || TEXT_FILE.test(name);
+  isMarkdown(name) || isTable(name) || isSchematic(name) || isModel(name) || TEXT_FILE.test(name);
 
 export type HistoryFileOpenAction = "visualizer" | "dialog" | "browser" | "none";
 

@@ -150,7 +150,7 @@ it over the page, or select the button at its foot to keep it open there.
 | **Visualizers** | Schematic, PCB, 3D, BOM, Stackup and Assembly Assistant; see [View a design](/KiCAD-Prism/use/viewing-designs/) |
 | **Workflows** | The **Design Outputs**, **Manufacturing Outputs** and **3D Renders** jobs, run from the project's KiCad jobset, with their live log |
 | **Release Studio** | Builds and sign-off of a release; see [Release Studio](/KiCAD-Prism/use/release-studio/) |
-| **Assets Portal** | Files the workflow jobs produced and committed 3D models. Select the name of a PDF, an image or an HTML page to open it in a new tab, or of a Markdown file to read it |
+| **Assets Portal** | Files the workflow jobs produced and committed 3D models. Select the name of a PDF, an image or an HTML page to open it in a new tab, or of a Markdown file or a 3D model to see it in the page |
 | **Documentation** | Markdown and other documents from the project's documentation folder, with the images they show. Select the name of a Markdown document, a PDF or an image to see it in the page, or of an HTML page to open it in a new tab |
 
 <video autoplay loop muted playsinline poster="/KiCAD-Prism/media/project-tour-poster.jpg">
@@ -255,22 +255,36 @@ without it, nothing happens.
 
 ## Preview 3D models
 
-In Assets Portal, **3D Models** lists every `.step`, `.stp` and `.glb` file
-committed anywhere in the project's repository, including mechanical folders
-next to its KiCad subfolder. Each entry shows its folder and size, and the list
-can be filtered by name or folder. Select the name of a model to rotate, zoom
-and fit it in the existing 3D viewer. STEP and GLB files in **Design Outputs**
-and **Manufacturing Outputs** open the same way. The preview names the exact
-commit it reads. To share that revision, open the commit first, then copy the
-preview's URL.
+Select the name of a 3D model to rotate, zoom and fit it in the 3D viewer. It
+works in **Assets Portal**, **Documentation**, the files of a commit in
+**History**, a file's own history, the README and its links, and the
+attachments of a comment. In **Library Manager** the name of a component's 3D
+model opens the same way.
+
+| Format | Files | Notes |
+| --- | --- | --- |
+| STEP | `.step`, `.stp`, `.stpz`, `.step.gz`, `.stp.gz` | Converted on the server |
+| glTF | `.glb` | Shown as it is |
+| STL, OBJ, PLY | `.stl`, `.obj`, `.ply` | Read as millimetres, since the file does not say its unit |
+| WRL | `.wrl`, `.wrz` | VRML 2.0, at the size KiCad gives it |
+| 3MF | `.3mf` | With its unit and the colours of its materials |
+
+STL, OBJ and PLY models are drawn in one colour.
+
+In Assets Portal, **3D Models** lists every one of these files committed
+anywhere in the project's repository, including mechanical folders next to its
+KiCad subfolder. Each entry shows its folder and size, and the list can be
+filtered by name or folder. The preview names the exact commit it reads. To
+share that revision, open the commit first, then copy the preview's URL.
 
 Keep the original CAD source and commit a STEP export when it changes. Native
-Shapr3D, FreeCAD and SolidWorks files are not converted by this viewer. A
+Shapr3D, FreeCAD, SolidWorks and IGES files are not converted by this viewer. A
 repository must still contain a KiCad project to be imported; this does not add
 mechanical-only repository import, model editing or mechanical base/head diffs.
 
-STEP input is limited to 32 MiB and conversion to 30 seconds and 64 MiB of
-output. GLB files are shown as committed, up to 64 MiB.
+STEP input is limited to 32 MiB, also once unpacked, and conversion to 30
+seconds and 64 MiB of output. The other formats are limited to 64 MiB and two
+million triangles.
 On Linux the converter and its children also have a 2 GiB address-space limit.
 Invalid or over-limit models show an error instead of opening a blank preview.
 No extra package, service or administrator configuration is required.
