@@ -11,6 +11,7 @@ import hashlib
 import json
 import zipfile
 from collections.abc import Mapping, Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -225,8 +226,8 @@ def run_workflow_job(context: JobContext) -> JobResult:
     used = payload.get("plugins") or []
     for plugin in used:
         print(f"Plugin {plugin['name']} {plugin['version']}", flush=True)
-    tools = plugins.stage(used, context.staging_dir / "plugins")
-    source = plugins.with_commands(source, tools)
+    tools = partial(plugins.stage, used) if used else None
+    source = plugins.with_commands(source, used)
 
     def once(folder: str, first: float, last: float) -> Report:
         out = context.staging_dir / folder

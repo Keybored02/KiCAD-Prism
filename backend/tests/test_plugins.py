@@ -229,6 +229,7 @@ class GitHubTests(OnlineCase):
         # The file chosen for one version, in another one.
         self.assertEqual(online.github_file("o/tool", "2.0", "tool-1.9.whl").filename, "tool-2.0.whl")
         self.assertEqual(online.github_file("o/tool", "2.0", "").sha256, "ab")
+        self.assertEqual(online.github_file("o/tool", "v2.0", "").sha256, "ab")
         self.assertEqual(online.github_file("o/tool", "1", "").url, "https://github.com/o/tool/archive/refs/tags/v1.zip")
         with self.assertRaisesRegex(Invalid, "has no release 9"):
             online.github_file("o/tool", "9", "")
@@ -346,8 +347,8 @@ class PluginCase(OnlineCase):
 
     def run_command(self, definition: WorkflowDefinition, name: str) -> subprocess.CompletedProcess[str]:
         shutil.rmtree(self.root / "run", ignore_errors=True)
-        staged = use.stage(use.used_by(definition), self.root / "run")
-        assert staged is not None
+        staged = self.root / "run"
+        use.stage(use.used_by(definition), staged)
         return subprocess.run([sys.executable, "-I", staged / "bin" / name], capture_output=True, text=True, check=False)
 
 
@@ -443,6 +444,11 @@ class InstallTests(PluginCase):
             self.assertEqual(self.run_command(workflow("tool"), "tool").stdout, "tool 1\n")
         again = self.upload("tool.zip", zipped({"metadata.json": json.dumps({**about, "versions": [{"version": "1.3"}]}), **files}))
         self.assertEqual((again.status, self.queue[-1][0]["version"]), (202, "1.3"))
+        newer = self.queue[-1][0]["source"]
+        self.work()
+        self.assertEqual(self.call("GET", "/org-example-tool").json["plugin"]["source"], newer)
+        self.call("POST", "/org-example-tool/install", {})
+        self.assertEqual(self.queue[-1][0]["source"], newer)
         self.assertEqual(self.upload("t.txt", b"x").status, 422)
 
     def test_a_command_that_can_not_start_says_why(self) -> None:

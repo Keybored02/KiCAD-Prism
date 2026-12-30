@@ -249,7 +249,9 @@ def _all(row: Mapping[str, Any]) -> dict[str, str]:
 def _view(row: Mapping[str, Any], job: Mapping[str, Any] | None) -> dict[str, Any]:
     about = row["about"] or {}
     return {
-        **{key: row[key] for key in ("id", "name", "source", "enabled", "pinned", "starts", "digest", "installed_by")},
+        **{key: row[key] for key in ("id", "name", "enabled", "pinned", "starts", "digest", "installed_by")},
+        # Each version of an uploaded plugin has its own file.
+        "source": about["source"] if about and row["source"]["kind"] == "upload" else row["source"],
         "version": row["version"] or "",
         "installed_at": row["installed_at"],
         "commands": sorted(_all(row)),
