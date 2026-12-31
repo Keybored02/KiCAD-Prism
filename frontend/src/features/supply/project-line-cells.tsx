@@ -65,7 +65,7 @@ function unitShown(line: ProjectSupplyPart, lines: ProjectLines): { text: string
 /** The line's unit price at the quantity the build buys, which is what its cost is made of (UX-05). */
 export function LinePriceCell({ line, lines }: { line: ProjectSupplyPart | undefined; lines: ProjectLines }) {
   const unit = line ? unitShown(line, lines) : null;
-  if (!line || !unit) return <td className="px-3 py-2 text-right text-muted-foreground">-</td>;
+  if (!line || !unit) return <td className="px-3 py-2 text-right text-muted-foreground">No price</td>;
   return (
     <td className="px-3 py-2 text-right tabular-nums" title={unit.title}>
       <PriceAtQuantity price={unit.text} quantity={line.buy_quantity} />

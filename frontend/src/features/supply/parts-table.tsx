@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 import type { ForecastState, ProjectSupplyPart, SupplyPartRow } from "@/types/supply";
 import { PartOfferRows } from "./part-offer-rows";
 import type { PartsLayout } from "./parts-layout";
-import { clickColumn, columnOf, type PartsSort, type ProjectColumn, type SortColumn } from "./parts-sort";
+import { PartsHead, VENDORS_WIDTH } from "./parts-head";
+import type { PartsSort, ProjectColumn, SortColumn } from "./parts-sort";
 import { Sparkline } from "./sparkline";
 import { StatusDot } from "./status-dot";
-import { ariaSort, SortHeader } from "./sort-header";
 import { formatStock, PROBLEM_LABEL } from "./supply-format";
 import { DistributorSquares, ProjectNames, RowFlags } from "./part-row-extras";
 import { PriceCell } from "./price-cell";
@@ -43,34 +43,28 @@ export function PartsTable({ items, selectedId, onOpen, forecastState, stickyHea
   // what the build needs can be read against what is in stock.
   const detailed = layout === "detailed";
   const columnsBelow = detailed && !lines;
-  const on = columnOf(sort);
   // A long list (the Tracking list loads as it scrolls) renders the parts near the view, with a spacer for the rest.
   const tableRef = useRef<HTMLTableElement>(null);
   const shown = useWindowedRows(items.length, tableRef);
   const span = lines ? 10 : 7;
-  const header = (column: SortColumn | ProjectColumn, label: string, right = true) => {
+  const header = (column: SortColumn | ProjectColumn, label: string) => (
     // Where stock, price and vendors move to the rows below each part, their column names have nothing under them.
-    if (columnsBelow && (column === "stock" || column === "price")) return <TableHead className="px-3 py-2"><span className="sr-only">{label}</span></TableHead>;
-    const direction = on?.column === column ? on.direction : null;
-    const aria = onSort ? { "aria-sort": ariaSort(direction) } : {};
-    return (
-      <TableHead numeric={right} className="whitespace-nowrap px-3 py-2" {...aria}>
-        {onSort ? <SortHeader label={label} direction={direction} align={right ? "right" : "left"} onSort={() => onSort(clickColumn(sort, column))} /> : label}
-      </TableHead>
-    );
-  };
+    columnsBelow && (column === "stock" || column === "price")
+      ? <TableHead className="px-3 py-2"><span className="sr-only">{label}</span></TableHead>
+      : <PartsHead column={column} label={label} sort={sort} onSort={onSort} />
+  );
   return (
     <div className={cn("border", !stickyHead && "themed-scrollbar overflow-x-auto overflow-y-hidden")}>
       <table ref={tableRef} className="w-full text-sm">
         <TableHeader variant={stickyHead ? "sticky" : "framed"}>
           <TableHead className="w-8 px-3 py-2"><span className="sr-only">Status</span></TableHead>
-          {header("part", "Part", false)}
+          {header("part", "Part")}
           {lines ? header("per_board", "Per board") : null}
           {lines ? header("need", "Need") : null}
           {header("stock", "In stock")}
           {header("price", "Price")}
           {lines ? header("cost", "Line cost") : null}
-          <TableHead numeric className="px-3 py-2">{columnsBelow ? <span className="sr-only">Vendors</span> : "Vendors"}</TableHead>
+          <TableHead numeric className={cn("px-3 py-2", !columnsBelow && VENDORS_WIDTH)}>{columnsBelow ? <span className="sr-only">Vendors</span> : "Vendors"}</TableHead>
           <TableHead className="w-10 px-3 py-2"><span className="sr-only">Lifecycle</span></TableHead>
           <TableHead className="w-10 px-3 py-2"><span className="sr-only">Tracked and flags</span></TableHead>
         </TableHeader>

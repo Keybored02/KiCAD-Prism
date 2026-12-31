@@ -1,12 +1,14 @@
-import { ChevronRight, Download } from "lucide-react";
+import { ChevronRight, Download, Package } from "lucide-react";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { cn } from "@/lib/utils";
 import type { ProjectPurchasePlans, ProjectSupplyPart, PurchasePlan } from "@/types/supply";
+import { CollapsibleSection } from "./collapsible-section";
 import { FoldSection } from "./fold-section";
 import { LoadError } from "./load-error";
 import { PurchasePlanLines } from "./purchase-plan-lines";
@@ -30,7 +32,7 @@ interface PlansProps {
 /** Where a distributor's delivery cost is set. */
 const SOURCES = "/?section=supply&supplyView=sources";
 
-const HEAD = "px-2 py-1 font-normal";
+const HEAD = "px-3 py-2";
 const small = "block text-xs text-muted-foreground";
 
 /** The delivery a plan adds up, or how many of its distributors have no cost set. */
@@ -46,31 +48,32 @@ function Delivery({ plan, currency, canSet }: { plan: PurchasePlan; currency: st
   );
 }
 
-function PlanCells({ row, currency, canSet, open, onOpen, href }: { row: PlanRow; currency: string; canSet: boolean; open: boolean; onOpen: () => void; href: string }) {
+function PlanCells({ row, lines, currency, canSet, open, onOpen, href }: { row: PlanRow; lines: string; currency: string; canSet: boolean; open: boolean; onOpen: () => void; href: string }) {
   const { plan, label, saves } = row;
   return (
     <tr className="border-t align-top hover:bg-muted/30">
-      <td className="px-2 py-1.5">
+      <td className="px-3 py-2">
         <button type="button" aria-expanded={open} className="flex items-start gap-1 text-left font-medium" onClick={onOpen}>
           <ChevronRight className={cn("mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
           <span>{label}<TestDataChip show={plan.test_data} />{saves ? <span className="block text-xs font-normal text-success">{saves}</span> : null}</span>
         </button>
       </td>
-      <td className="px-2 py-1.5">
+      <td className="px-3 py-2">
         <span className="flex flex-wrap gap-x-3">
           {plan.distributors.map((item) => <VendorName key={item.connector_id} provider={item.provider} name={item.connector_name} />)}
         </span>
       </td>
-      <td className="px-2 py-1.5 text-right tabular-nums">
+      <td className="px-3 py-2 text-right tabular-nums">
         {formatPrice(plan.goods, currency, 2)}
+        {lines ? <span className={small}>{lines}</span> : null}
         {plan.extra_pieces > 0 ? <span className={small}>{formatPrice(plan.extra_cost, currency, 2)} left over</span> : null}
       </td>
-      <td className="px-2 py-1.5 text-right tabular-nums"><Delivery plan={plan} currency={currency} canSet={canSet} /></td>
-      <td className="px-2 py-1.5 text-right font-medium tabular-nums">
+      <td className="px-3 py-2 text-right tabular-nums"><Delivery plan={plan} currency={currency} canSet={canSet} /></td>
+      <td className="px-3 py-2 text-right font-medium tabular-nums">
         {formatPrice(plan.total, currency, 2)}
       </td>
-      <td className="px-2 py-1 text-right">
-        <Button asChild variant="ghost" size="icon" className="h-7 w-7">
+      <td className="px-3 py-1 text-right">
+        <Button asChild variant="ghost" size="icon-sm">
           <a href={href} title="Download as a zip" aria-label={`Download as a zip: ${label}`}><Download className="h-4 w-4" /></a>
         </Button>
       </td>
@@ -82,6 +85,7 @@ function PlanCells({ row, currency, canSet, open, onOpen, href }: { row: PlanRow
 function basis(plans: ProjectPurchasePlans, rows: readonly PlanRow[]): string {
   const reads = rows.flatMap((row) => (row.plan.oldest_read ? [row.plan.oldest_read] : [])).sort();
   return [
+    rows.length === 1 ? "No cheaper way found" : "",
     "VAT and duties not included",
     reads.length > 0 ? `oldest price read ${formatAgo(reads[0])}` : "",
     plans.without_rate.length > 0 ? `no exchange rate for ${plans.without_rate.join(", ")}` : "",
@@ -89,27 +93,27 @@ function basis(plans: ProjectPurchasePlans, rows: readonly PlanRow[]): string {
   ].filter(Boolean).join(" · ");
 }
 
-/** How many lines cannot be bought; opened, which ones and why. */
+/** The lines that cannot be bought and why, closed until opened. */
 function NotBought({ plans, parts }: { plans: ProjectPurchasePlans; parts: ReadonlyMap<string, ProjectSupplyPart> }) {
   if (plans.not_bought.length === 0) return null;
   return (
-    <Collapsible aria-label="Lines not bought" role="region" className="border">
-      <CollapsibleTrigger className="group flex w-full items-center gap-1 bg-muted/30 px-2 py-1 text-left text-xs font-medium text-destructive hover:bg-muted/50">
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
-        {plans.not_bought.length} {plans.not_bought.length === 1 ? "line" : "lines"} not bought
-      </CollapsibleTrigger>
-      <CollapsibleContent asChild>
-        <ul className="themed-scrollbar max-h-48 divide-y divide-dashed overflow-y-auto border-t text-xs">
-          {plans.not_bought.map((line) => (
-            <li key={line.key} className="flex justify-between gap-3 px-2 py-1">
-              <span className="min-w-0 truncate">{line.mpn || parts.get(line.key)?.references || "No part number"}</span>
-              <span className="shrink-0 text-muted-foreground">{REASON[line.reason]}</span>
-            </li>
-          ))}
-        </ul>
-      </CollapsibleContent>
-    </Collapsible>
+    <CollapsibleSection id="lines-not-bought" title="Lines not bought" count={plans.not_bought.length} startOpen={false} remembers={false}>
+      <ul className="themed-scrollbar max-h-48 divide-y divide-dashed overflow-y-auto text-xs">
+        {plans.not_bought.map((line) => (
+          <li key={line.key} className="flex justify-between gap-3 px-3 py-1">
+            <span className="min-w-0 truncate">{line.mpn || parts.get(line.key)?.references || "No part number"}</span>
+            <span className="shrink-0 text-muted-foreground">{REASON[line.reason]}</span>
+          </li>
+        ))}
+      </ul>
+    </CollapsibleSection>
   );
+}
+
+/** How much of the BOM the plans' totals cover, when some lines cannot be bought. */
+function covered(plans: ProjectPurchasePlans): string {
+  const bought = new Set(plans.current?.lines.map((line) => line.key)).size;
+  return plans.not_bought.length > 0 ? `${bought.toLocaleString()} of ${(bought + plans.not_bought.length).toLocaleString()} lines` : "";
 }
 
 function Plans({ projectId, variant, boards, spares, parts, canSetDelivery }: PlansProps) {
@@ -122,36 +126,33 @@ function Plans({ projectId, variant, boards, spares, parts, canSetDelivery }: Pl
   const rows = planRows(plans);
   return (
     <div className="space-y-3">
-      {rows.length === 0 ? <div className="border border-dashed p-6 text-sm text-muted-foreground">No line can be bought</div> : (
+      {rows.length === 0 ? <EmptyState icon={Package} title="No line can be bought" className="border border-dashed" /> : (
         <div className="space-y-1">
           <div className="overflow-x-auto border">
             <table className="w-full text-sm" aria-label="Suggested purchase plans">
-              <thead className="text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className={HEAD}>Plan</th>
-                  <th className={HEAD}>Distributors</th>
-                  <th className={`${HEAD} text-right`}>Parts</th>
-                  <th className={`${HEAD} text-right`}>Delivery</th>
-                  <th className={`${HEAD} text-right`}>Total</th>
-                  <th className={HEAD}><span className="sr-only">Download</span></th>
-                </tr>
-              </thead>
+              <TableHeader variant="framed">
+                <TableHead className={HEAD}>Plan</TableHead>
+                <TableHead className={HEAD}>Distributors</TableHead>
+                <TableHead numeric className={HEAD}>Parts</TableHead>
+                <TableHead numeric className={HEAD}>Delivery</TableHead>
+                <TableHead numeric className={HEAD}>Total</TableHead>
+                <TableHead className={HEAD}><span className="sr-only">Download</span></TableHead>
+              </TableHeader>
               <tbody>
                 {rows.map((row) => (
                   <Fragment key={row.name}>
                     <PlanCells
-                      row={row} currency={plans.currency} canSet={canSetDelivery} open={open === row.name} onOpen={() => setOpen(open === row.name ? null : row.name)}
+                      row={row} lines={covered(plans)} currency={plans.currency} canSet={canSetDelivery} open={open === row.name} onOpen={() => setOpen(open === row.name ? null : row.name)}
                       href={purchasePlanUrl(projectId, row.name, variant, plans.build_quantity, plans.spares)}
                     />
                     {open === row.name ? (
-                      <tr className="border-t"><td colSpan={6} className="p-2 pl-7"><PurchasePlanLines plan={row.plan} label={row.label} currency={plans.currency} parts={byKey} /></td></tr>
+                      <tr className="border-t"><td colSpan={6} className="px-3 pb-3 pl-8"><PurchasePlanLines plan={row.plan} label={row.label} currency={plans.currency} parts={byKey} /></td></tr>
                     ) : null}
                   </Fragment>
                 ))}
               </tbody>
             </table>
           </div>
-          {rows.length === 1 ? <p className="text-sm">No cheaper way found</p> : null}
           <p className="text-xs text-muted-foreground">{basis(plans, rows)}</p>
         </div>
       )}
