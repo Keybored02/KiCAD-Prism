@@ -55902,14 +55902,6 @@
             "title": "Can Create",
             "type": "boolean"
           },
-          "commands": {
-            "description": "The commands of the plugins in use",
-            "items": {
-              "type": "string"
-            },
-            "title": "Commands",
-            "type": "array"
-          },
           "folders": {
             "additionalProperties": {
               "type": "string"
@@ -55950,8 +55942,7 @@
           "jobset",
           "separate_steps",
           "can_create",
-          "folders",
-          "commands"
+          "folders"
         ],
         "title": "WorkflowList",
         "type": "object"

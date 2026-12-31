@@ -25,21 +25,32 @@ Most KiCad plugins are buttons in KiCad's PCB Editor. A workflow runs without
 KiCad open, so it can only use a plugin that can be started from a terminal. The
 plugin's own documentation says if it has a command line.
 
-A plugin can also be published in more than one place, with different contents:
+Under **Available**, **Tested on KiCad** marks the plugins that made files in
+Prism with that version of KiCad. They come first, and get their command when you
+install them. A plugin without the mark may work as well: nobody tried it, or it
+needs something Prism's image doesn't have.
 
-| Plugin | Install it from | Command |
+| Plugin | Command | What it makes |
 | --- | --- | --- |
-| KiKit | PyPI, `KiKit` | `kikit` |
-| Interactive HTML BOM | PyPI, `InteractiveHtmlBom` | `generate_interactive_bom` |
-| Board2Pdf | KiCad's repository | Name one for `cli.py` |
+| Board Revision Report | `board-revision-report` | What changed between two boards |
+| Board2Pdf | `board2pdf` | PDF and SVG of the board |
+| Export All | `export-all` | Schematic PDF, renders |
+| Fabrication Toolkit | `fabrication-toolkit` | JLCPCB files, in the folder `production` |
+| Interactive HTML BOM | `generate_interactive_bom` | The page to assemble a board with |
+| KiCad Preflight | `kicad-preflight` | A report of what to fix before production |
+| KiCad Routing Tools | `kicad-route` | A routed board |
+| Keyboard footprints placer | `kbplacer` | A keyboard's board from its layout |
+| kicad-splitplane | `kicad-splitplane` | A plane divided between nets, and a report |
+| [KiKit](#kikit) | `kikit` | Panels, stencils and files for a fab |
+| PCB Assembly Guide | `pcb-assembly-guide` | A page with one step for each part |
+| PCB to Fritzing Part | `pcb2fritzing` | A Fritzing part |
+| prefab-gate | `prefab-gate` | Checks, and Gerbers, BOM and positions |
+| SparkFun KiCad CAMmer | `cammer` | Gerbers and drill files in a zip |
+| T-Junction Teardrops | `teardrops` | The board with teardrops |
+| Tracklayer autorouter | `tracklayer` | A routed board |
 
-The KiKit in KiCad's repository is only its window in KiCad. So for KiKit and
-Interactive HTML BOM, **Install** under **Available** gets the package on PyPI,
-which declares the command. If the card of one says **No commands**, select
-**Switch to it** to replace it with that one.
-
-**New workflow** has a workflow ready for two of them: **KiKit panel** and
-**Interactive BOM**.
+Prism runs a plugin's command but doesn't check its files. Look at a routed board
+or a set of Gerbers before you use it.
 
 ## Install a plugin
 
@@ -56,7 +67,9 @@ From anywhere else:
 2. Choose **GitHub** for a file of a release, **PyPI** for a Python package, or
    **File** for a `.zip` or `.whl` you have.
 3. Write the repository or the package. Leave **Version** empty for the newest.
-4. Select **Install**.
+4. If the plugin's documentation asks for other Python packages, write them in
+   **Extra packages**, such as `PcbDraw, numpy<3`.
+5. Select **Install**.
 
 The plugin's card shows how far the installation is, then the commands it adds.
 If it fails, **Show log** says why.
@@ -67,6 +80,57 @@ what they do. A plugin runs without a network and sees only a copy of the
 project its workflow runs on, but it can change the files that workflow makes.
 Install the ones you trust.
 :::
+
+### Add Python packages
+
+Some plugins use a Python package and don't say so. Their command stops with
+`No module named ...`. Select **⋯ → Extra packages**, write the packages with
+commas between them, and select **Install again**. They stay with that plugin
+when you update it, and no other plugin sees them.
+
+### Add programs
+
+A few plugins start a program that isn't in Prism's image, such as OpenSCAD, or
+need a screen to open a window on. Make an image from Prism's, with the programs
+in it:
+
+```dockerfile
+FROM kicad-prism-backend:local
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openscad xvfb xauth \
+ && rm -rf /var/lib/apt/lists/*
+```
+
+For the release bundle, use the value of `PRISM_BACKEND_IMAGE` after `FROM`.
+
+```bash
+docker build -t prism-runner:local .
+```
+
+Name it in the environment file, and start Prism again:
+
+```env
+PRISM_OUTPUT_RUNNER_IMAGE=prism-runner:local
+```
+
+Only the workflow container uses it, still without network. A command that needs a
+screen starts with `xvfb-run -a`. Build the image again after you update Prism.
+
+### KiKit
+
+KiKit is published twice. The one in KiCad's repository is its window in KiCad.
+The one on PyPI has the command, so **Install** under **Available** gets that one.
+If the card of KiKit says **No commands**, select **Switch to it**.
+
+`kikit panelize`, `kikit fab`, `kikit export` and `kikit stencil` work after the
+installation, with these exceptions:
+
+- `kikit stencil createprinted` needs OpenSCAD: [add it](#add-programs).
+- `kikit present` also needs PcbDraw, which doesn't work with KiCad 10 yet.
+- `kikit fab` runs KiCad's DRC first and stops if it fails. `--no-drc` skips it.
+
+For a panel you can import a workflow that is ready; see
+[Make a panel](/KiCAD-Prism/use/projects/#make-a-panel).
 
 ## Name a command
 

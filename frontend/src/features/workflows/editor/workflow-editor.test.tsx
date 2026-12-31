@@ -210,7 +210,6 @@ describe("the workflow editor", () => {
         expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
         expect(screen.queryByRole("button", { name: "Add step" })).toBeNull();
         click("Duplicate");
-        expect(screen.queryByRole("combobox", { name: "Start from" })).toBeNull();
         expect(await screen.findByRole("heading", { name: "Panel copy" })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
     });
@@ -245,25 +244,6 @@ describe("the workflow editor", () => {
         click("Save");
         await waitFor(() => expect(saved()).toMatchObject({ save_to: "manufacturing", icon: "grid-2x2" }));
         expect(api.saveSettings).not.toHaveBeenCalled();
-    });
-
-    it("starts a new workflow from another one, until it has steps of its own", async () => {
-        vi.mocked(api.uploadFile).mockImplementation(async (_, { name }) => ({ name, sha256: name }));
-        open(null, newWorkflow("New workflow"), { commands: ["kikit"] });
-        expect(picked("Start from")).toHaveTextContent("Empty");
-        fireEvent.keyDown(picked("Start from"), { key: "Enter" });
-        expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(["Empty", "Archive for the fab", "KiKit panel"]);
-        fireEvent.click(screen.getByRole("option", { name: "KiKit panel" }));
-        expect(await screen.findByRole("heading", { name: "KiKit panel" })).toBeInTheDocument();
-        expect(vi.mocked(api.uploadFile).mock.calls.map(([, file]) => file.name)).toEqual(["vcuts.json", "mouse-bites.json", "panel_drc.py"]);
-        expect(screen.getByText("panel_drc.py")).toBeInTheDocument();
-        type("Name", "Mine");
-        await chooseOption("Start from", "Archive for the fab");
-        expect(await screen.findByRole("button", { name: "1 Archive" })).toBeInTheDocument();
-        expect(screen.getByRole("heading", { name: "Mine" })).toBeInTheDocument();
-        click("Add step");
-        click("Details");
-        expect(screen.queryByRole("combobox", { name: "Start from" })).toBeNull();
     });
 
     it("marks a file that Prism doesn't have, until another takes its place", async () => {

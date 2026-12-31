@@ -117,7 +117,7 @@ def build(packages: Path) -> dict:
     starts = [] if points else _starts(main)
     shutil.copytree(main, site, dirs_exist_ok=True)
     everything = list(importlib.metadata.distributions(path=[str(site)]))
-    with tarfile.open("plugin.tar", "w") as packed:
+    with tarfile.open("plugin.tar", "w:gz", compresslevel=1) as packed:  # A plugin with scipy is 450 MB of files.
         packed.add(site, "site", filter=lambda info: info.replace(uid=0, gid=0, uname="", gname="", deep=False))
     return {
         "version": declared.version if declared else "",

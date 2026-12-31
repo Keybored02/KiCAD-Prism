@@ -11,13 +11,11 @@ import type { WorkflowList } from "../types";
 import { WorkflowIcon } from "../workflow-icon";
 import { WorkflowRun } from "../workflow-run";
 import { DetailsForm } from "./details-form";
-import { destinationOf, newStep, replaceStep, sameSteps } from "./draft";
+import { destinationOf, newStep, replaceStep } from "./draft";
 import { EditorNotes } from "./editor-notes";
 import { FilesSection } from "./files-section";
 import { OptionsSection } from "./options-section";
 import { ProjectChoices } from "./project-choices";
-import { StartFrom } from "./start-from";
-import { STARTERS } from "./starters";
 import { StepForm } from "./step-form";
 import { StepList } from "./step-list";
 import { TrySection } from "./try-section";
@@ -42,8 +40,6 @@ export function WorkflowEditor({ projectId, list, editing, canChoose, onSaved, o
     const [asked, setAsked] = useState<"leave" | "versions" | null>(null);
     const [trial, setTrial] = useState<{ job: string; active: boolean } | null>(null);
     const readOnly = workflow ? !workflow.can_edit : false;
-    // A new workflow can begin from another until it has something of its own.
-    const [start, setStart] = useState(editing.fresh ? { label: STARTERS[0].label, definition: editing.definition } : null);
     const step = selected === null ? undefined : draft.steps[selected];
     const separate = step && workflow?.origin === "prism" && destinationOf(step.command) !== null
         ? list.separate_steps[workflow.id]?.steps : undefined;
@@ -104,12 +100,6 @@ export function WorkflowEditor({ projectId, list, editing, canChoose, onSaved, o
                         <>
                             <DetailsForm
                                 definition={draft} readOnly={readOnly} problem={problem} onChange={(fields) => change({ ...draft, ...fields })}
-                                startFrom={!workflow && start && sameSteps(draft, start.definition) && (
-                                    <StartFrom
-                                        projectId={projectId} list={list} value={start.label} name={draft.name}
-                                        onStart={(label, definition) => { setStart({ label, definition }); change(definition); }}
-                                    />
-                                )}
                             />
                             <ProjectChoices
                                 workflow={workflow} definition={draft} settings={editor.settings} folders={list.folders} disabled={!canChoose}

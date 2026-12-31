@@ -12,8 +12,6 @@ import { missing, sameDefinition, withFile, type Problem } from "./draft";
 export interface Editing {
     workflow: Workflow | null;
     definition: WorkflowDefinition;
-    /** An empty one, that can still begin from another. */
-    fresh?: boolean;
 }
 
 const settingsOf = (workflow: Workflow | null): WorkflowSettings => workflow?.settings ?? NO_CHOICES;

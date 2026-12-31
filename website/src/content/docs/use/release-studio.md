@@ -125,7 +125,7 @@ all use what you choose.
 archive for the fab. Their files go in the dossier under `outputs/`. A release can
 use up to 10 workflows.
 
-- To have a workflow selected in every new release, open its **⋯ → Options** on
+- To have a workflow selected in every new release, open its **⋯ → Edit** on
   the **Workflows** page and tick **Include in new releases**. It is also chosen for
   the files it can make.
 - A selected workflow shows its options, its optional steps and its variants.

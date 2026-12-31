@@ -1,0 +1,29 @@
+{
+  "schema": "prism.workflow/1",
+  "name": "Interactive BOM",
+  "description": "A page that shows where each part goes",
+  "icon": "map-pin",
+  "save_to": "manufacturing",
+  "options": {},
+  "steps": [
+    {
+      "id": "bom",
+      "name": "Interactive BOM",
+      "command": "generate_interactive_bom --no-browser --dest-dir {out} --name-format bom {board}",
+      "keep": [
+        {
+          "files": "bom.html",
+          "to": "{name}-interactive-bom.html",
+          "domain": "assembly",
+          "replaces": "",
+          "attach": false
+        }
+      ],
+      "runs": "once",
+      "in_project": false,
+      "optional": false,
+      "timeout_seconds": 120
+    }
+  ],
+  "files": []
+}

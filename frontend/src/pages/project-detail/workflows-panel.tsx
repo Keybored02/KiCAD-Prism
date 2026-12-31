@@ -107,7 +107,7 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
                         <ImportButton projectId={projectId} onImported={list.refresh} />
                         <Button
                             size="sm" variant="outline"
-                            onClick={() => setEditing({ workflow: null, definition: newWorkflow(freeName(NEW_NAME, workflows)), fresh: true })}
+                            onClick={() => setEditing({ workflow: null, definition: newWorkflow(freeName(NEW_NAME, workflows)) })}
                         >
                             <Plus />
                             New workflow

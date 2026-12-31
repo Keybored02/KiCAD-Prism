@@ -18,7 +18,7 @@ export const workflow = (id: string, fields: Partial<Workflow> = {}, definition:
 });
 
 export const listOf = (workflows: Workflow[], fields: Partial<WorkflowList> = {}): WorkflowList => ({
-    workflows, jobset: null, separate_steps: {}, can_create: true, commands: [],
+    workflows, jobset: null, separate_steps: {}, can_create: true,
     folders: { design: "Design-Outputs", manufacturing: "Manufacturing-Outputs", renders: "assets/renders" },
     ...fields,
 });
