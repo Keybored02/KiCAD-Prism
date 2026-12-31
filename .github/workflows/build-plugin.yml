@@ -3,15 +3,21 @@ name: Build KiCad Plugin
 # PyInstaller cannot cross-compile: a macOS binary must be built on macOS, a Linux
 # one on Linux, so this matrix is the only way to get all the artifacts.
 #
-# A push to dev that changes the plugin or the agent builds and publishes them as
-# kicad-plugin-v<version>, but only when that version is not published yet. With the
-# same version it stops before building, and fails if the files are not the published
-# ones. A manual run builds without publishing, unless `publish` is ticked.
+# The plugin and its agent have their own version and release, apart from Prism's, as
+# kicad-prism-geometry does. They are published as kicad-plugin-v<version>:
 #
-# The paths are SHIPPED in scripts/kicad_plugin_release.py.
+# - when dev is promoted to main with a version that is not published yet. With a
+#   published one nothing is built, and the run fails if the files differ from it;
+# - from dev, between two releases of Prism, when a maintainer pushes that tag.
+#
+# A manual run builds without publishing. No release of Prism waits for this one.
+#
+# The paths are SHIPPED in scripts/check_kicad_plugin_version.py. They do not apply to
+# tags.
 on:
   push:
-    branches: [dev]
+    branches: [main]
+    tags: ["kicad-plugin-v*"]
     paths:
       - "tools/kicad_plugin/**"
       - "tools/prism_agent/**"
@@ -26,10 +32,6 @@ on:
       version:
         description: "Expected version (optional). Fails the build if the source says otherwise."
         required: false
-      publish:
-        description: "Attach the zip to a GitHub Release"
-        type: boolean
-        default: false
 
 concurrency:
   group: build-plugin-${{ github.ref }}
@@ -45,40 +47,46 @@ permissions:
 jobs:
   version:
     name: Version
-    # A fork publishes only when someone runs this by hand.
-    if: github.event_name == 'workflow_dispatch' || github.repository == 'krishna-swaroop/KiCAD-Prism'
+    # A fork publishes only from a tag of its own.
+    if: github.event_name != 'push' || github.ref_type == 'tag' || github.repository == 'krishna-swaroop/KiCAD-Prism'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
       build: ${{ steps.version.outputs.build }}
-      publish: ${{ steps.version.outputs.publish }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - name: Is this version published already?
+      - name: Decide whether to build
         id: version
         env:
           GH_TOKEN: ${{ github.token }}
-          PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
         run: |
           set -euo pipefail
           version="$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' tools/kicad_plugin/version.py)"
           test -n "$version"
           tag="kicad-plugin-v$version"
           build=true
-          if [ "$PUBLISH" = true ]; then
-            published="$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name')"
-            if grep -qxF "$tag" <<< "$published"; then
-              echo "$tag is published already."
-              build=false
-              git fetch --no-tags --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
-              python3 scripts/kicad_plugin_release.py check --since "$tag"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            if [ "$GITHUB_REF_NAME" != "$tag" ]; then
+              echo "::error::The tag is $GITHUB_REF_NAME, but the source has version $version."
+              exit 1
             fi
+            on="$(for branch in dev main; do
+              gh api "repos/$GITHUB_REPOSITORY/compare/$branch...$GITHUB_SHA" --jq .status
+            done)"
+            if ! grep -qxE 'behind|identical' <<< "$on"; then
+              echo "::error::The tagged commit is not on dev or main."
+              exit 1
+            fi
+          elif [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+            echo "$tag is published already."
+            build=false
+            git fetch --no-tags --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
+            python3 scripts/check_kicad_plugin_version.py --since "$tag"
           fi
           {
             echo "version=$version"
             echo "build=$build"
-            echo "publish=$PUBLISH"
           } >> "$GITHUB_OUTPUT"
 
   # ── One binary per OS ────────────────────────────────────────────────────────
@@ -202,7 +210,7 @@ jobs:
       # Not the latest release: that is the Prism server's. The tag has a prefix because v* tags
       # publish the server images.
       - name: Publish
-        if: needs.version.outputs.publish == 'true'
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
           tag_name: kicad-plugin-v${{ needs.version.outputs.version }}
