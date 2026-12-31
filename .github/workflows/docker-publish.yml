@@ -125,7 +125,6 @@ jobs:
           tags: ${{ env.LOCAL_BACKEND_IMAGE }}
           build-args: |
             KICAD_BASE_PLATFORM=linux/amd64
-            KICAD_PLUGIN_FETCH=--required
             PRISM_RELEASE=${{ env.RELEASE_VERSION }}
             PRISM_REVISION=${{ env.RELEASE_COMMIT }}
             PRISM_BUILD_DATE=${{ steps.build-metadata.outputs.build_date }}
@@ -184,8 +183,6 @@ jobs:
           curl -fsS http://127.0.0.1:8080/healthz
           curl -fsS http://127.0.0.1:8080/api/health/ready |
             jq -e --arg revision "$RELEASE_COMMIT" '.status == "ready" and .revision == $revision'
-          curl -fsS http://127.0.0.1:8080/api/plugin/packages.json |
-            jq -e '.packages[0].versions | length > 0'
           "${compose[@]}" exec -T catalog-worker grep -aq app.prism_worker /proc/1/cmdline
           "${compose[@]}" exec -T prism-worker grep -aq app.prism_worker /proc/1/cmdline
           test "$("${compose[@]}" exec -T backend uname -m | tr -d '\r')" = "x86_64"

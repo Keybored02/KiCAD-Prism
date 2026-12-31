@@ -233,6 +233,8 @@ class PrismWorker:
         self._next_library_scan = 0.0
         self._next_library_sweep = 0.0
         self._library_upkeep: threading.Thread | None = None
+        self._next_plugin_check = 0.0
+        self._plugin_check: threading.Thread | None = None
         self._bundle_backfill_state = None
         self._next_supply_scan = 0.0
         self._next_webhook_delivery = 0.0
@@ -947,6 +949,27 @@ class PrismWorker:
             except Exception:
                 logger.exception("Could not queue the KiCad library sweeps")
 
+    def schedule_kicad_plugin(self) -> None:
+        """Look for a new version of the KiCad plugin four times a day, off the supervision loop."""
+
+        if self.worker_pool != "prism" or time.monotonic() < self._next_plugin_check:
+            return
+        if self._plugin_check is not None and self._plugin_check.is_alive():
+            return
+        self._next_plugin_check = time.monotonic() + 6 * 3600
+        self._plugin_check = threading.Thread(target=self._get_kicad_plugin, name="kicad-plugin-check", daemon=True)
+        self._plugin_check.start()
+
+    def _get_kicad_plugin(self) -> None:
+        from app.services import kicad_plugin_updates
+
+        try:
+            kicad_plugin_updates.check()
+        except Exception as error:
+            # A server without internet access gets here every time. It is not a fault.
+            logger.warning("Could not look for a new version of the KiCad plugin: %s", error)
+            self._next_plugin_check = time.monotonic() + 3600
+
     def schedule_design_bundles(self) -> None:
         """The paced backfill of branch-head bundles and hourly bundle retention (ADR §5, §8).
 
@@ -1145,6 +1168,10 @@ class PrismWorker:
                 self.schedule_kicad_libraries()
             except Exception:
                 self._log_database_error("schedule KiCad library checks")
+            try:
+                self.schedule_kicad_plugin()
+            except Exception:
+                self._log_database_error("schedule KiCad plugin check")
             try:
                 self.schedule_project_fetches()
             except Exception:
