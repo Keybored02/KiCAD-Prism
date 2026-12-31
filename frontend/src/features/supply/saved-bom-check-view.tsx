@@ -60,7 +60,7 @@ function Opened({ check, user, onReading, onDeleted, refresh }: {
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="font-semibold">{check.name}</h3>
-        <span className="text-xs text-muted-foreground">{check.file_name ? `${check.file_name} · ` : ""}{check.build_quantity.toLocaleString()} {check.build_quantity === 1 ? "board" : "boards"}</span>
+        <span className="text-xs text-muted-foreground">{check.file_name}</span>
         <select aria-label="Checked on" className="h-8 border bg-background px-2 text-sm" value={shown.id} onChange={(event) => onReading(event.target.value === check.readings[0].id ? null : event.target.value)}>
           {check.readings.map((item) => <option key={item.id} value={item.id}>{formatDateTime(item.checked_at)}{item.settled ? "" : " (checking)"}</option>)}
         </select>
@@ -87,7 +87,7 @@ function Opened({ check, user, onReading, onDeleted, refresh }: {
           ? shown.compared_to ? `${changed.toLocaleString()} ${changed === 1 ? "part" : "parts"} changed since ${formatDateTime(shown.compared_to)}` : `Checked by ${shown.checked_by_name}`
           : shown.progress ? `Checking: ${shown.progress.done} of ${shown.progress.total} parts read` : "Checking"}
       </p>
-      <BomLinesTable supply={supply} build={check.build_quantity} user={user} changes={shown.compared_to ? shown.changes : undefined} />
+      <BomLinesTable supply={supply} lookup={shown.lookup} build={check.build_quantity} user={user} changes={shown.compared_to ? shown.changes : undefined} />
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
