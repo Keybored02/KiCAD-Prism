@@ -1,9 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { formatDateTime } from "@/lib/format-date";
 import { forgetServerState } from "@/lib/server-state";
-import { chooseOption } from "@/test/select";
 import type { User } from "@/types/auth";
 import type { SavedBomCheckDetail } from "@/types/supply.generated";
 
@@ -60,8 +58,8 @@ describe("a saved BOM check", () => {
   it("opens an earlier reading, and the last one without naming it", async () => {
     vi.mocked(getBomCheck).mockResolvedValue(check());
     show();
-    await screen.findByRole("combobox", { name: "Checked on" });
-    await chooseOption("Checked on", formatDateTime("2026-01-01T10:00:00Z"));
+    fireEvent.keyDown(await screen.findByRole("combobox", { name: "Checked on" }), { key: "Enter" });
+    fireEvent.click(screen.getAllByRole("option")[1]);
     expect(onReading).toHaveBeenLastCalledWith("r1");
   });
 

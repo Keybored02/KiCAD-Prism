@@ -13,6 +13,8 @@ import {
 } from "./bom-file-model";
 import { readTableFile } from "./bom-file-read";
 import { BomLinesCheck } from "./bom-lines-check";
+import { FoldSection } from "./fold-section";
+import { HeaderActions } from "./header-actions";
 import { SavedBomChecks } from "./saved-bom-checks";
 import { useConnectorSubmit } from "./use-connector-submit";
 
@@ -26,13 +28,14 @@ const ROLES: ReadonlyArray<{ role: Role; label: string; required: boolean }> = [
 ];
 
 /** Supply > Tracking > BOM File. Check a BOM that is not in a project: pick the columns, and see what it would cost and whether it can be built. */
-export function BomFileView({ user, onOpenCheck }: { user: User | null; onOpenCheck: (id: string) => void }) {
+export function BomFileView({ user, headerSlot, onOpenCheck }: { user: User | null; headerSlot?: HTMLElement | null; onOpenCheck: (id: string) => void }) {
   const [rows, setRows] = useState<string[][]>([]);
   const [fileName, setFileName] = useState("");
   const [header, setHeader] = useState(true);
   const [mapping, setMapping] = useState<Mapping>({ manufacturer: null, mpn: null, lcsc: null, quantity: null, references: null });
   const { error, run } = useConnectorSubmit();
   const [dragging, setDragging] = useState(false);
+  const [columnsOpen, setColumnsOpen] = useState(true);
 
   const columns = rows[0]?.map((name, index) => ({ id: `column-${index}`, index, name: header ? name.trim() || `Column ${index + 1}` : `Column ${index + 1}` })) ?? [];
   const body = header ? rows.slice(1) : rows;
@@ -55,8 +58,16 @@ export function BomFileView({ user, onOpenCheck }: { user: User | null; onOpenCh
     }
     setRows(parsed);
     setFileName(file.name);
+    setColumnsOpen(true);
     if (parsed.length > 0) setMapping(guessMapping(parsed[0]));
   };
+
+  const facts = [
+    fileName,
+    `${body.length.toLocaleString()} ${body.length === 1 ? "row" : "rows"}${rows.length > MAX_FILE_ROWS ? `, first ${MAX_FILE_ROWS.toLocaleString()} read` : ""}`,
+    built.skipped > 0 ? `${built.skipped.toLocaleString()} left out: no part number` : "",
+  ].filter(Boolean).join(" · ");
+  const pick = () => document.getElementById("bom-file")?.click();
 
   const drop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -66,61 +77,58 @@ export function BomFileView({ user, onOpenCheck }: { user: User | null; onOpenCh
   };
 
   return (
-    <div className="themed-scrollbar h-full space-y-4 overflow-y-auto p-4">
-      <div
-        data-testid="bom-drop-zone"
-        className={cn(
-          "flex items-center gap-2 border border-dashed text-center transition-colors",
-          rows.length > 0 ? "flex-wrap px-3 py-2" : "flex-col px-6 py-8",
-          dragging ? "border-primary bg-primary/5" : "bg-muted/20",
-        )}
-        onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={drop}
-      >
-        <Upload className={cn("text-muted-foreground", rows.length > 0 ? "h-4 w-4" : "h-8 w-8")} />
-        <p className="text-sm font-medium">{dragging ? "Drop the file to read it" : rows.length > 0 ? fileName : "Drop a BOM file here"}</p>
-        {rows.length > 0 ? null : <p className="text-xs text-muted-foreground">XLSX or CSV · 2 MB</p>}
-        <input id="bom-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,text/csv" className="sr-only" aria-label="BOM file" onChange={(event) => { const file = event.target.files?.[0]; if (file) void choose(file); event.target.value = ""; }} />
-        <Button type="button" variant="outline" size="sm" onClick={() => document.getElementById("bom-file")?.click()}>
-          <FileSpreadsheet className="h-4 w-4" />{rows.length > 0 ? "Choose another file" : "Choose file"}
-        </Button>
-      </div>
-      {rows.length > 0 ? (
-        <div className="space-y-3">
-          <p className="text-xs text-muted-foreground">{body.length.toLocaleString()} {body.length === 1 ? "row" : "rows"}{rows.length > MAX_FILE_ROWS ? `, first ${MAX_FILE_ROWS.toLocaleString()} read` : ""}</p>
-          <div className="flex items-center gap-2">
-            <Checkbox id="bom-header" checked={header} onCheckedChange={(value) => setHeader(value === true)} />
-            <Label htmlFor="bom-header" className="font-normal">First row is a header</Label>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            {ROLES.map(({ role, label, required }) => (
-              <div key={role} className="space-y-1">
-                <Label htmlFor={`map-${role}`} className="text-xs">{label}{required ? "" : " (optional)"}</Label>
-                <OptionSelect
-                  id={`map-${role}`}
-                  className="w-full"
-                  value={String(mapping[role] ?? "")}
-                  onChange={(next) => setMapping({ ...mapping, [role]: next === "" ? null : Number(next) })}
-                  options={[
-                    { value: "", label: required ? "Choose a column" : "None" },
-                    ...columns.map((column) => ({ value: String(column.index), label: column.name })),
-                  ]}
-                />
-              </div>
-            ))}
-          </div>
-          <BomLinesCheck
-            lines={built.lines}
-            fileName={fileName}
-            onSaved={onOpenCheck}
-            user={user}
-            ready={mapping.mpn !== null || mapping.lcsc !== null}
-            note={built.skipped > 0 ? `${built.skipped.toLocaleString()} ${built.skipped === 1 ? "row" : "rows"} left out: no part number` : null}
-          />
-        </div>
-      ) : <SavedBomChecks onOpen={onOpenCheck} />}
+    // A file can be dropped anywhere on the page, also to replace the one that is read.
+    <div
+      data-testid="bom-drop-zone"
+      className={cn("themed-scrollbar h-full space-y-6 overflow-y-auto p-4", dragging && "bg-primary/5 ring-1 ring-inset ring-primary")}
+      onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={drop}
+    >
+      <input id="bom-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,text/csv" className="sr-only" aria-label="BOM file" onChange={(event) => { const file = event.target.files?.[0]; if (file) void choose(file); event.target.value = ""; }} />
       {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
+      {rows.length > 0 ? (
+        <>
+          <HeaderActions slot={headerSlot}><Button type="button" variant="outline" onClick={pick}><FileSpreadsheet className="h-4 w-4" />Choose another file</Button></HeaderActions>
+          <FoldSection title="Columns" open={columnsOpen} onOpenChange={setColumnsOpen} actions={<span className="text-xs text-muted-foreground">{facts}</span>}>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+              {ROLES.map(({ role, label, required }) => (
+                <div key={role} className="space-y-1">
+                  <Label htmlFor={`map-${role}`} className="text-xs">{label}{required ? "" : " (optional)"}</Label>
+                  <OptionSelect
+                    id={`map-${role}`}
+                    className="w-full"
+                    value={String(mapping[role] ?? "")}
+                    onChange={(next) => setMapping({ ...mapping, [role]: next === "" ? null : Number(next) })}
+                    options={[
+                      { value: "", label: required ? "Choose a column" : "None" },
+                      ...columns.map((column) => ({ value: String(column.index), label: column.name })),
+                    ]}
+                  />
+                </div>
+              ))}
+              <div className="flex items-end gap-2 pb-2">
+                <Checkbox id="bom-header" checked={header} onCheckedChange={(value) => setHeader(value === true)} />
+                <Label htmlFor="bom-header" className="text-xs">First row is a header</Label>
+              </div>
+            </div>
+          </FoldSection>
+          <BomLinesCheck
+            lines={built.lines} fileName={fileName} user={user} ready={mapping.mpn !== null || mapping.lcsc !== null}
+            headerSlot={headerSlot} onAsk={() => setColumnsOpen(false)} onSaved={onOpenCheck}
+          />
+        </>
+      ) : (
+        <>
+          <div className="flex flex-col items-center gap-2 border border-dashed bg-muted/20 px-6 py-8 text-center">
+            <Upload className="h-8 w-8 text-muted-foreground" />
+            <p className="text-sm font-medium">{dragging ? "Drop the file to read it" : "Drop a BOM file here"}</p>
+            <p className="text-xs text-muted-foreground">XLSX or CSV · 2 MB</p>
+            <Button type="button" variant="outline" size="sm" onClick={pick}><FileSpreadsheet className="h-4 w-4" />Choose file</Button>
+          </div>
+          <SavedBomChecks onOpen={onOpenCheck} />
+        </>
+      )}
     </div>
   );
 }

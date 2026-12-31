@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { Eye, PackageSearch, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { canEditSupply, canFollowSupply } from "@/lib/roles";
 import type { User } from "@/types/auth";
 import type { PartsScope } from "@/types/supply";
+import { HeaderActions } from "./header-actions";
 import { LoadError } from "./load-error";
 import { PartSheet } from "./part-sheet";
 import { refreshSupplyUsage } from "./supply-api";
@@ -94,7 +94,7 @@ export function PartsView({ user, headerSlot }: { user: User | null; headerSlot?
   return (
     <div className="relative flex h-full min-h-0 flex-col p-4">
       <div className="flex min-h-0 flex-1 flex-col gap-5">
-        {headerSlot === undefined ? <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{actions}</div> : headerSlot ? createPortal(actions, headerSlot) : null}
+        <HeaderActions slot={headerSlot}>{actions}</HeaderActions>
 
         <div className="flex shrink-0 flex-wrap items-center gap-3">
           <SearchBox key={query} initial={query} onSearch={(text) => setParams({ partsQ: text })} />
