@@ -201,40 +201,26 @@ class AssessmentCheck(TypedDict, total=True):
 
 
 class AssessmentSettings(TypedDict, total=True):
-    """The workspace's assessment, pricing, alerts and spares settings, as one form."""
+    """The workspace's assessment, pricing and alerts settings, as one form."""
     alert_likely_out_percent: int
     alert_price_rise_percent: int
     base_currency: str
-    delivery: dict[str, DeliveryCharge]
-    distributor_order: list[str]
     last_buy_error_days: int
     late_hours: int
     lead_time_days: int
-    prefer_distributors: bool
     price_quantity: int
     severity: dict[str, str]
-    spares_mode: str
-    spares_others: float
-    spares_percent: float
-    spares_small_passives: float
 
 
 class AssessmentSettingsBody(TypedDict, total=False):
     alert_likely_out_percent: int
     alert_price_rise_percent: int
     base_currency: str
-    delivery: dict[str, DeliveryCharge]
-    distributor_order: list[str]
     last_buy_error_days: int
     late_hours: int
     lead_time_days: int
-    prefer_distributors: bool
     price_quantity: int
     severity: dict[str, str]
-    spares_mode: str
-    spares_others: float
-    spares_percent: float
-    spares_small_passives: float
 
 
 class AssessmentSettingsView(TypedDict, total=True):
@@ -611,8 +597,9 @@ class BuildDetail(TypedDict, total=True):
     vendor_readiness: list[VendorReadiness]
 
 
-class BuildIn(TypedDict, total=True):
+class BuildIn(TypedDict, total=False):
     build_quantity: int
+    spares: str | None
 
 
 class BuildLogStep(TypedDict, total=True):
@@ -2054,13 +2041,6 @@ class DeletedProjectFiles(TypedDict, total=True):
     files: list[str]
     folder: str
     resolved_commit: str
-
-
-class DeliveryCharge(TypedDict, total=False):
-    """What a distributor charges to deliver."""
-    cost: str
-    currency: str
-    free_from: str | None
 
 
 class DeliveryHealth(TypedDict, total=True):
@@ -6159,17 +6139,16 @@ class ProjectPropertiesTitleBlock(TypedDict, total=False):
 
 
 class ProjectPurchasePlans(TypedDict, total=True):
-    """Ways to buy a build's parts. The three plans are null when no distributor has any of them."""
-    attrition_percent: float | None
+    """What buying a build costs, and cheaper ways to buy it: null when there are none."""
     build_quantity: int
+    cheapest: PurchasePlan | None
     currency: str
-    fewer: list[PurchasePlan]
-    fewest: PurchasePlan | None
+    current: PurchasePlan | None
+    fewer_deliveries: PurchasePlan | None
     left_out: list[str]
-    lowest_total: PurchasePlan | None
     not_bought: list[PlanLineLeftOut]
-    preferred: PurchasePlan | None
     rates_day: str | None
+    spares: str
     variant: str
     without_rate: list[str]
 
@@ -6255,6 +6234,7 @@ class ProjectSupply(TypedDict, total=False):
     parts: list[ProjectSupplyPart] | None
     releases: list[ProjectSupplyRelease]
     rollup: SupplyBomRollup | None
+    spares: str | None
     usual_build: int | None
     usual_spares: str | None
     variant: str
@@ -6427,7 +6407,6 @@ class PurchasePlan(TypedDict, total=True):
     extra_pieces: int
     goods: str
     lines: list[PlanLine]
-    missing: list[str]
     oldest_read: str | None
     test_data: bool
     total: str
@@ -7343,7 +7322,6 @@ class SettingsRanges(TypedDict, total=True):
     late_hours: list[Any]
     lead_time_days: list[Any]
     price_quantity: list[Any]
-    spares: list[Any]
 
 
 class SettleUndone(TypedDict, total=True):
@@ -7904,6 +7882,8 @@ class SupplyConnector(TypedDict, total=False):
     csv_import: SupplyCsvImport | None
     currency: str
     daily_budget: int
+    delivery_cost: str | None
+    delivery_free_from: str | None
     display_name: str
     enabled: bool
     id: str
@@ -8917,6 +8897,8 @@ class UpdateSupplyConnectorInput(TypedDict, total=False):
     catalogue: bool | None
     currency: str | None
     daily_budget: int | None
+    delivery_cost: str | None
+    delivery_free_from: str | None
     display_name: str | None
     enabled: bool | None
     interactive_reserve_pct: int | None
@@ -8983,6 +8965,7 @@ class UserSession(TypedDict, total=False):
 class UsualBuild(TypedDict, total=True):
     build_quantity: int
     project_id: str
+    spares: str
 
 
 class ValidationAsset(TypedDict, total=True):
@@ -9884,13 +9867,13 @@ class GeneratedClient:
             "/api/v1/model-previews/step",
         )
 
-    def costing_zip(self, project_id: str, *, variant: str = '', build_quantity: int = 1) -> Any:
+    def costing_zip(self, project_id: str, *, variant: str = '', build_quantity: int = 1, spares: str = '') -> Any:
         """Costing Zip"""
         return self._request(
             "GET",
             "/api/v1/supply/projects/{project_id}/costing.zip",
             path_params={"project_id": project_id},
-            query={"variant": variant, "build_quantity": build_quantity},
+            query={"variant": variant, "build_quantity": build_quantity, "spares": spares},
         )
 
     def count_unmatched_parts(self, source_id: str) -> UnmatchedCounts:

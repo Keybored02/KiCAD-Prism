@@ -194,6 +194,23 @@ describe("changing a connector", () => {
     await waitFor(() => expect(mocked.updateSupplyConnector).toHaveBeenCalledWith("c1", { daily_budget: 500 }));
   });
 
+  it("sets what a distributor charges to deliver, and shows it on the card", async () => {
+    load();
+    mocked.updateSupplyConnector.mockImplementation(async () => { const saved = connectorFixture({ delivery_cost: "7.5", delivery_free_from: "50" }); load([saved]); return saved; });
+    render(<MemoryRouter><SupplyConnectorsView user={admin} /></MemoryRouter>);
+    const card = await screen.findByRole("article", { name: "Demo EU" });
+    expect(card.textContent).toContain("DeliveryNot set");
+    await openMenu("Demo EU");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit settings" }));
+    const free = await screen.findByLabelText("Free from (EUR)") as HTMLInputElement;
+    expect(free.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Delivery cost (EUR)"), { target: { value: "7,50" } });
+    fireEvent.change(free, { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mocked.updateSupplyConnector).toHaveBeenCalledWith("c1", { delivery_cost: "7.50", delivery_free_from: "50" }));
+    await waitFor(() => expect(card.textContent).toContain("Delivery€7.50, free from €50.00"));
+  });
+
   it("never prefills credentials when replacing them", async () => {
     load();
     mocked.setSupplyConnectorCredentials.mockResolvedValue(connectorFixture());
@@ -279,14 +296,5 @@ describe("testing a connection", () => {
     render(<MemoryRouter><SupplyConnectorsView user={designer} /></MemoryRouter>);
     await screen.findByRole("article", { name: "Demo EU" });
     expect(screen.queryByRole("button", { name: "Actions for Demo EU" })).toBeNull();
-  });
-});
-
-describe("the connectors page", () => {
-  it("opens the settings window from a gear for everyone who reads supply, beside Add connector", async () => {
-    load();
-    render(<MemoryRouter><SupplyConnectorsView user={designer} /></MemoryRouter>);
-    fireEvent.click(await screen.findByRole("button", { name: "Supply settings" }));
-    expect(await screen.findByRole("dialog", { name: "Supply settings" })).toBeTruthy();
   });
 });

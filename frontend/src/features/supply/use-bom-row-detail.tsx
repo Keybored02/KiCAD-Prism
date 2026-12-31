@@ -12,9 +12,9 @@ import { PartSheet } from "./part-sheet";
 import type { BomSupply } from "./use-bom-supply";
 
 const WHY: Record<BomSkippedLine["reason"], string> = {
-  no_mpn: "it has no part number",
-  needs_choice: "several makers have this number and the line does not say which",
-  not_in_library: "it is not in the Component Database",
+  no_mpn: "no part number",
+  needs_choice: "several makers have this number",
+  not_in_library: "not in the Component Database",
 };
 
 /**

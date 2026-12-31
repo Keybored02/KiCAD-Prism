@@ -39,7 +39,7 @@ class LineIn(BaseModel):
 class LookupRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # The project the BOM is from: left out, the build and spares are its usual ones (one board, the workspace's spares, when it
+    # The project the BOM is from: left out, the build and spares are its usual ones (one board without spares when it
     # is not tracked or there is no project).
     project_id: str = Field(default="", max_length=200)
     build_quantity: int | None = Field(default=None, ge=1, le=1_000_000)

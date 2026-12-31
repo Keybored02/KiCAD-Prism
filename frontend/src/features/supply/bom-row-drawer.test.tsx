@@ -27,7 +27,7 @@ describe("what a line buys", () => {
 
   it("says why more is bought for a minimum order, and that a cheaper break isn't in stock", () => {
     const text = show({ quantity: 10, waste: 2, waste_cost: "2", next_break: { quantity: 100, unit_price: "0.05", extra: "-5" } });
-    expect(text).toMatch(/because of the smallest order/);
-    expect(text).toMatch(/costs .*5\.00 less in total, but there aren't that many in stock/);
+    expect(text).toMatch(/left over .*: minimum order/);
+    expect(text).toMatch(/would cost .*5\.00 less, but stock is too low/);
   });
 });

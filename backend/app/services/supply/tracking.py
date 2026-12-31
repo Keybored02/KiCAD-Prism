@@ -16,9 +16,9 @@ Functions on a connection; none commit. ``recompute`` is the one place ``part_ti
 from __future__ import annotations
 
 import json
-from typing import Any, Iterable, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
-from app.services.supply import admission, clock, component_parts, packaging_auto, parts, usage
+from app.services.supply import admission, attrition, clock, component_parts, packaging_auto, parts, usage
 from app.services.supply.providers import registry
 from app.services.supply.audit import actor_text, write_audit
 from app.services.supply.progress import job_progress
@@ -96,6 +96,16 @@ def tracked_projects(conn, project_ids: Sequence[str]) -> dict[str, dict[str, An
     return {row["project_id"]: _with_choice(conn, row) for row in rows}
 
 
+def bought_from(conn, tracked: Mapping[str, Any] | None) -> frozenset[str] | None:
+    """The connectors a tracked project buys from: those chosen for it, else every distributor but the assembly-only ones. None, for
+    every connector, without a tracked project."""
+
+    if tracked is None:
+        return None
+    chosen = tracked["connector_ids"]
+    return frozenset(_kinds(conn)[0] if chosen is None else chosen)
+
+
 def list_tracked_projects(conn) -> list[dict[str, Any]]:
     rows = conn.execute(f"SELECT {_PROJECT_COLUMNS} FROM supply_tracked_projects ORDER BY project_id").fetchall()
     return [_with_choice(conn, row) for row in rows]
@@ -150,7 +160,7 @@ def track_project(
     """Track a project: its chosen variants' parts join tier 1. Returns what was tracked and what was skipped.
 
     ``build_quantity`` is the project's usual build, in boards (the cost is worked out for it each day); None keeps the one it has, or 100.
-    ``spares`` is what the cost is worked out with: "" the workspace's setting, "auto" by package, else a percent; None keeps the one it has.
+    ``spares`` is what the cost is worked out with (``attrition.parse``); None keeps the ones it has, or none.
 
     ``variants`` names the designs; ``''`` is the base design. ``connector_ids`` limits the distributors the project's
     parts are read at (None: every distributor but those that are assembly-only). It is stored as what is left out, so a
@@ -353,36 +363,30 @@ def sync_projects(conn, *, may_create_manufacturer: bool = False, actor: str = "
     return {"parts_created": created}
 
 
-def _spares_text(spares: str) -> str | None:
-    """What is kept of a spares choice: None for the workspace's setting, "auto", or a percent from 0 to 100."""
+def _spares_text(spares: str) -> str:
+    """What is kept of a spares choice (``attrition.to_text``)."""
 
-    text = (spares or "").strip().lower()
-    if not text:
-        return None
-    if text == "auto":
-        return "auto"
     try:
-        percent = float(text)
-    except ValueError:
-        percent = -1.0
-    if not 0 <= percent <= 100:
-        raise TrackingError("Spares are the workspace's setting, by package, or a percent from 0 to 100.")
-    return format(percent, "g")
+        return attrition.to_text(attrition.parse(spares))
+    except ValueError as exc:
+        raise TrackingError(str(exc)) from exc
 
 
-def set_usual_build(conn, project_id: str, build_quantity: int, actor: str) -> dict[str, Any]:
-    """Keep ``build_quantity`` boards as a tracked project's usual build."""
+def set_usual_build(conn, project_id: str, build_quantity: int, actor: str, spares: str | None = None) -> dict[str, Any]:
+    """Keep ``build_quantity`` boards, and the spares when given, as what a tracked project is costed for."""
 
     actor = actor_text(actor)
     if not 1 <= build_quantity <= 1_000_000:
         raise TrackingError("The usual build is from 1 to 1,000,000 boards.")
     changed = conn.execute(
-        "UPDATE supply_tracked_projects SET build_quantity = %s WHERE project_id = %s RETURNING project_id", (build_quantity, project_id)
+        "UPDATE supply_tracked_projects SET build_quantity = %s, spares = COALESCE(%s, spares) WHERE project_id = %s RETURNING spares",
+        (build_quantity, None if spares is None else _spares_text(spares), project_id),
     ).fetchone()
     if changed is None:
         raise TrackingError("This project is not tracked.")
-    write_audit(conn, actor, "tracking.project_build", project_id, {"build_quantity": build_quantity}, subject_kind="project")
-    return {"project_id": project_id, "build_quantity": build_quantity}
+    kept = {"build_quantity": build_quantity, "spares": changed["spares"] or attrition.to_text(attrition.NONE)}
+    write_audit(conn, actor, "tracking.project_build", project_id, kept, subject_kind="project")
+    return {"project_id": project_id, **kept}
 
 
 def untrack_project(conn, project_id: str, actor: str) -> bool:

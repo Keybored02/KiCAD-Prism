@@ -50,7 +50,7 @@ export function isGrey(model: Pick<ForecastModelState, "state"> | undefined): bo
 
 /** What the chip beside a greyed forecast says, and what hovering it explains. */
 export function chipText(model: ForecastModelState): { label: string; title: string } {
-  if (model.state === "paused") return { label: "Paused", title: model.reason || "Its latest checks fell outside what a shown forecast must hold" };
+  if (model.state === "paused") return { label: "Paused", title: model.reason || "Forecast not accurate enough" };
   return { label: "Learning", title: model.reason ? `Learning: ${model.reason}` : `Learning: ${model.checks} of ${model.needs} checks` };
 }
 

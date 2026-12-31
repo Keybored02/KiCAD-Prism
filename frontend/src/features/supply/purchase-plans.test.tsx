@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PlanLine, ProjectPurchasePlans, PurchasePlan } from "@/types/supply";
@@ -6,7 +7,6 @@ import type { PlanLine, ProjectPurchasePlans, PurchasePlan } from "@/types/suppl
 vi.mock("./supply-api", async (importOriginal) => ({ ...(await importOriginal<typeof import("./supply-api")>()), getPurchasePlans: vi.fn() }));
 
 import { PurchasePlans } from "./purchase-plans";
-import { costsMore, planRows } from "./purchase-plans-model";
 import * as api from "./supply-api";
 import { projectLineFixture } from "./supply-test-fixtures";
 import { invalidateSupply } from "./use-loaded";
@@ -16,7 +16,7 @@ const line = (key: string, connector: string, overrides: Partial<PlanLine> = {})
 });
 
 const plan = (lines: PlanLine[], total: string, overrides: Partial<PurchasePlan> = {}): PurchasePlan => ({
-  lines, total, goods: total, delivery: "0.00", extra_cost: "0.00", extra_pieces: 0, missing: [], oldest_read: null, test_data: false,
+  lines, total, goods: total, delivery: "0.00", extra_cost: "0.00", extra_pieces: 0, oldest_read: null, test_data: false,
   distributors: [...new Set(lines.map((item) => item.connector_id))].map((id) => ({
     connector_id: id, connector_name: `Shop ${id}`, provider: "demo", delivery: null, goods: "10.00", parts: 1, to_free_delivery: null,
   })),
@@ -24,10 +24,10 @@ const plan = (lines: PlanLine[], total: string, overrides: Partial<PurchasePlan>
 });
 
 const plans = (overrides: Partial<ProjectPurchasePlans> = {}): ProjectPurchasePlans => ({
-  attrition_percent: 0, build_quantity: 50, currency: "EUR", variant: "", rates_day: null, without_rate: [], left_out: [], not_bought: [], preferred: null,
-  lowest_total: plan([line("k1", "a"), line("k2", "b")], "20.00"),
-  fewest: plan([line("k1", "a"), line("k2", "a")], "23.50"),
-  fewer: [], ...overrides,
+  spares: "0", build_quantity: 50, currency: "EUR", variant: "", rates_day: null, without_rate: [], left_out: [], not_bought: [],
+  current: plan([line("k1", "a"), line("k2", "b"), line("k4", "c")], "50.50"),
+  cheapest: plan([line("k1", "a"), line("k2", "b")], "20.00"),
+  fewer_deliveries: plan([line("k1", "a"), line("k2", "a")], "33.50"), ...overrides,
 });
 
 const parts = [
@@ -36,10 +36,10 @@ const parts = [
   projectLineFixture({ key: "k3", mpn: "", references: "J1 J2", part_id: null }),
 ];
 
-async function opened(found: ProjectPurchasePlans) {
+async function opened(found: ProjectPurchasePlans, canSetDelivery = true) {
   vi.mocked(api.getPurchasePlans).mockResolvedValue(found);
-  render(<PurchasePlans projectId="prj" variant="Lite" boards={50} parts={parts} />);
-  fireEvent.click(screen.getByRole("button", { name: "Purchase plans" }));
+  render(<MemoryRouter><PurchasePlans projectId="prj" variant="Lite" boards={50} spares="0" parts={parts} canSetDelivery={canSetDelivery} /></MemoryRouter>);
+  fireEvent.click(screen.getByRole("button", { name: "Suggested purchase plans" }));
 }
 
 beforeEach(() => vi.clearAllMocks());
@@ -49,15 +49,15 @@ afterEach(async () => {
 });
 
 describe("PurchasePlans", () => {
-  it("is worked out only once it is opened", async () => {
-    render(<PurchasePlans projectId="prj" variant="" boards={50} parts={parts} />);
+  it("is worked out only once it is opened", () => {
+    render(<MemoryRouter><PurchasePlans projectId="prj" variant="" boards={50} spares="0" parts={parts} canSetDelivery /></MemoryRouter>);
     expect(api.getPurchasePlans).not.toHaveBeenCalled();
   });
 
-  it("compares the plans and always shows the lines nobody can sell", async () => {
+  it("starts from what buying costs now, says what each plan saves, and shows the lines nobody can sell", async () => {
     await opened(plans({
-      fewer: [], not_bought: [{ key: "k3", manufacturer: "", mpn: "", reason: "not_tracked" }],
-      lowest_total: plan([line("k1", "a"), line("k2", "b")], "20.00", {
+      not_bought: [{ key: "k3", manufacturer: "", mpn: "", reason: "not_tracked" }],
+      cheapest: plan([line("k1", "a"), line("k2", "b")], "20.00", {
         delivery: "4.00", extra_pieces: 2, extra_cost: "3.00",
         distributors: [
           { connector_id: "a", connector_name: "Shop a", provider: "demo", delivery: "4.00", goods: "10.00", parts: 1, to_free_delivery: "2.00" },
@@ -65,52 +65,43 @@ describe("PurchasePlans", () => {
         ],
       }),
     }));
-    const table = await screen.findByRole("table", { name: "Purchase plans" });
-    const [lowest, fewest] = within(table).getAllByRole("row").slice(1);
-    expect(lowest.textContent).toContain("€3.00 left over");
-    expect(lowest.textContent).toContain("1 not set");
-    expect(fewest.textContent).toContain("€3.50 more");
-    expect(fewest.textContent).toContain("Not set");
-    expect(within(fewest).getByRole("link").getAttribute("href")).toBe("/api/supply/projects/prj/purchase-plans/fewest.zip?build_quantity=50&variant=Lite");
-    const left = screen.getByRole("region", { name: "Lines no plan buys" });
+    const table = await screen.findByRole("table", { name: "Suggested purchase plans" });
+    const [current, cheapest, fewer] = within(table).getAllByRole("row").slice(1);
+    expect(current.textContent).toContain("Current");
+    expect(current.textContent).not.toContain("Saves");
+    expect(cheapest.textContent).toContain("Saves €30.50");
+    expect(cheapest.textContent).toContain("€3.00 left over");
+    expect(cheapest.textContent).toContain("1 not set");
+    expect(fewer.textContent).toContain("Saves €17.00, 2 fewer deliveries");
+    expect(within(fewer).getByRole("link", { name: "Not set" }).getAttribute("href")).toBe("/?section=supply&supplyView=sources");
+    expect(within(fewer).getByRole("link", { name: /^Download/ }).getAttribute("href")).toBe("/api/supply/projects/prj/purchase-plans/fewer_deliveries.zip?build_quantity=50&spares=0&variant=Lite");
+    const left = screen.getByRole("region", { name: "Lines not bought" });
     expect(left.textContent).toContain("J1 J2");
     expect(left.textContent).toContain("Not tracked");
-    expect(screen.getByText("Without VAT and duties")).toBeTruthy();
+    expect(screen.queryByText("No cheaper way found")).toBeNull();
   });
 
-  it("opens a plan on its lines, by distributor, with what only others have", async () => {
-    await opened(plans({ fewest: plan([line("k1", "a", { quantity: 12 })], "10.00", { missing: ["k2"] }) }));
-    fireEvent.click(await screen.findByRole("button", { name: "Lowest total" }));
-    const lines = screen.getByRole("table", { name: "Lowest total: lines" });
+  it("opens one plan at a time on its lines, by distributor", async () => {
+    await opened(plans({ fewer_deliveries: plan([line("k1", "a", { quantity: 12 })], "33.50") }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Cheapest/ }));
+    const lines = screen.getByRole("table", { name: "Cheapest: lines" });
     expect(within(lines).getByText("k1-a")).toBeTruthy();
     expect(within(lines).getByText("alternate"), "GOOD-2 is bought as another part").toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Fewest distributors" }));
-    const fewer = screen.getByRole("table", { name: "Fewest distributors: lines" });
-    expect(fewer.textContent).toContain("Only at other distributorsGOOD-2");
-    expect(within(fewer).getByText("12")).toBeTruthy();
-    expect(screen.queryByRole("table", { name: "Lowest total: lines" }), "one plan is open at a time").toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Fewer deliveries/ }));
+    expect(within(screen.getByRole("table", { name: "Fewer deliveries: lines" })).getByText("12")).toBeTruthy();
+    expect(screen.queryByRole("table", { name: "Cheapest: lines" })).toBeNull();
+  });
+
+  it("says when there is no cheaper way, and links the delivery cost only for those who can set it", async () => {
+    await opened(plans({ cheapest: null, fewer_deliveries: null }), false);
+    expect(await screen.findByText("No cheaper way found")).toBeTruthy();
+    expect(screen.getByText("Not set")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Not set" })).toBeNull();
   });
 
   it("says when no line can be bought", async () => {
-    await opened(plans({ lowest_total: null, fewest: null, not_bought: [{ key: "k1", manufacturer: "Acme", mpn: "GOOD-1", reason: "no_stock" }] }));
+    await opened(plans({ current: null, cheapest: null, fewer_deliveries: null, not_bought: [{ key: "k1", manufacturer: "Acme", mpn: "GOOD-1", reason: "no_stock" }] }));
     expect(await screen.findByText("No line can be bought")).toBeTruthy();
-    expect(screen.getByText("Not enough stock at any distributor")).toBeTruthy();
-  });
-});
-
-describe("planRows", () => {
-  it("shows two plans that buy the same once and names the smaller ones by their distributors", () => {
-    const same = plans().lowest_total;
-    const one = plan([line("k1", "a")], "10.00", { missing: ["k2"] });
-    expect(planRows(plans({ fewest: same, preferred: same, fewer: [one] })).map((row) => [row.name, row.label])).toEqual([
-      ["lowest_total", "Lowest total, fewest distributors, preferred distributors"], ["1", "Only 1 distributor"],
-    ]);
-  });
-
-  it("compares the total only of plans that buy every line", () => {
-    const { lowest_total: lowest, fewest } = plans();
-    expect(costsMore(fewest as PurchasePlan, lowest)).toBe(3.5);
-    expect(costsMore(lowest as PurchasePlan, lowest)).toBeNull();
-    expect(costsMore(plan([line("k1", "a")], "30.00", { missing: ["k2"] }), lowest)).toBeNull();
+    expect(screen.getByText("Not enough stock")).toBeTruthy();
   });
 });

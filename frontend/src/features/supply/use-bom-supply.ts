@@ -104,7 +104,7 @@ export function useBomLinesSupply(
   const lines = useMemo(() => allLines.slice(0, MAX_LINES), [allLines]);
   const fittedKeys = useMemo(() => (lines.length ? new Set(lines.map((line) => line.key)) : EMPTY_KEYS), [lines]);
 
-  // The server prices for the project's usual build and spares, as the project page does; one board with the workspace's spares
+  // The server prices for the project's usual build and spares, as the project page does; one board and no spares
   // for an untracked project or none.
   const requestKey = useMemo(
     () => (enabled && lines.length > 0 ? `${projectId}#${boards ?? "usual"}+${spares ?? "usual"}#${lines.map((line) => `${line.key}x${line.quantity}`).join(";")}` : null),
