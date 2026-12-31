@@ -24,12 +24,11 @@ const PAGE = 100;
  * first, sortable columns) with the pieces a board uses, the pieces the build needs and each line's cost added. The server pages
  * them and counts the chips over the whole project, so the counts and the list agree.
  */
-export function ProjectPartsList({ projectId, variant, boards, spares, currency, selectedId, onOpen, onAddToLibrary }: {
+export function ProjectPartsList({ projectId, variant, boards, currency, selectedId, onOpen, onAddToLibrary }: {
   projectId: string;
   variant: string;
   /** The build the lines are priced for; undefined is the project's own. */
   boards: number | undefined;
-  spares: string | undefined;
   currency: string;
   selectedId: string | null;
   onOpen: (partId: string) => void;
@@ -43,8 +42,8 @@ export function ProjectPartsList({ projectId, variant, boards, spares, currency,
   const [chip, setChip] = useState<Chip | null>(null);
   const [offset, setOffset] = useState(0);
   const asked = useMemo(
-    () => ({ variant, boards, spares, chip: chip ?? "", q: query, only: lifecycle, vendor, sort, offset, limit: PAGE }),
-    [variant, boards, spares, chip, query, lifecycle, vendor, sort, offset],
+    () => ({ variant, boards, chip: chip ?? "", q: query, only: lifecycle, vendor, sort, offset, limit: PAGE }),
+    [variant, boards, chip, query, lifecycle, vendor, sort, offset],
   );
   const fetcher = useCallback((signal: AbortSignal) => getProjectParts(projectId, asked, signal), [projectId, asked]);
   const loaded = useLoaded(`projects/${projectId}/parts/${JSON.stringify(asked)}`, fetcher, "Could not load the parts");

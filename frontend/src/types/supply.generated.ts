@@ -1871,8 +1871,6 @@ export interface ProjectSupply {
   spares?: string | null;
   /** The tracked project's usual build; null when it is not tracked. */
   usual_build?: number | null;
-  /** The tracked project's own spares; null when it is not tracked. */
-  usual_spares?: string | null;
   variant: string;
   variants: string[];
 }
