@@ -85,7 +85,7 @@ export function StepForm({ definition, index, destinations, readOnly, problem, o
                 onChange={(command) => change({ command })}
             />
             <KeepFields keep={step.keep} readOnly={readOnly} error={errorOf("keep")} onChange={(keep) => change({ keep })} />
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] items-end gap-3">
                 <Field label="Runs">
                     {({ id }) => (
                         <OptionSelect
