@@ -25,7 +25,7 @@ def _bytes(path: Path) -> bytes:
 def pack(source: Path) -> tuple[str, bytes]:
     """The name and the bytes of the file to import. The same source always gives the same bytes."""
 
-    entries = sorted((source / "files").iterdir()) if (source / "files").is_dir() else []
+    entries = sorted(path for path in source.glob("files/*") if path.is_file())
     if not entries:
         return f"{source.name}.json", _bytes(source / "workflow.json")
     packed = io.BytesIO()
