@@ -197,6 +197,20 @@ EXPOSE 8000
 # Run the application. Keep workers configurable because each worker runs startup hooks.
 CMD ["sh", "-c", "/app/venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${UVICORN_WORKERS:-4}"]
 
+# ─── KiCad plugin ────────────────────────────────────────────────────
+# The published zips of the plugin version in this source, for KiCad to install from this server
+# (app/services/kicad_plugin_repository.py). A stage of its own: PRISM_REVISION makes each update look
+# again for a version that was not out yet, and the cache mount keeps it from downloading one twice.
+FROM --platform=${KICAD_BASE_PLATFORM} ${KICAD_BASE_IMAGE} AS kicad-plugin
+USER root
+ARG PRISM_REVISION=unknown
+# A release sets it to --required, so it never goes out without the plugin.
+ARG KICAD_PLUGIN_FETCH=
+COPY scripts/kicad_plugin_release.py tools/kicad_plugin/version.py /tmp/plugin/
+RUN --mount=type=cache,target=/var/cache/kicad-plugin \
+    python3 /tmp/plugin/kicad_plugin_release.py fetch --dest /kicad-plugin \
+        --version-file /tmp/plugin/version.py --cache /var/cache/kicad-plugin ${KICAD_PLUGIN_FETCH}
+
 # The default image keeps the release lock from requirements/runtime.lock.
 FROM prism-runtime AS kicad-monkey-upstream
 
@@ -223,6 +237,7 @@ print(f"kicad-monkey {kicad_monkey.__version__} installed from the mounted worki
 PY
 
 FROM ${KICAD_MONKEY_VARIANT} AS final
+COPY --from=kicad-plugin /kicad-plugin /app/kicad-plugin
 ARG PRISM_RELEASE=development
 ARG PRISM_REVISION=unknown
 ARG PRISM_BUILD_DATE=unknown

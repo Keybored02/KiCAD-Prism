@@ -146,6 +146,30 @@ analytic WASM (`npm run build:analytic-wasm` in `kicad-prism-viewer/`) when the
 crates it compiles change. Rust is pinned to 1.98.0 by
 `native/rust-toolchain.toml`.
 
+### KiCad plugin and agent
+
+**Every change to the plugin or its agent needs a new version.** KiCad offers an
+update only when the version is higher, and the new version is what makes CI build
+and publish the package. Without it, nobody receives your change.
+
+This covers `tools/kicad_plugin/`, `tools/prism_agent/`, the scripts in `tools/`
+that build the package, and `backend/app/services/kicad_noise_service.py`, which
+the agent includes.
+
+1. Raise `VERSION` in `tools/kicad_plugin/version.py`.
+2. Copy the file to `tools/prism_agent/version.py`. The two must be identical.
+3. Run the checks:
+
+```bash
+python -m pytest tools/tests
+python scripts/kicad_plugin_release.py check --since origin/dev
+```
+
+The quality gate runs both. If another pull request took your version first, raise
+it again. After the merge into `dev`, **Build KiCad Plugin** publishes the new
+version. See [`tools/README.md`](tools/README.md) for how the plugin and the agent
+work.
+
 ### Compose configuration
 
 ```bash
@@ -211,6 +235,7 @@ to a user's decision, state it directly.
 - Tests cover the changed behavior.
 - Frontend, backend, viewer, native, or Compose checks relevant to the change pass.
 - Documentation and configuration examples are current.
+- A change to the KiCad plugin or its agent raises its version.
 - No secrets, private design data, generated builds, or local caches are added.
 - Breaking or feature-freeze changes have explicit maintainer approval.
 
