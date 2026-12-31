@@ -72,7 +72,7 @@ export function LocalBoard3d({ revisionKey, name, sources, exported, active, rig
     }, [active, ready, selection, viewer]);
 
     if (error) return <p role="alert" className={cn("p-6 text-sm text-destructive", !active && "hidden")}>{`Could not draw this board in 3D: ${error.message}`}</p>;
-    if (!bundleUrl) return <p className={cn("p-6 text-sm text-muted-foreground", !active && "hidden")}>Preparing the 3D view...</p>;
+    if (!bundleUrl) return <p className={cn("p-6 text-sm text-muted-foreground", !active && "hidden")}>Preparing the 3D view…</p>;
     return (
         <div
             className={cn("absolute inset-0 overflow-hidden bg-muted/20", !active && "invisible")}
