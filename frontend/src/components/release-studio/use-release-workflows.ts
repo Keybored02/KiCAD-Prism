@@ -38,7 +38,7 @@ export function useReleaseWorkflows(projectId: string, enabled: boolean, variant
             file,
             label: REPLACES[file],
             maker: own ?? able.find(({ settings }) => settings.include_in_releases)?.id ?? PRISM,
-            options: [{ value: PRISM, label: "Prism" }, ...able.map(({ id, definition }) => ({ value: id, label: definition.name }))],
+            options: [{ value: PRISM, label: "Default" }, ...able.map(({ id, definition }) => ({ value: id, label: definition.name }))],
             choose: (maker: string) => setMakers((all) => ({ ...all, [file]: maker })),
         }];
     });
@@ -69,6 +69,8 @@ export function useReleaseWorkflows(projectId: string, enabled: boolean, variant
     const used = rows.filter(({ included, makes }) => included || makes.length > 0);
     return {
         projectId, files, rows,
+        /** The workflow that makes the BOM, with its own columns, or none for Prism's. */
+        bomFrom: rows.find(({ makes }) => makes.includes("bom"))?.workflow.definition.name ?? "",
         variants: variants.filter((name) => variantName(name) !== ""),
         error: list.error,
         refresh: list.refresh,

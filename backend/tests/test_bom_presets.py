@@ -1,5 +1,5 @@
 """Organization BOM presets: the layout, its kicad-cli flags, the admin routes,
-the Source stage list, and the snapshot a build carries."""
+the Manufacturing stage list, and the snapshot a build carries."""
 
 from __future__ import annotations
 

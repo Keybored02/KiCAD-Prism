@@ -11,19 +11,18 @@ interface PluginVersion {
     repository_url: string;
 }
 
-/** Settings → KiCad plugin: how to get Prism's plugin into KiCad. */
+/** Settings → KiCad Agent: how to get Prism's agent, and its button, into KiCad. */
 export function KiCadPluginSettings() {
     const read = useServerState(["kicad-plugin"], (signal) =>
-        fetchJson<PluginVersion>("/api/plugin/version", { signal }, "Failed to load the KiCad plugin"));
+        fetchJson<PluginVersion>("/api/plugin/version", { signal }, "Failed to load the KiCad Agent"));
     const plugin = read.data;
 
     return (
         <section className="flex flex-col gap-4">
             <div>
-                <Heading level="section">KiCad plugin</Heading>
+                <Heading level="section">KiCad Agent</Heading>
                 <p className="max-w-xl text-sm text-muted-foreground">
-                    See your uncommitted changes, commit, push and open the project in Prism, from inside KiCad. The Prism agent
-                    comes with it.
+                    See your uncommitted changes, commit, push and open the project in Prism, from inside KiCad.
                 </p>
             </div>
 
@@ -43,7 +42,7 @@ export function KiCadPluginSettings() {
             )}
             {plugin && !plugin.repository_url && (
                 <p className="max-w-xl text-sm">
-                    This server does not have the plugin files.{" "}
+                    This server does not have the agent&apos;s files.{" "}
                     <a className="underline underline-offset-4 hover:text-primary" href={plugin.download_url} target="_blank" rel="noreferrer">
                         Download the file for your system
                     </a>

@@ -47,7 +47,7 @@ def list_all() -> list[dict[str, Any]]:
 
 
 def names() -> list[str]:
-    """Preset names in display order, for Release Studio's Source stage."""
+    """Preset names in display order, for Release Studio's Manufacturing stage."""
 
     with connect() as conn:
         rows = conn.execute("SELECT name FROM ws_bom_presets ORDER BY lower(name)").fetchall()

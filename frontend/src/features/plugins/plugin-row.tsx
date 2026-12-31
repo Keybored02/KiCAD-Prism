@@ -13,6 +13,7 @@ import {
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { useJob } from "@/features/workflows/use-job";
 
+import { onPypi } from "./on-pypi";
 import { isInstalling } from "./status";
 import type { Plugin } from "./types";
 
@@ -23,6 +24,8 @@ export interface PluginActions {
     togglePin: (plugin: Plugin) => void;
     toggle: (plugin: Plugin) => void;
     remove: (plugin: Plugin) => void;
+    /** Install its package on PyPI, which has the command this one lacks, in its place. */
+    switchToPypi: (plugin: Plugin) => void;
 }
 
 interface PluginRowProps {
@@ -38,6 +41,7 @@ export function PluginRow({ plugin, from, busy, actions }: PluginRowProps) {
     const { about, job, version, update } = plugin;
     const installing = isInstalling(plugin);
     const failed = job?.status === "failed";
+    const pypi = plugin.source.kind === "repository" ? onPypi(plugin.source.identifier) : null;
     return (
         <li className="flex flex-col gap-2 rounded-lg border p-4">
             <div className="flex items-start justify-between gap-3">
@@ -74,11 +78,16 @@ export function PluginRow({ plugin, from, busy, actions }: PluginRowProps) {
             )}
             {failed && job && <Failure jobId={job.job_id} error={job.error ?? "The installation failed"} />}
             {version && plugin.commands.length === 0 && !installing && (
-                <p className="text-sm text-muted-foreground">
-                    {about.starts.length > 0 ? "It declares no command. Name one from Commands." : "It has nothing that a workflow can start."}
+                pypi ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm text-muted-foreground">Its command is in the package on PyPI, {pypi.package}.</p>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => actions.switchToPypi(plugin)}>Switch to it</Button>
+                    </div>
+                ) : <p className="text-sm text-muted-foreground">
+                    {about.starts.length > 0 ? "It declares no command. Name one from Commands." : "It has no file to start."}
                 </p>
             )}
-            {plugin.problem && <p className="text-sm text-destructive">{plugin.problem}. The steps that use it fail.</p>}
+            {plugin.problem && <p className="text-sm text-muted-foreground">{plugin.problem}.</p>}
             {plugin.check_error && <p className="break-words text-sm text-muted-foreground">Could not look for updates: {plugin.check_error}</p>}
             {version && !plugin.ready && !installing && (
                 <p className="text-sm text-destructive">Its files aren&apos;t on the server. Install it again from Versions.</p>

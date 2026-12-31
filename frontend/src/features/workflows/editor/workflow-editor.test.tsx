@@ -135,7 +135,7 @@ describe("the workflow editor", () => {
     it("asks before it drops changes", () => {
         open(PANEL);
         type("Command", "mine");
-        click("Workflows");
+        click("Back to workflows");
         expect(onClose).not.toHaveBeenCalled();
         click("Discard");
         expect(onClose).toHaveBeenCalled();

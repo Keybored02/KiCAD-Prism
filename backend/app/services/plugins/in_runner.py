@@ -68,17 +68,32 @@ def _unpack(archive: Path, folder: str, target: Path) -> None:
         for info in packed.infolist():
             if not info.is_dir() and info.filename.startswith(folder):
                 info.filename = info.filename[len(folder) :]
-                packed.extract(info, target)
+                path = Path(packed.extract(info, target))
+                if _is_program(path):
+                    path.chmod(0o755)  # A zip made on Windows doesn't say so.
+
+
+def _is_program(path: Path) -> bool:
+    """A file Linux itself can start: a native program, or a script that names its interpreter."""
+
+    if path.suffix == ".py" or re.search(r"\.so(\.|$)", path.name):
+        return False
+    with path.open("rb") as file:
+        return file.read(4).startswith((b"\x7fELF", b"#!"))
 
 
 def _starts(site: Path) -> list[str]:
-    """The files that look like programs, for the administrator to choose from."""
+    """The files that look like programs, for the administrator to choose from.
 
-    found = []
-    for path in sorted(site.rglob("*.py"), key=lambda path: (len(path.parts), path)):
-        if path.name != "__init__.py" and re.search(rb"^if __name__ *== *['\"]__main__", path.read_bytes(), re.MULTILINE):
-            found.append(path.relative_to(site).as_posix())
-    return found[:MAX_STARTS]
+    When none does, all the Python files: only the plugin's author knows, so nothing is ruled out here.
+    """
+
+    files = sorted((path for path in site.rglob("*") if path.is_file()), key=lambda path: (len(path.parts), path))
+    python = [path for path in files if path.suffix == ".py" and path.name != "__init__.py"]
+    main = re.compile(rb"^if +\(?__name__ *== *['\"]__main__", re.MULTILINE)
+    programs = {path for path in python if path.name == "__main__.py" or main.search(path.read_bytes())}
+    programs.update(path for path in files if _is_program(path))
+    return [path.relative_to(site).as_posix() for path in files if path in (programs or python)][:MAX_STARTS]
 
 
 def build(packages: Path) -> dict:

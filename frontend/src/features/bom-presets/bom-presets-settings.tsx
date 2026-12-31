@@ -26,7 +26,7 @@ function messageOf(error: unknown, fallback: string): string {
     return error instanceof Error ? error.message : fallback;
 }
 
-/** Organization BOM presets: defined once here, offered first on every project's Release Studio Source stage. */
+/** Organization BOM presets: defined once here, offered first on every project's Release Studio Manufacturing stage. */
 export function BomPresetsSettings() {
     const read = useServerState(BOM_PRESETS_KEY, (signal) => listBomPresets(signal));
     const presets = read.data?.presets ?? null;

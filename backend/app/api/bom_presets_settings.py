@@ -1,7 +1,7 @@
 """Admin settings for organization BOM presets.
 
 An administrator defines a BOM layout once; Release Studio offers it on every
-project's Source stage, before the presets saved in the project. Every change
+project's Manufacturing stage, before the presets saved in the project. Every change
 is guarded by the preset's ETag (``If-Match``).
 """
 

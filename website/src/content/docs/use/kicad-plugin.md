@@ -27,7 +27,7 @@ that runs Git for it.
 
 ## Install
 
-1. In Prism, open **Settings → KiCad plugin** and copy the **Repository address**.
+1. In Prism, open **Settings → KiCad Agent** and copy the **Repository address**.
 2. In KiCad's project window, open **Plugin and Content Manager**.
 3. Select **Manage…**, select **+**, paste the address and save.
 4. Choose **Prism** in the repository list at the top.

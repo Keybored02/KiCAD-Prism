@@ -42,13 +42,7 @@ every PDF carries it.
 3. Choose a **Variant**. **Default** is the design without any variant
    applied. The other entries are the design variants Prism found at that
    commit (see [Variants and BOM](/KiCAD-Prism/use/variants-and-bom/)).
-4. Choose a **BOM preset**. The list starts with your organization's presets,
-   marked **(organization)**, which an administrator defines in **Settings >
-   BOM presets**. Then come the BOM presets saved in the schematic, **Current
-   project settings**, and KiCad's built-in presets (**Grouped By Value**,
-   **Grouped By Value and Footprint**, **Attributes**). The first organization
-   preset is chosen unless this project's last release used another.
-5. Select **Continue**.
+4. Select **Continue**.
 
 Prism remembers your board, schematic, variant and BOM preset for the
 project's next release, and reuses each one if it still exists at the commit
@@ -76,23 +70,31 @@ forge, you can continue, and a clash stops the release at **Publish** instead.
 ### Manufacturing
 
 Every field on this stage is optional. What you enter is kept with this build
-only; it is not committed to the repository and is not remembered for the next
-release. The IPC classes, colours and via treatment are printed on the cover.
+only; it is not committed to the repository and, apart from the BOM preset, is not
+remembered for the next release. The IPC classes, colours and via treatment are printed on the cover.
 
 1. Choose the **Manufacturing IPC class** (IPC-6012 or IPC-6013, Class 1 to 3)
    and the **Assembly IPC class** (IPC-A-610 or J-STD-001, Class 1 to 3).
 2. Choose the **Solder mask colour**, **Silkscreen colour** and **Via
    treatment**. Choose **Other** in any of these lists to type your own value.
-3. Under **Manufacturer packs**, select each manufacturer you want an upload
+3. Choose a **BOM preset**: the columns of the BOM, and how its lines are grouped.
+   The list starts with your organization's presets, marked **(organization)**,
+   which an administrator defines in **Settings > BOM presets**. Then come the BOM
+   presets saved in the schematic, **Current project settings**, and KiCad's
+   built-in presets (**Grouped By Value**, **Grouped By Value and Footprint**,
+   **Attributes**). The first organization preset is chosen unless this project's
+   last release used another. When a workflow makes the BOM, it chooses the columns
+   too, and the field shows its name.
+4. Under **Manufacturer packs**, select each manufacturer you want an upload
    pack for, such as `jlcpcb`.
-4. Optionally, attach a **Layer stackup PDF** from your fabricator. It must be
+5. Optionally, attach a **Layer stackup PDF** from your fabricator. It must be
    under 14 MB, and it is appended unchanged to the fabrication drawing.
-5. Optionally, attach a **Controlled impedance CSV**. Select **Download blank
+6. Optionally, attach a **Controlled impedance CSV**. Select **Download blank
    CSV template** to get the columns (see
    [Controlled impedance CSV](#controlled-impedance-csv)).
-6. Under **Workflows**, select the workflows to run in this release (see
+7. Under **Workflows**, choose what makes the files of the release (see
    [Workflows in a release](#workflows-in-a-release)).
-7. Select **Start build**.
+8. Select **Start build**.
 
 After the build starts, Identity and Manufacturing are read-only for that run.
 To change them, start a new release.
@@ -102,9 +104,9 @@ To change them, start a new release.
 Prism makes every file of a release. The project's workflows can make some of them
 instead, and add others.
 
-**Who makes each file** has a choice for the Gerbers, the drill files, the BOM and
-the positions. Each one is made by **Prism** or by one workflow, so a release never
-has two sets. The dossier, the board viewer, the drawings and the manufacturer packs
+**Workflows** has a choice for the Gerbers, the drill files, the BOM and the
+positions. **Default** is Prism's own export. Each file is made by it or by one
+workflow, so a release never has two sets. The dossier, the board viewer, the drawings and the manufacturer packs
 all use what you choose.
 
 - **Manufacturing Outputs** makes them with the settings of the project's KiCad
@@ -130,7 +132,7 @@ use up to 10 workflows.
 - A selected workflow shows its options, its optional steps and its variants.
   They start from the project's options and the variant of the release. What you
   change here is for this release only.
-- To change the steps, select **Edit in Workflows**.
+- To change the steps, select **Open Workflows**.
 
 Workflows run on the release's commit and board. `{prism.gerbers}` and the other
 `{prism.…}` files in a command are the ones in the release.

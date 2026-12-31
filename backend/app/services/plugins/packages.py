@@ -192,8 +192,8 @@ def _kicad(archive: _Archive) -> PackageFile:
         raise Invalid("The package's metadata.json isn't one of KiCad's") from error
     if kind != "plugin" or not _IDENTIFIER.fullmatch(identifier):
         raise Invalid(f"{found.title} is a {kind} for KiCad, not a plugin" if kind != "plugin" else "The package's identifier can't be used")
-    if not any(name.startswith("plugins/") and name.endswith(".py") for name in archive.names):
-        raise Invalid(f"{found.title} has no Python file, so it isn't a plugin Prism can run")
+    if not any(name.startswith("plugins/") for name in archive.names):
+        raise Invalid(f"{found.title} has no plugin files")
     return found
 
 

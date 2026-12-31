@@ -18,6 +18,7 @@ import { addPlugin, applyVersion, checkPlugins, installVersion, listPlugins, lis
 import { AvailablePlugins } from "./available-plugins";
 import { CommandsDialog } from "./commands-dialog";
 import { InstallForm } from "./install-form";
+import { onPypi } from "./on-pypi";
 import { PluginRow, type PluginActions } from "./plugin-row";
 import { PluginVersions } from "./plugin-versions";
 import { RepositoriesView } from "./repositories-view";
@@ -56,6 +57,12 @@ export function PluginsSettings() {
         togglePin: (plugin) => void run(() => updatePlugin(plugin, { pinned: !plugin.pinned }), "Could not change the plugin"),
         toggle: (plugin) => void run(() => updatePlugin(plugin, { enabled: !plugin.enabled }), "Could not change the plugin"),
         remove: removing.request,
+        switchToPypi: (plugin) => void run(async () => {
+            const pypi = plugin.source.kind === "repository" ? onPypi(plugin.source.identifier) : null;
+            if (!pypi) return;
+            if (!plugins?.some((one) => one.id === pypi.plugin)) await addPlugin({ kind: "pypi", package: pypi.package });
+            await removePlugin(plugin); // It has no command, so no workflow uses it.
+        }, "Could not install the plugin"),
     };
     const closeAfter = (work: Promise<boolean>) => void work.then((done) => { if (done) setDialog(null); });
 
@@ -117,9 +124,11 @@ export function PluginsSettings() {
             {view === "available" && plugins && (
                 <AvailablePlugins
                     search={search} repository={repository} installed={new Set(plugins.map((one) => one.id))} busy={busy}
-                    onInstall={({ repository_url, identifier, version }) => void run(
-                        () => addPlugin({ kind: "repository", repository: repository_url, identifier }, version), "Could not install the plugin",
-                    ).then((added) => { if (added) { setSearch(""); setView("installed"); } })}
+                    onInstall={({ repository_url, identifier, version }) => void run(() => {
+                        const pypi = onPypi(identifier);
+                        return pypi ? addPlugin({ kind: "pypi", package: pypi.package })
+                            : addPlugin({ kind: "repository", repository: repository_url, identifier }, version);
+                    }, "Could not install the plugin").then((added) => { if (added) { setSearch(""); setView("installed"); } })}
                 />
             )}
             {view === "installed" && plugins?.length === 0 && (

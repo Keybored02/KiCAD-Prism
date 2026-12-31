@@ -82,7 +82,7 @@ it("looks for updates now, and says when it can't or when a plugin is for anothe
     mocks.checkPlugins.mockResolvedValueOnce([kikit, bom]).mockResolvedValueOnce([kikit]);
     render(<PluginsSettings />);
     expect(await screen.findByText("Could not look for updates: pypi.org doesn't answer")).toBeTruthy();
-    expect(screen.getByText("It is for KiCad 9.0, and this server has 11.0. The steps that use it fail.")).toBeTruthy();
+    expect(screen.getByText("It is for KiCad 9.0, and this server has 11.0.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Update/ })).toBeNull();
     for (const found of ["1 update found", "No updates"]) {
         await waitFor(() => expect((screen.getByRole("button", { name: "Check for updates" }) as HTMLButtonElement).disabled).toBe(false));
@@ -102,6 +102,25 @@ it("tells administrators on the Settings button, and nobody else", async () => {
     const problem = "It is for KiCad 9.0";
     expect(noticeOf([{ ...bom, enabled: false }, kikit])).toBe("");
     expect(noticeOf([bom, bom, { ...kikit, problem }])).toBe("2 plugin updates, 1 plugin for another KiCad");
+});
+
+it("installs KiKit from PyPI, where its command is", async () => {
+    const window: AvailablePlugin = { ...listed, identifier: "com.github.yaqwsx.kikit", name: "KiKit", plugin: "com-github-yaqwsx-kikit" };
+    const installed: Plugin = {
+        ...bom, id: window.plugin, name: "KiKit", source: { kind: "repository", repository: URL, identifier: window.identifier }, about: { ...bom.about, starts: [] },
+    };
+    mocks.listPlugins.mockResolvedValue([installed]);
+    mocks.searchPlugins.mockResolvedValue([window]);
+    render(<PluginsSettings />);
+    fireEvent.click(await screen.findByRole("button", { name: "Switch to it" }));
+    await waitFor(() => expect(mocks.addPlugin).toHaveBeenLastCalledWith({ kind: "pypi", package: "KiKit" }));
+    await waitFor(() => expect(mocks.removePlugin).toHaveBeenCalledWith(installed));
+    click("Available");
+    expect(await screen.findByText("from PyPI")).toBeTruthy();
+    await waitFor(() => expect((screen.getByRole("button", { name: "Install KiKit" }) as HTMLButtonElement).disabled).toBe(false));
+    click("Install KiKit");
+    await waitFor(() => expect(mocks.addPlugin).toHaveBeenCalledTimes(2));
+    expect(mocks.addPlugin).toHaveBeenLastCalledWith({ kind: "pypi", package: "KiKit" });
 });
 
 it("installs an available plugin at the version it shows", async () => {

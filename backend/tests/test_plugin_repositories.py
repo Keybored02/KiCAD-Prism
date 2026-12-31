@@ -90,13 +90,16 @@ class RepositoryTests(PluginCase):
             self.found(),
             [
                 ("A", "1.10", ""), ("B", "1.0", ""), ("C", "3.0", "Not for Linux, which this server uses"),
-                ("D", "1.0", "For KiCad 6.0 to 9.0"), ("E", "1.0", "Works only with KiCad open"), ("F", "1.0", ""),
+                ("D", "1.0", "For KiCad 6.0 to 9.0"), ("E", "1.0", ""), ("F", "1.0", ""),
             ],
         )
         source = {"kind": "repository", "repository": URL, "identifier": "org.example.a"}
         self.assertEqual([one["version"] for one in repositories.releases(source)], ["2.0", "1.10", "1.9", "1.0"])
         self.assertEqual(repositories.file_of(source, "2.0").version, "2.0")
-        for name, wanted, problem in (("a", "7", "no version 7"), ("d", "", "No version of D works here. 1.0: For KiCad"), ("x", "", "no plugin")):
+        # What an author says of KiCad or Linux is shown, and doesn't stop anyone.
+        for name in ("c", "d", "e"):
+            self.assertTrue(repositories.file_of({**source, "identifier": f"org.example.{name}"}, "").version)
+        for name, wanted, problem in (("a", "7", "no version 7"), ("x", "", "no plugin")):
             with self.subTest(name), self.assertRaisesRegex(Invalid, problem):
                 repositories.file_of({**source, "identifier": f"org.example.{name}"}, wanted)
 

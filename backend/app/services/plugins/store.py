@@ -27,7 +27,7 @@ INSTALL = "plugin_install"
 MAX_CHANGES = 50
 #: What a command can be called. It is also the name of a file.
 _COMMAND = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.+-]{0,63}")
-_START = re.compile(r"(?!/)(?!.*(^|/)\.\.?(/|$))[\w .()+/-]{1,300}\.py")
+_START = re.compile(r"(?!/)(?!.*(^|/)\.\.?(/|$))[\w .()+/-]{1,300}")
 #: Commands of the output runner that a plugin can't take the place of.
 RESERVED = frozenset({"kicad-cli", "python", "python3", "sh", "bash", "env"})
 
@@ -294,7 +294,7 @@ def _check_starts(starts: Mapping[str, str]) -> None:
         if not _COMMAND.fullmatch(name):
             raise Invalid(f"{name!r} can't be a command: use letters, digits and _ . + -")
         if not _START.fullmatch(file):
-            raise Invalid(f"{file!r} isn't a Python file of the plugin")
+            raise Invalid(f"{file!r} isn't a file of the plugin")
 
 
 def _require_free(conn: Any, plugin: str, commands: Mapping[str, str]) -> None:

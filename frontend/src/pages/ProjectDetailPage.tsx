@@ -758,6 +758,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                         <ProjectSectionPanel
                             key={`${projectId}:workflows`}
                             active={activeSection === "workflows"}
+                            fill
                         >
                             <ErrorBoundary label="the workflows panel" resetKeys={[projectId]}>
                                 <Suspense fallback={<LoadingState label="Loading workflows" />}>
