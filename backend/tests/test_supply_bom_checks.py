@@ -146,6 +146,8 @@ class SavedBomCheckTests(unittest.TestCase):
         items = self.call("GET")["items"]
         self.assertEqual([(item["name"], item["line_count"], item["rollup"]["short"], item["rollup"]["unchecked"], item["running"]) for item in items],
                          [("New", 2, 0, 1, False), ("Old", 1, 1, 0, False)])
+        self.assertEqual([sum(item["statuses"].values()) for item in items], [2, 1])
+        self.assertEqual(items[0]["statuses"]["unknown"], 1)
         self.assertNotIn("created_by", items[0])
 
     def test_what_cannot_be_saved_is_refused(self) -> None:
