@@ -74,7 +74,7 @@ class CommitFile:
         if completed.returncode != 0:
             partial.unlink(missing_ok=True)
             raise HTTPException(status_code=500, detail="Git error: could not read the file")
-        partial.replace(target)
+        _keep_copy(partial, target)
         _sweep_commit_blobs(root)
         return target
 
@@ -87,6 +87,18 @@ def commit_blob_root() -> Path:
     from app.services.job_runtime import job_state_root
 
     return job_state_root() / "commit-blobs"
+
+
+def _keep_copy(partial: Path, target: Path) -> None:
+    """Name a finished copy ``target``. Two requests can make the same copy at once. Windows refuses to
+    replace a file that is being read, and to open one that is being replaced, so there the first copy stays:
+    ``rename`` fails when the name is taken. Elsewhere it replaces the copy, whose readers keep the old one."""
+    try:
+        partial.rename(target)
+    except OSError:
+        partial.unlink(missing_ok=True)
+        if not target.is_file():
+            raise
 
 
 def _sweep_commit_blobs(root: Path) -> None:
@@ -128,7 +140,7 @@ def gzip_copy(source: Path | bytes, content_key: str) -> Path:
         with opened as reader, partial.open("wb") as sink:
             with gzip.GzipFile(filename="", mode="wb", fileobj=sink, compresslevel=GZIP_COPY_LEVEL, mtime=0) as writer:
                 shutil.copyfileobj(reader, writer, 1 << 20)
-        partial.replace(target)
+        _keep_copy(partial, target)
     except BaseException:
         partial.unlink(missing_ok=True)
         raise

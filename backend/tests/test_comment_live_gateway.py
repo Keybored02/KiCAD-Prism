@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import unittest
+from queue import Empty, SimpleQueue
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -13,6 +15,9 @@ from app.api import comment_live as api
 from app.core.security import AuthenticatedUser
 from app.services.comment_live_broker import CommentLiveBroker
 from app.services import comment_live_broker as broker_module
+from app.services.comment_live_events import CHANNEL
+
+DATABASE_URL = os.environ.get("PRISM_DATABASE_URL", "").strip()
 
 
 def user(*, role: str = "viewer", auth_type: str = "session", scopes: list[str] | None = None):
@@ -152,10 +157,7 @@ class CommentLiveGatewayTests(unittest.IsolatedAsyncioTestCase):
     async def test_replay_fallback_checks_once_for_two_viewers_on_one_project(self) -> None:
         broker = CommentLiveBroker()
 
-        async def idle_listener() -> None:
-            await asyncio.Event().wait()
-
-        with patch.object(broker, "_listen", new=idle_listener), patch.object(
+        with patch.object(broker, "_listen", new=broker._stop.wait), patch.object(
             broker_module, "_project_cursor", return_value=3,
         ) as read_cursor, patch.object(broker_module, "_PROJECT_REPLAY_CHECK_SECONDS", 0.01):
             broker.start()
@@ -168,6 +170,68 @@ class CommentLiveGatewayTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 await broker.stop()
 
+
+
+class CommentListenerTests(unittest.IsolatedAsyncioTestCase):
+    """The listener thread. On Windows these run on the event loop psycopg's async mode refuses."""
+
+    async def _next(self, queue: asyncio.Queue[None]) -> None:
+        await asyncio.wait_for(queue.get(), 10)
+
+    async def test_notifications_wake_the_named_project_only(self) -> None:
+        payloads: SimpleQueue[str] = SimpleQueue()
+
+        class Connection:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc) -> None:
+                return None
+
+            def execute(self, _statement: str) -> None:
+                return None
+
+            def notifies(self, *, timeout: float):
+                try:
+                    yield SimpleNamespace(payload=payloads.get(timeout=0.02))
+                except Empty:
+                    return
+
+        broker = CommentLiveBroker()
+        first, second = broker.subscribe("project-a"), broker.subscribe("project-b")
+        with patch("psycopg.connect", return_value=Connection()), patch.object(
+            broker_module, "postgres_dsn", return_value="",
+        ), patch.object(broker_module, "_project_cursor", return_value=1):
+            broker.start()
+            try:
+                # Connecting wakes everyone, for what they missed before it.
+                await self._next(first)
+                await self._next(second)
+                self.assertTrue(broker.ready.is_set())
+                with self.assertLogs(broker_module.logger, "WARNING"):
+                    payloads.put("not json")
+                    payloads.put('{"projectId": "project-a"}')
+                    await self._next(first)
+                self.assertTrue(second.empty())
+            finally:
+                await broker.stop()
+        self.assertFalse(broker.ready.is_set())
+
+    @unittest.skipUnless(DATABASE_URL, "PRISM_DATABASE_URL is required for the live comment listener test")
+    async def test_a_notification_from_postgres_wakes_the_project(self) -> None:
+        import psycopg
+
+        broker = CommentLiveBroker()
+        queue = broker.subscribe("project-a")
+        with patch.object(broker_module, "_project_cursor", return_value=1):
+            broker.start()
+            try:
+                await self._next(queue)
+                with psycopg.connect(DATABASE_URL, autocommit=True) as conn:
+                    conn.execute("SELECT pg_notify(%s, %s)", (CHANNEL, '{"projectId": "project-a"}'))
+                await self._next(queue)
+            finally:
+                await broker.stop()
 
 
 class RuntimeServesWebSocketsTests(unittest.TestCase):

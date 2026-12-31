@@ -241,6 +241,44 @@ still points at the shared remote-library folder instead of being embedded, so
 a fresh clone of that project opens without it. It only reads. Place such a part
 again in KiCad to embed its model.
 
+## Offer the KiCad plugin
+
+KiCad installs the [Prism plugin](/KiCAD-Prism/use/kicad-plugin/) and its
+updates from your server. There is nothing to set up: people copy the address from
+**Settings → KiCad Agent**.
+
+The plugin has its own version, apart from Prism's. The worker looks on GitHub for
+a new one when it starts and then every six hours, and keeps its files in
+`data/projects/.kicad-prism/kicad-plugin/published`, about 200 MB. You don't need
+to upgrade Prism for it. To stop this, set
+[`PRISM_KICAD_PLUGIN_UPDATES`](/KiCAD-Prism/admin/configuration/) to `false`.
+
+KiCad gets only the file for its own system and version. Anyone who can reach the
+server can download the files, because KiCad cannot sign in.
+
+### Add your own version
+
+To offer another version, such as your own build, or when the server cannot reach
+GitHub:
+
+1. Get the zip for each system your team uses:
+   `kicad-prism-<version>-<system>.zip` for KiCad 8 to 10, and
+   `kicad-prism-<version>-kicad11-<system>.zip` for KiCad 11.
+2. Copy them, without unpacking or renaming them, to
+   `data/projects/.kicad-prism/kicad-plugin`. Create the folder if it is not
+   there.
+
+Prism lists them at once, with no restart, and KiCad offers the highest version.
+Use only files you trust: every KiCad that has the address installs them. The
+backup leaves this folder out, so keep a copy of the files.
+
+### If the server has no plugin
+
+**Settings → KiCad Agent** then shows a download link instead of the address.
+Either no version is published yet, or the worker could not reach GitHub. When it
+cannot, its log says why and it tries again every hour. You can also add the files
+yourself, as above.
+
 ## Common faults
 
 ### The frontend answers 502

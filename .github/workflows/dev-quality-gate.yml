@@ -70,7 +70,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Test CI path rules and engine fetch
-        run: python3 -m unittest scripts.test_ci_changes scripts.test_fetch_sim_engines
+        run: python3 -m unittest scripts.test_ci_changes scripts.test_fetch_sim_engines scripts.test_check_kicad_plugin_version
 
       - name: Decide which jobs this change needs
         id: areas
@@ -304,6 +304,9 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # The commit a pull request merges into, for the version check.
+          fetch-depth: 2
 
       - name: Set up Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
@@ -323,6 +326,13 @@ jobs:
           test -n "$version"
           python -m pip install --disable-pip-version-check "uv==${version}"
           uv pip install --system pytest==9.1.1 pytest-xdist==3.8.0 ruff==0.17.6 -r tools/prism_agent/requirements.txt
+
+      # KiCad installs an update only when the version is higher.
+      - name: Require a new version when the plugin or the agent changed
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth 1 origin main
+          python scripts/check_kicad_plugin_version.py --since HEAD^1 --released FETCH_HEAD
 
       - name: Compile and lint agent and plugin sources
         run: |

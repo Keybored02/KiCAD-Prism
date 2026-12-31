@@ -855,8 +855,12 @@ class Settings(PipelineSettings, DesignBundleSettings, SimStudioSettings, Supply
     PRISM_RELEASE: str = Field(default="development", description="Release label baked into the image.")
     PRISM_REVISION: str = Field(default="unknown", description="Source revision baked into the image.")
     PRISM_BUILD_DATE: str = Field(default="unknown", description="Image build timestamp.")
+    PRISM_KICAD_PLUGIN_UPDATES: bool = Field(
+        default=True,
+        description="Get new versions of the KiCad plugin from GitHub, to offer them to KiCad.",
+    )
     PRISM_PLUGIN_DOWNLOAD_URL: str = Field(
-        default="https://github.com/krishna-swaroop/KiCAD-Prism/releases/latest",
+        default="https://github.com/krishna-swaroop/KiCAD-Prism/releases?q=kicad-plugin",
         description="Where the KiCad plugin update prompt sends users; point it at a private build.",
     )
     PRISM_CAIRO_LIBRARY_DIR: str = Field(

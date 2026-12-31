@@ -25,10 +25,23 @@ that renders the agent's answers. That also keeps the plugin **stdlib-only** —
 installing packages into KiCad's embedded Python is painful and fragile, so the
 plugin depends on nothing but the standard library and KiCad's bundled wxPython.
 
+**KiCad 11 is different.** It has no embedded Python and no wxPython: a plugin is a
+program that KiCad starts, with a socket to ask it questions. Its plugin is only a
+`plugin.json` and the agent's own binary, which draws the same window with tkinter when
+it is started with `--window` (`prism_agent/window/`). That window is a separate,
+short-lived process and a client of the agent like the older plugin. It shares
+`agent_client.py`, `agent_launcher.py`, `git_workflow.py` and `prism_theme.py` with it.
+
 ## Installing
 
-Download the zip for your platform from the [releases][releases], then in KiCad:
-**Plugin and Content Manager → Install from File…**
+Copy the address from **Settings → KiCad plugin** in your Prism server, and add it to
+KiCad: **Plugin and Content Manager → Manage… → +**. Then install **Prism** from its list.
+KiCad offers the updates from there too.
+
+The server offers the published version, and any zips its operator put in
+`data/projects/.kicad-prism/kicad-plugin`. Without a server, download the zip for your
+platform from the [releases][releases] and use **Install from File…**. The ones with
+`kicad11` in the name are for KiCad 11, the others for KiCad 8 to 10.
 
 That's it. **No Python installation is required** — the agent ships as a
 self-contained binary inside the zip. The first time you open the plugin
@@ -43,7 +56,7 @@ per-user integrations, each of which you can decline:
 Nothing is written unless you tick the box. You can change both later, or re-run
 setup, from **Settings** in the plugin.
 
-[releases]: https://github.com/krishna-swaroop/KiCAD-Prism/releases
+[releases]: https://github.com/krishna-swaroop/KiCAD-Prism/releases?q=kicad-plugin
 
 ### macOS may ask you to authorise the agent
 
@@ -314,20 +327,38 @@ the main dialog, Settings, first-run setup, and prompts in light/dark appearance
 including resizing and keyboard navigation. Point-size fonts are scaled by wx;
 only control geometry uses `FromDIP`, avoiding double scaling on Retina displays.
 
+### The KiCad 11 window
+
+```bash
+python -m prism_agent --window path/to/board.kicad_pro   # from tools/
+```
+
+Without a path it asks KiCad which project is open (`kicad_api.py`), which works only
+when KiCad started it. A second start brings the open window to the front instead of
+opening another. What the window says is in `window/words.py`, without tkinter, so its
+tests need no display.
+
 ### Building the release packages
 
 ```bash
-python tools/package_plugin.py --version 0.4.0 --binaries <dir> --out dist
+python tools/package_plugin.py --binaries <dir> --out dist
 ```
 
 PyInstaller **cannot cross-compile** — a macOS binary must be built on macOS, a
 Linux one on Linux — so the real packages come from CI:
 `.github/workflows/build-plugin.yml`, a matrix of `windows-latest` /
-`macos-latest` / `ubuntu-latest`. It's **manual dispatch only** (Actions → Build
-KiCad Plugin → Run workflow); building three binaries on every commit would be
-waste, and it's a release step, not a check.
+`macos-latest` / `ubuntu-latest`. The plugin has its own version and release, apart from
+Prism's: [Release the KiCad plugin][release] says when it is published. To try a build
+without publishing it, run it by hand (Actions → Build KiCad Plugin → Run workflow).
 
-One zip per platform, each carrying its own agent binary. The layout is fixed by
+**A change to the plugin or the agent needs a version that is not released yet**, or
+nobody receives it. CI refuses it otherwise. The steps are in
+[CONTRIBUTING.md](../CONTRIBUTING.md#kicad-plugin-and-agent).
+
+[release]: ../website/src/content/docs/contribute/release-process.md#release-the-kicad-plugin
+
+Two zips per platform, one for KiCad 8 to 10 and one for KiCad 11, each carrying its
+own agent binary. KiCad 11 refuses a package whose `runtime` is not `ipc`. The layout is fixed by
 KiCad: `metadata.json` at the root, the plugin **directly** inside `plugins/` (a
 further level of nesting is explicitly forbidden), `resources/icon.png`, and the
 agent binary beside the plugin — which is exactly where `find_binary()` looks
@@ -421,10 +452,13 @@ tools/
     autostart.py          run at login (per-OS)
     protocol.py           prism:// links (per-OS)
     worktree_diff.py      uncommitted changes: HEAD vs disk
+    kicad_api.py          asks KiCad 11 which project is open
+    window/               the window KiCad 11 opens (tkinter)
     assets/               the Prism logo (tray icon)
 
-  kicad_plugin/         the plugin (stdlib + KiCad's wx only)
-    __init__.py           the pcbnew ActionPlugin
+  kicad_plugin/         the plugin for KiCad 8 to 10 (stdlib + KiCad's wx only)
+    __init__.py           registers the button, only inside KiCad
+    action.py             the pcbnew ActionPlugin
     first_run.py          setup on first launch
     dialog.py             the main dialog
     settings_dialog.py    settings

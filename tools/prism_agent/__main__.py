@@ -1094,6 +1094,14 @@ def main() -> int:
         help="show one themed message and exit (the agent spawns us for this so a "
         "background thread never touches a GUI toolkit directly)",
     )
+    ap.add_argument(
+        "--window",
+        nargs="?",
+        const="",
+        metavar="PROJECT",
+        help="open the Prism window on a project and exit when it is closed. KiCad 11 runs "
+        "this; without PROJECT it asks KiCad which one is open",
+    )
     # Internal, like --notify: the tray's click menu on Linux, see tray_menu.py.
     ap.add_argument("--tray-menu", metavar="SPEC", help=argparse.SUPPRESS)
     from .profiles import PROFILES, is_known
@@ -1136,6 +1144,11 @@ def main() -> int:
         # its own event loop, which is not safe.
         _show_dialog(args.notify[0], args.notify[1])
         return 0
+
+    if args.window is not None:
+        from . import window
+
+        return window.run(args.window, ASSETS / "prism-256.png")
 
     if args.tray_menu:
         from . import tray_menu

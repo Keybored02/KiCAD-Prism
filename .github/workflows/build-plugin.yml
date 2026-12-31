@@ -1,10 +1,30 @@
 name: Build KiCad Plugin
 
-# Manual only. PyInstaller cannot cross-compile — a macOS binary must be built on
-# macOS, a Linux one on Linux — so this matrix is the only way to get all three
-# artifacts. It never runs on push: building 3 binaries on every commit would be
-# pure waste, and this is a release step, not a check.
+# PyInstaller cannot cross-compile: a macOS binary must be built on macOS, a Linux
+# one on Linux, so this matrix is the only way to get all the artifacts.
+#
+# The plugin and its agent have their own version and release, apart from Prism's, as
+# kicad-prism-geometry does. They are published as kicad-plugin-v<version>:
+#
+# - when dev is promoted to main with a version that is not published yet. With a
+#   published one nothing is built, and the run fails if the files differ from it;
+# - from dev, between two releases of Prism, when a maintainer pushes that tag.
+#
+# A manual run builds without publishing. No release of Prism waits for this one.
+#
+# The paths are SHIPPED in scripts/check_kicad_plugin_version.py. They do not apply to
+# tags.
 on:
+  push:
+    branches: [main]
+    tags: ["kicad-plugin-v*"]
+    paths:
+      - "tools/kicad_plugin/**"
+      - "tools/prism_agent/**"
+      - "tools/agent_main.py"
+      - "tools/build_agent.py"
+      - "tools/package_plugin.py"
+      - "backend/app/services/kicad_noise_service.py"
   workflow_dispatch:
     inputs:
       # Verified against the source, never used to set it. Bump the version in
@@ -12,14 +32,11 @@ on:
       version:
         description: "Expected version (optional). Fails the build if the source says otherwise."
         required: false
-      publish:
-        description: "Attach the zip to a GitHub Release"
-        type: boolean
-        default: false
 
 concurrency:
   group: build-plugin-${{ github.ref }}
-  cancel-in-progress: true
+  # A run may be publishing.
+  cancel-in-progress: false
 
 env:
   PYTHON_VERSION: "3.12"
@@ -28,9 +45,55 @@ permissions:
   contents: read
 
 jobs:
+  version:
+    name: Version
+    # A fork publishes only from a tag of its own.
+    if: github.event_name != 'push' || github.ref_type == 'tag' || github.repository == 'krishna-swaroop/KiCAD-Prism'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Decide whether to build
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' tools/kicad_plugin/version.py)"
+          test -n "$version"
+          tag="kicad-plugin-v$version"
+          build=true
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            if [ "$GITHUB_REF_NAME" != "$tag" ]; then
+              echo "::error::The tag is $GITHUB_REF_NAME, but the source has version $version."
+              exit 1
+            fi
+            on="$(for branch in dev main; do
+              gh api "repos/$GITHUB_REPOSITORY/compare/$branch...$GITHUB_SHA" --jq .status
+            done)"
+            if ! grep -qxE 'behind|identical' <<< "$on"; then
+              echo "::error::The tagged commit is not on dev or main."
+              exit 1
+            fi
+          elif [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+            echo "$tag is published already."
+            build=false
+            git fetch --no-tags --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
+            python3 scripts/check_kicad_plugin_version.py --since "$tag"
+          fi
+          {
+            echo "version=$version"
+            echo "build=$build"
+          } >> "$GITHUB_OUTPUT"
+
   # ── One binary per OS ────────────────────────────────────────────────────────
   agent:
     name: Agent / ${{ matrix.os }}
+    needs: version
+    if: needs.version.outputs.build == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false # one platform failing shouldn't hide the others' results
@@ -107,10 +170,9 @@ jobs:
   # ── Assemble the KiCad Plugin & Content Manager zip ──────────────────────────
   package:
     name: Package
-    needs: agent
+    needs: [version, agent]
     runs-on: ubuntu-latest
-    # Only this job writes anything, and only when `publish` is ticked. Scoped here
-    # rather than granted workflow-wide.
+    # Only this job writes anything. Scoped here rather than granted workflow-wide.
     permissions:
       contents: write
     steps:
@@ -124,17 +186,6 @@ jobs:
         with:
           path: binaries
 
-      # Read before packaging, so the artifact can be named after it. package_plugin.py
-      # reads the same constant, and --expect makes it fail rather than disagree.
-      - name: Read the version being built
-        id: built
-        run: |
-          python - <<'EOF' >> "$GITHUB_OUTPUT"
-          import pathlib, re
-          src = pathlib.Path("tools/kicad_plugin/version.py").read_text(encoding="utf-8")
-          print("version=" + re.search(r'^VERSION\s*=\s*"([^"]+)"', src, re.M).group(1))
-          EOF
-
       # The version comes from the source, so the zip always matches the commit it was
       # built from. The input only verifies, and only when one was given.
       - name: Assemble the package
@@ -143,22 +194,39 @@ jobs:
             ${{ inputs.version && format('--expect "{0}"', inputs.version) || '' }} \
             --binaries binaries \
             --out dist
+          cd dist && sha256sum -- *.zip > SHA256SUMS
 
       # Versioned, so a downloaded artifact says what it is. Two builds in the same
       # session are otherwise both called "kicad-prism-plugin" and tell you nothing
       # apart, which is exactly the confusion an update test does not need.
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: kicad-prism-plugin-${{ steps.built.outputs.version }}
-          path: dist/*.zip
+          name: kicad-prism-plugin-${{ needs.version.outputs.version }}
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS
           if-no-files-found: error
 
-      - name: Attach to a release
-        if: inputs.publish
+      # Not the latest release: that is the Prism server's. The tag has a prefix because v* tags
+      # publish the server images.
+      - name: Publish
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
-          tag_name: v${{ steps.built.outputs.version }}
-          files: dist/*.zip
-          generate_release_notes: true
+          tag_name: kicad-plugin-v${{ needs.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: KiCad plugin ${{ needs.version.outputs.version }}
+          make_latest: false
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.zip
+            dist/SHA256SUMS
+          body: |
+            The Prism plugin for KiCad, with its agent. Prism servers offer it to KiCad by themselves:
+            open **Settings → KiCad plugin** in Prism and copy the address.
+
+            Without a server that offers it, download the file for your system and use **Install from
+            File…** in KiCad's Plugin and Content Manager. The files with `kicad11` are for KiCad 11, the
+            others for KiCad 8 to 10.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

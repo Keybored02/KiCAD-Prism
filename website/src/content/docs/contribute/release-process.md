@@ -28,8 +28,9 @@ release Compose files, and the release-bundle tests.
 ## What never publishes images
 
 Pull requests, feature branches, pushes and merges to `dev`, ordinary pushes
-to `main` and manual workflow runs publish nothing. Only a version tag on
-`main` does.
+to `main` and manual workflow runs publish no images. Only a version tag on
+`main` does. A push to `main` can publish the
+[KiCad plugin](#release-the-kicad-plugin), which has its own release.
 
 ## Cut a release
 
@@ -41,7 +42,8 @@ to `main` and manual workflow runs publish nothing. Only a version tag on
    empty: it becomes the GitHub Release text and `RELEASE_NOTES.md` in the
    deployment bundle.
 4. Open a pull request from `dev` to `main` and get it reviewed and approved.
-5. Merge it without bypassing `main`'s protection.
+5. Merge it without bypassing `main`'s protection. If the KiCad plugin has a new
+   version, its own workflow publishes it now. You don't have to wait for it.
 6. Wait for the **Quality gate** run on the `main` push to succeed.
 7. Create the tag on that `main` commit:
 
@@ -142,6 +144,50 @@ These are separate from the server release and run on their own:
 - **Native release** builds the `prism-kicad` binaries and the WebAssembly
   package. It runs manually (a dry run unless you choose to publish) or on a
   `prism-kicad-v<version>` tag.
-- **Build KiCad Plugin** builds the desktop plugin for macOS, Linux and
-  Windows. It runs only manually, and can attach the result to a GitHub
-  Release.
+- **kicad-prism-geometry wheels** builds the Python package other tools use to
+  read boards. It publishes on a `kicad-prism-geometry-v<version>` tag.
+- **Build KiCad Plugin** builds the KiCad plugin and its agent, as described
+  below.
+
+## Release the KiCad plugin
+
+The plugin and its agent have their own version, `VERSION` in
+`tools/kicad_plugin/version.py`. It has nothing to do with Prism's, and neither
+release waits for the other. **Build KiCad Plugin** publishes them for macOS,
+Linux and Windows as `kicad-plugin-v<version>`:
+
+- **With a release of Prism.** When `dev` is promoted to `main` with a plugin
+  version that is not published yet, the workflow publishes it. There is nothing
+  else to do. If the version is published already, nothing is built.
+- **On its own.** To release the plugin between two releases of Prism, wait for
+  the **Quality gate** on `dev` and tag that commit:
+
+  ```bash
+  git tag kicad-plugin-v0.6.0 <dev commit>
+  ```
+
+  ```bash
+  git push origin kicad-plugin-v0.6.0
+  ```
+
+  The tag must match the version in the source.
+
+Either way it never becomes GitHub's latest release, which stays Prism's. Prism
+servers look for a new version four times a day and
+[offer it to KiCad](/KiCAD-Prism/admin/operations/#offer-the-kicad-plugin), so
+the plugin must also work with servers older than it.
+
+If one system fails to build, nothing is published. When the cause is temporary,
+such as no free macOS runner, re-run the failed jobs of the same run.
+
+A manual run builds the plugin without publishing it.
+
+### When the server needs a newer plugin
+
+The server doesn't follow the plugin's version. `PLUGIN_EXPECTED` and `PLUGIN_MIN`
+in `backend/app/api/plugin.py` say what it needs, and are changed by hand:
+
+- raise `PLUGIN_EXPECTED` when the server relies on something an older plugin does
+  not do. People with an older one are told to update;
+- raise `PLUGIN_MIN` only when an older plugin no longer works with the server.
+  People with an older one must update before they can go on.
