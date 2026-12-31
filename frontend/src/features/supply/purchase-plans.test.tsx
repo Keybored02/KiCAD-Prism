@@ -76,6 +76,8 @@ describe("PurchasePlans", () => {
     expect(within(fewer).getByRole("link", { name: "Not set" }).getAttribute("href")).toBe("/?section=supply&supplyView=sources");
     expect(within(fewer).getByRole("link", { name: /^Download/ }).getAttribute("href")).toBe("/api/supply/projects/prj/purchase-plans/fewer_deliveries.zip?build_quantity=50&spares=0&variant=Lite");
     const left = screen.getByRole("region", { name: "Lines not bought" });
+    expect(within(left).queryByRole("list")).toBeNull();
+    fireEvent.click(within(left).getByRole("button", { name: /not bought/ }));
     expect(left.textContent).toContain("J1 J2");
     expect(left.textContent).toContain("Not tracked");
     expect(screen.queryByText("No cheaper way found")).toBeNull();
@@ -102,6 +104,8 @@ describe("PurchasePlans", () => {
   it("says when no line can be bought", async () => {
     await opened(plans({ current: null, cheapest: null, fewer_deliveries: null, not_bought: [{ key: "k1", manufacturer: "Acme", mpn: "GOOD-1", reason: "no_stock" }] }));
     expect(await screen.findByText("No line can be bought")).toBeTruthy();
+    expect(screen.queryByText("Not enough stock")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "1 line not bought" }));
     expect(screen.getByText("Not enough stock")).toBeTruthy();
   });
 });
