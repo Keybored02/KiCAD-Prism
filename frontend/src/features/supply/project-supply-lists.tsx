@@ -18,7 +18,7 @@ const section = (title: string, children: React.ReactNode, count?: number) => (
 
 /** Each release's supply when it was published, and the parts that were fine then and are not now. */
 export function ProjectSupplyReleases({ projectId, releases }: { projectId: string; releases: ProjectSupply["releases"] }) {
-  if (releases.length === 0) return <Heading as="p" level="block">Releases: no release has a supply snapshot</Heading>;
+  if (releases.length === 0) return <Heading as="p" level="block">Releases: none with a supply check</Heading>;
   return section("Releases", (
     <ul className="divide-y border text-sm">
       {releases.map((release) => (

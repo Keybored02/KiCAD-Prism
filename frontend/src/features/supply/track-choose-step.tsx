@@ -4,9 +4,7 @@ import { Label } from "@/components/ui/label";
 import { OptionSelect } from "@/components/ui/option-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { SupplyConnector, TrackingPreview } from "@/types/supply";
-import { WholeInput } from "./settings-group";
 import { TrackCostBars } from "./track-cost-bars";
-import { TrackSpares } from "./track-spares";
 
 export type ProjectPackaging = "cut_tape" | "custom_reel" | "tape_reel" | "tube_tray" | "smallest";
 
@@ -22,11 +20,6 @@ interface ChooseProps {
   onConnector: (id: string, on: boolean) => void;
   packaging: ProjectPackaging;
   onPackaging: (next: ProjectPackaging) => void;
-  buildQuantity: number;
-  onBuildQuantity: (next: number) => void;
-  /** "" the workspace's setting, "auto" by package, else a percent. */
-  spares: string;
-  onSpares: (next: string) => void;
   preview: TrackingPreview | null;
   onRaise?: (connectorId: string) => void;
 }
@@ -42,11 +35,11 @@ function Row({ id, label, checked, disabled, onChange, note }: { id: string; lab
 }
 
 const PACKAGING: ReadonlyArray<{ id: ProjectPackaging; label: string; hint: string }> = [
-  { id: "cut_tape", label: "Cut tape", hint: "Any quantity, the usual for prototypes" },
-  { id: "custom_reel", label: "Custom reel (Digi-Reel, MouseReel)", hint: "A reel cut to your quantity, with a reeling fee" },
-  { id: "tape_reel", label: "Full reel", hint: "The whole reel, the usual for production" },
+  { id: "cut_tape", label: "Cut tape", hint: "Any quantity, for prototypes" },
+  { id: "custom_reel", label: "Custom reel (Digi-Reel, MouseReel)", hint: "Cut to your quantity, with a reeling fee" },
+  { id: "tape_reel", label: "Full reel", hint: "Whole reels, for production" },
   { id: "tube_tray", label: "Tube or tray", hint: "As the maker packs it" },
-  { id: "smallest", label: "Smallest order (any)", hint: "Whatever has the smallest minimum order" },
+  { id: "smallest", label: "Smallest order (any)", hint: "Smallest minimum order" },
 ];
 
 /** The choices that start tracking a project, each preselected to the usual answer, and what they cost. */
@@ -81,15 +74,8 @@ export function TrackChooseStep(props: ChooseProps) {
           options={PACKAGING.map((option) => ({ value: option.id, label: option.label, title: option.hint }))}
           onChange={(next) => props.onPackaging(next as ProjectPackaging)}
         />
-        <p className="text-xs text-muted-foreground">{PACKAGING.find((option) => option.id === packaging)?.hint}. Where a distributor does not offer it, the nearest is followed.</p>
+        <p className="text-xs text-muted-foreground">{PACKAGING.find((option) => option.id === packaging)?.hint}. If not offered, the nearest one is used.</p>
       </section>
-
-      <section aria-label="Usual build" className="space-y-1">
-        <Label htmlFor="track-build" className="text-xs font-medium text-muted-foreground">Usual build, in boards</Label>
-        <WholeInput id="track-build" className="h-9 w-32" value={props.buildQuantity} low={1} high={1_000_000} onChange={props.onBuildQuantity} />
-      </section>
-
-      <TrackSpares spares={props.spares} onChange={props.onSpares} />
 
       {preview ? (
         <section aria-label="Cost" className="space-y-1">

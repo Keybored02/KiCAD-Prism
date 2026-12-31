@@ -28,7 +28,7 @@ function DecisionDialog({ item, decision, onClose, onDone }: { item: EndingPart;
     setBusy(true);
     const work = retiring ? retireComponent(item.component.id, reason) : setRestriction(item.component.id, "not_for_new_designs", reason);
     work
-      .then(() => { toast.success(retiring ? `${item.component.name} is retired.` : `${item.component.name} is marked not for new designs.`); onDone(); onClose(); })
+      .then(() => { toast.success(retiring ? `${item.component.name} retired` : `${item.component.name}: not for new designs`); onDone(); onClose(); })
       .catch((caught: Error) => { setError(caught.message); setBusy(false); });
   };
   return (
@@ -68,7 +68,7 @@ function Row({ item, role, canDecide, canPropose, onOpen, onChanged }: {
     dismissEnding(item.component.id, item.reasons.map((reason) => reason.kind))
       .then((made) => {
         const name = item.component.name || item.component.mpn;
-        toast.success(made.state === "approved" ? `${name} dismissed until its part gains a new reason.` : `${name} waits for QA to dismiss it.`);
+        toast.success(made.state === "approved" ? `${name} dismissed` : `${name}: sent to QA`);
         onChanged();
       })
       .catch((caught: Error) => { toast.error(caught.message); setBusy(false); });
@@ -132,12 +132,12 @@ export function EndingNotifications({ role, onOpenComponent }: { role: UserRole 
     <details id="dashboard-ending" className="border border-warning/40" aria-label="Ending parts">
       <summary className="flex cursor-pointer items-center gap-2 bg-warning/10 px-3 py-2 text-sm font-semibold">
         <Hourglass className="h-4 w-4 text-warning" aria-hidden />
-        {items.length === 1 ? "1 library component's part is ending" : `${items.length} library components' parts are ending`}
+        {items.length === 1 ? "1 library component is ending" : `${items.length} library components are ending`}
       </summary>
       <ul className="divide-y">
         {items.map((item) => <Row key={item.component.id} item={item} role={role} canDecide={canDecide} canPropose={canPropose} onOpen={() => onOpenComponent(item.component.id)} onChanged={() => void loaded.refresh()} />)}
       </ul>
-      {loaded.data && loaded.data.more > 0 ? <p className="border-t px-3 py-1.5 text-xs text-muted-foreground">{loaded.data.more} more ending parts are not listed.</p> : null}
+      {loaded.data && loaded.data.more > 0 ? <p className="border-t px-3 py-1.5 text-xs text-muted-foreground">{loaded.data.more} more</p> : null}
     </details>
   );
 }

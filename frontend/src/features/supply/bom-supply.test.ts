@@ -152,7 +152,7 @@ describe("the rollup in words", () => {
 
   it("says what a converted total was made of", () => {
     const converted = rollupSentences({ ...rollup, converted: true, rates_day: "2026-03-02", original_costs: { EUR: "20.00", USD: "9.00" } }, 10, lines);
-    expect(converted[1].text).toContain("converted at the rates of 2026-03-02 (from 20.00 EUR and 9.00 USD), list prices without VAT or shipping");
+    expect(converted[1].text).toContain("rates of 2026-03-02 (from 20.00 EUR and 9.00 USD), VAT and shipping not included");
     const single = rollupSentences({ ...rollup, converted: true, rates_day: "2026-03-02", original_costs: { USD: "9.00" } }, 10, lines);
     expect(single[1].text).not.toContain("(from");
   });
@@ -178,7 +178,7 @@ describe("the rollup in words", () => {
 
   it("refuses to total prices in two currencies", () => {
     const mixed = rollupSentences({ ...rollup, cost_build: null, currency: null, at_risk: 0, short: 0, not_tracked: 0 }, 10, lines);
-    expect(text(mixed)).toContain("Prices are in more than one currency and the exchange rates are missing, so no total");
+    expect(text(mixed)).toContain("No total: exchange rates missing");
   });
 });
 

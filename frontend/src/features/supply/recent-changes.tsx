@@ -19,7 +19,7 @@ export function bomChangeSentence(detail: Record<string, unknown>): string {
   const parts = [];
   if (added > 0) parts.push(`${added} added (${names(detail.added)}${added > 20 ? ", …" : ""})`);
   if (removed > 0) parts.push(`${removed} removed (${names(detail.removed)}${removed > 20 ? ", …" : ""})`);
-  return `New BOM revision: ${parts.join("; ")}. Added parts are tracked; removed ones leave tracking unless something else keeps them.`;
+  return `New BOM revision: ${parts.join("; ")}`;
 }
 
 function sentence(change: SupplyRecentChange): string {
@@ -27,13 +27,13 @@ function sentence(change: SupplyRecentChange): string {
   if (change.type === "project_bom_changed") return bomChangeSentence(detail);
   if (change.type === "listing_gone") {
     const packaging = typeof detail.packaging === "string" && detail.packaging !== "unknown" ? `, ${detail.packaging.replace(/_/g, " ")}` : "";
-    return `A distributor stopped listing it${change.sku ? ` (${change.sku}${packaging})` : ""}`;
+    return `Listing removed${change.sku ? ` (${change.sku}${packaging})` : ""}`;
   }
-  if (change.type === "lifecycle_changed") return `Lifecycle changed from ${String(detail.from).replace(/_/g, " ")} to ${String(detail.to).replace(/_/g, " ")}${change.sku ? ` (${change.sku})` : ""}`;
-  if (change.type === "normally_stocking_lost") return `A distributor no longer stocks it normally${change.sku ? ` (${change.sku})` : ""}`;
-  if (change.type === "family_member_new") return `A new number turned up beside it: ${String(detail.mpn)}${detail.manufacturer ? ` (${String(detail.manufacturer)})` : ""}`;
-  if (change.type === "param_changed") return `${String(detail.provider)} changed ${String(detail.name)} from ${String(detail.from)} to ${String(detail.to)} with no notice`;
-  if (change.type === "moq_jump") return `Smallest order went from ${String(detail.from)} to ${String(detail.to)}${change.sku ? ` (${change.sku})` : ""}`;
+  if (change.type === "lifecycle_changed") return `Lifecycle ${String(detail.from).replace(/_/g, " ")} → ${String(detail.to).replace(/_/g, " ")}${change.sku ? ` (${change.sku})` : ""}`;
+  if (change.type === "normally_stocking_lost") return `No longer normally stocked${change.sku ? ` (${change.sku})` : ""}`;
+  if (change.type === "family_member_new") return `New related number: ${String(detail.mpn)}${detail.manufacturer ? ` (${String(detail.manufacturer)})` : ""}`;
+  if (change.type === "param_changed") return `${String(detail.provider)}: ${String(detail.name)} ${String(detail.from)} → ${String(detail.to)}, no notice`;
+  if (change.type === "moq_jump") return `Minimum order ${String(detail.from)} → ${String(detail.to)}${change.sku ? ` (${change.sku})` : ""}`;
   if (!change.alert) return "";
   return change.type === "alert_cleared" ? `Cleared: ${alertTitle(change.alert)}` : alertTitle(change.alert);
 }

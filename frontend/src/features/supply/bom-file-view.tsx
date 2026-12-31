@@ -42,7 +42,7 @@ export function BomFileView({ user, onOpenCheck }: { user: User | null; onOpenCh
   const choose = async (file: File) => {
     if (file.size > MAX_FILE_BYTES) {
       setRows([]);
-      await run(async () => { throw new Error("The file is larger than 2 MB."); });
+      await run(async () => { throw new Error("Larger than 2 MB"); });
       return;
     }
     let parsed: string[][];
@@ -50,7 +50,7 @@ export function BomFileView({ user, onOpenCheck }: { user: User | null; onOpenCh
       parsed = (await readTableFile(file)).slice(0, MAX_FILE_ROWS + 1);
     } catch {
       setRows([]);
-      await run(async () => { throw new Error("That file could not be read as a spreadsheet or a delimited text file."); });
+      await run(async () => { throw new Error("Not a valid XLSX or CSV file"); });
       return;
     }
     setRows(parsed);
@@ -88,10 +88,10 @@ export function BomFileView({ user, onOpenCheck }: { user: User | null; onOpenCh
       </div>
       {rows.length > 0 ? (
         <div className="space-y-3">
-          <p className="text-xs text-muted-foreground">{body.length.toLocaleString()} {body.length === 1 ? "row" : "rows"}{rows.length > MAX_FILE_ROWS ? ` (only the first ${MAX_FILE_ROWS.toLocaleString()} are read)` : ""}.</p>
+          <p className="text-xs text-muted-foreground">{body.length.toLocaleString()} {body.length === 1 ? "row" : "rows"}{rows.length > MAX_FILE_ROWS ? `, first ${MAX_FILE_ROWS.toLocaleString()} read` : ""}</p>
           <div className="flex items-center gap-2">
             <Checkbox id="bom-header" checked={header} onCheckedChange={(value) => setHeader(value === true)} />
-            <Label htmlFor="bom-header" className="font-normal">The first row is a header</Label>
+            <Label htmlFor="bom-header" className="font-normal">First row is a header</Label>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {ROLES.map(({ role, label, required }) => (
@@ -116,7 +116,7 @@ export function BomFileView({ user, onOpenCheck }: { user: User | null; onOpenCh
             onSaved={onOpenCheck}
             user={user}
             ready={mapping.mpn !== null || mapping.lcsc !== null}
-            note={built.skipped > 0 ? `${built.skipped.toLocaleString()} ${built.skipped === 1 ? "row" : "rows"} without a part number or LCSC number left out.` : null}
+            note={built.skipped > 0 ? `${built.skipped.toLocaleString()} ${built.skipped === 1 ? "row" : "rows"} left out: no part number` : null}
           />
         </div>
       ) : <SavedBomChecks onOpen={onOpenCheck} />}

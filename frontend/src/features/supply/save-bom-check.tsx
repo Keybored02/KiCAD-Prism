@@ -3,7 +3,7 @@ import { Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { saveBomCheck } from "./bom-checks-api";
@@ -34,10 +34,9 @@ export function SaveBomCheck({ lines, fileName, build, onSaved }: { lines: reado
     <>
       <Button variant="outline" onClick={() => { setName(fileName.replace(/\.[^.]+$/, "").slice(0, 120)); setOpen(true); }}><Save className="h-4 w-4" />Save check</Button>
       <Dialog open={open} onOpenChange={(next) => { if (!busy) setOpen(next); }}>
-        <DialogContent className="max-w-md">
+        <DialogContent aria-describedby={undefined} className="max-w-md">
           <DialogHeader>
             <DialogTitle>Save Check</DialogTitle>
-            <DialogDescription className="sr-only">Keeps the lines and what was found, under a name</DialogDescription>
           </DialogHeader>
           <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); if (name.trim() && !busy) void save(); }}>
             <div className="space-y-1">

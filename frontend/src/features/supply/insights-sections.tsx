@@ -88,7 +88,7 @@ export function LifecycleSection({ page, panels, onOpen }: { page: SupplyInsight
     <div className="grid gap-3 lg:grid-cols-2">
       <ChartCard
         title="Lifecycle"
-        answer={ending === 0 ? "No tracked part is ending" : `${ending.toLocaleString()} ${ending === 1 ? "part is" : "parts are"} not recommended for new designs, in last-time-buy or obsolete`}
+        answer={ending === 0 ? "No tracked part is ending" : `${ending.toLocaleString()} ${ending === 1 ? "part is" : "parts are"} ending`}
       >
         <BarList rows={LIFECYCLE.map((item) => ({ key: item.key, label: item.label, value: mix[item.key], tone: item.tone, onClick: () => onOpen(`lifecycle_${item.key}`) }))} labelWidth="11rem" />
       </ChartCard>

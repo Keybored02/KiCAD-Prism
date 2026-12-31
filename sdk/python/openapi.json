@@ -1306,7 +1306,7 @@
       },
       "AssessmentSettings": {
         "additionalProperties": true,
-        "description": "The workspace's assessment, pricing, alerts and spares settings, as one form.",
+        "description": "The workspace's assessment, pricing and alerts settings, as one form.",
         "properties": {
           "alert_likely_out_percent": {
             "title": "Alert Likely Out Percent",
@@ -1322,22 +1322,6 @@
             "title": "Base Currency",
             "type": "string"
           },
-          "delivery": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/DeliveryCharge"
-            },
-            "description": "By connector id. A distributor that is not here has an unknown delivery cost.",
-            "title": "Delivery",
-            "type": "object"
-          },
-          "distributor_order": {
-            "description": "Connector ids, the most preferred first.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Distributor Order",
-            "type": "array"
-          },
           "last_buy_error_days": {
             "description": "A last date to buy this many days away or less makes a last time buy an error; past it, fatal.",
             "title": "Last Buy Error Days",
@@ -1351,11 +1335,6 @@
           "lead_time_days": {
             "title": "Lead Time Days",
             "type": "integer"
-          },
-          "prefer_distributors": {
-            "description": "Price the BOM at a preferred distributor with enough stock, else the cheapest.",
-            "title": "Prefer Distributors",
-            "type": "boolean"
           },
           "price_quantity": {
             "description": "Lists and price history price at this quantity, unless a part has its own.",
@@ -1374,44 +1353,16 @@
             },
             "title": "Severity",
             "type": "object"
-          },
-          "spares_mode": {
-            "description": "Spares a costing orders: one percent for every part (\"flat\"), or by kind of part (\"package\").",
-            "enum": [
-              "flat",
-              "package"
-            ],
-            "title": "Spares Mode",
-            "type": "string"
-          },
-          "spares_others": {
-            "title": "Spares Others",
-            "type": "number"
-          },
-          "spares_percent": {
-            "title": "Spares Percent",
-            "type": "number"
-          },
-          "spares_small_passives": {
-            "title": "Spares Small Passives",
-            "type": "number"
           }
         },
         "required": [
           "lead_time_days",
           "last_buy_error_days",
           "late_hours",
-          "spares_mode",
-          "spares_percent",
-          "spares_small_passives",
-          "spares_others",
           "alert_price_rise_percent",
           "alert_likely_out_percent",
           "base_currency",
           "price_quantity",
-          "prefer_distributors",
-          "distributor_order",
-          "delivery",
           "severity"
         ],
         "title": "AssessmentSettings",
@@ -1434,22 +1385,6 @@
             "title": "Base Currency",
             "type": "string"
           },
-          "delivery": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/DeliveryCharge"
-            },
-            "default": {},
-            "title": "Delivery",
-            "type": "object"
-          },
-          "distributor_order": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Distributor Order",
-            "type": "array"
-          },
           "last_buy_error_days": {
             "default": 180,
             "title": "Last Buy Error Days",
@@ -1464,11 +1399,6 @@
             "title": "Lead Time Days",
             "type": "integer"
           },
-          "prefer_distributors": {
-            "default": false,
-            "title": "Prefer Distributors",
-            "type": "boolean"
-          },
           "price_quantity": {
             "default": 100,
             "title": "Price Quantity",
@@ -1480,26 +1410,6 @@
             },
             "title": "Severity",
             "type": "object"
-          },
-          "spares_mode": {
-            "default": "flat",
-            "title": "Spares Mode",
-            "type": "string"
-          },
-          "spares_others": {
-            "default": 0.0,
-            "title": "Spares Others",
-            "type": "number"
-          },
-          "spares_percent": {
-            "default": 0.0,
-            "title": "Spares Percent",
-            "type": "number"
-          },
-          "spares_small_passives": {
-            "default": 2.0,
-            "title": "Spares Small Passives",
-            "type": "number"
           }
         },
         "required": [
@@ -3385,6 +3295,19 @@
             "minimum": 1.0,
             "title": "Build Quantity",
             "type": "integer"
+          },
+          "spares": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A percent, \"auto\" (by package) or \"auto:2:0\" (small passives and other parts). Null keeps them.",
+            "title": "Spares"
           }
         },
         "required": [
@@ -11463,39 +11386,6 @@
           "files"
         ],
         "title": "DeletedProjectFiles",
-        "type": "object"
-      },
-      "DeliveryCharge": {
-        "additionalProperties": false,
-        "description": "What a distributor charges to deliver.",
-        "properties": {
-          "cost": {
-            "title": "Cost",
-            "type": "string"
-          },
-          "currency": {
-            "description": "Of both amounts.",
-            "title": "Currency",
-            "type": "string"
-          },
-          "free_from": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Delivery is free when the parts cost at least this; null when it never is.",
-            "title": "Free From"
-          }
-        },
-        "required": [
-          "cost",
-          "currency"
-        ],
-        "title": "DeliveryCharge",
         "type": "object"
       },
       "DeliveryHealth": {
@@ -32030,11 +31920,12 @@
             "type": "string"
           },
           "reason": {
-            "description": "no_stock: no distributor has enough for the whole order.",
+            "description": "no_stock: no distributor has enough for the whole order. not_compared: only distributors in left_out have it.",
             "enum": [
               "not_tracked",
               "no_price",
-              "no_stock"
+              "no_stock",
+              "not_compared"
             ],
             "title": "Reason",
             "type": "string"
@@ -33906,14 +33797,14 @@
           "spares": {
             "anyOf": [
               {
-                "maxLength": 12,
+                "maxLength": 24,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "What the cost is worked out with: \"\" the workspace setting, \"auto\" by package, or a percent. Null keeps it.",
+            "description": "A percent, \"auto\" (by package) or \"auto:2:0\" (small passives and other parts). Null keeps them.",
             "title": "Spares"
           },
           "variants": {
@@ -34896,37 +34787,13 @@
       },
       "ProjectPurchasePlans": {
         "additionalProperties": true,
-        "description": "Ways to buy a build's parts. The three plans are null when no distributor has any of them.",
+        "description": "What buying a build costs, and cheaper ways to buy it: null when there are none.",
         "properties": {
-          "attrition_percent": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The spares, in percent; null is by kind of part.",
-            "title": "Attrition Percent"
-          },
           "build_quantity": {
             "title": "Build Quantity",
             "type": "integer"
           },
-          "currency": {
-            "title": "Currency",
-            "type": "string"
-          },
-          "fewer": {
-            "description": "The best plan with one distributor, with two and so on, below the count of fewest.",
-            "items": {
-              "$ref": "#/components/schemas/PurchasePlan"
-            },
-            "title": "Fewer",
-            "type": "array"
-          },
-          "fewest": {
+          "cheapest": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/PurchasePlan"
@@ -34935,7 +34802,33 @@
                 "type": "null"
               }
             ],
-            "description": "The fewest distributors that have every part any of them has."
+            "description": "The parts and their delivery cost the least. Null unless it costs less than current."
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchasePlan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Each part at its cheapest offer, as the costing buys it. Null when nothing can be bought."
+          },
+          "fewer_deliveries": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchasePlan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fewest distributors that still cost less than current."
           },
           "left_out": {
             "description": "Connector ids the plans do not look at, because there are too many distributors.",
@@ -34945,17 +34838,6 @@
             "title": "Left Out",
             "type": "array"
           },
-          "lowest_total": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PurchasePlan"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The parts and their delivery cost the least."
-          },
           "not_bought": {
             "description": "Lines no plan can buy.",
             "items": {
@@ -34963,17 +34845,6 @@
             },
             "title": "Not Bought",
             "type": "array"
-          },
-          "preferred": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PurchasePlan"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Each part at the first preferred distributor that has it; null when none is preferred."
           },
           "rates_day": {
             "anyOf": [
@@ -34985,6 +34856,11 @@
               }
             ],
             "title": "Rates Day"
+          },
+          "spares": {
+            "description": "The spares it is worked out with: a percent, \"auto\" or \"auto:2:0\".",
+            "title": "Spares",
+            "type": "string"
           },
           "variant": {
             "title": "Variant",
@@ -35002,13 +34878,12 @@
         "required": [
           "variant",
           "build_quantity",
-          "attrition_percent",
+          "spares",
           "currency",
           "rates_day",
-          "lowest_total",
-          "fewest",
-          "preferred",
-          "fewer",
+          "current",
+          "cheapest",
+          "fewer_deliveries",
           "not_bought",
           "without_rate",
           "left_out"
@@ -35376,6 +35251,18 @@
               }
             ]
           },
+          "spares": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The spares it is worked out with: a percent, \"auto\" or \"auto:2:0\".",
+            "title": "Spares"
+          },
           "usual_build": {
             "anyOf": [
               {
@@ -35397,7 +35284,7 @@
                 "type": "null"
               }
             ],
-            "description": "The tracked project's own spares: auto or a percent.",
+            "description": "The tracked project's own spares; null when it is not tracked.",
             "title": "Usual Spares"
           },
           "variant": {
@@ -36383,14 +36270,6 @@
             "title": "Lines",
             "type": "array"
           },
-          "missing": {
-            "description": "Lines that other distributors have and this plan's don't.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Missing",
-            "type": "array"
-          },
           "oldest_read": {
             "anyOf": [
               {
@@ -36420,7 +36299,6 @@
           "lines",
           "extra_pieces",
           "extra_cost",
-          "missing",
           "oldest_read",
           "test_data"
         ],
@@ -41057,20 +40935,6 @@
             ],
             "title": "Price Quantity",
             "type": "array"
-          },
-          "spares": {
-            "maxItems": 2,
-            "minItems": 2,
-            "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Spares",
-            "type": "array"
           }
         },
         "required": [
@@ -41078,7 +40942,6 @@
           "last_buy_error_days",
           "late_hours",
           "price_quantity",
-          "spares",
           "alert_price_rise_percent",
           "alert_likely_out_percent"
         ],
@@ -44361,6 +44224,30 @@
             "title": "Daily Budget",
             "type": "integer"
           },
+          "delivery_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What one order costs to deliver, in currency (the workspace's when empty); null when not set.",
+            "title": "Delivery Cost"
+          },
+          "delivery_free_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Delivery is free when the parts cost at least this; null when it never is.",
+            "title": "Delivery Free From"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -44553,6 +44440,8 @@
           "retention_days",
           "keep_days",
           "keep_unused",
+          "delivery_cost",
+          "delivery_free_from",
           "limits_storage",
           "catalogue",
           "catalogue_available",
@@ -50916,6 +50805,30 @@
             ],
             "title": "Daily Budget"
           },
+          "delivery_cost": {
+            "anyOf": [
+              {
+                "maxLength": 12,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Cost"
+          },
+          "delivery_free_from": {
+            "anyOf": [
+              {
+                "maxLength": 12,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Free From"
+          },
           "display_name": {
             "anyOf": [
               {
@@ -51257,11 +51170,16 @@
           "project_id": {
             "title": "Project Id",
             "type": "string"
+          },
+          "spares": {
+            "title": "Spares",
+            "type": "string"
           }
         },
         "required": [
           "project_id",
-          "build_quantity"
+          "build_quantity",
+          "spares"
         ],
         "title": "UsualBuild",
         "type": "object"
@@ -79721,6 +79639,17 @@
               "title": "Build Quantity",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "spares",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 24,
+              "title": "Spares",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -79796,7 +79725,7 @@
             "required": false,
             "schema": {
               "default": "",
-              "maxLength": 12,
+              "maxLength": 24,
               "title": "Spares",
               "type": "string"
             }
@@ -79910,7 +79839,7 @@
     },
     "/api/v1/supply/projects/{project_id}/purchase-plans": {
       "get": {
-        "description": "Which distributors to buy a build from: the lowest total with delivery, the fewest distributors, and the preferred ones. It calculates\nfrom stored prices, calls no distributor and orders nothing. ``spares`` is \"auto\" (by package) or a percent.",
+        "description": "What buying a build costs with delivery, and cheaper ways to buy it. It calculates from stored prices, calls no distributor and\norders nothing. ``spares`` is a percent, \"auto\" (by package) or \"auto:2:0\" (small passives and other parts).",
         "operationId": "purchase_plans",
         "parameters": [
           {
@@ -79957,7 +79886,7 @@
             "required": false,
             "schema": {
               "default": "",
-              "maxLength": 12,
+              "maxLength": 24,
               "title": "Spares",
               "type": "string"
             }
@@ -80006,13 +79935,11 @@
             }
           },
           {
-            "description": "One of the three plans, or the number of distributors of one in `fewer`.",
             "in": "path",
             "name": "plan",
             "required": true,
             "schema": {
-              "description": "One of the three plans, or the number of distributors of one in `fewer`.",
-              "pattern": "^(lowest_total|fewest|preferred|[1-9][0-9]?)$",
+              "pattern": "^(current|cheapest|fewer_deliveries)$",
               "title": "Plan",
               "type": "string"
             }
@@ -80052,7 +79979,7 @@
             "required": false,
             "schema": {
               "default": "",
-              "maxLength": 12,
+              "maxLength": 24,
               "title": "Spares",
               "type": "string"
             }
@@ -80410,7 +80337,7 @@
             "required": false,
             "schema": {
               "default": "",
-              "maxLength": 12,
+              "maxLength": 24,
               "title": "Spares",
               "type": "string"
             }
@@ -81709,7 +81636,7 @@
     },
     "/api/v1/supply/tracking/projects/{project_id}/build": {
       "put": {
-        "description": "Keep a build size as the tracked project's usual build.",
+        "description": "Keep a build size, and its spares, as what the tracked project is costed for.",
         "operationId": "keep_usual_build",
         "parameters": [
           {

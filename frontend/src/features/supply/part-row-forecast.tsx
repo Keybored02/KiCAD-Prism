@@ -14,7 +14,7 @@ export function RowRunout({ part, state }: { part: SupplyPartRow; state: Forecas
   if (state !== "shown" || !forecast?.runout || forecast.out_now) return null;
   const run = forecast.runout;
   const chance = forecastWord(forecast.p_out_4w ?? 0);
-  const title = `Most likely ${dateText(run.median_date, forecast.made_on)}; between ${dateText(run.low_date, forecast.made_on)} and ${dateText(run.high_date, forecast.made_on)}. Out everywhere within 4 weeks: ${chanceText(chance)}.`;
+  const title = `Most likely ${dateText(run.median_date, forecast.made_on)}, from ${dateText(run.low_date, forecast.made_on)} to ${dateText(run.high_date, forecast.made_on)}. Out everywhere within 4 weeks: ${chanceText(chance)}`;
   const warn = (forecast.p_out_4w ?? 0) >= LIKELY_NOW;
   return <div className={`text-xs ${warn ? "text-warning" : "text-muted-foreground"}`} title={title}>out ~{dateText(run.median_date, forecast.made_on).replace(/^in about /, "in ")}</div>;
 }

@@ -108,50 +108,32 @@ export interface AssessmentCheck {
   label: string;
 }
 
-/** The workspace's assessment, pricing, alerts and spares settings, as one form. */
+/** The workspace's assessment, pricing and alerts settings, as one form. */
 export interface AssessmentSettings {
   alert_likely_out_percent: number;
   /** The price rise, and the chance of running out within four weeks, that raise an alert when a part has no rule of its own. */
   alert_price_rise_percent: number;
   /** Prices in other currencies are converted to this one. */
   base_currency: string;
-  /** By connector id. A distributor that is not here has an unknown delivery cost. */
-  delivery: Record<string, DeliveryCharge>;
-  /** Connector ids, the most preferred first. */
-  distributor_order: string[];
   /** A last date to buy this many days away or less makes a last time buy an error; past it, fatal. */
   last_buy_error_days: number;
   /** A read is late when it is this many hours past when the part's schedule wanted it. */
   late_hours: number;
   lead_time_days: number;
-  /** Price the BOM at a preferred distributor with enough stock, else the cheapest. */
-  prefer_distributors: boolean;
   /** Lists and price history price at this quantity, unless a part has its own. */
   price_quantity: number;
   severity: Record<string, "ok" | "warning" | "error" | "fatal">;
-  /** Spares a costing orders: one percent for every part ("flat"), or by kind of part ("package"). */
-  spares_mode: "flat" | "package";
-  spares_others: number;
-  spares_percent: number;
-  spares_small_passives: number;
 }
 
 export interface AssessmentSettingsBody {
   alert_likely_out_percent?: number;
   alert_price_rise_percent?: number;
   base_currency?: string;
-  delivery?: Record<string, DeliveryCharge>;
-  distributor_order?: string[];
   last_buy_error_days?: number;
   late_hours?: number;
   lead_time_days: number;
-  prefer_distributors?: boolean;
   price_quantity?: number;
   severity: Record<string, string>;
-  spares_mode?: string;
-  spares_others?: number;
-  spares_percent?: number;
-  spares_small_passives?: number;
 }
 
 export interface AssessmentSettingsView {
@@ -330,6 +312,8 @@ export interface BudgetShare {
 
 export interface BuildIn {
   build_quantity: number;
+  /** A percent, "auto" (by package) or "auto:2:0" (small passives and other parts). Null keeps them. */
+  spares?: string | null;
 }
 
 export interface BuyState {
@@ -606,15 +590,6 @@ export interface DeclaredSubstance {
   from_distributor: boolean;
   listed_as: string | null;
   note: string;
-}
-
-/** What a distributor charges to deliver. */
-export interface DeliveryCharge {
-  cost: string;
-  /** Of both amounts. */
-  currency: string;
-  /** Delivery is free when the parts cost at least this; null when it never is. */
-  free_from?: string | null;
 }
 
 export interface DetailsRequest {
@@ -1616,8 +1591,8 @@ export interface PlanLineLeftOut {
   key: string;
   manufacturer: string;
   mpn: string;
-  /** no_stock: no distributor has enough for the whole order. */
-  reason: "not_tracked" | "no_price" | "no_stock";
+  /** no_stock: no distributor has enough for the whole order. not_compared: only distributors in left_out have it. */
+  reason: "not_tracked" | "no_price" | "no_stock" | "not_compared";
 }
 
 /** The distributor a person prefers for a part, and what it holds. */
@@ -1750,7 +1725,7 @@ export interface ProjectIn {
   connector_ids?: string[] | null;
   /** The packaging the project prefers: decides which listing is followed. */
   packaging?: "cut_tape" | "custom_reel" | "tape_reel" | "tube_tray" | "smallest";
-  /** What the cost is worked out with: "" the workspace setting, "auto" by package, or a percent. Null keeps it. */
+  /** A percent, "auto" (by package) or "auto:2:0" (small passives and other parts). Null keeps them. */
   spares?: string | null;
   /** The designs to follow: '' is the base design, the rest are named variants. */
   variants?: string[];
@@ -1848,25 +1823,23 @@ export interface ProjectPartsPage {
   unmatched: ProjectSupplyPart[];
 }
 
-/** Ways to buy a build's parts. The three plans are null when no distributor has any of them. */
+/** What buying a build costs, and cheaper ways to buy it: null when there are none. */
 export interface ProjectPurchasePlans {
-  /** The spares, in percent; null is by kind of part. */
-  attrition_percent: number | null;
   build_quantity: number;
+  /** The parts and their delivery cost the least. Null unless it costs less than current. */
+  cheapest: PurchasePlan | null;
   currency: string;
-  /** The best plan with one distributor, with two and so on, below the count of fewest. */
-  fewer: PurchasePlan[];
-  /** The fewest distributors that have every part any of them has. */
-  fewest: PurchasePlan | null;
+  /** Each part at its cheapest offer, as the costing buys it. Null when nothing can be bought. */
+  current: PurchasePlan | null;
+  /** The fewest distributors that still cost less than current. */
+  fewer_deliveries: PurchasePlan | null;
   /** Connector ids the plans do not look at, because there are too many distributors. */
   left_out: string[];
-  /** The parts and their delivery cost the least. */
-  lowest_total: PurchasePlan | null;
   /** Lines no plan can buy. */
   not_bought: PlanLineLeftOut[];
-  /** Each part at the first preferred distributor that has it; null when none is preferred. */
-  preferred: PurchasePlan | null;
   rates_day: string | null;
+  /** The spares it is worked out with: a percent, "auto" or "auto:2:0". */
+  spares: string;
   variant: string;
   /** Currencies with no exchange rate. Offers in them are not looked at. */
   without_rate: string[];
@@ -1894,9 +1867,11 @@ export interface ProjectSupply {
   parts?: ProjectSupplyPart[] | null;
   releases: ProjectSupplyRelease[];
   rollup?: SupplyBomRollup | null;
+  /** The spares it is worked out with: a percent, "auto" or "auto:2:0". */
+  spares?: string | null;
   /** The tracked project's usual build; null when it is not tracked. */
   usual_build?: number | null;
-  /** The tracked project's own spares: auto or a percent. */
+  /** The tracked project's own spares; null when it is not tracked. */
   usual_spares?: string | null;
   variant: string;
   variants: string[];
@@ -2044,8 +2019,6 @@ export interface PurchasePlan {
   extra_pieces: number;
   goods: string;
   lines: PlanLine[];
-  /** Lines that other distributors have and this plan's don't. */
-  missing: string[];
   /** When the oldest of the plan's prices was read. */
   oldest_read: string | null;
   test_data: boolean;
@@ -2479,7 +2452,6 @@ export interface SettingsRanges {
   late_hours: [number, number];
   lead_time_days: [number, number];
   price_quantity: [number, number];
-  spares: [number, number];
 }
 
 export interface SettleUndone {
@@ -2849,6 +2821,10 @@ export interface SupplyConnector {
   csv_import: SupplyCsvImport | null;
   currency: string;
   daily_budget: number;
+  /** What one order costs to deliver, in currency (the workspace's when empty); null when not set. */
+  delivery_cost: string | null;
+  /** Delivery is free when the parts cost at least this; null when it never is. */
+  delivery_free_from: string | null;
   display_name: string;
   enabled: boolean;
   id: string;
@@ -3725,6 +3701,8 @@ export interface UpdateSupplyConnectorInput {
   catalogue?: boolean | null;
   currency?: string | null;
   daily_budget?: number | null;
+  delivery_cost?: string | null;
+  delivery_free_from?: string | null;
   display_name?: string | null;
   enabled?: boolean | null;
   interactive_reserve_pct?: number | null;
@@ -3755,6 +3733,7 @@ export interface UsageRefreshed {
 export interface UsualBuild {
   build_quantity: number;
   project_id: string;
+  spares: string;
 }
 
 export interface Wait {

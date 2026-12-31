@@ -1,7 +1,8 @@
 """A part's preferred distributor, chosen by a person.
 
-The preferred distributor is shown first on the part sheet and marked in lists. It changes no figure: the stock total, the
-cheapest price and the BOM cost stay across every distributor. One per part; a person sets or clears it at any time.
+The preferred distributor is shown first on the part sheet and marked in lists. A BOM buys the part there whenever its stock covers the
+order, and elsewhere when it doesn't. The part's stock total and cheapest price stay across every distributor. One per part; a person
+sets or clears it at any time.
 Functions on a connection; none commit.
 """
 

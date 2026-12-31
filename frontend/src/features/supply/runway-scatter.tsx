@@ -5,13 +5,13 @@ import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import type { SupplyInsightsPage } from "@/types/supply";
 
 const CONFIG: ChartConfig = {
-  short: { label: "Runs out before an order could arrive", color: "hsl(var(--destructive))" },
+  short: { label: "Runs out before a new order arrives", color: "hsl(var(--destructive))" },
   fine: { label: "Lasts longer than the lead time", color: "hsl(var(--primary))" },
 };
 
 type Point = SupplyInsightsPage["scatter"][number];
 
-/** Days of stock left against the quoted lead time. Above the line a part runs out before an order could arrive. A dot opens the part. */
+/** Days of stock left against the quoted lead time. Above the line a part runs out before a new order arrives. A dot opens the part. */
 export default function RunwayScatter({ points, onOpen }: { points: Point[]; onOpen: (partId: string) => void }) {
   const short = points.filter((point) => point.days_to_zero < point.lead_days);
   const fine = points.filter((point) => point.days_to_zero >= point.lead_days);
@@ -30,7 +30,7 @@ export default function RunwayScatter({ points, onOpen }: { points: Point[]; onO
             const row = payload?.[0]?.payload as Point | undefined;
             return row ? <div className="border bg-background px-2 py-1 text-xs"><div className="font-medium">{row.mpn}</div><div>{row.manufacturer}</div><div>{row.days_to_zero} days left, lead time {row.lead_days}</div></div> : null;
           }} />
-          <Scatter name="Runs out before an order could arrive" data={short} fill="var(--color-short)" isAnimationActive={false} onClick={open} cursor="pointer" />
+          <Scatter name="Runs out before a new order arrives" data={short} fill="var(--color-short)" isAnimationActive={false} onClick={open} cursor="pointer" />
           <Scatter name="Lasts longer than the lead time" data={fine} fill="var(--color-fine)" isAnimationActive={false} onClick={open} cursor="pointer" />
         </ScatterChart>
       </ChartContainer>

@@ -14,6 +14,7 @@ vi.mock("./supply-api", () => ({ getLibraryComponentOf: (id: string) => getLibra
 vi.mock("./projects-view", () => ({ ProjectsView: () => <div>Projects content</div> }));
 vi.mock("./review-page", () => ({ ReviewPage: () => <div>Review content</div>, useReviewWaiting: () => 3 }));
 vi.mock("./sources-view", () => ({ SourcesView: () => <div>Sources content</div> }));
+vi.mock("./settings-view", () => ({ SettingsDialog: () => <div role="dialog" aria-label="Supply settings" /> }));
 
 import { SupplyWorkspace } from "./supply-workspace";
 
@@ -146,5 +147,13 @@ describe("the Supply section", () => {
     renderAt("admin", "/?section=supply&other=1");
     fireEvent.click(await screen.findByRole("tab", { name: "Dashboard" }));
     expect(screen.getByLabelText("location").textContent).toBe("/?section=supply&other=1");
+  });
+});
+
+describe("the settings", () => {
+  it.each(["dashboard", "tracking", "sources"])("open from the header of the %s tab", async (view) => {
+    renderAt("designer", `/?section=supply&supplyView=${view}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Supply settings" }));
+    expect(await screen.findByRole("dialog", { name: "Supply settings" })).toBeTruthy();
   });
 });
