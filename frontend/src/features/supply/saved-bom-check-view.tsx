@@ -61,7 +61,7 @@ function Opened({ check, user, onReading, onDeleted, refresh }: {
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="font-semibold">{check.name}</h3>
-        <span className="text-xs text-muted-foreground">{check.file_name ? `${check.file_name} · ` : ""}{check.build_quantity.toLocaleString()} {check.build_quantity === 1 ? "board" : "boards"}</span>
+        <span className="text-xs text-muted-foreground">{check.file_name}</span>
         <OptionSelect
           label="Checked on"
           size="sm"
@@ -92,7 +92,7 @@ function Opened({ check, user, onReading, onDeleted, refresh }: {
           ? shown.compared_to ? `${changed.toLocaleString()} ${changed === 1 ? "part" : "parts"} changed since ${formatDateTime(shown.compared_to)}` : `Checked by ${shown.checked_by_name}`
           : shown.progress ? `Checking: ${shown.progress.done} of ${shown.progress.total} parts read` : "Checking"}
       </p>
-      <BomLinesTable supply={supply} build={check.build_quantity} user={user} changes={shown.compared_to ? shown.changes : undefined} />
+      <BomLinesTable supply={supply} lookup={shown.lookup} build={check.build_quantity} user={user} changes={shown.compared_to ? shown.changes : undefined} />
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
