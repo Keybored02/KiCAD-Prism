@@ -14,7 +14,6 @@ import { canOpenSupply, canWriteCatalog } from "@/lib/roles";
 import type { User } from "@/types/auth";
 import type { ProjectSupply, ProjectSupplyPart } from "@/types/supply";
 import { LoadError } from "./load-error";
-import { ProjectBuildFields } from "./project-build-fields";
 import { ProjectCostCards, ProjectCostHistory } from "./project-cost-cards";
 import { ProjectHeadline } from "./project-headline";
 import { OpenPartSheet } from "./open-part-sheet";
@@ -53,22 +52,19 @@ function CostingButton({ projectId, variant, build }: { projectId: string; varia
 export function ProjectSupplyTab({ projectId, user, actionsSlot }: { projectId: string; user: User | null; actionsSlot?: HTMLElement | null }) {
   const allowed = canOpenSupply(user?.role);
   const [variant, setVariant] = useState("");
-  // What a person set; until then the page is for the project's own boards and spares (100 boards and none when it has none).
+  // The boards a person set; until then the page is for the project's own (100 when it has none).
   const [boardsChoice, setBoards] = useState<number | null>(null);
-  const [sparesChoice, setSpares] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [adding, setAdding] = useState<ProjectSupplyPart | null>(null);
   const fetcher = useCallback(
-    (signal: AbortSignal) => getProjectSupply(projectId, variant, boardsChoice ?? undefined, sparesChoice ?? "", signal),
-    [projectId, variant, boardsChoice, sparesChoice],
+    (signal: AbortSignal) => getProjectSupply(projectId, variant, boardsChoice ?? undefined, signal),
+    [projectId, variant, boardsChoice],
   );
-  const loaded = useLoaded<ProjectSupply>(allowed ? `projects/${projectId}/supply/${variant}|${boardsChoice ?? "usual"}|${sparesChoice ?? "usual"}` : null, fetcher, "Could not load the project's supply");
+  const loaded = useLoaded<ProjectSupply>(allowed ? `projects/${projectId}/supply/${variant}|${boardsChoice ?? "usual"}` : null, fetcher, "Could not load the project's supply");
   // The controls stay while a change reloads the page, so a person can go on typing.
   const [last, setLast] = useState<ProjectSupply | null>(null);
   if (loaded.data && loaded.data !== last) setLast(loaded.data);
   const boards = boardsChoice ?? loaded.data?.build_quantity ?? last?.build_quantity ?? 100;
-  const spares = sparesChoice ?? loaded.data?.spares ?? last?.spares ?? "0";
-  const build = { boards, spares };
   if (!allowed) return <p className="text-sm text-muted-foreground">No access</p>;
   if (loaded.status === "error" && !loaded.data) {
     return (
@@ -77,6 +73,7 @@ export function ProjectSupplyTab({ projectId, user, actionsSlot }: { projectId: 
   }
   const supply = loaded.data ?? last;
   if (!supply) return <Skeleton className="h-48 w-full" aria-label="Loading the project's supply" />;
+  const spares = supply.spares ?? "0";
   // A part opens its sheet over the page, with `part` in the address so Back closes it.
   const open = (partId: string) => setSearchParams((current) => { const next = new URLSearchParams(current); next.set("part", partId); return next; });
   // The buttons sit on the page's title row when the page gives a place for them, else at the end of this row.
@@ -84,13 +81,13 @@ export function ProjectSupplyTab({ projectId, user, actionsSlot }: { projectId: 
     <>
       <OutOfDateChip />
       <SettleBadge projectId={projectId} onChanged={loaded.retry} />
-      {supply.available ? <CostingButton projectId={projectId} variant={variant} build={build} /> : null}
-      <TrackProjectButton projectId={projectId} build={build} onChanged={loaded.retry} />
+      {supply.available ? <CostingButton projectId={projectId} variant={variant} build={{ boards, spares }} /> : null}
+      <TrackProjectButton projectId={projectId} boards={boards} onChanged={loaded.retry} />
     </>
   );
-  const own = supply.usual_build == null || (supply.usual_build === boards && supply.usual_spares === spares);
-  const save = () => void keepUsualBuild(projectId, boards, spares).then(() => loaded.refresh(), (error: unknown) => {
-    toast.error(error instanceof Error ? error.message : "Could not save the build");
+  const own = supply.usual_build == null || supply.usual_build === boards;
+  const save = () => void keepUsualBuild(projectId, boards).then(() => loaded.refresh(), (error: unknown) => {
+    toast.error(error instanceof Error ? error.message : "Could not save the boards");
   });
   return (
     <div className="space-y-6">
@@ -101,14 +98,13 @@ export function ProjectSupplyTab({ projectId, user, actionsSlot }: { projectId: 
             options={[{ value: "", label: "Base design" }, ...supply.variants.map((name) => ({ value: name, label: name }))]}
           />
         ) : null}
-        {supply.available ? <ProjectBuildFields boards={boards} spares={spares} onBoards={setBoards} onSpares={setSpares} onSave={own ? undefined : save} /> : null}
         {actionsSlot === undefined ? <span className="ml-auto flex flex-wrap items-center gap-2">{actions}</span> : null}
       </div>
       {actionsSlot ? createPortal(actions, actionsSlot) : null}
       {supply.available ? (
         // A change of boards reloads the page: the old figures stay, dimmed, so the filters keep their place.
         <div className={`space-y-6 transition-opacity ${loaded.status === "loading" ? "opacity-50" : ""}`} aria-busy={loaded.status === "loading"}>
-          <ProjectHeadline supply={supply} boards={boards} onOpenPart={open} />
+          <ProjectHeadline supply={supply} boards={boards} onOpenPart={open} onBoards={setBoards} onSave={own ? undefined : save} />
           <ProjectCostCards supply={supply} boards={boards} onOpenPart={open} />
           <ProjectCostHistory supply={supply} />
           <PurchasePlans projectId={projectId} variant={variant} boards={boards} spares={spares} parts={supply.parts ?? []} canSetDelivery={user?.role === "admin"} />
@@ -125,7 +121,7 @@ export function ProjectSupplyTab({ projectId, user, actionsSlot }: { projectId: 
         <section aria-label="Parts" className="space-y-2">
           <Heading level="block">Parts</Heading>
           <ProjectPartsList
-            projectId={projectId} variant={variant} boards={boardsChoice ?? undefined} spares={sparesChoice ?? undefined} currency={supply.rollup?.currency ?? ""} selectedId={searchParams.get("part")} onOpen={open}
+            projectId={projectId} variant={variant} boards={boardsChoice ?? undefined} currency={supply.rollup?.currency ?? ""} selectedId={searchParams.get("part")} onOpen={open}
             onAddToLibrary={canWriteCatalog(user?.role) ? setAdding : undefined}
           />
         </section>

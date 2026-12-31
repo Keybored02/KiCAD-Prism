@@ -6236,7 +6236,6 @@ class ProjectSupply(TypedDict, total=False):
     rollup: SupplyBomRollup | None
     spares: str | None
     usual_build: int | None
-    usual_spares: str | None
     variant: str
     variants: list[str]
 

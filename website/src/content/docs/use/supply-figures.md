@@ -134,7 +134,7 @@ reads **Unconfirmed**.
 ### Spares
 
 Spares are added to what a build needs, rounded up to whole parts. Set them
-beside **Boards** at the top of the project's **Supply** tab, either **Same for
+in the project's tracking settings, on its **Supply** tab, either **Same for
 every part** or **By package**: **01005 to 0603 passives** start at 2% and
 **Other parts** at 0%. A part is a small passive when its footprint name starts
 like a resistor, capacitor, inductor, ferrite, LED or diode and names one of
@@ -167,7 +167,7 @@ includes it.
 The cheapest offer on every line can mean a delivery from every distributor.
 Open **Suggested purchase plans** on the project's **Supply** tab to see what
 the build costs with delivery, and the ways to pay less. They follow the boards
-and spares shown.
+shown and the project's spares.
 
 | Plan | What it is |
 | --- | --- |

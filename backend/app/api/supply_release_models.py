@@ -120,7 +120,6 @@ class ProjectSupply(SupplyModel):
     usual_build: Optional[int] = Field(default=None, description="The tracked project's usual build; null when it is not tracked.")
     attrition_percent: Optional[float] = Field(default=None, description="The spares, in percent; null is by kind of part.")
     spares: Optional[str] = Field(default=None, description='The spares it is worked out with: a percent, "auto" or "auto:2:0".')
-    usual_spares: Optional[str] = Field(default=None, description="The tracked project's own spares; null when it is not tracked.")
     rollup: Optional[SupplyBomRollup] = None
     parts: Optional[list[ProjectSupplyPart]] = None
     cost_curve: Optional[list[ProjectCostPoint]] = Field(default=None, description="The cost at 1 to 10,000 boards and the chosen size.")
