@@ -111,10 +111,10 @@ function TrackRecord({ page }: { page: ForecastInsights }) {
         </div>
       )]))}
       <p className="mt-3 text-xs text-muted-foreground">
-        End of life: {page.lifecycle.changes} of the {page.lifecycle.needs} lifecycle changes needed have been seen.
+        End of life: {page.lifecycle.changes} of {page.lifecycle.needs} lifecycle changes seen.
         {page.lifecycle.last_buy_lag.available
-          ? ` A last time buy came a median ${Math.round(page.lifecycle.last_buy_lag.median ?? 0)} months after a first sign (${page.lifecycle.last_buy_lag.cases} parts).`
-          : ` The time from a first sign to a last time buy needs ${page.lifecycle.last_buy_lag.needs ?? 5} parts with both; ${page.lifecycle.last_buy_lag.cases} so far.`}
+          ? ` Last time buy ${Math.round(page.lifecycle.last_buy_lag.median ?? 0)} months after the first sign (median of ${page.lifecycle.last_buy_lag.cases} parts).`
+          : ` First sign to last time buy: ${page.lifecycle.last_buy_lag.cases} of ${page.lifecycle.last_buy_lag.needs ?? 5} parts.`}
       </p>
     </ChartCard>
   );

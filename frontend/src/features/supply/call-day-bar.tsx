@@ -16,7 +16,7 @@ export function daySegments(item: BudgetConnector): Segment[] {
   const free = Math.min(item.free?.free ?? 0, left - scheduled - kept);
   return [
     { id: "tracking", label: "Spent on tracking", calls: item.committed.spent, tone: "bg-primary" },
-    { id: "people", label: "Spent by people and one-off checks", calls: item.pool.spent, tone: "bg-warning" },
+    { id: "people", label: "Spent on manual checks", calls: item.pool.spent, tone: "bg-warning" },
     { id: "spare", label: "Spent on spare work", calls: item.spare_spent, tone: "bg-success" },
     { id: "scheduled", label: "Kept for scheduled work", calls: scheduled, tone: "bg-primary/30" },
     { id: "kept", label: "Kept for people", calls: kept, tone: "bg-warning/30" },

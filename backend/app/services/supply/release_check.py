@@ -18,7 +18,6 @@ from datetime import datetime
 from typing import Any, Mapping, Sequence
 
 from app.services.supply import attrition, bom_lookup, clock, compliance_draft, usage
-from app.services.supply import settings as supply_settings
 from app.services.supply.assessment import health as health_rules
 from app.services.supply.assessment import service as assessment
 from app.services.supply.audit import write_audit
@@ -50,7 +49,7 @@ def check(
     return result
 
 
-def _build(conn, project_id: str) -> tuple[int, float | None]:
+def _build(conn, project_id: str) -> tuple[int, attrition.Spares]:
     """The boards and spares the project page prices for (``project_supply.build_of``)."""
 
     from app.services.supply import project_supply
@@ -68,7 +67,6 @@ def _assess(conn, lines: Sequence[usage.UsageLine], now: datetime, project_id: s
     known = bom_lookup.library_identities(bom, bom_lookup.library_readers(conn).get("identities"))
     resolved = bom_lookup.resolve_lines(bom, conn)
     boards, spares = _build(conn, project_id)
-    table = supply_settings.load(conn).spares.table()
     per_board: dict[str, int] = {}
     footprint: dict[str, str] = {}
     for line in bom:
@@ -76,9 +74,9 @@ def _assess(conn, lines: Sequence[usage.UsageLine], now: datetime, project_id: s
         if part_id:
             per_board[part_id] = per_board.get(part_id, 0) + line.quantity
             footprint.setdefault(part_id, line.footprint)
-    # As ``bom_lookup.price``: spares by kind of part from the first line's footprint when none are set, else the one figure.
+    # As ``bom_lookup.price``: by package, the first line's footprint tells a part's spares.
     needs = {
-        part_id: bom_lookup.needed(count, boards, attrition.percent_for(footprint[part_id], table) if spares is None else spares)
+        part_id: bom_lookup.needed(count, boards, attrition.percent_for(spares, footprint[part_id]))
         for part_id, count in per_board.items()
     }
     # A line may be built with its component's approved alternates (D2): each is assessed for the line's need, and the best counts.

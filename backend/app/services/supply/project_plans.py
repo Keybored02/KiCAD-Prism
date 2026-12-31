@@ -1,4 +1,4 @@
-"""The purchase plans of a project's BOM for a build (``purchase_plans``), from the stored lines and offers. Calls no distributor."""
+"""Cheaper ways to buy a project's BOM for a build (``purchase_plans``), from the stored lines and offers. Calls no distributor."""
 
 from __future__ import annotations
 
@@ -9,27 +9,28 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Mapping
 
-from app.services.supply import bom_lookup, fx, pricing, project_supply, purchase_plans, usage
+from app.services.supply import attrition, bom_lookup, fx, pricing, project_supply, purchase_plans, tracking, usage
 from app.services.supply.csv_cells import safe_cell
 from app.services.supply.errors import Missing
 from app.services.supply.providers import registry
-from app.services.supply.settings import DeliveryCharge
 
-NOT_TRACKED, NO_PRICE, NO_STOCK = "not_tracked", "no_price", "no_stock"
+NOT_TRACKED, NO_PRICE, NO_STOCK, NOT_COMPARED = "not_tracked", "no_price", "no_stock", "not_compared"
+NAMES = ("current", "cheapest", "fewer_deliveries")
 
 
 def _money(amount: Decimal) -> str:
     return format(amount.quantize(Decimal("0.01")), "f")
 
 
-def _delivery(charges: Mapping[str, DeliveryCharge], currency: str, rates: fx.Rates | None) -> dict[str, purchase_plans.Delivery]:
-    """The delivery charges in the plans' currency. One whose currency has no rate is left out, as if it was not set."""
+def _delivery(conn, currency: str, rates: fx.Rates | None) -> dict[str, purchase_plans.Delivery]:
+    """What each connector charges to deliver, in the plans' currency. One whose currency has no rate is left out, as if it was not set."""
 
     known = {}
-    for name, charge in charges.items():
-        rate = Decimal(1) if charge.currency == currency else rates.convert(Decimal(1), charge.currency, currency) if rates else None
+    for row in conn.execute("SELECT id, currency, delivery_cost, delivery_free_from FROM supply_connectors WHERE delivery_cost IS NOT NULL").fetchall():
+        own, free_from = row["currency"] or currency, row["delivery_free_from"]
+        rate = Decimal(1) if own == currency else rates.convert(Decimal(1), own, currency) if rates else None
         if rate is not None:
-            known[name] = purchase_plans.Delivery(charge.cost * rate, None if charge.free_from is None else charge.free_from * rate)
+            known[row["id"]] = purchase_plans.Delivery(row["delivery_cost"] * rate, None if free_from is None else free_from * rate)
     return known
 
 
@@ -44,9 +45,9 @@ def _distributor(name: str, quotes: list[pricing.Quote], delivery: purchase_plan
 
 
 def _plan(
-    plan: purchase_plans.Plan, offered: list[str], loaded: bom_lookup.Loaded, needs: Mapping[str, int], delivery: Mapping[str, purchase_plans.Delivery],
+    plan: purchase_plans.Plan, loaded: bom_lookup.Loaded, needs: Mapping[str, int], delivery: Mapping[str, purchase_plans.Delivery],
 ) -> dict[str, Any]:
-    """A plan as the API gives it. ``offered`` is every part some distributor has."""
+    """A plan as the API gives it."""
 
     goods = plan.goods()
     charged = sum((delivery[name].of(spent) for name, spent in goods.items() if name in delivery), Decimal(0))
@@ -69,7 +70,6 @@ def _plan(
         ],
         "extra_pieces": sum(quote.quantity - needs[part] for part, quote in plan.picks.items()),
         "extra_cost": _money(sum((quote.price * (quote.quantity - needs[part]) for part, quote in plan.picks.items()), Decimal(0))),
-        "missing": [loaded.first_line[part] for part in offered if part not in plan.picks],
         "oldest_read": min(reads).isoformat() if reads else None,
         "test_data": any(registry.is_simulated(quote.offer["provider"]) for quote in quotes),
     }
@@ -82,24 +82,25 @@ class _Worked:
     rows: list[dict[str, Any]]
     loaded: bom_lookup.Loaded
     build_quantity: int
-    percent: float | None
+    spares: attrition.Spares
     needs: Mapping[str, int]
     delivery: Mapping[str, purchase_plans.Delivery]
-    offered: list[str]
     without: Mapping[str, str]  # the parts no plan can buy, and why
     unrated: list[str]
     plans: purchase_plans.Plans | None
 
 
-def _work_out(conn, project_id: str, variant: str, build_quantity: int | None, attrition_percent: float | None | str) -> _Worked | None:
+def _work_out(conn, project_id: str, variant: str, build_quantity: int | None, asked: project_supply.Asked) -> _Worked | None:
     rows = usage.project_rows(conn, project_id, variant)
     if not rows:
         return None
-    _tracked, build_quantity, percent = project_supply.build_of(conn, project_id, build_quantity, attrition_percent)
-    loaded = bom_lookup.load(conn, [project_supply.bom_line(row) for row in rows], **bom_lookup.library_readers(conn))
+    tracked, build_quantity, spares = project_supply.build_of(conn, project_id, build_quantity, asked)
+    loaded = bom_lookup.load(
+        conn, [project_supply.bom_line(row) for row in rows], bought_from=tracking.bought_from(conn, tracked), **bom_lookup.library_readers(conn),
+    )
     prices = loaded.settings.pricing
-    needs = bom_lookup.needs_of(loaded, build_quantity, percent)
-    delivery = _delivery(prices.delivery, prices.base_currency, loaded.rates)
+    needs = bom_lookup.needs_of(loaded, build_quantity, spares)
+    delivery = _delivery(conn, prices.base_currency, loaded.rates)
 
     offered: dict[str, dict[str, pricing.Quote]] = {}
     without: dict[str, str] = {}
@@ -109,38 +110,39 @@ def _work_out(conn, project_id: str, variant: str, build_quantity: int | None, a
         unrated.update(pricing.unrated(offers, prices.base_currency, loaded.rates))
         quotes, larger = bom_lookup.ways_to_buy(offers, need, prices.base_currency, loaded.rates)
         cheapest = purchase_plans.cheapest_by_distributor([*quotes, *larger])
+        # A part with a preferred distributor that covers it is bought there, whatever the plan.
+        preferred = [name for name in bom_lookup.preferred_of(loaded, part) if name in cheapest]
         if cheapest:
-            offered[part] = cheapest
+            offered[part] = {name: cheapest[name] for name in preferred or cheapest}
         else:
             without[part] = NO_STOCK if quotes else NO_PRICE
-    preferred = {part: bom_lookup.preferred_order(part, loaded.preferred_of, loaded.settings) for part in offered}
+    plans = purchase_plans.work_out(offered, delivery)
+    if plans:
+        without |= {part: NOT_COMPARED for part in offered if part not in plans.current.picks}
     return _Worked(
-        rows=rows, loaded=loaded, build_quantity=build_quantity, percent=percent, needs=needs, delivery=delivery, offered=list(offered),
-        without=without, unrated=sorted(unrated), plans=purchase_plans.work_out(offered, delivery, preferred),
+        rows=rows, loaded=loaded, build_quantity=build_quantity, spares=spares, needs=needs, delivery=delivery, without=without,
+        unrated=sorted(unrated), plans=plans,
     )
 
 
 def for_project(
-    conn, project_id: str, variant: str = "", build_quantity: int | None = None, attrition_percent: float | None | str = project_supply.DEFAULT,
+    conn, project_id: str, variant: str = "", build_quantity: int | None = None, asked: project_supply.Asked = project_supply.DEFAULT,
 ) -> dict[str, Any] | None:
     """The plans and the lines no plan can buy, or None when the project's BOM has not been read. The build and the spares are the
     project's own unless asked otherwise, as on its Supply page."""
 
-    worked = _work_out(conn, project_id, variant, build_quantity, attrition_percent)
+    worked = _work_out(conn, project_id, variant, build_quantity, asked)
     if worked is None:
         return None
     loaded, found = worked.loaded, worked.plans
 
     def shown(plan: purchase_plans.Plan | None) -> dict[str, Any] | None:
-        return None if plan is None else _plan(plan, worked.offered, loaded, worked.needs, worked.delivery)
+        return None if plan is None else _plan(plan, loaded, worked.needs, worked.delivery)
 
     return {
-        "variant": variant, "build_quantity": worked.build_quantity, "attrition_percent": worked.percent, "currency": loaded.settings.pricing.base_currency,
+        "variant": variant, "build_quantity": worked.build_quantity, "spares": attrition.to_text(worked.spares), "currency": loaded.settings.pricing.base_currency,
         "rates_day": loaded.rates.day.isoformat() if loaded.rates and loaded.rates.day else None,
-        "lowest_total": shown(found.lowest_total) if found else None,
-        "fewest": shown(found.fewest) if found else None,
-        "preferred": shown(found.preferred) if found else None,
-        "fewer": [shown(plan) for plan in found.fewer] if found else [],
+        **{name: shown(getattr(found, name)) if found else None for name in NAMES},
         "not_bought": [
             {"key": line.key, "manufacturer": line.manufacturer, "mpn": line.mpn, "reason": reason}
             for line in loaded.lines if (reason := _reason(loaded.resolved[line.key][1], worked.without))
@@ -163,28 +165,25 @@ class NoSuchPlan(Missing):
 
 
 def _named(plans: purchase_plans.Plans | None, name: str) -> purchase_plans.Plan:
-    """A plan by the name a request gives it: one of the three, or the number of distributors of one of ``fewer``."""
+    """A plan by the name a request gives it (``NAMES``)."""
 
-    if plans is None:
-        raise NoSuchPlan(name)
-    named = {"lowest_total": plans.lowest_total, "fewest": plans.fewest, "preferred": plans.preferred}
-    found = named.get(name) or {str(len(plan.goods())): plan for plan in plans.fewer}.get(name)
+    found = getattr(plans, name) if plans is not None and name in NAMES else None
     if found is None:
         raise NoSuchPlan(name)
     return found
 
 
 def plan_zip(
-    conn, project_id: str, name: str, variant: str = "", build_quantity: int | None = None, attrition_percent: float | None | str = project_supply.DEFAULT,
+    conn, project_id: str, name: str, variant: str = "", build_quantity: int | None = None, asked: project_supply.Asked = project_supply.DEFAULT,
 ) -> tuple[int, bytes]:
     """The boards and a plan as a zip: the whole BOM, and a file for each distributor, in the costing's columns. The lines the plan does
     not buy have a file of their own too."""
 
-    worked = _work_out(conn, project_id, variant, build_quantity, attrition_percent)
+    worked = _work_out(conn, project_id, variant, build_quantity, asked)
     if worked is None:
         raise NoSuchPlan(name)
     plan, loaded = _named(worked.plans, name), worked.loaded
-    result = bom_lookup.price(conn, loaded, worked.build_quantity, worked.percent)
+    result = bom_lookup.price(conn, loaded, worked.build_quantity, worked.spares)
     for line in loaded.lines:
         part, entry = loaded.resolved[line.key][1], result["lines"][line.key]
         if part not in plan.picks:
@@ -212,7 +211,7 @@ def _buy(quote: pricing.Quote) -> dict[str, Any]:
 def _footer(worked: _Worked, plan: purchase_plans.Plan) -> list[list[Any]]:
     """What the plan adds up to, under its lines: the parts, each delivery, the total."""
 
-    shown = _plan(plan, worked.offered, worked.loaded, worked.needs, worked.delivery)
+    shown = _plan(plan, worked.loaded, worked.needs, worked.delivery)
     currency = worked.loaded.settings.pricing.base_currency
     rates, converted = worked.loaded.rates, any(quote.currency != currency for quote in plan.picks.values())
     rows = [("Parts", shown["goods"])]

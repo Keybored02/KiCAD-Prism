@@ -56,7 +56,7 @@ export function PriceQuantity({ partId, quantity, standard, own, canEdit, onChan
   const [open, setOpen] = useState(false);
   return (
     <span className="inline-flex items-center gap-1">
-      <span title={own ? "Set for this part" : `Priced at ${standard.toLocaleString()} pieces unless a part has its own`}>for {quantity.toLocaleString()}</span>
+      <span title={own ? "Set for this part" : "Set in Tracking"}>for {quantity.toLocaleString()}</span>
       {canEdit ? (
         <Button type="button" size="icon" variant="ghost" className="h-5 w-5" aria-label="Change the price quantity" title="Change the price quantity" onClick={() => setOpen(true)}>
           <Pencil className="h-3 w-3" />
