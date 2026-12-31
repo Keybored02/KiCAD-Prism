@@ -16,7 +16,7 @@ from app.api import project_package as route
 from app.core import errors
 from app.core.security import AuthenticatedUser, get_current_user
 from app.main import app
-from app.services import kicad_libraries, project_package
+from app.services import kicad_libraries, project_package, viewer_3d_bundle
 from support.repo import commit_all, git, init_repo
 
 POINTER = "version https://git-lfs.github.com/spec/v1\noid sha256:{}\nsize 12345\n"
@@ -75,6 +75,9 @@ class ProjectPackageTests(unittest.TestCase):
             "relative_path": "boards/demo", "project_file_rel": "demo.kicad_pro", "path_settings": {},
         }
         self.commit = self.save()
+        glb = self.root / "components.glb"
+        glb.write_text("parts")
+        self.parts = self.enterContext(patch.object(viewer_3d_bundle, "parts_file", return_value=(glb, "")))
         self.enterContext(kicad_libraries.pinned(kicad_libraries.Snapshot(environ={"LAB": str(self.server)})))
 
     def write_server(self, path: str, text: str) -> None:
@@ -136,6 +139,25 @@ class ProjectPackageTests(unittest.TestCase):
         self.assertIn("- 3D model C:/Users/me/x.step: a path on one computer.", files["PACK.txt"])
         self.assertIn("- 3D models: ${KICAD10_3DMODEL_DIR}/R.3dshapes/r.step.", files["PACK.txt"])
         self.assertNotIn(str(self.server), "".join(files.values()))
+
+    def test_the_parts_in_3d_are_next_to_the_board_with_the_models_only(self) -> None:
+        self.assertNotIn("boards/demo/demo.glb", self.package())
+        self.parts.assert_not_called()
+        files = self.package("models")
+        self.assertEqual(files["boards/demo/demo.glb"], "parts")
+        self.assertIn("\nboards/demo/demo.glb: the parts in 3D", files["PACK.txt"])
+        self.parts.assert_called_once_with("p", self.commit)
+
+    def test_parts_that_are_not_there_do_not_stop_the_download(self) -> None:
+        for answer, said in (
+            ({"return_value": (None, "it is not ready yet")}, "it is not ready yet."),
+            ({"side_effect": RuntimeError("secret detail")}, "it could not be read on this server."),
+        ):
+            with self.subTest(said), patch.object(viewer_3d_bundle, "parts_file", **answer):
+                files = self.package("models")
+                self.assertNotIn("boards/demo/demo.glb", files)
+                self.assertIn(f"- Parts in 3D for Prism's local preview, boards/demo/demo.glb: {said}", files["PACK.txt"])
+                self.assertNotIn("secret detail", files["PACK.txt"])
 
     def test_a_project_with_all_its_files_is_at_the_top(self) -> None:
         self.files = {"boards/demo/demo.kicad_sch": sheet()}

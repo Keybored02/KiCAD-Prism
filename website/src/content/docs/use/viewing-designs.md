@@ -393,7 +393,9 @@ an LCSC number are left out and counted.
 **See the parts in 3D.** The **3D** tab draws the bare board. To see its parts
 too, export it from KiCad's PCB editor with **File > Export > STEP / GLB**, in
 the GLB format. Save the file next to the board with the board's name, such as
-`power.glb` for `power.kicad_pcb`, and open the project again.
+`power.glb` for `power.kicad_pcb`, and open the project again. A project
+[downloaded from Prism](/KiCAD-Prism/use/projects/#download-a-project) **With 3D
+models** already has this file.
 
 **Propose a part to the library.** Designers and admins can select a part and
 choose **Propose part**, to keep it without importing the project. This sends that
