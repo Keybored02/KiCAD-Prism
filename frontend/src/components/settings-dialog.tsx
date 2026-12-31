@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useCallback } from "react";
+import { Fragment, useState, useEffect, useCallback, type ComponentType } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -8,7 +8,7 @@ import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { GitBranch, Copy, Shield, Plus, Trash2, KeyRound, Cpu, Link2, MoreHorizontal, Server, Webhook, Library, ListOrdered, CircuitBoard, Palette, type LucideIcon, Users } from "lucide-react";
+import { GitBranch, Copy, Shield, Plus, Trash2, KeyRound, Cpu, Link2, MoreHorizontal, Server, Webhook, Library, ListOrdered, Palette, Users } from "lucide-react";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -31,6 +31,7 @@ import { changeOwnPassword, fetchAuthConfig } from "@/lib/auth";
 import { ROLE_OPTIONS, canAdministerWorkspace, roleLabel } from "@/lib/roles";
 import { AppearanceSettings } from "@/components/appearance-settings";
 import { AgentTokensForUser, useAgentTokens, type AgentToken } from "@/components/agent-tokens";
+import { PrismIcon } from "@/components/prism-icon";
 import { PersonalAccessTokens } from "@/components/personal-access-tokens";
 import { ConnectedMcpClients } from "@/components/mcp-clients";
 import { McpGovernanceSettings } from "@/components/mcp-governance";
@@ -55,7 +56,7 @@ interface RoleAssignment {
 interface NavItem {
     tab: SettingsTab;
     label: string;
-    icon: LucideIcon;
+    icon: ComponentType<{ className?: string }>;
     adminOnly?: boolean;
 }
 
@@ -78,7 +79,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
             { tab: "code-hosts", label: "Code hosts", icon: Server, adminOnly: true },
             { tab: "git", label: "Git & SSH", icon: GitBranch, adminOnly: true },
             { tab: "kicad-libraries", label: "KiCad libraries", icon: Library, adminOnly: true },
-            { tab: "kicad-plugin", label: "KiCad plugin", icon: CircuitBoard },
+            { tab: "kicad-plugin", label: "KiCad Agent", icon: PrismIcon },
             { tab: "bom-presets", label: "BOM presets", icon: ListOrdered, adminOnly: true },
             { tab: "access", label: "Access control", icon: Shield, adminOnly: true },
         ],
