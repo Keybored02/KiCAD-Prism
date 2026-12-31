@@ -275,8 +275,9 @@ backup leaves this folder out, so keep a copy of the files.
 ### If the server has no plugin
 
 **Settings → KiCad plugin** then shows a download link instead of the address.
-The worker could not get the files from GitHub: its log says why, and it tries
-again every hour. You can also add the files yourself, as above.
+Either no version is published yet, or the worker could not reach GitHub. When it
+cannot, its log says why and it tries again every hour. You can also add the files
+yourself, as above.
 
 ## Common faults
 
