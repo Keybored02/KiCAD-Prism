@@ -5,15 +5,18 @@ file, the board, every schematic reachable from the root one, the rules, the job
 sets, the drawing sheets, and then the libraries and 3D models on request. Files
 of the repository keep their place, so a ``${KIPRJMOD}/../libs`` path works
 without a change. Only a file that comes from a library of this server, through a
-path variable, gets a new place (``external/``) and a new path.
+path variable, gets a new place (``external/``) and a new path. With 3D models, the
+parts the 3D tab draws come too, as a GLB next to the board: Prism's local preview
+draws them, and has no libraries to find the models in.
 
-Everything is read at the commit, from Git. What cannot be included does not stop
+Everything else is read at the commit, from Git. What cannot be included does not stop
 the package: ``PACK.txt`` lists it. Only a missing file of the design itself does.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import tempfile
@@ -25,12 +28,14 @@ from typing import IO, Any, Iterable, Literal, Mapping, Optional, get_args
 
 from app.core import errors
 from app.release_studio.closure_models import unquote_token
-from app.services import kicad_libraries, kicad_variables, project_revision
+from app.services import kicad_libraries, kicad_variables, project_revision, viewer_3d_bundle
 from app.services.design_bundle.effective_config import ProjectRef, key_at_commit
 from app.services.design_bundle.materialize import lfs_pointer
 from app.services.design_bundle.revision_key import RevisionKeyError, git
 from app.services.kicad_library_reader import iter_forms
 from app.services.project_package_sources import FileUnavailable, Sources, folder_of, join
+
+logger = logging.getLogger(__name__)
 
 Contents = Literal["design", "libraries", "models"]
 CONTENTS: tuple[Contents, ...] = get_args(Contents)
@@ -91,6 +96,8 @@ class _Contents:
     files: dict[str, Path | bytes] = field(default_factory=dict)
     missing: list[str] = field(default_factory=list)
     from_kicad: list[str] = field(default_factory=list)
+    #: The path of the parts' GLB, when it is one of ``files``.
+    parts: Optional[str] = None
 
 
 def build(row: Mapping[str, Any], title: str, commit: Optional[str], contents: Contents) -> Package:
@@ -119,7 +126,27 @@ def build(row: Mapping[str, Any], title: str, commit: Optional[str], contents: C
                 f"{error.path} is not on this server. If it is a Git LFS file, sync the project and try again.",
                 code="file_unavailable",
             ) from error
+        if contents == "models" and key.config.get("board"):
+            _add_parts(collected, str(row["id"]), sha, str(key.config["board"]))
         return _write(repo, sha, title, key.config, contents, collected)
+
+
+def _add_parts(collected: _Contents, project_id: str, sha: str, board: str) -> None:
+    """Put the board's parts next to it, as the GLB the 3D tab draws."""
+
+    path = f"{board.removesuffix('.kicad_pcb')}.glb"
+    if path in collected.files:
+        return
+    try:
+        file, problem = viewer_3d_bundle.parts_file(project_id, sha)
+    except Exception:  # noqa: BLE001 - the design opens in KiCad without it
+        logger.warning("project package: could not read the 3D parts of %s", project_id, exc_info=True)
+        file, problem = None, "it could not be read on this server"
+    if file is None:
+        collected.missing.append(f"Parts in 3D for Prism's local preview, {path}: {problem}.")
+        return
+    collected.files[path] = file
+    collected.parts = path
 
 
 class _Collector:
@@ -438,7 +465,10 @@ def _write(
     spool = tempfile.SpooledTemporaryFile(max_size=_IN_MEMORY)
     try:
         with zipfile.ZipFile(spool, "w", zipfile.ZIP_DEFLATED) as archive:
-            note = _note(title, sha, date, subject, inside(str(config["project_file"])), contents, collected)
+            note = _note(
+                title, sha, date, subject, inside(str(config["project_file"])), contents, collected,
+                parts=inside(collected.parts) if collected.parts else None,
+            )
             archive.writestr(_entry(f"{name}/PACK.txt", stamp), note)
             for path in sorted(collected.files):
                 content = collected.files[path]
@@ -473,7 +503,8 @@ def _common_folder(paths: Iterable[str]) -> str:
 
 
 def _note(
-    title: str, sha: str, date: datetime, subject: str, project_file: str, contents: Contents, collected: _Contents
+    title: str, sha: str, date: datetime, subject: str, project_file: str, contents: Contents, collected: _Contents,
+    *, parts: Optional[str],
 ) -> str:
     lines = [
         title,
@@ -487,6 +518,8 @@ def _note(
         "This is the design as committed. It is not a release.",
         "Outputs, documents and other files of the repository are not in this zip.",
     ]
+    if parts:
+        lines += ["", f"{parts}: the parts in 3D, made by Prism. Its local preview draws them; KiCad does not need the file."]
     for heading, items in (
         ("Not included", collected.missing),
         ("Used, but not in the project's libraries. Most come with KiCad", collected.from_kicad),

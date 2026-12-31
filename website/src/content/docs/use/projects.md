@@ -517,7 +517,10 @@ access to the repository. Choose what it holds:
 - **Design only**: the project file, every schematic, the board and its rules.
 - **Design and libraries**: also the symbol and footprint libraries the design
   uses.
-- **With 3D models**: also the 3D models on the board.
+- **With 3D models**: also the 3D models on the board, and its parts as one GLB
+  file for the [local preview](/KiCAD-Prism/use/viewing-designs/#preview-files-from-your-computer).
+  If the 3D view of that commit is not ready yet, `PACK.txt` says so: download
+  the zip again in a few minutes.
 
 Library paths in the zip are relative to the project. `PACK.txt` names the
 commit and lists anything that could not be included, such as a library that
