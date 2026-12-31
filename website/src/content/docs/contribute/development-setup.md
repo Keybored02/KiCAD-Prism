@@ -430,17 +430,18 @@ cargo deny check licenses sources
 
 ### KiCad plugin and agent
 
-Every change to the plugin or its agent needs a new version, or nobody receives
-it. Raise `VERSION` in `tools/kicad_plugin/version.py`, copy that file to
+The plugin and its agent share a version, apart from Prism's. A change to them
+needs a version that is not released yet, or nobody receives it. If it is released
+already, raise `VERSION` in `tools/kicad_plugin/version.py`, copy that file to
 `tools/prism_agent/version.py`, then run:
 
 ```bash
 python -m pytest tools/tests
-python scripts/kicad_plugin_release.py check --since origin/dev
+python scripts/check_kicad_plugin_version.py --since origin/dev
 ```
 
 `CONTRIBUTING.md` lists the files this covers.
-[Release process](/KiCAD-Prism/contribute/release-process/#other-release-workflows)
+[Release process](/KiCAD-Prism/contribute/release-process/#release-the-kicad-plugin)
 explains how a new version reaches KiCad.
 
 ### Compose files
