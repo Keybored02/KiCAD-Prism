@@ -4,6 +4,7 @@ import { useRef, type ReactNode } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { useWindowedRows } from "@/lib/use-windowed-rows";
+import { cn } from "@/lib/utils";
 import type { BomCheckChange } from "@/types/supply.generated";
 import { changeText } from "./bom-check-changes";
 import type { FileLine } from "./bom-file-model";
@@ -26,7 +27,8 @@ export function BomFileResults({ rows, currency, changes, sort, onSort, onDetail
   changes?: Record<string, BomCheckChange[]>;
   sort: PartsSort;
   onSort: (sort: PartsSort) => void;
-  onDetails: (line: FileLine) => void;
+  /** Opens a line; left out before there is a check. */
+  onDetails?: (line: FileLine) => void;
 }) {
   const tableRef = useRef<HTMLTableElement>(null);
   const shown = useWindowedRows(rows.length, tableRef);
@@ -68,15 +70,15 @@ export function BomFileResults({ rows, currency, changes, sort, onSort, onDetail
 }
 
 /** One line; `children` is the cell after the part. */
-function LineRow({ row: { line, result, part }, lines, onDetails, children }: { row: FileRow; lines: ProjectLines; onDetails: (line: FileLine) => void; children: ReactNode }) {
+function LineRow({ row: { line, result, part }, lines, onDetails, children }: { row: FileRow; lines: ProjectLines; onDetails?: (line: FileLine) => void; children: ReactNode }) {
   const tracked = result?.state === "tracked";
   const buy = result?.bought_with ? null : result?.buy;
   return (
-    <tr data-row className="cursor-pointer border-b last:border-0 hover:bg-muted/30" onClick={() => onDetails(line)}>
+    <tr data-row className={cn("border-b last:border-0", onDetails && "cursor-pointer hover:bg-muted/30")} onClick={onDetails ? () => onDetails(line) : undefined}>
       <td className="px-3 py-2">{tracked ? <StatusDot status={part.status ?? "unknown"} /> : null}</td>
       <td className="px-3 py-2">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <button type="button" className="text-left font-medium hover:underline" onClick={(event) => { event.stopPropagation(); onDetails(line); }}>{part.mpn}</button>
+          <button type="button" disabled={!onDetails} className="text-left font-medium enabled:hover:underline" onClick={(event) => { event.stopPropagation(); onDetails?.(line); }}>{part.mpn}</button>
           <span className="text-xs text-muted-foreground">{line.manufacturer}{line.mpn && line.lcsc ? ` ${line.lcsc}` : ""}</span>
           {tracked ? <ManufacturerHint result={result} /> : null}
           <JlcIcon jlc={result?.jlc} />
