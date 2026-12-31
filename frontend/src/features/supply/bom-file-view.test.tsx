@@ -97,6 +97,7 @@ describe("the BOM file view", () => {
     fireEvent.change(screen.getByLabelText(/BOM file/), { target: { files: [file] } });
     expect(await screen.findByText("bom.csv · 4 rows · 1 left out: no part number")).toBeTruthy();
     expect(screen.getByLabelText("Manufacturer part number")).toHaveTextContent("MPN");
+    expect(screen.getAllByRole("row").slice(1).map((row) => row.textContent), "the lines as they were read").toEqual(["R-10KAcmeR1 R22", "LM,358GlobexU12"]);
     fireEvent.click(screen.getByRole("button", { name: "Check 2 distinct parts" }));
     await waitFor(() => expect(mocked.lookupSupplyBom).toHaveBeenCalled());
     expect(mocked.lookupSupplyBom.mock.calls[0][0]).toEqual([

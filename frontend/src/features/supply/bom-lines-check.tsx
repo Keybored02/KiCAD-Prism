@@ -14,10 +14,10 @@ import type { PartsSort } from "./parts-sort";
 import { SaveBomCheck } from "./save-bom-check";
 import { useBomLinesSupply } from "./use-bom-supply";
 
-/** Looks up the lines of a BOM that is not a project's, when asked to, and shows them as a project's Supply page does. `listed` shows
- * them before that too. A check can be saved only with `onSaved`. */
-export function BomLinesCheck({ lines, fileName = "", user, ready = true, listed = false, headerSlot, onAsk, onSaved }: {
-  lines: FileLine[]; fileName?: string; user: User | null; ready?: boolean; listed?: boolean;
+/** Looks up the lines of a BOM that is not a project's, when asked to, and shows them as a project's Supply page does. Before that it
+ * lists them as they were read. A check can be saved only with `onSaved`. */
+export function BomLinesCheck({ lines, fileName = "", user, ready = true, headerSlot, onAsk, onSaved }: {
+  lines: FileLine[]; fileName?: string; user: User | null; ready?: boolean;
   /** The page's title row, for the buttons. */
   headerSlot?: HTMLElement | null;
   onAsk?: () => void;
@@ -35,7 +35,7 @@ export function BomLinesCheck({ lines, fileName = "", user, ready = true, listed
           Check {lines.length.toLocaleString()} distinct {lines.length === 1 ? "part" : "parts"}
         </Button>
       </HeaderActions>
-      {listed && lines.length > 0 ? <Listed lines={lines} /> : null}
+      {lines.length > 0 ? <Listed lines={lines} /> : null}
     </>
   );
 }
@@ -64,7 +64,7 @@ function Checked({ lines, fileName, user, build, headerSlot, onBuild, onSaved }:
       </HeaderActions>
       {error}
       {supply.truncated ? <p className="text-xs text-warning">First 2,000 parts only</p> : null}
-      <div className={`space-y-3 transition-opacity ${reading ? "opacity-50" : ""}`} aria-busy={reading}>
+      <div className={`space-y-6 transition-opacity ${reading ? "opacity-50" : ""}`} aria-busy={reading}>
         <BomLinesTable supply={supply} lookup={lookup} build={build} user={user} onBuild={onBuild} />
       </div>
     </>
