@@ -57,6 +57,7 @@ class SavedBomCheck(SavedBomCheckBase):
     checked_at: Optional[str]
     running: bool = Field(description="The distributors are being asked now.")
     rollup: Optional[SupplyBomRollup]
+    statuses: dict[str, int] = Field(description="How many lines have each status; a line nothing was found for is unknown.")
 
 
 class BomCheckReading(SupplyModel):
