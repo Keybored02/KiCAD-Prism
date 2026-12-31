@@ -31,7 +31,7 @@ function BoardsEditor({ boards, onBoards, onSave }: { boards: number; onBoards: 
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Change the number of boards" title="Change the number of boards"><Pencil className="h-3.5 w-3.5" /></Button>
+        <Button variant="ghost" size="icon-xs" aria-label="Change the number of boards" title="Change the number of boards"><Pencil /></Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="flex w-auto flex-col items-start gap-2 p-3">
         <NumberField label="Boards" value={boards} low={1} high={1_000_000} className="w-28" onChange={onBoards} />

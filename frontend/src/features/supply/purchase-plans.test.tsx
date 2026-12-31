@@ -75,12 +75,13 @@ describe("PurchasePlans", () => {
     expect(fewer.textContent).toContain("Saves €17.00, 2 fewer deliveries");
     expect(within(fewer).getByRole("link", { name: "Not set" }).getAttribute("href")).toBe("/?section=supply&supplyView=sources");
     expect(within(fewer).getByRole("link", { name: /^Download/ }).getAttribute("href")).toBe("/api/supply/projects/prj/purchase-plans/fewer_deliveries.zip?build_quantity=50&spares=0&variant=Lite");
-    const left = screen.getByRole("region", { name: "Lines not bought" });
+    expect(current.textContent, "how much of the BOM the total covers").toMatch(/\d of \d lines/);
+    const left = screen.getByLabelText("Lines not bought");
     expect(within(left).queryByRole("list")).toBeNull();
     fireEvent.click(within(left).getByRole("button", { name: /not bought/ }));
     expect(left.textContent).toContain("J1 J2");
     expect(left.textContent).toContain("Not tracked");
-    expect(screen.queryByText("No cheaper way found")).toBeNull();
+    expect(screen.queryByText(/No cheaper way found/)).toBeNull();
   });
 
   it("opens one plan at a time on its lines, by distributor", async () => {
@@ -96,7 +97,7 @@ describe("PurchasePlans", () => {
 
   it("says when there is no cheaper way, and links the delivery cost only for those who can set it", async () => {
     await opened(plans({ cheapest: null, fewer_deliveries: null }), false);
-    expect(await screen.findByText("No cheaper way found")).toBeTruthy();
+    expect(await screen.findByText(/^No cheaper way found/)).toBeTruthy();
     expect(screen.getByText("Not set")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Not set" })).toBeNull();
   });
@@ -105,7 +106,7 @@ describe("PurchasePlans", () => {
     await opened(plans({ current: null, cheapest: null, fewer_deliveries: null, not_bought: [{ key: "k1", manufacturer: "Acme", mpn: "GOOD-1", reason: "no_stock" }] }));
     expect(await screen.findByText("No line can be bought")).toBeTruthy();
     expect(screen.queryByText("Not enough stock")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "1 line not bought" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lines not bought 1" }));
     expect(screen.getByText("Not enough stock")).toBeTruthy();
   });
 });
