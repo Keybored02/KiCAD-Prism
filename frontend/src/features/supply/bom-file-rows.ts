@@ -14,11 +14,11 @@ function unitInTotal(buy: SupplyBomBuy): string | null {
   return buy.in_base && buy.quantity ? String(Number((Number(buy.in_base) / buy.quantity).toFixed(4))) : null;
 }
 
-/** The lines of a file as the project's Supply page has its own (`_parts_with_ids` in project_supply.py). */
-export function fileRows(lines: readonly FileLine[], lookup: SupplyBomLookup): FileRow[] {
-  const { converted } = lookup.rollup;
+/** The lines of a file as the project's Supply page has its own (`_parts_with_ids` in project_supply.py); without figures before a check. */
+export function fileRows(lines: readonly FileLine[], lookup: SupplyBomLookup | null): FileRow[] {
+  const converted = lookup?.rollup.converted;
   return lines.map((line) => {
-    const result = lookup.lines[line.key];
+    const result = lookup?.lines[line.key];
     const buy = result?.buy;
     return {
       line,

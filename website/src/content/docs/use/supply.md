@@ -137,14 +137,14 @@ at a distributor**. An administrator can also raise a connector's budget.
 
 ### Check a BOM file that isn't a project
 
-**Upload BOM** checks an XLSX or CSV, such as a customer's BOM or a quote. Map the manufacturer part number (or LCSC number) and
-quantity columns, and choose **Check N distinct parts**. The answer looks like a
+**Upload BOM** checks an XLSX or CSV, such as a customer's BOM or a quote. Map the
+manufacturer part number (or LCSC number) and quantity columns: the lines Prism reads show below. Then choose **Check N distinct parts**. The answer looks like a
 project's Supply page: the Build, Cost, Health and Stock coverage tiles, then the
 lines.
 
 - The check is for one board. Use the pencil on the **Build** tile to change that.
 - The buttons above the table show only the lines that need a look: unchecked,
-  not found, short for this build, not priced or end of life. The search finds a
+  no manufacturer, not found, short for this build, not priced or end of life. The search finds a
   part number, a maker or a reference.
 - A line opens its details, where you can also track the part. A column's name
   sorts the list.
@@ -160,7 +160,7 @@ same page:
 - **Check again** reads the parts nobody read in the last day at your
   distributors, once, and adds a reading. **Changes** then says what differs from
   the reading before: status, lifecycle, price, lead time, and lines that are now
-  short or covered. The date above the table opens an earlier reading. The last
+  short or covered. The date at the top opens an earlier reading. The last
   10 are kept.
 - **Export** downloads the reading on screen as an Excel or CSV file, each line
   with its price, stock, distributor and when they were read.

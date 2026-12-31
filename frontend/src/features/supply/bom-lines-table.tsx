@@ -42,19 +42,21 @@ export function BomLinesTable({ supply, lookup, build, user, onBuild, changes }:
   return (
     <>
       <ProjectHeadline supply={figures} boards={build} onOpenPart={openPart} onBoards={onBuild} />
-      <div className="flex flex-wrap items-center gap-3">
-        {chips.length > 0 ? (
-          <div role="group" aria-label="Needs a look" className="flex flex-wrap gap-1">
-            {chips.map((item) => (
-              <Button key={item.key} size="sm" variant={active === item.key ? "default" : "outline"} aria-pressed={active === item.key} onClick={() => setChip(active === item.key ? null : item.key)}>
-                {item.label}<span className="tabular-nums">{item.count.toLocaleString()}</span>
-              </Button>
-            ))}
-          </div>
-        ) : null}
-        <SearchBox key={query} initial={query} onSearch={setQuery} placeholder="Part number, maker or reference" />
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {chips.length > 0 ? (
+            <div role="group" aria-label="Needs a look" className="flex flex-wrap gap-1">
+              {chips.map((item) => (
+                <Button key={item.key} size="sm" variant={active === item.key ? "default" : "outline"} aria-pressed={active === item.key} onClick={() => setChip(active === item.key ? null : item.key)}>
+                  {item.label}<span className="tabular-nums">{item.count.toLocaleString()}</span>
+                </Button>
+              ))}
+            </div>
+          ) : null}
+          <SearchBox key={query} initial={query} onSearch={setQuery} placeholder={supply.lines.some((line) => line.references.length > 0) ? "Part number, maker or reference" : undefined} />
+        </div>
+        <BomFileResults rows={visible} currency={lookup.rollup.currency ?? ""} changes={changes} sort={sort} onSort={setSort} onDetails={(line) => detail.openLines([line])} />
       </div>
-      <BomFileResults rows={visible} currency={lookup.rollup.currency ?? ""} changes={changes} sort={sort} onSort={setSort} onDetails={(line) => detail.openLines([line])} />
       {detail.element}
     </>
   );
