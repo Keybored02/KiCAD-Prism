@@ -120,7 +120,7 @@ it (see [Read schedule](/KiCAD-Prism/use/supply-components/#read-schedule)).
 
 | To follow | Do this |
 | --- | --- |
-| A project | On its **Supply** tab, choose **Track this project** and pick the designs, distributors and packaging. A bar shows each distributor's daily call limit. New BOM revisions are picked up within 15 minutes: added parts are tracked at tier 1, and removed ones stop unless something else follows them. |
+| A project | On its **Supply** tab, choose **Track this project** and pick the designs, distributors, packaging and spares. A bar shows each distributor's daily call limit. New BOM revisions are picked up within 15 minutes: added parts are tracked at tier 1, and removed ones stop unless something else follows them. |
 | One part | **Supply → Tracking → Track a part**. The number has to belong to a library component. |
 | A component | **Watch component** on its **Supply** tab. It follows the component's current part; if you stop watching, the part drops to whatever else follows it. |
 | Many components | **Track these** in the [catalog](/KiCAD-Prism/use/supply-components/#find-components-by-supply-in-the-catalog). |
@@ -193,11 +193,11 @@ have Prism read the projects nobody has opened yet.
 
 A project's **Supply** tab shows how many boards you can build, what they cost
 and which parts are in the way. Pick a variant from the menu if the project has
-several. **Boards** and **Spares** at the top set what everything on the page is
-worked out for; change them to try another build. On a tracked project, **Save
-for this project** keeps them, and the Dashboard, the cost history and the next
-release snapshot use them. Until then a project is costed for 100 boards and no
-spares.
+several. Use the <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Change the number of boards" style="display:inline;margin:0;vertical-align:-0.2em"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg> on **Build** to try
+another number of boards: everything on the page follows. On a tracked project,
+**Save for this project** keeps it, and the Dashboard, the cost history and the
+next release snapshot use it. Until then a project is costed for 100 boards.
+Spares are set in the project's tracking settings.
 
 | Tile | Shows |
 | --- | --- |

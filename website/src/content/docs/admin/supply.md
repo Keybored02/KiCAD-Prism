@@ -178,8 +178,8 @@ workspace's supply settings: **Costing** (currency), **Health checks**, **Alerts
 **Matching** and **Reference data** (exchange rates and the REACH Candidate
 List). Everyone who reads supply can see them; only administrators change them.
 
-Boards and spares are set on each project's **Supply** tab, and the quantity the
-parts lists show prices for (**Price quantity**) in **Supply → Tracking**.
+Boards and spares are set for each project, on its **Supply** tab, and the quantity
+the parts lists show prices for (**Price quantity**) in **Supply → Tracking**.
 
 The currency menu lists the euro and every currency Prism has an exchange rate
 for, so a workspace in India can cost in Indian rupees (INR). Every price,
