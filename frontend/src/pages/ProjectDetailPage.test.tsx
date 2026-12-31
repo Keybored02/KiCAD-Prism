@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useNavigate, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fetchJson } from "@/lib/api";
@@ -118,6 +118,22 @@ describe("ProjectDetailPage branch polling", () => {
         await new Promise((resolve) => setTimeout(resolve, 20));
 
         expect(branchRequests()).toBe(1);
+    });
+
+    it("doesn't keep what was open in one section for the next", async () => {
+        function Address() {
+            return <output data-testid="address">{useLocation().search}</output>;
+        }
+        render(
+            <MemoryRouter initialEntries={["/project/p1?section=release-studio&workflow=release&comment=c1"]}>
+                <Routes>
+                    <Route path="/project/:projectId" element={<><ProjectDetailPage user={null} /><Address /></>} />
+                </Routes>
+            </MemoryRouter>,
+        );
+        await screen.findAllByText("Board");
+        fireEvent.click(screen.getAllByRole("button", { name: /Workflows/ })[0]);
+        expect(screen.getByTestId("address")).toHaveTextContent(/^\?section=workflows$/);
     });
 
     it("opens the design for a link that names a comment and no section", async () => {

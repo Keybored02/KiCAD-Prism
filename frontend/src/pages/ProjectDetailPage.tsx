@@ -227,7 +227,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
         setActiveSection(section);
         const next = new URLSearchParams(searchParams);
         next.set("section", section);
-        next.delete("comment");
+        for (const name of ["comment", "workflow"]) next.delete(name);
         setSearchParams(next);
     };
 
