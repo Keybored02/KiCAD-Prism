@@ -36,10 +36,13 @@ if problem:
 os.environ["PYTHONPATH"] = site
 sys.path.insert(0, site)
 sys.argv[0] = name
+path = os.path.join(site, target)
 if target.endswith(".py"):
-    sys.argv[0] = path = os.path.join(site, target)
+    sys.argv[0] = path
     sys.path.insert(0, os.path.dirname(path))
     runpy.run_path(path, run_name="__main__")
+elif ":" not in target:
+    os.execv(path, [path, *sys.argv[1:]])
 else:
     module, _, function = target.partition(":")
     __import__(module)
@@ -74,7 +77,6 @@ def stage(plugins: Sequence[Mapping[str, Any]], folder: Path) -> None:
     It is the runner's memory: a plugin has thousands of small files, which take minutes on a slow disk.
     """
 
-    kicad = server_kicad()
     commands = folder / "bin"
     commands.mkdir(parents=True)
     for plugin in plugins:
@@ -83,8 +85,6 @@ def stage(plugins: Sequence[Mapping[str, Any]], folder: Path) -> None:
         problem, python = "", (0, 0)
         if version is None or not archive.is_file():
             problem = f"{plugin['name']} {plugin['version']} isn't on this server. An administrator has to install it again."
-        elif not fits(kicad, version["about"]["kicad"]):
-            problem = f"{plugin['name']} {plugin['version']} is for {kicad_range(version['about']['kicad'])}, and this server has {kicad}."
         else:
             python = tuple(map(int, version["about"]["python"].split(".")))
             with tarfile.open(archive) as packed:

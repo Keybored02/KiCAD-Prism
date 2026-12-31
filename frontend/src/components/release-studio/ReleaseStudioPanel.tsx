@@ -721,14 +721,12 @@ export function ReleaseStudioPanel({
                                             commitsLoading={commitsLoading}
                                             source={source}
                                             variant={variant}
-                                            bomPreset={bomPreset}
                                             canMutate={canStartBuild}
                                             busy={busy}
                                             onCommit={(value) => setCommitSha(resolveCommitSelection(value, commits))}
                                             onBoard={(value) => setSource((current) => current ? { ...current, board: value } : current)}
                                             onSchematic={(value) => setSource((current) => current ? { ...current, schematic: value } : current)}
                                             onVariant={setVariant}
-                                            onBomPreset={setBomPreset}
                                             onContinue={() => {
                                                 if (!source) return;
                                                 void api.saveSourceDefaults(projectId, {
@@ -760,12 +758,14 @@ export function ReleaseStudioPanel({
                                             ipc={ipc}
                                             profiles={profiles}
                                             workflows={workflows}
+                                            bomPresets={{ value: bomPreset, options: source?.bom_presets ?? [], organization: source?.organization_bom_presets }}
                                             canMutate={canStartBuild}
                                             busy={busy}
                                             identityComplete={identityComplete}
                                             impedanceCsv={impedanceCsv}
                                             stackupName={stackupName}
                                             onChange={setManufacturing}
+                                            onBomPreset={setBomPreset}
                                             onImpedanceCsv={setImpedanceCsv}
                                             onStackup={(file) => {
                                                 if (!file) {

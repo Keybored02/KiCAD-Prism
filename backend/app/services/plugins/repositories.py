@@ -124,7 +124,7 @@ def name_of(source: Mapping[str, Any]) -> str:
 
 
 def file_of(source: Mapping[str, Any], version: str) -> RemoteFile:
-    """The file to install. ``version`` empty is the newest that works with this server's KiCad."""
+    """The file to install. ``version`` empty is the newest, one that says it works here if there is one."""
 
     package, kicad = _package(source), use.server_kicad()
     if version:
@@ -133,8 +133,6 @@ def file_of(source: Mapping[str, Any], version: str) -> RemoteFile:
             raise Invalid(f"{package['name']} has no version {version} in its repository")
     else:
         chosen = _ordered(package["versions"], kicad)[0]
-        if not _works(chosen, kicad):
-            raise Invalid(f"No version of {package['name']} works here. {chosen['version']}: {problem(chosen, kicad)}")
     name = PurePosixPath(unquote(urlsplit(chosen["url"]).path)).name
     if not name.endswith(".zip"):
         name = f"{store.slug(package['identifier'])}-{chosen['version']}.zip"
@@ -155,13 +153,15 @@ def _works(version: Mapping[str, Any], kicad: str) -> bool:
 
 
 def problem(version: Mapping[str, Any], kicad: str) -> str:
-    """Why a version won't work in the output runner, or nothing."""
+    """What the version's author says it isn't for, or nothing. It is only shown: it can be installed anyway.
+
+    The list also says how KiCad starts the plugin's button (``runtime``). That tells nothing about a command
+    line, so it isn't used: Board2Pdf's button needs KiCad open, and its ``cli.py`` doesn't.
+    """
 
     if version["platforms"] and "linux" not in version["platforms"]:
         return "Not for Linux, which this server uses"
-    if not use.fits(kicad, version["kicad"]):
-        return f"For {use.kicad_range(version['kicad'])}"
-    return "Works only with KiCad open" if version["runtime"] == "ipc" else ""
+    return "" if use.fits(kicad, version["kicad"]) else f"For {use.kicad_range(version['kicad'])}"
 
 
 def _age(version: Mapping[str, Any]) -> tuple[Any, ...]:
@@ -169,7 +169,7 @@ def _age(version: Mapping[str, Any]) -> tuple[Any, ...]:
 
 
 def _ordered(versions: Sequence[dict[str, Any]], kicad: str) -> list[dict[str, Any]]:
-    """The one to install first: it works here, it is stable, it is the newest."""
+    """The one to install first: it says it works here, it is stable, it is the newest."""
 
     return sorted(versions, key=lambda one: (_works(one, kicad), one["status"] == "stable", _age(one)), reverse=True)
 
@@ -258,7 +258,6 @@ def _version(one: Any) -> dict[str, Any] | None:
         "status": str(one.get("status") or "stable"),
         "kicad": [str(one.get("kicad_version") or ""), str(one.get("kicad_version_max") or "")],
         "platforms": [str(name) for name in one.get("platforms") or []],
-        "runtime": str(one.get("runtime") or ""),
         "url": url,
         "sha256": digest,
         "size": size if isinstance(size, int) else 0,

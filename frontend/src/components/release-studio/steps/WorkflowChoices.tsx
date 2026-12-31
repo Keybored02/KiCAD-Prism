@@ -32,13 +32,13 @@ export function WorkflowChoices({ workflows, disabled, formRef }: {
     return (
         <form ref={formRef} aria-label="Workflows" className="space-y-5" onSubmit={(event) => event.preventDefault()}>
             <div className="space-y-2">
-                <div className="flex min-h-7 items-center justify-between gap-2">
-                    <Label asChild><span>Who makes each file</span></Label>
-                    <Button type="button" size="sm" variant="ghost" onClick={openWorkflows}>Edit in Workflows</Button>
+                <div className="flex min-h-8 items-center justify-between gap-2">
+                    <Label asChild><span>Workflows</span></Label>
+                    <Button type="button" size="sm" variant="outline" onClick={openWorkflows}>Open Workflows</Button>
                 </div>
                 {error && <LoadError error={error.message} onRetry={() => void refresh()} />}
                 {files.length > 0 && (
-                    <fieldset disabled={disabled} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <fieldset disabled={disabled} className="grid gap-3 sm:grid-cols-2">
                         {files.map(({ file, label, maker, options, choose }) => (
                             <div key={file} className="space-y-2">
                                 <Label htmlFor={`rs-maker-${file}`}>{label}</Label>

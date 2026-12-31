@@ -457,7 +457,7 @@ A preset holds:
   out.
 
 Release Studio lists the organization's presets first on every project's
-**Source** stage, marked **(organization)**, and picks the first one unless the
+**Manufacturing** stage, marked **(organization)**, and picks the first one unless the
 project's last release chose another. A project preset with the same name as an
 organization preset is hidden. The build exports with explicit `kicad-cli`
 flags, so the schematic does not need the preset saved in it.

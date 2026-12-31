@@ -1,6 +1,6 @@
 """The organization BOM preset a project's BOM follows: the one Release Studio would default to.
 
-Release Studio's Source stage lists the organization's presets first and makes the first one the
+Release Studio's Manufacturing stage lists the organization's presets first and makes the first one the
 default, unless the project saved another pick that still exists at the commit. When that default is
 an organization preset, the BOM that reaches agents (``get_bom``, ``prism bom --compact``) prints its
 columns, order and labels. A project whose default is a KiCad or project-saved preset has none, and
@@ -58,7 +58,7 @@ def clear_cache() -> None:
 
 
 def default_name(project: Any, commit: str, organization: list[str]) -> str:
-    """The preset name Release Studio's Source stage selects at ``commit`` ('' when it selects none of ours)."""
+    """The preset name Release Studio's Manufacturing stage selects at ``commit`` ('' when it selects none of ours)."""
 
     from app.services import release_studio_service
 

@@ -5,12 +5,13 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { downloadFile } from "@/components/release-studio/api";
 
 import * as api from "./api";
+import { CopyDialog } from "./copy-dialog";
 import { freeName } from "./names";
 import { OptionsDialog } from "./options-dialog";
 import type { Workflow } from "./types";
 import { WorkflowMenu, type WorkflowAction } from "./workflow-menu";
 
-type Asked = "options" | "unshare" | "reset" | "remove";
+type Asked = "options" | "copy" | "unshare" | "reset" | "remove";
 
 /** A card's menu, with the dialogs and requests behind it. */
 export function WorkflowActions({ projectId, workflow, workflows, canChoose, canCreate, isAdmin, onOpen, onLastRun, onChanged }: {
@@ -49,6 +50,7 @@ export function WorkflowActions({ projectId, workflow, workflows, canChoose, can
         "last-run": () => onLastRun?.(),
         options: () => setAsked("options"),
         duplicate: () => void change(() => api.createWorkflow(projectId, { ...definition, name: freeName(definition.name, workflows) })),
+        copy: () => setAsked("copy"),
         export: () => {
             void downloadFile(api.exportUrl(projectId, workflow), `${definition.name}.prism-workflow.json`)
                 .catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Download failed"));
@@ -91,6 +93,7 @@ export function WorkflowActions({ projectId, workflow, workflows, canChoose, can
         "last-run": onLastRun !== undefined,
         options: canChoose,
         duplicate: canCreate,
+        copy: canCreate,
         export: true,
         share: isAdmin && !prisms && !shared,
         unshare: isAdmin && !prisms && shared,
@@ -99,7 +102,7 @@ export function WorkflowActions({ projectId, workflow, workflows, canChoose, can
         reset: canEdit && prisms && customized,
         remove: canEdit && !prisms,
     };
-    const confirm = asked && asked !== "options" ? confirms[asked] : null;
+    const confirm = asked && asked !== "options" && asked !== "copy" ? confirms[asked] : null;
 
     return (
         <>
@@ -111,6 +114,7 @@ export function WorkflowActions({ projectId, workflow, workflows, canChoose, can
             {asked === "options" && (
                 <OptionsDialog projectId={projectId} workflow={workflow} onSaved={onChanged} onClose={() => setAsked(null)} />
             )}
+            {asked === "copy" && <CopyDialog projectId={projectId} workflow={workflow} onClose={() => setAsked(null)} />}
             {confirm && (
                 <ConfirmDialog
                     open

@@ -173,12 +173,12 @@ describe("Workflows in New release", () => {
             serve([JOBSET]);
             await openManufacturing();
             const list = await section();
-            for (const name of ["Gerbers", "Drill files"]) expect(list.getByRole("combobox", { name })).toHaveTextContent("Prism");
+            for (const name of ["Gerbers", "Drill files"]) expect(list.getByRole("combobox", { name })).toHaveTextContent("Default");
             // Nothing makes these two, and what else the jobset writes is in a release already.
             expect(list.queryByRole("combobox", { name: "BOM" })).toBeNull();
             expect(list.queryByText("More files")).toBeNull();
             await chooseOption("Drill files", "Manufacturing Outputs");
-            expect(list.getByRole("combobox", { name: "Gerbers" })).toHaveTextContent("Prism");
+            expect(list.getByRole("combobox", { name: "Gerbers" })).toHaveTextContent("Default");
             expect(await asked()).toEqual([
                 { workflow: "manufacturing", options: {}, variants: [], turned_off: [], makes: ["drill"], more_files: false },
             ]);
@@ -193,6 +193,14 @@ describe("Workflows in New release", () => {
             await openManufacturing();
             const list = await section();
             expect(list.getByRole("combobox", { name: "BOM" })).toHaveTextContent("Fab");
+            // Its columns are the workflow's own, so there is no preset to choose.
+            const preset = screen.getByRole("combobox", { name: "BOM preset" });
+            expect(preset).toBeDisabled();
+            expect(preset).toHaveTextContent("Set by Fab");
+            await chooseOption("BOM", "Default");
+            expect(preset).toBeEnabled();
+            expect(preset).toHaveTextContent("Attributes");
+            await chooseOption("BOM", "Fab");
             expect(list.getByLabelText("Fab")).toBeChecked();
             expect(list.getByRole("group", { name: "Variants" })).toBeInTheDocument();
             // As a source alone, it runs for the variant of the release.
@@ -218,8 +226,8 @@ describe("Workflows in New release", () => {
             serve([{ ...JOBSET, settings: included }]);
             await openManufacturing();
             await section();
-            await chooseOption("Gerbers", "Prism");
-            await chooseOption("Drill files", "Prism");
+            await chooseOption("Gerbers", "Default");
+            await chooseOption("Drill files", "Default");
             expect(await asked()).toBeUndefined();
         });
     });
@@ -252,7 +260,7 @@ describe("Workflows in New release", () => {
     it("opens the Workflows page", async () => {
         serve([PANEL]);
         await openManufacturing();
-        fireEvent.click((await section()).getByRole("button", { name: "Edit in Workflows" }));
+        fireEvent.click((await section()).getByRole("button", { name: "Open Workflows" }));
         expect(screen.getByTestId("section")).toHaveTextContent("workflows");
     });
 });

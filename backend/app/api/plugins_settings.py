@@ -71,7 +71,7 @@ class PluginUpdate(_Input):
     enabled: bool | None = None
     pinned: bool | None = Field(None, description="Stay at this version")
     starts: dict[str, str] | None = Field(
-        None, max_length=20, description="For a package that declares no command: a name, and the Python file it starts"
+        None, max_length=20, description="For a package that declares no command: a name, and the file it starts"
     )
 
 
@@ -106,7 +106,7 @@ class PluginView(BaseModel):
     starts: dict[str, str]
     about: PluginAbout
     ready: bool = Field(description="Whether its files are on the server")
-    problem: str = Field("", description="Why it doesn't work with this server's KiCad")
+    problem: str = Field("", description="Another KiCad than the server's, when the plugin says it is for that one")
     update: str = Field(description="A newer version that works here. Empty for a pinned plugin")
     checked_at: datetime | None = Field(description="When Prism last looked for a newer version")
     check_error: str = Field(description="Why it could not look")
@@ -153,7 +153,7 @@ class PluginRelease(BaseModel):
     published: str
     prerelease: bool
     files: list[str] = Field([], description="Of a GitHub release")
-    problem: str = Field("", description="Why it won't work on this server")
+    problem: str = Field("", description="What its author says it isn't for: this server's KiCad, or Linux")
 
 
 async def _run(work: Callable[[], Any]) -> Any:

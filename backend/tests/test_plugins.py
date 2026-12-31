@@ -143,7 +143,7 @@ class PackageTests(unittest.TestCase):
         theme = json.dumps({**about, "type": "colortheme"})
         self.refused("t.zip", zipped({"metadata.json": theme, **files}), "is a colortheme for KiCad, not a plugin")
         self.refused("t.zip", zipped({"metadata.json": "{}", **files}), "isn't one of KiCad's")
-        self.refused("t.zip", zipped({"metadata.json": json.dumps(about)}), "no Python file")
+        self.refused("t.zip", zipped({"metadata.json": json.dumps(about)}), "no plugin files")
 
     def test_what_is_not_a_plugin(self) -> None:
         self.assertEqual(self.read("t.zip", zipped({"a/run.py": ""})).kind, "files")
@@ -438,10 +438,8 @@ class InstallTests(PluginCase):
         self.assertEqual((view["commands"], view["about"]["starts"], view["about"]["kicad"]), ([], [start], ["", "9.0"]))
         body = {"starts": {"tool": start}}
         self.assertEqual(self.call("PATCH", "/org-example-tool", body, etag=view["etag"]).json["commands"], ["tool"])
-        shown = self.run_command(workflow("tool"), "tool")
-        self.assertIn("tool: Tool 1.2 is for KiCad 9.0 or earlier, and this server has 10.0.4.", shown.stderr)
-        with mock.patch.object(use, "worker_kicad_version", lambda: "9.0.7"):
-            self.assertEqual(self.run_command(workflow("tool"), "tool").stdout, "tool 1\n")
+        # It says it is for KiCad 9, and this server has 10: the page shows it, and the command runs.
+        self.assertEqual(self.run_command(workflow("tool"), "tool").stdout, "tool 1\n")
         again = self.upload("tool.zip", zipped({"metadata.json": json.dumps({**about, "versions": [{"version": "1.3"}]}), **files}))
         self.assertEqual((again.status, self.queue[-1][0]["version"]), (202, "1.3"))
         newer = self.queue[-1][0]["source"]
@@ -450,6 +448,31 @@ class InstallTests(PluginCase):
         self.call("POST", "/org-example-tool/install", {})
         self.assertEqual(self.queue[-1][0]["source"], newer)
         self.assertEqual(self.upload("t.txt", b"x").status, 422)
+
+    def starts(self, version: str, **files: str) -> list[str]:
+        """The files offered for a command, of a package with ``files``."""
+
+        about = {"identifier": "org.example.tool", "name": "Tool", "versions": [{"version": version}]}
+        plugins = {f"plugins/{name.replace('__', '.', 1)}": text for name, text in files.items()}
+        self.upload("tool.zip", zipped({"metadata.json": json.dumps(about), **plugins}))
+        self.work()
+        return self.call("GET", "/org-example-tool").json["plugin"]["about"]["starts"]
+
+    def test_the_files_offered_for_a_command(self) -> None:
+        native = "\x7fELF"
+        with self.subTest("programs, of Python or not"):
+            files = {"cli__py": "if (__name__ == '__main__'):\n    pass", "helper__py": "", "tool": native, "lib__so": native, "run__sh": "#!/bin/sh"}
+            self.assertEqual(self.starts("1.0", **files), [f"org_example_tool/{name}" for name in ("cli.py", "run.sh", "tool")])
+        with self.subTest("nothing looks like one, so all are"):
+            self.assertEqual(self.starts("1.1", cli__py="import sys", other__py="", note__txt="x"), ["org_example_tool/cli.py", "org_example_tool/other.py"])
+
+    @unittest.skipUnless(sys.platform == "linux", "a script with an interpreter is started by Linux")
+    def test_a_program_that_is_not_python(self) -> None:
+        self.starts("1.0", tool="#!/bin/sh\necho native")
+        view = self.call("GET", "/org-example-tool").json["plugin"]
+        self.call("PATCH", "/org-example-tool", {"starts": {"tool": "org_example_tool/tool"}}, etag=view["etag"])
+        shown = self.run_command(workflow("tool"), "tool")
+        self.assertEqual(shown.stdout, "native\n", shown.stderr)
 
     def test_a_command_that_can_not_start_says_why(self) -> None:
         self.install("one")
@@ -470,7 +493,7 @@ class AdministrationTests(PluginCase):
         self.work()
         off = self.call("GET", "/one").json["plugin"]
         self.assertEqual(self.call("PATCH", "/one", {"enabled": True}, etag=off["etag"]).json["code"], "command_taken")
-        for starts in ({"kicad-cli": "a.py"}, {"a b": "a.py"}, {"x": "../a.py"}, {"x": "/a.py"}, {"x": "a.sh"}):
+        for starts in ({"kicad-cli": "a.py"}, {"a b": "a.py"}, {"x": "../a.py"}, {"x": "/a.py"}, {"x": "a;b"}):
             self.assertIn(self.call("PATCH", "/one", {"starts": starts, "enabled": True}, etag=off["etag"]).status, (409, 422), starts)
 
     def test_a_removed_plugin_keeps_its_versions_for_the_builds_that_name_them(self) -> None:

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { OptionSelect } from "@/components/ui/option-select";
 import {
     Select,
     SelectContent,
@@ -73,11 +74,13 @@ export function ManufacturingStep({
     ipc,
     profiles,
     workflows,
+    bomPresets,
     canMutate,
     busy,
     impedanceCsv,
     stackupName,
     onChange,
+    onBomPreset,
     onImpedanceCsv,
     onStackup,
     onBuild,
@@ -88,11 +91,14 @@ export function ManufacturingStep({
     ipc: ManufacturingChoices;
     profiles: VendorProfile[];
     workflows: ReleaseWorkflows;
+    /** The columns of the BOM that Prism writes. The organization's presets are marked. */
+    bomPresets: { value: string; options: string[]; organization?: string[] };
     canMutate: boolean;
     busy: string;
     impedanceCsv: string;
     stackupName: string;
     onChange: (next: ReleaseManufacturing) => void;
+    onBomPreset: (value: string) => void;
     onImpedanceCsv: (value: string) => void;
     onStackup: (file: File | null) => void;
     onBuild: () => void;
@@ -148,6 +154,21 @@ export function ManufacturingStep({
                     placeholder="Select a treatment"
                     otherPlaceholder="Other treatment"
                 />
+                <div className="space-y-2">
+                    <Label htmlFor="rs-bom-preset">BOM preset</Label>
+                    <OptionSelect
+                        id="rs-bom-preset"
+                        className="w-full"
+                        // A workflow that makes the BOM chooses its columns too.
+                        value={workflows.bomFrom ? "" : bomPresets.value}
+                        placeholder={workflows.bomFrom ? `Set by ${workflows.bomFrom}` : "KiCad BOM preset"}
+                        disabled={!canMutate || Boolean(workflows.bomFrom) || bomPresets.options.length === 0}
+                        options={bomPresets.options.map((name) => ({
+                            value: name, label: bomPresets.organization?.includes(name) ? `${name} (organization)` : name,
+                        }))}
+                        onChange={onBomPreset}
+                    />
+                </div>
             </div>
             {profiles.length > 0 && (
                 <div className="space-y-2">

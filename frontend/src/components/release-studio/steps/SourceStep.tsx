@@ -2,13 +2,6 @@ import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 import { OptionSelect } from "@/components/ui/option-select";
 
 import type { ProjectCommit, ReleaseSource } from "../types";
@@ -19,14 +12,12 @@ export function SourceStep({
     commitsLoading,
     source,
     variant,
-    bomPreset,
     canMutate,
     busy,
     onCommit,
     onBoard,
     onSchematic,
     onVariant,
-    onBomPreset,
     onContinue,
 }: {
     commits: ProjectCommit[];
@@ -34,14 +25,12 @@ export function SourceStep({
     commitsLoading: boolean;
     source: ReleaseSource | null;
     variant: string;
-    bomPreset: string;
     canMutate: boolean;
     busy: string;
     onCommit: (sha: string) => void;
     onBoard: (value: string) => void;
     onSchematic: (value: string) => void;
     onVariant: (value: string) => void;
-    onBomPreset: (value: string) => void;
     onContinue: () => void;
 }) {
     const ready = Boolean(commitSha && source?.board && source.schematic);
@@ -57,7 +46,6 @@ export function SourceStep({
         ...commits.map((commit) => ({ value: commit.full_hash, label: `${commit.hash} · ${commit.message}` })),
         ...(pasted ? [{ value: commitSha, label: `${commitSha.slice(0, 7)} · pasted SHA` }] : []),
     ];
-    const organizationPresets = new Set(source?.organization_bom_presets);
     return (
         <div className="space-y-5">
             <Heading level="section">Source</Heading>
@@ -94,21 +82,6 @@ export function SourceStep({
                 </Field>
                 <FileSelect label="Board" value={source?.board ?? ""} options={source?.boards ?? []} onChange={onBoard} disabled={Boolean(busy)} />
                 <FileSelect label="Schematic" value={source?.schematic ?? ""} options={source?.schematics ?? []} onChange={onSchematic} disabled={Boolean(busy)} />
-                <Field label="BOM preset">
-                    <Select value={bomPreset} onValueChange={onBomPreset} disabled={!source?.bom_presets.length || Boolean(busy)}>
-                        <SelectTrigger id="rs-source-bom" className="w-full">
-                            <SelectValue placeholder="KiCad BOM preset" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {(source?.bom_presets ?? []).map((item) => (
-                                <SelectItem key={item} value={item}>
-                                    {item}
-                                    {organizationPresets.has(item) ? " (organization)" : ""}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </Field>
             </div>
             {canMutate && (
                 <Button disabled={!ready || Boolean(busy)} onClick={onContinue}>

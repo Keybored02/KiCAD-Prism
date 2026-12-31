@@ -327,8 +327,9 @@ The **⋯** menu of a card has:
   include it; see
   [Workflows in a release](/KiCAD-Prism/use/release-studio/#workflows-in-a-release).
 - **Duplicate**: a copy in this project.
-- **Export**: the workflow as a file. **New workflow → Import a file** adds it to
-  another project or another Prism.
+- **Copy to a project**: a copy in another project, with its files.
+- **Export**: the workflow and its files as one `.json` file. **Import**, above
+  the cards, adds it to another project or another Prism.
 - **Hide**, for Prism's own and shared workflows. **Hidden**, above the cards,
   shows them again.
 - **Reset to default**, for one of Prism's that was changed in this project.

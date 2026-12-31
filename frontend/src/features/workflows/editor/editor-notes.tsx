@@ -13,7 +13,7 @@ export function EditorNotes({ editor, onDuplicate }: {
     const beside = problem && !problem.step && !problem.option && problem.field !== "name" ? problem.message : "";
     const count = workflow?.projects_using ?? 0;
     return (
-        <div className="mb-4 grid gap-2 empty:hidden">
+        <div className="grid gap-2 empty:hidden">
             {workflow?.shared && !workflow.can_edit && onDuplicate && (
                 <Alert variant="info">
                     <AlertDescription>

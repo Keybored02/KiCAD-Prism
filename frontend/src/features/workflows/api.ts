@@ -1,5 +1,6 @@
 import { fetchChecked, fetchDesignJson, fetchJson } from "@/lib/api";
 
+import { freeName } from "./names";
 import type {
     LastRun, RunChoices, Workflow, WorkflowDefinition, WorkflowFile, WorkflowList, WorkflowSettings, WorkflowTrial, WorkflowVersion,
 } from "./types";
@@ -79,6 +80,15 @@ export const importWorkflow = (projectId: string, exported: { workflow: unknown 
         { method: "POST", body: JSON.stringify(exported) },
         "Could not import the workflow",
     );
+
+/** Its files go with it. The copy takes a free name in the other project. */
+export async function copyWorkflow(projectId: string, workflow: Workflow, target: string): Promise<Workflow> {
+    const [exported, { workflows }] = await Promise.all([
+        fetchJson<{ workflow: unknown }>(exportUrl(projectId, workflow), {}, "Could not read the workflow"),
+        listWorkflows(target),
+    ]);
+    return importWorkflow(target, exported, freeName(workflow.definition.name, workflows));
+}
 
 export const exportUrl = (projectId: string, workflow: Workflow) => `${one(projectId, workflow)}/export`;
 

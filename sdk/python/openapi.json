@@ -33220,7 +33220,7 @@
           },
           "problem": {
             "default": "",
-            "description": "Why it won't work on this server",
+            "description": "What its author says it isn't for: this server's KiCad, or Linux",
             "title": "Problem",
             "type": "string"
           },
@@ -33328,7 +33328,7 @@
                 "type": "null"
               }
             ],
-            "description": "For a package that declares no command: a name, and the Python file it starts",
+            "description": "For a package that declares no command: a name, and the file it starts",
             "title": "Starts"
           }
         },
@@ -33464,7 +33464,7 @@
           },
           "problem": {
             "default": "",
-            "description": "Why it doesn't work with this server's KiCad",
+            "description": "Another KiCad than the server's, when the plugin says it is for that one",
             "title": "Problem",
             "type": "string"
           },

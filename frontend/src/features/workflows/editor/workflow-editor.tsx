@@ -4,6 +4,7 @@ import { ArrowLeft, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Heading } from "@/components/ui/heading";
+import { ResizablePanel } from "@/components/ui/resizable-panel";
 
 import { freeName } from "../names";
 import type { WorkflowList } from "../types";
@@ -18,6 +19,9 @@ import { StepList } from "./step-list";
 import { TrySection } from "./try-section";
 import { useEditor, type Editing } from "./use-editor";
 import { VersionsDialog } from "./versions-dialog";
+
+// Below lg the panels are above and below the step instead of beside it.
+const PANEL = "max-lg:h-auto max-lg:!w-full max-lg:border-x-0 max-lg:[&>[role=separator]]:hidden";
 
 /** A workflow's steps, options and files, in place of the cards. Read-only for who can't change it. */
 export function WorkflowEditor({ projectId, list, editing, onSaved, onClose }: {
@@ -37,13 +41,15 @@ export function WorkflowEditor({ projectId, list, editing, onSaved, onClose }: {
         ? list.separate_steps[workflow.id]?.steps : undefined;
 
     return (
-        <div>
-            <div className="mb-4 flex min-h-8 items-center gap-2">
-                <Button size="sm" variant="ghost" className="-ml-2.5" onClick={() => { if (editor.changed) setAsked("leave"); else onClose(); }}>
+        <div className="flex h-full min-h-0 flex-col">
+            <header className="flex h-11 shrink-0 items-center gap-2 border-b px-2">
+                <Button
+                    size="icon-sm" variant="ghost" aria-label="Back to workflows" title="Back to workflows"
+                    onClick={() => { if (editor.changed) setAsked("leave"); else onClose(); }}
+                >
                     <ArrowLeft />
-                    Workflows
                 </Button>
-                <Heading as="h2" level="section" className="min-w-0 flex-1 truncate">{draft.name}</Heading>
+                <Heading as="h2" level="group" className="min-w-0 flex-1 truncate border-l pl-3">{draft.name}</Heading>
                 {workflow && workflow.version > 0 && (
                     <Button size="icon-sm" variant="ghost" aria-label="Versions" title="Versions" onClick={() => setAsked("versions")}>
                         <History />
@@ -52,20 +58,27 @@ export function WorkflowEditor({ projectId, list, editing, onSaved, onClose }: {
                 {!readOnly && (
                     <Button size="sm" disabled={editor.busy || (workflow !== null && !editor.changed)} onClick={() => void editor.save()}>Save</Button>
                 )}
-            </div>
-            <EditorNotes
-                editor={editor}
-                onDuplicate={list.can_create ? () => editor.open({ workflow: null, definition: { ...draft, name: freeName(draft.name, list.workflows) } }) : undefined}
-            />
-            <div className="grid gap-6 lg:grid-cols-[12rem_minmax(0,1fr)_17rem]">
-                <StepList
-                    steps={draft.steps}
-                    selected={selected}
-                    readOnly={readOnly}
-                    onSelect={editor.setSelected}
-                    onAdd={() => change({ ...draft, steps: [...draft.steps, newStep(draft.steps)] }, draft.steps.length)}
-                />
-                <div className="min-w-0 space-y-6">
+            </header>
+            <div className="themed-scrollbar flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto lg:flex-row">
+                <ResizablePanel
+                    side="left" storageKey="prism.workflows.stepsWidth" defaultWidth={208} minWidth={160} maxWidth={360}
+                    className={`${PANEL} max-lg:border-b`} aria-label="Steps of the workflow"
+                >
+                    <div className="themed-scrollbar h-full overflow-y-auto p-2">
+                        <StepList
+                            steps={draft.steps}
+                            selected={selected}
+                            readOnly={readOnly}
+                            onSelect={editor.setSelected}
+                            onAdd={() => change({ ...draft, steps: [...draft.steps, newStep(draft.steps)] }, draft.steps.length)}
+                        />
+                    </div>
+                </ResizablePanel>
+                <div className="themed-scrollbar flex min-w-0 flex-1 flex-col gap-6 p-4 lg:overflow-y-auto">
+                    <EditorNotes
+                        editor={editor}
+                        onDuplicate={list.can_create ? () => editor.open({ workflow: null, definition: { ...draft, name: freeName(draft.name, list.workflows) } }) : undefined}
+                    />
                     <fieldset disabled={readOnly} aria-label={step ? step.name : "Details"} className="grid min-w-0 gap-4">
                         {step && selected !== null ? (
                             <StepForm
@@ -93,26 +106,31 @@ export function WorkflowEditor({ projectId, list, editing, onSaved, onClose }: {
                         </Shown>
                     )}
                 </div>
-                <div className="grid content-start gap-5">
-                    <OptionsSection definition={draft} readOnly={readOnly} problem={problem} onChange={change} />
-                    <FilesSection
-                        projectId={projectId}
-                        workflow={workflow}
-                        files={draft.files}
-                        readOnly={readOnly}
-                        onAdd={editor.addFile}
-                        onRemove={(name) => change({ ...draft, files: draft.files.filter((file) => file.name !== name) })}
-                    />
-                    {list.can_create && (
-                        <TrySection
+                <ResizablePanel
+                    side="right" storageKey="prism.workflows.optionsWidth" defaultWidth={296} minWidth={240} maxWidth={480}
+                    className={`${PANEL} max-lg:border-t`} aria-label="Options, files and a try"
+                >
+                    <div className="themed-scrollbar grid content-start gap-5 overflow-y-auto p-4">
+                        <OptionsSection definition={draft} readOnly={readOnly} problem={problem} onChange={change} />
+                        <FilesSection
                             projectId={projectId}
-                            definition={draft}
-                            startWith={workflow?.settings.options ?? {}}
-                            busy={editor.busy || Boolean(trial?.active)}
-                            onTry={(choices) => void editor.tryOut(choices, (job) => setTrial({ job, active: true }))}
+                            workflow={workflow}
+                            files={draft.files}
+                            readOnly={readOnly}
+                            onAdd={editor.addFile}
+                            onRemove={(name) => change({ ...draft, files: draft.files.filter((file) => file.name !== name) })}
                         />
-                    )}
-                </div>
+                        {list.can_create && (
+                            <TrySection
+                                projectId={projectId}
+                                definition={draft}
+                                startWith={workflow?.settings.options ?? {}}
+                                busy={editor.busy || Boolean(trial?.active)}
+                                onTry={(choices) => void editor.tryOut(choices, (job) => setTrial({ job, active: true }))}
+                            />
+                        )}
+                    </div>
+                </ResizablePanel>
             </div>
             <ConfirmDialog
                 open={asked === "leave"}

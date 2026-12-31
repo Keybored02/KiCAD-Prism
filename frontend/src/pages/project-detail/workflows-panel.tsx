@@ -8,6 +8,7 @@ import { LoadingState } from "@/components/ui/loading-state";
 import * as api from "@/features/workflows/api";
 import type { Editing } from "@/features/workflows/editor/use-editor";
 import { WorkflowEditor } from "@/features/workflows/editor/workflow-editor";
+import { ImportButton } from "@/features/workflows/import-button";
 import { NewWorkflowButton } from "@/features/workflows/new-workflow-button";
 import { hasChoices } from "@/features/workflows/run-choices";
 import { RunForm } from "@/features/workflows/run-form";
@@ -89,7 +90,7 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
         );
     }
     return (
-        <div className="max-w-5xl">
+        <div className="themed-scrollbar min-h-0 flex-1 overflow-auto p-6">
             <div className="flex min-h-8 flex-wrap items-center gap-2">
                 <Heading as="h2" level="section" className="flex-1">Workflows</Heading>
                 {hidden > 0 && (
@@ -98,12 +99,14 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
                     </Button>
                 )}
                 {list.data?.can_create && (
-                    <NewWorkflowButton
-                        projectId={projectId}
-                        workflows={workflows}
-                        onNew={(definition) => setEditing({ workflow: null, definition })}
-                        onImported={list.refresh}
-                    />
+                    <>
+                        <ImportButton projectId={projectId} workflows={workflows} onImported={list.refresh} />
+                        <NewWorkflowButton
+                            projectId={projectId}
+                            workflows={workflows}
+                            onNew={(definition) => setEditing({ workflow: null, definition })}
+                        />
+                    </>
                 )}
             </div>
             <p className="mb-6 mt-1 text-sm text-muted-foreground">
@@ -113,7 +116,7 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
             </p>
             {list.error && <LoadError className="mb-4" error={list.error.message} onRetry={() => void list.refresh()} />}
             {list.loading && <LoadingState label="Loading workflows" />}
-            <div className="mb-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="mb-6 grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-4">
                 {workflows.map((workflow) => {
                     if (workflow.settings.hidden && !showHidden) return null;
                     const last = runs.data?.find((candidate) => candidate.workflow === workflow.id);

@@ -31,10 +31,14 @@ A plugin can also be published in more than one place, with different contents:
 | --- | --- | --- |
 | KiKit | PyPI, `KiKit` | `kikit` |
 | Interactive HTML BOM | PyPI, `InteractiveHtmlBom` | `generate_interactive_bom` |
+| Board2Pdf | KiCad's repository | Name one for `cli.py` |
 
-The KiKit in KiCad's repository is only its window in KiCad, without the command.
+The KiKit in KiCad's repository is only its window in KiCad. So for KiKit and
+Interactive HTML BOM, **Install** under **Available** gets the package on PyPI,
+which declares the command. If the card of one says **No commands**, select
+**Switch to it** to replace it with that one.
 
-**New workflow** has a workflow ready for each of the two: **KiKit panel** and
+**New workflow** has a workflow ready for two of them: **KiKit panel** and
 **Interactive BOM**.
 
 ## Install a plugin
@@ -42,8 +46,8 @@ The KiKit in KiCad's repository is only its window in KiCad, without the command
 From KiCad's repository:
 
 1. Open **Settings → Plugins** and select **Available**.
-2. Find the plugin. A label says when it isn't for the server's version of KiCad,
-   or when it works only with KiCad open.
+2. Find the plugin. A label says when its author declares it for another version of
+   KiCad, or not for Linux. You can install it anyway.
 3. Select **Install**.
 
 From anywhere else:
@@ -67,7 +71,8 @@ Install the ones you trust.
 ## Name a command
 
 A plugin from a KiCad repository usually declares no commands, and its card says
-**No commands**. If it has a file that can be started from a terminal:
+**No commands**. If it has a file that can be started from a terminal, a Python
+file or a program for Linux:
 
 1. Select **⋯ → Commands**.
 2. Write a name beside the file, such as `ibom`. Leave the others empty.
@@ -106,7 +111,7 @@ plugin installed from a file.
 
 A new version of Prism can have a new version of KiCad. When a plugin says it
 isn't for that KiCad, its card says so, and the dot appears too. Its commands
-stop with the same message. Update the plugin, or go back to the Prism you had.
+still run. If one fails, update the plugin, or go back to the Prism you had.
 
 ## Turn off or remove a plugin
 
