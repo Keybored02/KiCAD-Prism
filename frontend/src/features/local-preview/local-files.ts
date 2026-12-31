@@ -1,6 +1,6 @@
 import { listZip } from "@/lib/archive";
 
-/** A file on this computer, or in a ZIP on it. It is read in the page and never sent. */
+/** A file on this computer, or in a ZIP on it. It is read in the page. */
 export interface LocalFile {
     /** From the top of what was opened. */
     path: string;

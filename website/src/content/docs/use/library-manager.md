@@ -136,6 +136,10 @@ Open **Import Center**. It offers three sources:
   when your administrator has set up server roots
   ([Configuration](/KiCAD-Prism/admin/configuration/)).
 
+A part proposed from a
+[local preview](/KiCAD-Prism/use/viewing-designs/#preview-files-from-your-computer)
+arrives here too.
+
 Each scan creates an import session in the **Sessions** list. Then:
 
 1. Select the session and review its candidates and **Findings**.

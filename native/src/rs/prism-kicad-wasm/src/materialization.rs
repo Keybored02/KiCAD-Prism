@@ -15,6 +15,8 @@ use prism_kicad_contracts::generated::materialization_request::MaterializationRe
 #[cfg(feature = "materialize")]
 use prism_kicad_core::board_materialization::materialize_project;
 #[cfg(feature = "materialize")]
+use prism_kicad_core::default_stackup::with_default_stackup;
+#[cfg(feature = "materialize")]
 use prism_kicad_materialization_pack::encode_pack;
 use prism_kicad_materialization_pack::{PackLimits, PackReader};
 use std::collections::BTreeMap;
@@ -25,7 +27,8 @@ fn js_error(error: impl std::fmt::Display) -> JsValue {
 }
 
 /// Materialize a board (with its optional project file) for a JSON
-/// `kicad_monkey.materialization.request` and return the packed encoding.
+/// `kicad_monkey.materialization.request` and return the packed encoding. A
+/// board that states no stackup has KiCad's default one, as in a design bundle.
 #[cfg(feature = "materialize")]
 #[wasm_bindgen(js_name = materializeBoardPack)]
 pub fn materialize_board_pack(
@@ -34,6 +37,8 @@ pub fn materialize_board_pack(
     request_json: &str,
 ) -> Result<Vec<u8>, JsValue> {
     let request: MaterializationRequestA0 = serde_json::from_str(request_json).map_err(js_error)?;
+    let implicit = with_default_stackup(board);
+    let board = implicit.as_deref().unwrap_or(board);
     let document = materialize_project(board, project.as_deref(), &request).map_err(js_error)?;
     encode_pack(&document).map_err(js_error)
 }

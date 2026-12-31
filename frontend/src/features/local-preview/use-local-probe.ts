@@ -3,10 +3,11 @@ import { useEffect } from "react";
 import { usePrismCrossProbe } from "@/hooks/use-prism-cross-probe";
 import type { EcadView, EcadViewerPair } from "@/lib/ecad-viewer";
 import { crossProbeRequestForSelection, normalizeEcadSelection } from "@/lib/prism-selection";
+import type { PrismSemanticIndex } from "@/types/prism-selection";
 
-/** Double-clicking a part or a net in one document finds it in the other. */
-export function useLocalProbe(viewers: EcadViewerPair, revisionKey: string) {
-    const { crossProbe, clear, registerClient, notifyClientReady } = usePrismCrossProbe(null);
+/** What is selected in either document. Double-clicking a part or a net finds it in the other one too. */
+export function useLocalProbe(viewers: EcadViewerPair, revisionKey: string, index: PrismSemanticIndex | null) {
+    const { selection, select, crossProbe, clear, registerClient, notifyClientReady } = usePrismCrossProbe(index);
     useEffect(() => {
         const register = (view: EcadView) => {
             const context = view === "sch" ? "SCH" : "PCB";
@@ -27,7 +28,11 @@ export function useLocalProbe(viewers: EcadViewerPair, revisionKey: string) {
             const selection = normalizeEcadSelection(detail);
             if (selection) crossProbe(selection);
         });
-        const offSelection = viewers.on("selection", (detail) => { if (!normalizeEcadSelection(detail)) clear(); });
+        const offSelection = viewers.on("selection", (detail) => {
+            const selected = normalizeEcadSelection(detail);
+            if (selected) select(selected);
+            else clear();
+        });
         const offReady = viewers.on("ready", (_detail, view) => notifyClientReady(view));
         return () => {
             offSchematic();
@@ -36,7 +41,12 @@ export function useLocalProbe(viewers: EcadViewerPair, revisionKey: string) {
             offSelection();
             offReady();
         };
-    }, [clear, crossProbe, notifyClientReady, registerClient, revisionKey, viewers]);
-    /** A document that was hidden when it was asked is asked again once it shows. */
-    return notifyClientReady;
+    }, [clear, crossProbe, notifyClientReady, registerClient, revisionKey, select, viewers]);
+    return {
+        selection,
+        crossProbe,
+        clear,
+        /** A document that was hidden when it was asked is asked again once it shows. */
+        showInOther: notifyClientReady,
+    };
 }

@@ -14,6 +14,7 @@ from app.services.catalog.field_rules import missing_metadata_findings
 from app.services.catalog.metadata_normalization import is_reserved_stamp_key
 from app.services.component_catalog_service import catalog_service
 from app.services.job_runtime import JobCancelled, LostJobLease, RetryableJobError
+from app.services.local_part_import_service import LOCAL_PART_SCOPE, local_part_component
 from app.services.project_component_asset_extractor import (
     ContentAddressedAssetStager,
     footprint_land_pattern,
@@ -43,7 +44,7 @@ def _field(fields: dict[str, Any], *names: str) -> str:
 
 # The standard symbol field for the maker, the part number and the datasheet, and the other names projects use for them.
 _STANDARD_FIELDS = (
-    ("Manufacturer", ("MFR",)),
+    ("Manufacturer", ("MFR", "Mfg", "Mnf")),
     ("Manufacturer Part Number", ("MPN", "Part Number")),
     ("Datasheet", ("Data Sheet", "Datasheet URL", "Datasheet Link")),
 )
@@ -116,7 +117,7 @@ def _is_instance_context_field(name: object) -> bool:
 
 
 def _dedupe_key(component: dict[str, Any], *, project_id: str) -> str:
-    fields = dict(component.get("fields") or {})
+    fields = _standard_fields(dict(component.get("fields") or {}))
     manufacturer = _field(fields, "Manufacturer", "MFR")
     mpn = _field(fields, "Manufacturer Part Number", "MPN", "Part Number")
     if manufacturer and mpn:
@@ -464,6 +465,16 @@ def _bundle_asset_index(
     return ProjectBundleAssetIndex(read, stager=stager)
 
 
+def _local_part_proposal(session_id: str) -> dict[str, Any]:
+    component, assets, findings, resolved = local_part_component(session_id)
+    proposal = _proposal(
+        component, project_id="", source_revision="", assets=assets, extraction_findings=findings, resolved=resolved
+    )
+    # No project uses it: the part came from files Prism does not hold.
+    proposal["provenance"] = [{"source": "local_files", "reference": component["reference"]}]
+    return proposal
+
+
 @dataclass(frozen=True)
 class ScanProgress:
     """How far a session's scan is, before ``project_name`` is read."""
@@ -490,6 +501,9 @@ def run_project_import_session(
 
     try:
         catalog_service.update_project_import_session(session_id, status="scanning")
+        if session["scope"] == LOCAL_PART_SCOPE:
+            catalog_service.stage_project_import_proposals(session_id, [_local_part_proposal(session_id)])
+            return
         grouped: dict[str, dict[str, Any]] = {}
         selection = dict(session.get("selection") or {})
         stager = ContentAddressedAssetStager(
