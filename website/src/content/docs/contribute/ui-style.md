@@ -55,6 +55,8 @@ these fits, and don't restyle one per screen.
 - **Hover hints:** icon buttons get a native `title` and a matching
   `aria-label`. `Tooltip` is for values that need a hover readout, such as chart
   points, not for explaining a control.
+- **Help:** `HelpHint`, a question mark in a circle, is for a list of choices whose
+  names can't say what each one does. Write one line for each choice.
 - **Icons:** `lucide-react` only. Use the icon the app already uses for the
   same meaning (`Eye` for preview, `Trash2` for delete, `Loader2` for
   loading). Don't use one icon for two meanings.

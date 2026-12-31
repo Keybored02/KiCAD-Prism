@@ -121,8 +121,8 @@ all use what you choose.
   origin, those positions don't fit them.
 - The PDFs and the DRC and ERC reports are always Prism's.
 
-**More files** lists the workflows that make something else, such as a panel or an
-archive for the fab. Their files go in the dossier under `outputs/`. A release can
+**Additional files** lists the workflows that make something else, such as a panel or
+an archive for the fab. Their files go in the dossier under `outputs/`. A release can
 use up to 10 workflows.
 
 - To have a workflow selected in every new release, open its **⋯ → Edit** on

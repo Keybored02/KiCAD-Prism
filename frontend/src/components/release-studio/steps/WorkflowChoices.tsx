@@ -2,6 +2,7 @@ import type { Ref } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Label } from "@/components/ui/label";
 import { LoadError } from "@/components/ui/load-error";
 import { OptionSelect } from "@/components/ui/option-select";
@@ -33,7 +34,10 @@ export function WorkflowChoices({ workflows, disabled, formRef }: {
         <form ref={formRef} aria-label="Workflows" className="space-y-5" onSubmit={(event) => event.preventDefault()}>
             <div className="space-y-2">
                 <div className="flex min-h-8 items-center justify-between gap-2">
-                    <Label asChild><span>Workflows</span></Label>
+                    <div className="flex items-center gap-1.5">
+                        <Label asChild><span>Workflows</span></Label>
+                        {files.length > 0 && <MakersHelp jobset={rows.find(({ workflow: { id } }) => id === "manufacturing")?.workflow.definition.name} />}
+                    </div>
                     <Button type="button" size="sm" variant="outline" onClick={openWorkflows}>Open Workflows</Button>
                 </div>
                 {error && <LoadError error={error.message} onRetry={() => void refresh()} />}
@@ -60,7 +64,7 @@ export function WorkflowChoices({ workflows, disabled, formRef }: {
             </div>
             {more.length > 0 && (
                 <div className="space-y-2">
-                    <Label asChild><span>More files</span></Label>
+                    <Label asChild><span>Additional files</span></Label>
                     <fieldset disabled={disabled} className="divide-y rounded-md border">
                         {more.map(({ workflow: { id, definition }, included, chosen, include }) => (
                             <div key={id} className="p-3">
@@ -79,6 +83,30 @@ export function WorkflowChoices({ workflows, disabled, formRef }: {
                 </div>
             )}
         </form>
+    );
+}
+
+/** What each choice of the menus does. `jobset` is the name of the workflow that runs the project's jobset. */
+function MakersHelp({ jobset }: { jobset?: string }) {
+    return (
+        <HelpHint label="Who makes these files">
+            <dl className="grid gap-2 [&_dt]:font-medium">
+                <div>
+                    <dt>Default</dt>
+                    <dd>Prism's export, with Prism's settings.</dd>
+                </div>
+                {jobset && (
+                    <div>
+                        <dt>{jobset}</dt>
+                        <dd>The same files as on the Workflows page, with the settings of the project's jobset.</dd>
+                    </div>
+                )}
+                <div>
+                    <dt>Your workflows</dt>
+                    <dd>Listed if a step has Gerbers, Drill files, BOM or Positions under In a release.</dd>
+                </div>
+            </dl>
+        </HelpHint>
     );
 }
 
