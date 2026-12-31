@@ -26,6 +26,21 @@ function remember(id: string, open: boolean) {
   }
 }
 
+/** The text of a section's row: the title with its count and marks, and the lines under it. */
+export function SectionTitle({ title, count, note, chips, summary }: Pick<CollapsibleSectionProps, "title" | "count" | "note" | "chips" | "summary">) {
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-1">
+      <span className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium">{title}</span>
+        {count >= 0 ? <span className="bg-secondary px-2 py-0.5 text-xs tabular-nums text-muted-foreground">{count.toLocaleString()}</span> : null}
+        {chips}
+        {note ? <span className="ml-auto text-xs text-muted-foreground">{note}</span> : null}
+      </span>
+      {summary}
+    </span>
+  );
+}
+
 interface CollapsibleSectionProps {
   /** Names the section in the viewer's remembered choices. */
   id: string;
@@ -59,15 +74,7 @@ export function CollapsibleSection({ id, title, count, note, chips, summary, act
       <div className={cn("flex items-start bg-muted/30 hover:bg-muted/50", stickyHeader && "sticky top-0 z-20 bg-muted")}>
         <CollapsibleTrigger className="flex min-w-0 flex-1 items-start gap-2 px-3 py-2 text-left">
           <ChevronRight className={cn("mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
-          <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium">{title}</span>
-              {count >= 0 ? <span className="bg-secondary px-2 py-0.5 text-xs tabular-nums text-muted-foreground">{count.toLocaleString()}</span> : null}
-              {chips}
-              {note ? <span className="ml-auto text-xs text-muted-foreground">{note}</span> : null}
-            </span>
-            {summary}
-          </span>
+          <SectionTitle title={title} count={count} note={note} chips={chips} summary={summary} />
         </CollapsibleTrigger>
         {actions ? <div className="flex shrink-0 items-center px-2 py-1.5">{actions}</div> : null}
       </div>
