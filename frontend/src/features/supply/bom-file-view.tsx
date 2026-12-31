@@ -27,6 +27,8 @@ const ROLES: ReadonlyArray<{ role: Role; label: string; required: boolean }> = [
   { role: "references", label: "References", required: false },
 ];
 
+const pick = () => document.getElementById("bom-file")?.click();
+
 /** Supply > Tracking > BOM File. Check a BOM that is not in a project: pick the columns, and see what it would cost and whether it can be built. */
 export function BomFileView({ user, headerSlot, onOpenCheck }: { user: User | null; headerSlot?: HTMLElement | null; onOpenCheck: (id: string) => void }) {
   const [rows, setRows] = useState<string[][]>([]);
@@ -67,7 +69,6 @@ export function BomFileView({ user, headerSlot, onOpenCheck }: { user: User | nu
     `${body.length.toLocaleString()} ${body.length === 1 ? "row" : "rows"}${rows.length > MAX_FILE_ROWS ? `, first ${MAX_FILE_ROWS.toLocaleString()} read` : ""}`,
     built.skipped > 0 ? `${built.skipped.toLocaleString()} left out: no part number` : "",
   ].filter(Boolean).join(" · ");
-  const pick = () => document.getElementById("bom-file")?.click();
 
   const drop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -85,7 +86,6 @@ export function BomFileView({ user, headerSlot, onOpenCheck }: { user: User | nu
       onDragLeave={() => setDragging(false)}
       onDrop={drop}
     >
-      <input id="bom-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,text/csv" className="sr-only" aria-label="BOM file" onChange={(event) => { const file = event.target.files?.[0]; if (file) void choose(file); event.target.value = ""; }} />
       {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
       {rows.length > 0 ? (
         <>
@@ -129,6 +129,7 @@ export function BomFileView({ user, headerSlot, onOpenCheck }: { user: User | nu
           <SavedBomChecks onOpen={onOpenCheck} />
         </>
       )}
+      <input id="bom-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,text/csv" className="sr-only" aria-label="BOM file" onChange={(event) => { const file = event.target.files?.[0]; if (file) void choose(file); event.target.value = ""; }} />
     </div>
   );
 }
