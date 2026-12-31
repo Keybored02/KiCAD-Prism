@@ -531,7 +531,7 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(self.call("DELETE", path, project=project, etag=mine["etag"]).status, 403)
         self.assertEqual(self.call("POST", "", PANEL, project="two").status, 409)
 
-        chosen = {"options": {"copies": 4}, "after_run": "download", "save_to": "", "include_in_releases": True}
+        chosen = {"options": {"copies": 4}, "after_run": "download", "save_to": ""}
         saved = self.call("PUT", f"{path}/settings", chosen, project="two", etag=there["settings_etag"])
         self.assertEqual((saved.status, saved.json["settings"]), (200, {**chosen, "hidden": False}))
         self.assertEqual(self.listed("one")[mine["id"]]["settings"]["options"], {})

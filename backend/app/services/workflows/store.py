@@ -33,7 +33,6 @@ DEFAULT_SETTINGS: Mapping[str, Any] = {
     "options": {},
     "after_run": "commit",
     "save_to": "",
-    "include_in_releases": False,
     "hidden": False,
 }
 _EDITORS_KEY = "workflow_editors"
@@ -380,7 +379,8 @@ def _view(
     here: set[str],
 ) -> dict[str, Any]:
     definition, key = _definition(row, lambda: jobset), _key(row)
-    settings = {**DEFAULT_SETTINGS, **(chosen["settings"] if chosen else {})}
+    saved = chosen["settings"] if chosen else {}
+    settings = {key: saved.get(key, default) for key, default in DEFAULT_SETTINGS.items()}
     return {
         "id": key,
         "origin": "prism" if row["builtin"] else "project" if row["project_id"] == project_id else "shared",

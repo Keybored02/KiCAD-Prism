@@ -669,6 +669,11 @@
     "path": "/api/v1/remote-provider/previews/{preview_id}",
     "typed": true
   },
+  "download_release_stackup": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/release-studio/recipe/stackup",
+    "typed": true
+  },
   "download_repository_model": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/repository-models/file",
@@ -2294,6 +2299,11 @@
     "path": "/api/v1/supply/projects/{project_id}/release-builds/{build_id}/read-bom",
     "typed": true
   },
+  "read_release_recipe": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/release-studio/recipe",
+    "typed": true
+  },
   "read_result": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/sim/a0/runs/{run_id}/result",
@@ -2642,6 +2652,11 @@
   "save_metadata_grid_preferences": {
     "method": "PUT",
     "path": "/api/v1/catalog/metadata/grid-preferences",
+    "typed": true
+  },
+  "save_release_recipe": {
+    "method": "PUT",
+    "path": "/api/v1/projects/{project_id}/release-studio/recipe",
     "typed": true
   },
   "save_source_defaults": {

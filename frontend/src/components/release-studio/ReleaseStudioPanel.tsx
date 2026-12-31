@@ -10,7 +10,8 @@ import { Tabs } from "@/components/ui/tabs";
 import { AlertStrip } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cancelPrismJob, jobPipeline, throwIfJobFailed, watchPrismJob } from "@/lib/jobs";
-import { usePoll } from "@/lib/server-state";
+import { recipeKey } from "@/features/release-recipe/api";
+import { invalidateServerState, usePoll } from "@/lib/server-state";
 import { cn } from "@/lib/utils";
 import { useCommittedRef } from "@/hooks/use-committed-ref";
 import type { UserRole } from "@/types/auth";
@@ -22,21 +23,18 @@ import { RunList } from "./RunList";
 import { IdentityDetails, LockedStage, ManufacturingDetails, SourceDetails } from "./RunSnapshot";
 import { StageRail } from "./StageRail";
 import { useCollapsed } from "./use-collapsed";
-import { useReleaseWorkflows } from "./use-release-workflows";
 import { InspectOutputsStep } from "./steps/InspectOutputsStep";
 import { ObserveBuildStep } from "./steps/ObserveBuildStep";
 import { PublishStep } from "./steps/PublishStep";
 import { IdentityStep } from "./steps/IdentityStep";
-import { ManufacturingStep } from "./steps/ManufacturingStep";
+import { RecipeStep } from "./steps/RecipeStep";
 import { SourceStep } from "./steps/SourceStep";
 import type {
     BuildDetail,
-    ManufacturingChoices,
     PipelineState,
     ProjectCommit,
     ReleaseCandidate,
     ReleaseIdentity,
-    ReleaseManufacturing,
     ReleaseSource,
     RunStage,
     StageState,
@@ -61,31 +59,8 @@ const MODES = [
     { id: "history" as const, label: "History", icon: History },
 ];
 
-/**
- * Kept below the 20 MB base64 ceiling `CandidateRequest.stackup_pdf_b64`
- * enforces: base64 inflates by 4/3, so the raw file has to stay under ~15 MB.
- * Checking here turns a 422 that arrives at build time into an answer the
- * moment the file is chosen.
- */
-const MAX_STACKUP_BYTES = 14_000_000;
-
 /** Publish-state polls stay quiet on failure; the next tick tries again. */
 const ignorePollError = () => undefined;
-
-/**
- * Base64 without building a megabyte-long string one character at a time.
- *
- * The per-byte `binary += String.fromCharCode(...)` this replaces walked the
- * whole file on the main thread and froze the tab on a large vendor stackup.
- */
-function base64FromBytes(bytes: Uint8Array): string {
-    const CHUNK = 0x8000;
-    const parts: string[] = [];
-    for (let offset = 0; offset < bytes.length; offset += CHUNK) {
-        parts.push(String.fromCharCode(...bytes.subarray(offset, offset + CHUNK)));
-    }
-    return btoa(parts.join(""));
-}
 
 function resolveCommitSelection(value: string, commits: ProjectCommit[]): string {
     const revision = value.trim();
@@ -127,30 +102,15 @@ export function ReleaseStudioPanel({
     const [commitsLoading, setCommitsLoading] = useState(true);
     const [commitSha, setCommitSha] = useState(defaultCommit);
     const [variant, setVariant] = useState("");
-    const [bomPreset, setBomPreset] = useState("");
     const [source, setSource] = useState<ReleaseSource | null>(null);
-    const [ipc, setIpc] = useState<ManufacturingChoices>({ manufacturing: [], assembly: [] });
     const [identity, setIdentity] = useState<ReleaseIdentity>(() => ({
         tag: "",
         document_name: "",
         date: new Date().toISOString().slice(0, 10),
         notes: "",
     }));
-    const [manufacturing, setManufacturing] = useState<ReleaseManufacturing>({
-        manufacturing_ipc_class: "IPC-6012 Class 2",
-        assembly_ipc_class: "IPC-A-610 Class 2",
-        solder_mask_colour: "",
-        silkscreen_colour: "",
-        via_treatment: "",
-        vendors: [],
-    });
-    const workflows = useReleaseWorkflows(projectId, canMutate && drafting, variant, source?.variants ?? []);
     // The step whose log the Build stage opens, from a failed check in Outputs.
     const [logStep, setLogStep] = useState("");
-    const [impedanceCsv, setImpedanceCsv] = useState("");
-    const [stackupName, setStackupName] = useState("");
-    // The stackup upload is read only when a build starts, never on screen.
-    const stackupB64Ref = useRef("");
     const [profiles, setProfiles] = useState<VendorProfile[]>([]);
     const [candidates, setCandidates] = useState<ReleaseCandidate[]>([]);
     const [candidatesLoaded, setCandidatesLoaded] = useState(false);
@@ -258,10 +218,7 @@ export function ReleaseStudioPanel({
             .then((next) => {
                 if (cancelled) return;
                 setSource(next.source);
-                setIpc(next.ipc);
                 setVariant(next.source.variant || next.source.variants[0] || "default");
-                setBomPreset(next.source.default_bom_preset || "");
-                setManufacturing((current) => current.vendors.length ? current : { ...current, vendors: profiles.map((item) => item.id) });
             })
             .catch((cause: unknown) => {
                 if (cancelled) return;
@@ -269,7 +226,7 @@ export function ReleaseStudioPanel({
                 setError(cause instanceof Error ? cause.message : String(cause));
             });
         return () => { cancelled = true; };
-    }, [projectId, commitSha, selectedCommitValid, profiles]);
+    }, [projectId, commitSha, selectedCommitValid]);
 
     useEffect(() => {
         let cancelled = false;
@@ -432,7 +389,8 @@ export function ReleaseStudioPanel({
         [refresh, refreshDetail, selectedBuildIdRef],
     );
 
-    const handleBuild = () => {
+    /** `recipe` is the version of the release that was on screen. */
+    const handleBuild = (recipe: number) => {
         if (!selectedCommitValid) {
             setError("Choose a listed immutable 40-character commit before building.");
             return;
@@ -460,16 +418,15 @@ export function ReleaseStudioPanel({
                 variant: variant.trim(),
                 board: source?.board,
                 schematic: source?.schematic,
-                bom_preset: bomPreset,
+                // For a release that has no preset of its own.
+                bom_preset: source?.default_bom_preset,
                 identity,
-                manufacturing,
-                impedance_csv: impedanceCsv,
-                stackup_pdf_b64: stackupB64Ref.current,
-                ...(workflows.request.length ? { workflows: workflows.request } : {}),
+                recipe,
             }).catch((cause: unknown) => {
                 // Refused before it started: the release is still being written.
                 setDrafting(true);
                 setStage("manufacturing");
+                void invalidateServerState(recipeKey(projectId));
                 throw cause;
             });
             setActiveJobId(job.job_id);
@@ -733,7 +690,7 @@ export function ReleaseStudioPanel({
                                                     board: source.board,
                                                     schematic: source.schematic,
                                                     variant,
-                                                    bom_preset: bomPreset,
+                                                    bom_preset: source?.default_bom_preset ?? "",
                                                 }).catch((cause: unknown) => {
                                                     setError(cause instanceof Error ? cause.message : String(cause));
                                                 }).finally(() => setStage("identity"));
@@ -752,44 +709,12 @@ export function ReleaseStudioPanel({
                                         />
                                     )}
                                     {stage === "manufacturing" && drafting && (
-                                        <ManufacturingStep
+                                        <RecipeStep
                                             projectId={projectId}
-                                            manufacturing={manufacturing}
-                                            ipc={ipc}
-                                            profiles={profiles}
-                                            workflows={workflows}
-                                            bomPresets={{ value: bomPreset, options: source?.bom_presets ?? [], organization: source?.organization_bom_presets }}
+                                            source={source}
                                             canMutate={canStartBuild}
-                                            busy={busy}
-                                            identityComplete={identityComplete}
-                                            impedanceCsv={impedanceCsv}
-                                            stackupName={stackupName}
-                                            onChange={setManufacturing}
-                                            onBomPreset={setBomPreset}
-                                            onImpedanceCsv={setImpedanceCsv}
-                                            onStackup={(file) => {
-                                                if (!file) {
-                                                    setStackupName("");
-                                                    stackupB64Ref.current = "";
-                                                    setError("");
-                                                    return;
-                                                }
-                                                if (file.size > MAX_STACKUP_BYTES) {
-                                                    setStackupName("");
-                                                    stackupB64Ref.current = "";
-                                                    setError(
-                                                        `${file.name} is ${(file.size / 1_000_000).toFixed(1)} MB. `
-                                                        + `The stackup PDF must be under ${MAX_STACKUP_BYTES / 1_000_000} MB.`,
-                                                    );
-                                                    return;
-                                                }
-                                                setStackupName(file.name);
-                                                setError("");
-                                                void file.arrayBuffer().then((buffer) => {
-                                                    stackupB64Ref.current = base64FromBytes(new Uint8Array(buffer));
-                                                });
-                                            }}
-                                            onBuild={() => void handleBuild()}
+                                            disabled={!identityComplete || Boolean(busy)}
+                                            onBuild={(recipe) => void handleBuild(recipe)}
                                         />
                                     )}
                                     {stage === "source" && !drafting && selectedDetail && (

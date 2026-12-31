@@ -4,7 +4,6 @@ import type {
     ApprovalState,
     BuildDetail,
     BuildLogIndex,
-    CandidateWorkflow,
     DocumentSheet,
     ReleaseCandidate,
     ManufacturingChoices,
@@ -74,10 +73,8 @@ export async function startBuild(
         schematic?: string;
         bom_preset?: string;
         identity?: { tag: string; document_name: string; date: string; notes: string };
-        manufacturing?: Record<string, unknown>;
-        impedance_csv?: string;
-        stackup_pdf_b64?: string;
-        workflows?: CandidateWorkflow[];
+        /** The version of the project's release recipe to build with. */
+        recipe?: number;
         config_key?: string;
     },
 ): Promise<{ job: { job_id: string } }> {

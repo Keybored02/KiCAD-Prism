@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+
+from openpyxl import load_workbook
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.release_studio.vendors.jlcpcb import JLCPCB_PROFILE  # noqa: E402
+from app.services import placement_service  # noqa: E402
 from app.services.workflows import release_sources  # noqa: E402
 from app.services.workflows.definition import WorkflowDefinition  # noqa: E402
 from app.services.workflows.run import KeptFile, Report, StepReport  # noqa: E402
@@ -20,6 +26,57 @@ POSITIONS = "Ref,Val,Package,PosX,PosY,Rot,Side\n"
 
 def job_file(*names: str) -> str:
     return json.dumps({"FilesAttributes": [{"Path": name} for name in names]})
+
+
+class PackTests(unittest.TestCase):
+    """The positions of a workflow in the pack of a manufacturer."""
+
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.cpl = self.root / "manufacturing/vendors/jlcpcb/cpl.csv"
+
+    def use(self, positions: str, own: set[str]) -> dict[str, bytes] | None:
+        parts = placement_service.parse_positions(POSITIONS + positions)[0]
+        return JLCPCB_PROFILE.use_positions(parts, own=frozenset(own), output_root=self.root)
+
+    def test_they_are_written_as_the_vendor_run_writes_them(self) -> None:
+        self.cpl.parent.mkdir(parents=True)
+        self.cpl.write_bytes(b"\xef\xbb\xbfDesignator,Layer,Mid X,Mid Y,Rotation\nR2,Top,1,2,0\nR10,Top,1,2,0\n")
+        # R3 isn't fitted: it was in Prism's positions and not in the pack.
+        rows = "R10,1k,0402,3.500000,-4.000000,-90.000000,bottom\nR2,1k,0402,1.250000,-0.0000001,0,top\nR3,1k,0402,1,1,0,top\nR2,1k,0402,9,9,0,top\n"
+        evidence = self.use(rows, {"R2", "R3", "R10"})
+        self.assertEqual(
+            self.cpl.read_bytes(),
+            b"\xef\xbb\xbfDesignator,Layer,Mid X,Mid Y,Rotation\nR2,Top,1.25,0,0\nR2,Top,9,9,0\nR10,Bottom,3.5,-4,270\n",
+        )
+        sheet = load_workbook(io.BytesIO(evidence["vendors/jlcpcb/cpl.xlsx"])).active
+        self.assertEqual(sheet.title, "JLC CPL")
+        self.assertEqual([[cell.value for cell in row] for row in sheet][-1], ["R10", "Bottom", "3.5", "-4", "270"])
+
+    def test_a_release_without_the_pack_gets_none(self) -> None:
+        self.assertIsNone(self.use("R1,1k,0402,1,1,0,top\n", {"R1"}))
+        self.assertFalse(self.cpl.exists())
+
+
+class NoteTests(unittest.TestCase):
+    def test_a_panel_has_to_be_the_same_in_all_its_files(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            table = Path(folder) / "positions.csv"
+            table.write_text(POSITIONS + "R1,1k,0402,1,1,0,top\n" * 4)
+            outputs = {kind: SimpleNamespace(files=(table,)) for kind in ("gerbers", "drill", "positions")}
+
+            def notes(**made: str) -> list[str]:
+                return release_sources.notes(outputs, made, {"jlcpcb": "JLCPCB"})
+
+            self.assertEqual(notes(), [])
+            self.assertEqual(
+                notes(gerbers="Panel"),
+                ["The Gerbers are from Panel and the drill files and positions from Prism. Check that they have the same origin"],
+            )
+            self.assertEqual(
+                notes(gerbers="Panel", drill="Panel", positions="Panel"),
+                ["The positions from Panel have R1 4 times. Check that the manufacturer accepts a whole panel"],
+            )
 
 
 class TakeTests(unittest.TestCase):

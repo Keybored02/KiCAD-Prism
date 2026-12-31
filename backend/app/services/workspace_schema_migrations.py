@@ -75,6 +75,7 @@ from app.services.workspace_migrations import m152_workflows
 from app.services.workspace_migrations import m153_plugins
 from app.services.workspace_migrations import m154_plugin_repositories
 from app.services.workspace_migrations import m155_plugin_updates
+from app.services.workspace_migrations import m156_release_recipes
 
 
 Migration = Callable[[Any], None]
@@ -146,6 +147,7 @@ MIGRATIONS: tuple[tuple[int, str, Migration], ...] = (
     (153, "plugins", m153_plugins.migrate),
     (154, "plugin repositories", m154_plugin_repositories.migrate),
     (155, "plugin updates", m155_plugin_updates.migrate),
+    (156, "release recipes", m156_release_recipes.migrate),
 )
 
 # Migrations that a long-lived branch database recorded under an earlier number.

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -59,6 +60,7 @@ function serve(workflows: Workflow[], jobs: Route = {}, runs: LastRun[] = []) {
         }
         if (path === "workflow-definitions") return Response.json(listOf(workflows));
         if (path === "workflow-runs") return Response.json(runs);
+        if (path.startsWith("release-studio/")) return new Promise(() => undefined);
         if (path === "variants") return Response.json({ variants: [{ name: "Lite" }] });
         if (path.includes("/logs")) return Response.json({ lines: ["first", "second"] });
         return Response.json({ job_id: path, message: "", ...(jobs[path] as object) });
@@ -66,7 +68,7 @@ function serve(workflows: Workflow[], jobs: Route = {}, runs: LastRun[] = []) {
 }
 
 const show = (canRun = true, role = "designer") =>
-    render(<WorkflowsPanel projectId="p1" user={{ role } as User} canRun={canRun} checkoutBranch={null} />);
+    render(<MemoryRouter><WorkflowsPanel projectId="p1" user={{ role } as User} canRun={canRun} checkoutBranch={null} /></MemoryRouter>);
 const openMenu = async (name: string) =>
     fireEvent.keyDown(await screen.findByRole("button", { name: `Actions for ${name}` }), { key: "Enter" });
 const choose = async (label: string) => fireEvent.click(await screen.findByRole("menuitem", { name: label }));
@@ -76,6 +78,16 @@ const pipeline = (...steps: object[]) => ({ jobs: [{ id: "workflow", name: "Pane
 
 beforeEach(() => { sent = []; });
 afterEach(() => { forgetServerState(["project"]); });
+
+it("has the release first, with a page of its own", async () => {
+    serve([workflow("design")]);
+    show();
+    const cards = await screen.findAllByRole("button", { name: /^(Release|Design Outputs)$/ });
+    expect(cards.map((card) => card.textContent)).toEqual(["Release", "Design Outputs"]);
+    fireEvent.click(cards[0]);
+    fireEvent.click(await screen.findByRole("button", { name: "Back to workflows" }));
+    expect(await screen.findByRole("button", { name: "Design Outputs" })).toBeEnabled();
+});
 
 describe("running a workflow", () => {
     it.each([["completed", "Completed"], ["failed", "Failed"], ["cancelled", "Cancelled"]])(
@@ -216,11 +228,10 @@ describe("the menu of a workflow", () => {
         await choose("Edit");
         const choices = within(await screen.findByRole("group", { name: "In this project" }));
         fireEvent.change(choices.getByLabelText("Columns"), { target: { value: "5" } });
-        fireEvent.click(choices.getByLabelText("Include in new releases"));
         fireEvent.click(screen.getByRole("button", { name: "Save" }));
         await waitFor(() => expect(sent).toEqual([{
             method: "PUT", path: "workflow-definitions/panel/settings", etag: '"panel-s"',
-            body: { ...PANEL.settings, options: { columns: 5 }, include_in_releases: true },
+            body: { ...PANEL.settings, options: { columns: 5 } },
         }]));
     });
 

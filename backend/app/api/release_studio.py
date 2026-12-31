@@ -92,6 +92,12 @@ class CandidateRequest(BaseModel):
         max_length=10,
         description="Who makes the release's files in place of Prism, and more files. A step that fails doesn't fail the build",
     )
+    recipe: int | None = Field(
+        None,
+        ge=0,
+        description="Build what the project's recipe says, if this is still its version. It replaces manufacturing, "
+        "impedance_csv, stackup_pdf_b64 and workflows, and bom_preset when it has one",
+    )
 
 
 class SourceDefaultsRequest(BaseModel):
@@ -303,7 +309,12 @@ def _create_candidate(
 ) -> dict[str, Any]:
     project = authorized_project(user, project_id, "design")
     PUBLISHER.require_new_tag(project, request.identity)
-    from app.services import bom_preset_store
+    from app.services import bom_preset_store, release_recipe
+
+    if request.recipe is not None:
+        recipe = release_recipe.for_build(project_id, request.recipe)
+        recipe["bom_preset"] = recipe["bom_preset"] or request.bom_preset
+        request = CandidateRequest(**{**request.model_dump(), **recipe})
 
     # An organization preset is resolved now and travels with the job, so the
     # build exports the layout that was chosen even if the preset changes later.

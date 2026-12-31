@@ -3,7 +3,7 @@ import type { SaveTo, Workflow, WorkflowDefinition, WorkflowSettings } from "./t
 /** What happens to the files of a run: committed to one of the project's folders, or kept for download. */
 export type AfterRun = SaveTo | "download";
 
-export const NO_CHOICES: WorkflowSettings = { options: {}, after_run: "commit", save_to: "", include_in_releases: false, hidden: false };
+export const NO_CHOICES: WorkflowSettings = { options: {}, after_run: "commit", save_to: "", hidden: false };
 
 export const afterRun = (definition: WorkflowDefinition, settings: WorkflowSettings): AfterRun =>
     (settings.after_run === "download" ? "download" : settings.save_to || definition.save_to);

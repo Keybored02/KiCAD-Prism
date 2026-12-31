@@ -2,8 +2,7 @@ import { Heading } from "@/components/ui/heading";
 import { OptionSelect } from "@/components/ui/option-select";
 
 import { afterRun, afterRunLabels, isOwn, type AfterRun } from "../after-run";
-import { canBeInReleases } from "../in-release";
-import { changedValues, CheckField, OptionFields, optionValues } from "../option-fields";
+import { changedValues, OptionFields, optionValues } from "../option-fields";
 import type { SaveTo, Workflow, WorkflowDefinition, WorkflowSettings } from "../types";
 import { Field } from "./field";
 import { choicesOf, keyOf } from "./labels";
@@ -35,12 +34,6 @@ export function ProjectChoices({ workflow, definition, settings, folders, disabl
                 <OptionFields
                     definition={definition} values={optionValues(definition, settings.options)}
                     onChange={(values) => onChange({ ...settings, options: changedValues(definition, values) })}
-                />
-            )}
-            {(!workflow || canBeInReleases(workflow)) && (
-                <CheckField
-                    label="Include in new releases" checked={settings.include_in_releases}
-                    onChange={(included) => onChange({ ...settings, include_in_releases: included })}
                 />
             )}
         </fieldset>

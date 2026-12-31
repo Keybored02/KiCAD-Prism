@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import shutil
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -90,20 +91,43 @@ def take(
     return taken
 
 
+def positions_of(output: StepOutput | None) -> list[placement_service.Part]:
+    """The parts of a release's position file, or none when it hasn't one that can be read."""
+
+    if output is None or not output.files:
+        return []
+    try:
+        return placement_service.parse_positions(output.files[0].read_text(encoding="utf-8-sig"))[0]
+    except (OSError, UnicodeDecodeError, placement_service.PlacementError):
+        return []
+
+
 def notes(outputs: Mapping[str, StepOutput], made: Mapping[str, str], vendors: Mapping[str, str]) -> list[str]:
     """What to check when some of these files are a workflow's (``made``, by kind) and others are Prism's."""
 
     said = []
-    positions = outputs.get("positions")
-    if "gerbers" in made and "positions" not in made and positions is not None and positions.files:
+    # A panel moves the board, so all three have to come from the same one.
+    others: dict[str, list[str]] = {}
+    for kind in ("drill", "positions"):
+        output = outputs.get(kind)
+        if output is not None and output.files and made.get(kind) != made.get("gerbers"):
+            others.setdefault(made.get(kind, "Prism"), []).append(NAMES[kind])
+    for maker, names in others.items():
         said.append(
-            f"The Gerbers are from {made['gerbers']} and the positions from Prism. Check that they have the same origin"
+            f"The Gerbers are from {made.get('gerbers', 'Prism')} and the {' and '.join(names)} from {maker}. "
+            "Check that they have the same origin"
         )
-    own = [kind for kind in ("bom", "positions") if kind in made]
-    if own:
-        names = " and ".join(dict.fromkeys(made[kind] for kind in own))
-        what = " and ".join(NAMES[kind] for kind in own)
-        said += [f"The {vendor} pack has Prism's own {what}, not the ones from {names}" for vendor in vendors.values()]
+    if "positions" in made:
+        count = Counter(part.ref for part in positions_of(outputs.get("positions")))
+        repeated = [ref for ref, times in count.items() if times > 1]
+        if repeated:
+            said.append(
+                f"The positions from {made['positions']} have {repeated[0]} {count[repeated[0]]} times"
+                + (f", and {len(repeated) - 1} more parts repeated" if len(repeated) > 1 else "")
+                + ". Check that the manufacturer accepts a whole panel"
+            )
+    if "bom" in made:
+        said += [f"The {vendor} pack has Prism's own BOM, not the one from {made['bom']}" for vendor in vendors.values()]
     return said
 
 

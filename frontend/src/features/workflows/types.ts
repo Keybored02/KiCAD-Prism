@@ -55,7 +55,6 @@ export interface WorkflowSettings {
     after_run: "commit" | "download";
     /** Empty for the workflow's own. */
     save_to: SaveTo | "";
-    include_in_releases: boolean;
     hidden: boolean;
 }
 

@@ -13,7 +13,7 @@ export const workflow = (id: string, fields: Partial<Workflow> = {}, definition:
     etag: `"${id}-1"`, settings_etag: `"${id}-s"`,
     definition: { ...DEFINITION, ...definition },
     missing_files: [],
-    settings: { options: {}, after_run: "commit", save_to: "", include_in_releases: false, hidden: false },
+    settings: { options: {}, after_run: "commit", save_to: "", hidden: false },
     ...fields,
 });
 

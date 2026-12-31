@@ -859,6 +859,7 @@ class CandidateRequest(TypedDict, total=False):
     identity: dict[str, Any]
     impedance_csv: str
     manufacturing: dict[str, Any]
+    recipe: int | None
     schematic: str
     stackup_pdf_b64: str
     variant: str
@@ -6843,6 +6844,37 @@ class RecentRequestOut(TypedDict, total=True):
     status: int
 
 
+class RecipeManufacturing(TypedDict, total=False):
+    assembly_ipc_class: str
+    manufacturing_ipc_class: str
+    silkscreen_colour: str
+    solder_mask_colour: str
+    vendors: list[str]
+    via_treatment: str
+
+
+class RecipeUpdate(TypedDict, total=False):
+    bom_preset: str
+    impedance_csv: str
+    manufacturing: RecipeManufacturing
+    stackup_name: str
+    stackup_pdf_b64: str | None
+    workflows: list[CandidateWorkflow]
+
+
+class RecipeView(TypedDict, total=False):
+    bom_preset: str
+    etag: str
+    impedance_csv: str
+    manufacturing: RecipeManufacturing
+    problem: str
+    stackup_name: str
+    updated_at: str | None
+    updated_by: str
+    version: int
+    workflows: list[CandidateWorkflow]
+
+
 class RegenerateRequest(TypedDict, total=False):
     """What to rebuild: one commit (default ``HEAD``) or the whole project."""
     commit: str | None
@@ -9766,7 +9798,6 @@ class WorkflowSettings(TypedDict, total=False):
     """What one project chose for a workflow."""
     after_run: str
     hidden: bool
-    include_in_releases: bool
     options: dict[str, bool | int | float | str]
     save_to: str
 
@@ -10961,6 +10992,14 @@ class GeneratedClient:
             "GET",
             "/api/v1/remote-provider/previews/{preview_id}",
             path_params={"preview_id": preview_id},
+        )
+
+    def download_release_stackup(self, project_id: str) -> None:
+        """Download the saved layer stackup PDF"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/release-studio/recipe/stackup",
+            path_params={"project_id": project_id},
         )
 
     def download_repository_model(self, project_id: str, *, path: str, commit: str) -> Any:
@@ -13632,6 +13671,14 @@ class GeneratedClient:
             path_params={"project_id": project_id, "build_id": build_id},
         )
 
+    def read_release_recipe(self, project_id: str) -> RecipeView:
+        """Read what the project's releases are made of"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/release-studio/recipe",
+            path_params={"project_id": project_id},
+        )
+
     def read_result(self, project_id: str, run_id: str) -> dict[str, Any]:
         """Read Result"""
         return self._request(
@@ -14189,6 +14236,15 @@ class GeneratedClient:
         return self._request(
             "PUT",
             "/api/v1/catalog/metadata/grid-preferences",
+            body=body,
+        )
+
+    def save_release_recipe(self, project_id: str, *, body: dict[str, Any] | None = None) -> RecipeView:
+        """Choose what the project's releases are made of"""
+        return self._request(
+            "PUT",
+            "/api/v1/projects/{project_id}/release-studio/recipe",
+            path_params={"project_id": project_id},
             body=body,
         )
 
