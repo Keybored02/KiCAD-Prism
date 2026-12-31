@@ -148,8 +148,8 @@ export function SupplyWorkspace({ user }: { user: User | null }) {
           <div key={bomFile ? `bom-file/${savedCheck ?? ""}` : view} className="h-full">
             {view === "dashboard" && <DashboardView user={user} />}
             {view === "tracking" && !bomFile && <PartsView user={user} headerSlot={headerSlot} />}
-            {bomFile && !savedCheck && <BomFileView user={user} onOpenCheck={(id) => openCheck(id)} />}
-            {savedCheck ? <SavedBomCheckView id={savedCheck} reading={searchParams.get("reading")} user={user} onReading={(reading) => openCheck(savedCheck, reading)} onDeleted={() => openCheck(null)} /> : null}
+            {bomFile && !savedCheck && <BomFileView user={user} headerSlot={headerSlot} onOpenCheck={(id) => openCheck(id)} />}
+            {savedCheck ? <SavedBomCheckView id={savedCheck} reading={searchParams.get("reading")} user={user} headerSlot={headerSlot} onReading={(reading) => openCheck(savedCheck, reading)} onDeleted={() => openCheck(null)} /> : null}
             {view === "projects" && <ProjectsView user={user} />}
             {view === "insights" && <InsightsView user={user} />}
             {view === "review" && <ReviewPage user={user} />}

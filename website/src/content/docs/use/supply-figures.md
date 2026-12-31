@@ -178,7 +178,8 @@ shown and the project's spares.
 A plan shows only when it saves money, with how much. Otherwise the table says
 **No cheaper way found**.
 
-- Every plan buys the same lines. Under the table, open **lines not bought** to
+- Every plan buys the same lines. Under **Parts**, the table says how many
+  lines that is. Open **Lines not bought** to
   see which ones cannot be bought and why.
 - Only offers whose stock covers the whole order count.
 - A part with a preferred distributor stays there while it has the stock.
