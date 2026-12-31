@@ -122,8 +122,10 @@ Prism's own file and a warning says so.
 starts with your organization's presets, marked **(organization)**, which an
 administrator defines in **Settings > BOM presets**. Then come the presets saved in
 the schematic, **Current project settings**, and KiCad's built-in ones (**Grouped By
-Value**, **Grouped By Value and Footprint**, **Attributes**). When a workflow makes
-the BOM, it chooses the columns too, and the field shows its name.
+Value**, **Grouped By Value and Footprint**, **Attributes**). Until you save one, a
+release has the preset of the project's last release, or else the first of the list.
+When a workflow makes the BOM, it chooses the columns too, and the field shows its
+name.
 
 ### Additional files
 
