@@ -2357,6 +2357,8 @@ export interface SavedBomCheck {
   rollup: SupplyBomRollup | null;
   /** The distributors are being asked now. */
   running: boolean;
+  /** How many lines have each status; a line nothing was found for is unknown. */
+  statuses: Record<string, number>;
 }
 
 export interface SavedBomCheckDetail {

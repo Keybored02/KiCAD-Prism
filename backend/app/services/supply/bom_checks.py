@@ -227,15 +227,20 @@ def saved(conn) -> list[dict[str, Any]]:
     rows = conn.execute(
         """
         SELECT c.id, c.name, c.file_name, c.build_quantity, c.line_count, c.created_by, c.created_by_name, c.created_at,
-               r.checked_at, r.rollup, EXISTS (SELECT 1 FROM supply_bom_check_readings o WHERE o.check_id = c.id AND NOT o.settled) AS running
+               r.checked_at, r.rollup, r.statuses, EXISTS (SELECT 1 FROM supply_bom_check_readings o WHERE o.check_id = c.id AND NOT o.settled) AS running
         FROM supply_bom_checks c
-        LEFT JOIN LATERAL (SELECT checked_at, answer -> 'rollup' AS rollup FROM supply_bom_check_readings
-                           WHERE check_id = c.id ORDER BY settled DESC, checked_at DESC LIMIT 1) r ON TRUE
+        LEFT JOIN LATERAL (
+            SELECT checked_at, answer -> 'rollup' AS rollup,
+                   (SELECT jsonb_object_agg(status, n) FROM (
+                       SELECT COALESCE(line.value ->> 'status', 'unknown') AS status, COUNT(*) AS n
+                       FROM jsonb_each(answer -> 'lines') AS line GROUP BY 1) AS counted) AS statuses
+            FROM supply_bom_check_readings WHERE check_id = c.id ORDER BY settled DESC, checked_at DESC LIMIT 1) r ON TRUE
         ORDER BY r.checked_at DESC NULLS LAST, c.id
         """
     ).fetchall()
     return [
-        {**_summary(row), "checked_at": row["checked_at"].isoformat() if row["checked_at"] else None, "running": row["running"], "rollup": row["rollup"]}
+        {**_summary(row), "checked_at": row["checked_at"].isoformat() if row["checked_at"] else None, "running": row["running"], "rollup": row["rollup"],
+         "statuses": row["statuses"] or {}}
         for row in rows
     ]
 

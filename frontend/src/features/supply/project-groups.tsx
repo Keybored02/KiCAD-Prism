@@ -1,11 +1,10 @@
-import type { SupplyPartGroup, SupplyStatus, PartsFilter, PartsScope } from "@/types/supply";
+import type { SupplyPartGroup, PartsFilter, PartsScope } from "@/types/supply";
 import { CollapsibleSection } from "./collapsible-section";
 import { LoadMore } from "./load-more";
 import type { PartsLayout } from "./parts-layout";
 import { PartsTable } from "./parts-table";
 import type { PartsSort } from "./parts-sort";
-import { OpenProjectButton, ProjectRowSummary, StatusBar } from "./project-row-summary";
-import { StatusDot } from "./status-dot";
+import { OpenProjectButton, ProjectRowSummary, StatusChips } from "./project-row-summary";
 import { useSupplyPartsFeed } from "./use-supply-parts";
 
 interface ShownProps {
@@ -20,8 +19,6 @@ interface ShownProps {
   onOpen: (partId: string) => void;
 }
 
-const WORST_FIRST: readonly SupplyStatus[] = ["fatal", "error", "warning", "ok", "unknown"];
-
 /** One group's parts, loaded as they scroll into view. Mounted only while its group is open. */
 function GroupParts({ projectId, scope, query, only, vendor, layout, sort, onSort, selectedId, onOpen }: ShownProps & { projectId: string }) {
   const { items, hasMore, loadingMore, moreFailed, loadMore } = useSupplyPartsFeed(scope, query, only, projectId, vendor, sort);
@@ -30,19 +27,6 @@ function GroupParts({ projectId, scope, query, only, vendor, layout, sort, onSor
       <PartsTable showProjects={false} layout={layout} items={items} selectedId={selectedId} onOpen={onOpen} sort={sort} onSort={onSort} />
       <LoadMore hasMore={hasMore} loading={loadingMore} failed={moreFailed} onLoad={() => void loadMore()} />
     </>
-  );
-}
-
-function StatusChips({ group }: { group: SupplyPartGroup }) {
-  return (
-    <span className="flex items-center gap-2">
-      <StatusBar group={group} />
-      {WORST_FIRST.filter((status) => (group.statuses[status] ?? 0) > 0).map((status) => (
-        <span key={status} className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
-          <StatusDot status={status} className="h-2 w-2" />{group.statuses[status]}
-        </span>
-      ))}
-    </span>
   );
 }
 
