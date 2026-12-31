@@ -111,7 +111,7 @@ describe("What a new release is made of", () => {
         serve([PANEL]);
         vi.mocked(readRecipe).mockResolvedValue(savedRecipe({ bom_preset: "Attributes", workflows: FAB, stackup_name: "stack.pdf" }));
         await openManufacturing();
-        for (const text of ["Attributes", "Panel (Gerbers and drill files)", "stack.pdf", "jlcpcb"]) expect(await screen.findByText(text)).toBeInTheDocument();
+        for (const text of ["Attributes", "Panel (Gerbers, drill files and additional files)", "stack.pdf", "jlcpcb"]) expect(await screen.findByText(text)).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Start build" }));
         await waitFor(() => expect(api.startBuild).toHaveBeenCalledWith("p1", expect.objectContaining({ recipe: 3, bom_preset: "Attributes" })));
     });

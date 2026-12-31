@@ -60,8 +60,8 @@ export function ManufacturingDetails({ configuration }: { configuration: Release
                 ["Solder mask colour", snapshotSpec(configuration, "solder_mask_colour")],
                 ["Silkscreen colour", snapshotSpec(configuration, "silkscreen_colour")],
                 ["Via treatment", snapshotSpec(configuration, "via_treatment")],
-                ["Vendors", (configuration?.vendors || []).join(", ") || "—"],
-                ["Workflows", (configuration?.workflows?.chosen ?? []).map(({ definition, makes = [] }) => workflowText(definition.name, makes)).join(", ") || "—"],
+                ["Manufacturer packs", (configuration?.vendors || []).join(", ") || "—"],
+                ["Workflows", (configuration?.workflows?.chosen ?? []).map((chosen) => workflowText(chosen.definition.name, chosen)).join(", ") || "—"],
             ]}
         />
     );
