@@ -32,7 +32,7 @@ export function SaveBomCheck({ lines, fileName, build, onSaved }: { lines: reado
 
   return (
     <>
-      <Button variant="outline" onClick={() => { setName(fileName.replace(/\.[^.]+$/, "").slice(0, 120)); setOpen(true); }}><Save className="h-4 w-4" />Save check</Button>
+      <Button onClick={() => { setName(fileName.replace(/\.[^.]+$/, "").slice(0, 120)); setOpen(true); }}><Save className="h-4 w-4" />Save check</Button>
       <Dialog open={open} onOpenChange={(next) => { if (!busy) setOpen(next); }}>
         <DialogContent aria-describedby={undefined} className="max-w-md">
           <DialogHeader>

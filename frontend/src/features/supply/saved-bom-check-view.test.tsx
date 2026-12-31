@@ -58,7 +58,8 @@ describe("a saved BOM check", () => {
   it("opens an earlier reading, and the last one without naming it", async () => {
     vi.mocked(getBomCheck).mockResolvedValue(check());
     show();
-    fireEvent.change(await screen.findByLabelText("Checked on"), { target: { value: "r1" } });
+    fireEvent.keyDown(await screen.findByRole("combobox", { name: "Checked on" }), { key: "Enter" });
+    fireEvent.click(screen.getAllByRole("option")[1]);
     expect(onReading).toHaveBeenLastCalledWith("r1");
   });
 

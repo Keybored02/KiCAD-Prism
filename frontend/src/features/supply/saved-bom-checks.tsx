@@ -1,5 +1,6 @@
 import { Loader2 } from "lucide-react";
 
+import { Heading } from "@/components/ui/heading";
 import type { SavedBomCheck } from "@/types/supply.generated";
 import { listBomChecks } from "./bom-checks-api";
 import { SectionTitle } from "./collapsible-section";
@@ -15,7 +16,7 @@ export function SavedBomChecks({ onOpen }: { onOpen: (id: string) => void }) {
   if (!loaded.data?.length) return null;
   return (
     <section aria-label="Saved checks" className="space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Saved checks ({loaded.data.length.toLocaleString()})</h3>
+      <Heading level="block">Saved checks ({loaded.data.length.toLocaleString()})</Heading>
       {loaded.data.map((item) => <SavedRow key={item.id} item={item} onOpen={onOpen} />)}
     </section>
   );

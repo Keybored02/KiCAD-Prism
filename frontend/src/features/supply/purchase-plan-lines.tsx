@@ -1,9 +1,10 @@
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { PackagingChip } from "./packaging-chip";
 import { formatPrice } from "./supply-format";
 import { VendorName } from "./vendor-name";
 import type { ProjectSupplyPart, PurchasePlan } from "@/types/supply";
 
-const HEAD = "px-2 py-1 font-normal";
+const HEAD = "px-2 py-1";
 
 /** What a plan buys, by distributor. */
 export function PurchasePlanLines({ plan, label, currency, parts }: {
@@ -12,17 +13,15 @@ export function PurchasePlanLines({ plan, label, currency, parts }: {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-xs" aria-label={`${label}: lines`}>
-        <thead className="text-left text-muted-foreground">
-          <tr>
-            <th className={HEAD}>Part</th>
-            <th className={HEAD}>Distributor part number</th>
-            <th className={HEAD}>Packaging</th>
-            <th className={`${HEAD} text-right`}>Needed</th>
-            <th className={`${HEAD} text-right`}>To buy</th>
-            <th className={`${HEAD} text-right`}>Unit price</th>
-            <th className={`${HEAD} text-right`}>Cost</th>
-          </tr>
-        </thead>
+        <TableHeader>
+          <TableHead className={HEAD}>Part</TableHead>
+          <TableHead className={HEAD}>Distributor part number</TableHead>
+          <TableHead className={HEAD}>Packaging</TableHead>
+          <TableHead numeric className={HEAD}>Needed</TableHead>
+          <TableHead numeric className={HEAD}>To buy</TableHead>
+          <TableHead numeric className={HEAD}>Unit price</TableHead>
+          <TableHead numeric className={HEAD}>Cost</TableHead>
+        </TableHeader>
         {plan.distributors.map((distributor) => (
           <tbody key={distributor.connector_id}>
             <tr className="border-t bg-muted/30">

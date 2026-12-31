@@ -95,8 +95,7 @@ describe("the BOM file view", () => {
     const file = new File([CSV], "bom.csv", { type: "text/csv" });
     Object.defineProperty(file, "text", { value: () => Promise.resolve(CSV) });
     fireEvent.change(screen.getByLabelText(/BOM file/), { target: { files: [file] } });
-    expect(await screen.findByText(/4 rows/)).toBeTruthy();
-    expect(screen.getByText("bom.csv")).toBeTruthy();
+    expect(await screen.findByText("bom.csv · 4 rows · 1 left out: no part number")).toBeTruthy();
     expect(screen.getByLabelText("Manufacturer part number")).toHaveTextContent("MPN");
     fireEvent.click(screen.getByRole("button", { name: "Check 2 distinct parts" }));
     await waitFor(() => expect(mocked.lookupSupplyBom).toHaveBeenCalled());
@@ -128,7 +127,10 @@ describe("the BOM file view", () => {
     answer(lookup(7));
     await waitFor(() => expect(screen.getByRole("button", { name: "R-10K", hidden: true }).closest("[aria-busy]")).toHaveAttribute("aria-busy", "false"));
     expect(mocked.lookupSupplyBom.mock.calls[1][1]).toMatchObject({ buildQuantity: 7 });
-    fireEvent.click(screen.getByLabelText("First row is a header", { exact: false }));
+    // The columns fold away once the parts are checked.
+    expect(screen.queryByLabelText("First row is a header")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Columns", hidden: true }));
+    fireEvent.click(screen.getByLabelText("First row is a header"));
     expect(screen.queryByText("7 of 7 boards")).toBeNull();
   });
 
@@ -178,7 +180,9 @@ describe("the BOM file view", () => {
     await waitFor(() => expect(startCheck).toHaveBeenCalled());
     expect(vi.mocked(startCheck).mock.calls[0].slice(0, 2)).toEqual(["bom", ""]);
     expect(vi.mocked(startCheck).mock.calls[0][2]).toMatchObject([{ manufacturer: "Acme", mpn: "R-10K" }]);
-    expect(screen.getByText("1 unchecked without a manufacturer")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "No manufacturer 1", hidden: true }));
+    expect(screen.queryByText("R-10K")).toBeNull();
+    expect(screen.getByText("TPS-1")).toBeTruthy();
   });
 
   it("saves the lines under the file's name, never the file", async () => {
@@ -221,7 +225,7 @@ describe("the BOM file view", () => {
     const file = new File([CSV], "dropped.csv", { type: "text/csv" });
     Object.defineProperty(file, "text", { value: () => Promise.resolve(CSV) });
     fireEvent.drop(screen.getByTestId("bom-drop-zone"), { dataTransfer: { files: [file] } });
-    expect(await screen.findByText("dropped.csv")).toBeTruthy();
+    expect(await screen.findByText(/^dropped\.csv/)).toBeTruthy();
     expect(screen.getByLabelText("Manufacturer part number")).toBeTruthy();
   });
 });

@@ -1,5 +1,7 @@
+import { Search } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { useWindowedRows } from "@/lib/use-windowed-rows";
 import type { BomCheckChange } from "@/types/supply.generated";
@@ -8,9 +10,9 @@ import type { FileLine } from "./bom-file-model";
 import type { FileRow } from "./bom-file-rows";
 import { untrackedLabel } from "./bom-supply";
 import { ManufacturerHint } from "./bom-supply-cells";
-import { clickColumn, columnOf, type PartsSort, type ProjectColumn, type SortColumn } from "./parts-sort";
+import { PartsHead, VENDORS_WIDTH } from "./parts-head";
+import type { PartsSort, ProjectColumn, SortColumn } from "./parts-sort";
 import { BoardCells, CostCell, LineNotes, LinePriceCell, type ProjectLines } from "./project-line-cells";
-import { ariaSort, SortHeader } from "./sort-header";
 import { StatusDot } from "./status-dot";
 import { formatLeadTime, formatStock, PROBLEM_LABEL } from "./supply-format";
 import { JlcIcon, LifecycleIcon } from "./supply-icons";
@@ -28,32 +30,24 @@ export function BomFileResults({ rows, currency, changes, sort, onSort, onDetail
 }) {
   const tableRef = useRef<HTMLTableElement>(null);
   const shown = useWindowedRows(rows.length, tableRef);
-  const on = columnOf(sort);
   const span = changes ? 10 : 9;
   const lines: ProjectLines = { byPart: new Map(), currency };
-  const header = (column: SortColumn | ProjectColumn, label: string, right = true) => {
-    const direction = on?.column === column ? on.direction : null;
-    return (
-      <TableHead numeric={right} className="whitespace-nowrap px-3 py-2" aria-sort={ariaSort(direction)}>
-        <SortHeader label={label} direction={direction} align={right ? "right" : "left"} onSort={() => onSort(clickColumn(sort, column))} />
-      </TableHead>
-    );
-  };
-  if (rows.length === 0) return <p className="border border-dashed p-6 text-center text-sm text-muted-foreground">No part matches</p>;
+  const header = (column: SortColumn | ProjectColumn, label: string) => <PartsHead column={column} label={label} sort={sort} onSort={onSort} />;
+  if (rows.length === 0) return <EmptyState icon={Search} title="No part matches" className="border border-dashed" />;
   return (
     <div className="themed-scrollbar max-h-[calc(100vh-12rem)] min-h-64 overflow-auto">
       <div className="border">
         <table ref={tableRef} className="w-full text-sm">
           <TableHeader variant="sticky">
             <TableHead className="w-8 px-3 py-2"><span className="sr-only">Status</span></TableHead>
-            {header("part", "Part", false)}
+            {header("part", "Part")}
             {changes ? <TableHead className="px-3 py-2">Changes</TableHead> : null}
             {header("per_board", "Per board")}
             {header("need", "Need")}
             {header("stock", "In stock")}
             {header("price", "Price")}
             {header("cost", "Line cost")}
-            <TableHead className="px-3 py-2">Vendor</TableHead>
+            <TableHead numeric className={`px-3 py-2 ${VENDORS_WIDTH}`}>Vendor</TableHead>
             <TableHead className="w-10 px-3 py-2"><span className="sr-only">Lifecycle</span></TableHead>
           </TableHeader>
           <tbody>
@@ -99,7 +93,7 @@ function LineRow({ row: { line, result, part }, lines, onDetails, children }: { 
         </>
       ) : <td className="px-3 py-2 text-right text-xs text-muted-foreground" colSpan={2}>{result ? untrackedLabel(result) : ""}</td>}
       <CostCell line={part} lines={lines} />
-      <td className="px-3 py-2 text-xs">{buy ? <span title={buy.sku}><VendorName provider={buy.provider} name={buy.connector_name} /></span> : null}</td>
+      <td className="px-3 py-2 text-right text-xs">{buy ? <span title={buy.sku}><VendorName provider={buy.provider} name={buy.connector_name} /></span> : null}</td>
       <td className="px-3 py-2">{part.lifecycle ? <LifecycleIcon lifecycle={part.lifecycle} /> : null}</td>
     </tr>
   );
