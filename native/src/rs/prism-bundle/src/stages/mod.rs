@@ -23,7 +23,6 @@ mod sexpr_check;
 
 pub use sexpr_check::{BOARD_FORMAT, SCHEMATIC_FORMAT};
 pub mod sources;
-pub mod stackup;
 
 use crate::finding::{Failure, Finding, Outcome};
 use crate::limits::Limits;

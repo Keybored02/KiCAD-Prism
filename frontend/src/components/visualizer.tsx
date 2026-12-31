@@ -13,6 +13,7 @@ import { WebGpu3dTab } from "./webgpu-3d-tab";
 import { PrismInsetScene3D } from "@/lib/inset-scene-3d";
 import { CanvasBar } from "./canvas-bar";
 import { EcadViewerHost } from "./ecad-viewer-host";
+import { sameLayerColors, selectLayerColors } from "./layer-colors";
 import { EcadViewerPair, useEcadViewer, type EcadSource, type EcadViewer, type EcadViewerState } from "@/lib/ecad-viewer";
 import { MeasureReadout } from "./pcb-measure";
 import { EcadViewerControls } from "./ecad-viewer-controls";
@@ -193,19 +194,6 @@ function samePcbLifecycle(
         && a.defined === b.defined
         && a.generation === b.generation
         && a.readyRevision === b.readyRevision;
-}
-
-function selectLayerColors(state: EcadViewerState): Record<string, string> {
-    return Object.fromEntries(
-        (state.pcbViewState?.layers ?? []).map((layer) => [layer.name, layer.color]),
-    );
-}
-
-function sameLayerColors(a: Record<string, string>, b: Record<string, string>): boolean {
-    const keysA = Object.keys(a);
-    const keysB = Object.keys(b);
-    if (keysA.length !== keysB.length) return false;
-    return keysA.every((key) => a[key] === b[key]);
 }
 
 function useViewerVariant(

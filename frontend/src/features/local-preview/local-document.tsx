@@ -8,12 +8,14 @@ import type { EcadSource, EcadViewer } from "@/lib/ecad-viewer";
 import { cn } from "@/lib/utils";
 
 /** One document of the design. It stays drawn while the other one shows. */
-export function LocalDocument({ viewer, revisionKey, sources, error, active }: {
+export function LocalDocument({ viewer, revisionKey, sources, error, active, rightInset }: {
     viewer: EcadViewer;
     revisionKey: string;
     sources: EcadSource[] | undefined;
     error: string | null;
     active: boolean;
+    /** Width of the panel over the right side. */
+    rightInset: number;
 }) {
     const [inset, setInset] = useState(0);
     const context = viewer.view === "sch" ? "SCH" : "PCB";
@@ -25,10 +27,10 @@ export function LocalDocument({ viewer, revisionKey, sources, error, active }: {
                 </div>
             ) : (
                 <>
-                    <EcadViewerHost viewer={viewer} revisionKey={revisionKey} sources={sources} active={active} viewportInsets={{ left: inset }} />
+                    <EcadViewerHost viewer={viewer} revisionKey={revisionKey} sources={sources} active={active} viewportInsets={{ left: inset, right: rightInset }} />
                     <EcadViewerControls context={context} viewer={viewer} onVisibleWidthChange={setInset} />
                     {context === "PCB" && (
-                        <CanvasBar edge="bottom" left={inset} right={0}>
+                        <CanvasBar edge="bottom" left={inset} right={rightInset}>
                             <MeasureReadout viewer={viewer} />
                         </CanvasBar>
                     )}

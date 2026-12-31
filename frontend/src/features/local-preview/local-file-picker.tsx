@@ -1,7 +1,8 @@
 import { useRef, type ChangeEvent } from "react";
-import { FileArchive, FolderOpen, Upload } from "lucide-react";
+import { ChevronDown, FileArchive, FolderOpen, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { filesFromInput } from "./local-files";
 import { useLocalPreview } from "./local-preview-context";
@@ -32,13 +33,19 @@ export function LocalFilePicker({ dragging, message }: { dragging: boolean; mess
                     {/* `webkitdirectory` is not in React's types, but every browser has it. */}
                     <input ref={folder} type="file" className="sr-only" tabIndex={-1} aria-label="Project folder" onChange={choose} {...{ webkitdirectory: "" }} />
                     <input ref={files} type="file" className="sr-only" tabIndex={-1} aria-label="Project files" multiple accept=".zip,.kicad_pro,.kicad_sch,.kicad_pcb,.kicad_wks" onChange={choose} />
-                    <div className="flex flex-wrap justify-center gap-2 pt-1">
-                        <Button variant="outline" size="sm" onClick={() => folder.current?.click()}><FolderOpen />Choose folder</Button>
-                        <Button variant="outline" size="sm" onClick={() => files.current?.click()}><FileArchive />Choose files</Button>
-                    </div>
+                    {/* A browser's window chooses files or a folder, never both. */}
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="sm" className="mt-1">Choose project<ChevronDown /></Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="center">
+                            <DropdownMenuItem onSelect={() => files.current?.click()}><FileArchive />ZIP or KiCad files</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => folder.current?.click()}><FolderOpen />Folder</DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
                 <p className="text-center text-xs text-muted-foreground">
-                    Files are read in this browser. Nothing is uploaded or saved.
+                    Files stay in this browser. Only what you check or propose is sent.
                 </p>
             </div>
         </div>

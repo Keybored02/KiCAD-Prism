@@ -78,6 +78,7 @@ const SESSION_DOT: Record<ProjectComponentImportSession["status"], string> = {
 function sessionName(session: ProjectComponentImportSession, projects: Project[]): string {
   if (session.scope === "folder") return session.selection.display_name || "Library folder";
   if (session.scope === "all-projects") return "All projects";
+  if (session.scope === "local-part") return `${session.selection.display_name} from a local file`;
   const project = projects.find((item) => item.id === session.project_id);
   return project?.display_name || project?.name || session.project_id;
 }

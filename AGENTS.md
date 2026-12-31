@@ -35,4 +35,5 @@ Settled; do not relitigate them in a PR.
 - **Generated files:** never edit or read minified bundles. `frontend/public/ecad-viewer.js`
   and `parser.worker.js` come from the sibling `ecad-viewer` checkout; the
   `prism-semantic-viewer*` files and the analytic WASM come from
-  `kicad-prism-viewer/` and `native/src/rs/prism-kicad-wasm` builds.
+  `kicad-prism-viewer/` and `native/src/rs/prism-kicad-wasm` builds, as does the
+  local preview's `prism-kicad-wasm/`.

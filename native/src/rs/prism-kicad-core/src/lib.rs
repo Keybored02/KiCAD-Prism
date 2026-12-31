@@ -14,6 +14,7 @@ pub mod board_materialization;
 pub mod board_plot_contract;
 pub mod board_plotter_ir;
 pub mod compiled_schematic_graph;
+pub mod default_stackup;
 pub mod design_json;
 pub mod document_metadata;
 pub mod embedded_files;

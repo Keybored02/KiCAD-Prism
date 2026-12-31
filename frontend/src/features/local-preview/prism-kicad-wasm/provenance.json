@@ -1,0 +1,29 @@
+{
+  "schema": "prism.vendored_wasm.a0",
+  "purpose": "Makes the materialization pack of a board in the browser, for the 3D view of a local preview.",
+  "source": {
+    "repository": "this repository",
+    "crate": "prism-kicad-wasm",
+    "native_src_rs_tree": "65e10be2bc2bb0177a35ecffee5659f9a4d5849c",
+    "license": "MIT"
+  },
+  "build": {
+    "target": "wasm32-unknown-unknown",
+    "profile": "release",
+    "features": [
+      "materialize"
+    ],
+    "wasm_bindgen": "0.2.127",
+    "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+    "command": "node scripts/build-analytic-wasm.mjs materialize",
+    "environment": {
+      "CARGO_PROFILE_RELEASE_OPT_LEVEL": "s",
+      "CARGO_PROFILE_RELEASE_LTO": "fat",
+      "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1"
+    }
+  },
+  "files": {
+    "prism_kicad_materialize.js": "83ffa6e9c9f074d18b9b1b22009adbe4887f4bed36eddb7ad57cd2e99f36e41d",
+    "prism_kicad_materialize_bg.wasm": "48bb7a067c765de2c561c3b0a94b7e1217d8ea98e9bf2d4506a9a3247a959bcb"
+  }
+}
