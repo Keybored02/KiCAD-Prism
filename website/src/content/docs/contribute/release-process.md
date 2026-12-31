@@ -35,7 +35,8 @@ to `main` and manual workflow runs publish nothing. Only a version tag on
 
 1. Freeze the release scope on `dev`.
 2. Wait for every pull request in scope to merge and for the `dev`
-   **Quality gate** to pass.
+   **Quality gate** to pass. If the KiCad plugin has a new version, wait for
+   **Build KiCad Plugin** too.
 3. Write the release notes as `docs/releases/<tag>.md`, for example
    `docs/releases/v5.2.0.md`, and merge them into `dev`. The file must not be
    empty: it becomes the GitHub Release text and `RELEASE_NOTES.md` in the
@@ -88,8 +89,8 @@ On a GitHub-hosted Linux AMD64 runner, it:
 1. builds the backend and frontend images locally;
 2. starts PostgreSQL, the API, both workers and the frontend from them;
 3. waits for every service to be healthy;
-4. checks API readiness, frontend health, both worker processes, the embedded
-   Git revision, the `x86_64` architecture, and `kicad-cli --version` and
+4. checks API readiness, frontend health, both worker processes, the KiCad
+   plugin, the embedded Git revision, the `x86_64` architecture, and `kicad-cli --version` and
    `prism-kicad --version` in the API and the worker;
 5. tears the test stack down.
 
@@ -142,7 +143,12 @@ These are separate from the server release and run on their own:
 - **Native release** builds the `prism-kicad` binaries and the WebAssembly
   package. It runs manually (a dry run unless you choose to publish) or on a
   `prism-kicad-v<version>` tag.
-- **Build KiCad Plugin** builds the desktop plugin for macOS, Linux and
-  Windows. It runs only manually, and can attach the result to a GitHub
-  Release. Servers offer these files to KiCad once an operator
-  [adds them](/KiCAD-Prism/admin/operations/#offer-the-kicad-plugin).
+- **Build KiCad Plugin** builds the plugin and its agent for macOS, Linux and
+  Windows, and publishes them as `kicad-plugin-v<version>`. It runs when a merge
+  into `dev` changes them, and builds only if that version is not published yet.
+  The version is `VERSION` in `tools/kicad_plugin/version.py`. You can also run
+  it by hand, to try a build without publishing it.
+
+The backend image includes the plugin version of its own source, so every server
+can [offer it to KiCad](/KiCAD-Prism/admin/operations/#offer-the-kicad-plugin).
+A Prism release stops if that version is not published.
