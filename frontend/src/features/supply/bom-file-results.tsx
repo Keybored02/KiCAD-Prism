@@ -43,7 +43,7 @@ export function BomFileResults({ rows, currency, changes, sort, onSort, onDetail
           <TableHeader variant="sticky">
             <TableHead className="w-8 px-3 py-2"><span className="sr-only">Status</span></TableHead>
             {header("part", "Part")}
-            {changes ? <TableHead className="px-3 py-2">Changes</TableHead> : null}
+            {changes ? <TableHead className="w-56 px-3 py-2">Changes</TableHead> : null}
             {header("per_board", "Per board")}
             {header("need", "Need")}
             {header("stock", "In stock")}
@@ -57,7 +57,7 @@ export function BomFileResults({ rows, currency, changes, sort, onSort, onDetail
             {rows.slice(shown.start, shown.end).map((row) => (
               <LineRow key={row.line.key} row={row} lines={lines} onDetails={onDetails}>
                 {changes ? (
-                  <td className="whitespace-nowrap px-3 py-2 text-xs">{changes[row.line.key]?.map((change) => <span key={change.what} className="block">{changeText(change)}</span>)}</td>
+                  <td className="px-3 py-2 text-xs">{changes[row.line.key]?.map((change) => <span key={change.what} className="block">{changeText(change)}</span>)}</td>
                 ) : null}
               </LineRow>
             ))}
