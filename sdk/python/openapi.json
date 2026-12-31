@@ -35967,18 +35967,6 @@
             "description": "The tracked project's usual build; null when it is not tracked.",
             "title": "Usual Build"
           },
-          "usual_spares": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The tracked project's own spares; null when it is not tracked.",
-            "title": "Usual Spares"
-          },
           "variant": {
             "title": "Variant",
             "type": "string"

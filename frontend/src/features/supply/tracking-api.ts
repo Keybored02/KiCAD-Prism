@@ -59,9 +59,9 @@ function trackProjectRequest(projectId: string, choice: ProjectChoice): Promise<
   return fetchJson(`${BASE}/projects/${encodeURIComponent(projectId)}`, put(choice), "Could not track the project");
 }
 
-/** Keep the boards and spares a tracked project is costed for. */
-function keepUsualBuildRequest(projectId: string, buildQuantity: number, spares: string): Promise<UsualBuild> {
-  return fetchJson(`${BASE}/projects/${encodeURIComponent(projectId)}/build`, put({ build_quantity: buildQuantity, spares }), "Could not save the build");
+/** Keep the boards a tracked project is costed for. */
+function keepUsualBuildRequest(projectId: string, buildQuantity: number): Promise<UsualBuild> {
+  return fetchJson(`${BASE}/projects/${encodeURIComponent(projectId)}/build`, put({ build_quantity: buildQuantity }), "Could not save the boards");
 }
 
 async function untrackProjectRequest(projectId: string): Promise<void> {
