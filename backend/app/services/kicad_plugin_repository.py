@@ -1,8 +1,8 @@
 """A KiCad Plugin and Content Manager repository with the Prism plugin.
 
 KiCad installs and updates plugins from repositories: a JSON address people add once in
-**Plugin and Content Manager → Manage**. This server is one. It offers the zips that came with
-its image (``scripts/kicad_plugin_release.py``) and those an operator puts in
+**Plugin and Content Manager → Manage**. This server is one. It offers the published version,
+which ``kicad_plugin_updates`` keeps current, and the zips an operator puts in
 ``KICAD_PROJECTS_ROOT/.kicad-prism/kicad-plugin``.
 
 KiCad finds a version by its number alone and takes the first match, whatever its
@@ -25,9 +25,6 @@ from pathlib import Path
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
-
-# backend/Dockerfile puts them beside the application. A source checkout has none.
-_FROM_IMAGE = Path(__file__).resolve().parents[2] / "kicad-plugin"
 
 # The two Mac zips both say "macos" in their metadata, which has no word for the
 # processor. tools/package_plugin.py puts it in the name.
@@ -92,10 +89,15 @@ def _read(archive: Path, _modified: int, size: int) -> dict | None:
     return package
 
 
+def published_folder() -> Path:
+    """Where the published version is kept, inside the operator's folder."""
+    return Path(settings.KICAD_PROJECTS_ROOT).expanduser() / ".kicad-prism" / "kicad-plugin" / "published"
+
+
 def archives() -> dict[str, Path]:
-    """The zips this server has, by name. The operator's come before the image's."""
-    added = Path(settings.KICAD_PROJECTS_ROOT).expanduser() / ".kicad-prism" / "kicad-plugin"
-    paths = [path for folder in (_FROM_IMAGE, added) for path in sorted(folder.glob("*.zip"))]
+    """The zips this server has, by name. The operator's come before the published ones."""
+    published = published_folder()
+    paths = [path for folder in (published, published.parent) for path in sorted(folder.glob("*.zip"))]
     return {path.name: path for path in paths if path.is_file()}
 
 

@@ -29,10 +29,7 @@ sdk/examples/
 fixtures/
 kicad-prism-viewer/
 sdk/
-tools/*
-!tools/kicad_plugin/
-tools/kicad_plugin/*
-!tools/kicad_plugin/version.py
+tools/
 website/
 backend/tests/
 frontend/src/**/*.test.*
