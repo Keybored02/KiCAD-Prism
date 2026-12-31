@@ -1,7 +1,8 @@
+import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 
 import { Heading } from "@/components/ui/heading";
-import { releaseFiles } from "@/features/workflows/in-release";
+import { workflowText } from "@/features/release-recipe/summary";
 
 import type { BuildDetail, ReleaseConfiguration } from "./types";
 
@@ -60,19 +61,19 @@ export function ManufacturingDetails({ configuration }: { configuration: Release
                 ["Silkscreen colour", snapshotSpec(configuration, "silkscreen_colour")],
                 ["Via treatment", snapshotSpec(configuration, "via_treatment")],
                 ["Vendors", (configuration?.vendors || []).join(", ") || "—"],
-                ["Workflows", (configuration?.workflows?.chosen ?? []).map(workflowText).join(", ") || "—"],
+                ["Workflows", (configuration?.workflows?.chosen ?? []).map(({ definition, makes = [] }) => workflowText(definition.name, makes)).join(", ") || "—"],
             ]}
         />
     );
 }
 
-const workflowText = ({ definition, makes = [] }: { definition: { name: string }; makes?: string[] }) =>
-    (makes.length > 0 ? `${definition.name} (${releaseFiles(makes)})` : definition.name);
-
-function SnapshotDetails({ title, rows }: { title: string; rows: [string, string][] }) {
+export function SnapshotDetails({ title, rows, action }: { title: string; rows: [string, string][]; action?: ReactNode }) {
     return (
         <div className="space-y-4">
-            <Heading level="section">{title}</Heading>
+            <div className="flex min-h-8 items-center justify-between gap-2">
+                <Heading level="section">{title}</Heading>
+                {action}
+            </div>
             <dl className="grid gap-3 rounded-md border p-4 sm:grid-cols-2">
                 {rows.map(([label, value]) => (
                     <div key={label} className="min-w-0 space-y-1">

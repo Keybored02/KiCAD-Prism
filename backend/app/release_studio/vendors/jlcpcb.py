@@ -7,13 +7,16 @@ derived upload zip.
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import re
 import shutil
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from app.services.design_bundle import schemas
+from app.services.placement_service import Part, natural_key
 
 #: Pinned BOM/PnP configuration. Hashed into ``toolchain_digest`` by
 #: ``documents.renderer_resource_digest`` so editing it moves ``build_key``
@@ -33,6 +36,9 @@ EVIDENCE_FILES: Mapping[str, str] = {
     "bom.xlsx": "vendors/jlcpcb/bom.xlsx",
     "cpl.xlsx": "vendors/jlcpcb/cpl.xlsx",
 }
+
+#: The columns of the CPL, as the vendor run writes them.
+CPL_COLUMNS = ("Designator", "Layer", "Mid X", "Mid Y", "Rotation")
 
 _JSONC_COMMENT = re.compile(r"^\s*//.*$", re.MULTILINE)
 
@@ -124,9 +130,58 @@ class JlcpcbProfile:
             )
         return canonical, evidence
 
+    def use_positions(
+        self, parts: Sequence[Part], *, own: frozenset[str], output_root: Path
+    ) -> dict[str, bytes] | None:
+        """Write the CPL again with ``parts``, which a workflow made. Gives the evidence that changes.
+
+        ``own`` are the references of Prism's own positions. The ones the vendor
+        run left out of its CPL, such as parts that aren't fitted, stay out.
+        None when the release has no pack.
+        """
+
+        place = output_root / CANONICAL_FILES["cpl.csv"]
+        if not place.is_file():
+            return None
+        with place.open(encoding="utf-8-sig", newline="") as before:
+            left_out = own - {row[CPL_COLUMNS[0]] for row in csv.DictReader(before)}
+        rows = [
+            (part.ref, part.side.capitalize(), _number(part.x), _number(part.y), _number(part.rotation % 360))
+            for part in sorted(parts, key=lambda part: natural_key(part.ref))
+            if part.ref not in left_out
+        ]
+        text = io.StringIO(newline="")
+        csv.writer(text, lineterminator="\n").writerows((CPL_COLUMNS, *rows))
+        place.write_bytes(text.getvalue().encode("utf-8-sig"))
+        return {EVIDENCE_FILES["cpl.xlsx"]: _workbook("JLC CPL", (CPL_COLUMNS, *rows))}
+
 
 class VendorGenerateError(RuntimeError):
     """A vendor generator could not produce its files."""
+
+
+def _number(value: float) -> str:
+    """As the vendor run writes one: up to six decimals, without the zeros at the end."""
+
+    text = f"{value:.6f}".rstrip("0").rstrip(".")
+    return "0" if text == "-0" else text
+
+
+def _workbook(title: str, rows: Sequence[Sequence[str]]) -> bytes:
+    from openpyxl import Workbook
+    from openpyxl.cell import WriteOnlyCell
+
+    book = Workbook(write_only=True)
+    sheet = book.create_sheet(title)
+    for row in rows:
+        cells = [WriteOnlyCell(sheet, value) for value in row]
+        for cell in cells:
+            # A reference such as "=R1" is text, never a formula.
+            cell.data_type = "s"
+        sheet.append(cells)
+    content = io.BytesIO()
+    book.save(content)
+    return content.getvalue()
 
 
 def _copy(source: Path, destination: Path) -> Path:

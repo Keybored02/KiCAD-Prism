@@ -220,12 +220,11 @@ describe("the workflow editor", () => {
         expect(picked("After a run")).toHaveTextContent("Commit to Design-Outputs");
         await chooseOption("After a run", "Commit to assets/renders");
         fireEvent.click(within(screen.getByRole("group", { name: "In this project" })).getByLabelText("Frame"));
-        fireEvent.click(screen.getByLabelText("Include in new releases"));
         click("Save");
         await waitFor(() => expect(onSaved).toHaveBeenCalled());
         expect(api.updateWorkflow).not.toHaveBeenCalled();
         expect(vi.mocked(api.saveSettings).mock.lastCall?.[2]).toEqual({
-            options: { frame: true }, after_run: "commit", save_to: "renders", include_in_releases: true, hidden: false,
+            options: { frame: true }, after_run: "commit", save_to: "renders", hidden: false,
         });
         expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
         await chooseOption("After a run", "Commit to Design-Outputs");

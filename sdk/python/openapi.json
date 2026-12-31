@@ -4770,6 +4770,19 @@
             "title": "Manufacturing",
             "type": "object"
           },
+          "recipe": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Build what the project's recipe says, if this is still its version. It replaces manufacturing, impedance_csv, stackup_pdf_b64 and workflows, and bom_preset when it has one",
+            "title": "Recipe"
+          },
           "schematic": {
             "default": "",
             "maxLength": 500,
@@ -38933,6 +38946,183 @@
         "title": "RecentRequestOut",
         "type": "object"
       },
+      "RecipeManufacturing": {
+        "additionalProperties": false,
+        "properties": {
+          "assembly_ipc_class": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Assembly Ipc Class",
+            "type": "string"
+          },
+          "manufacturing_ipc_class": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Manufacturing Ipc Class",
+            "type": "string"
+          },
+          "silkscreen_colour": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Silkscreen Colour",
+            "type": "string"
+          },
+          "solder_mask_colour": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Solder Mask Colour",
+            "type": "string"
+          },
+          "vendors": {
+            "description": "The manufacturers to make a pack for",
+            "items": {
+              "maxLength": 64,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Vendors",
+            "type": "array"
+          },
+          "via_treatment": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Via Treatment",
+            "type": "string"
+          }
+        },
+        "title": "RecipeManufacturing",
+        "type": "object"
+      },
+      "RecipeUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "bom_preset": {
+            "default": "",
+            "description": "Empty is the default of the revision",
+            "maxLength": 200,
+            "title": "Bom Preset",
+            "type": "string"
+          },
+          "impedance_csv": {
+            "default": "",
+            "maxLength": 200000,
+            "title": "Impedance Csv",
+            "type": "string"
+          },
+          "manufacturing": {
+            "$ref": "#/components/schemas/RecipeManufacturing"
+          },
+          "stackup_name": {
+            "default": "",
+            "description": "File name of the layer stackup PDF. Empty is no PDF",
+            "maxLength": 200,
+            "title": "Stackup Name",
+            "type": "string"
+          },
+          "stackup_pdf_b64": {
+            "anyOf": [
+              {
+                "maxLength": 20000000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A new PDF. Without it, the saved one stays",
+            "title": "Stackup Pdf B64"
+          },
+          "workflows": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateWorkflow"
+            },
+            "maxItems": 10,
+            "title": "Workflows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "manufacturing"
+        ],
+        "title": "RecipeUpdate",
+        "type": "object"
+      },
+      "RecipeView": {
+        "additionalProperties": false,
+        "properties": {
+          "bom_preset": {
+            "default": "",
+            "description": "Empty is the default of the revision",
+            "maxLength": 200,
+            "title": "Bom Preset",
+            "type": "string"
+          },
+          "etag": {
+            "title": "Etag",
+            "type": "string"
+          },
+          "impedance_csv": {
+            "default": "",
+            "maxLength": 200000,
+            "title": "Impedance Csv",
+            "type": "string"
+          },
+          "manufacturing": {
+            "$ref": "#/components/schemas/RecipeManufacturing"
+          },
+          "problem": {
+            "description": "Why a build would refuse it now, such as a workflow that was removed",
+            "title": "Problem",
+            "type": "string"
+          },
+          "stackup_name": {
+            "default": "",
+            "description": "File name of the layer stackup PDF. Empty is no PDF",
+            "maxLength": 200,
+            "title": "Stackup Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "title": "Updated By",
+            "type": "string"
+          },
+          "version": {
+            "description": "0 until someone saves it",
+            "title": "Version",
+            "type": "integer"
+          },
+          "workflows": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateWorkflow"
+            },
+            "maxItems": 10,
+            "title": "Workflows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "manufacturing",
+          "version",
+          "updated_at",
+          "updated_by",
+          "problem",
+          "etag"
+        ],
+        "title": "RecipeView",
+        "type": "object"
+      },
       "RegenerateRequest": {
         "description": "What to rebuild: one commit (default ``HEAD``) or the whole project.",
         "properties": {
@@ -56066,11 +56256,6 @@
             "title": "Hidden",
             "type": "boolean"
           },
-          "include_in_releases": {
-            "default": false,
-            "title": "Include In Releases",
-            "type": "boolean"
-          },
           "options": {
             "additionalProperties": {
               "anyOf": [
@@ -72368,6 +72553,134 @@
         "summary": "Download the controlled-impedance template",
         "tags": [
           "release-studio"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/release-studio/recipe": {
+      "get": {
+        "operationId": "read_release_recipe",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read what the project's releases are made of",
+        "tags": [
+          "projects"
+        ]
+      },
+      "put": {
+        "description": "Needs the ``ETag`` that was read as ``If-Match``.",
+        "operationId": "save_release_recipe",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose what the project's releases are made of",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/release-studio/recipe/stackup": {
+      "get": {
+        "operationId": "download_release_stackup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download the saved layer stackup PDF",
+        "tags": [
+          "projects"
         ]
       }
     },

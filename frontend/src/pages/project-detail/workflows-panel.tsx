@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Eye, EyeOff, Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -6,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
 import { LoadError } from "@/components/ui/load-error";
 import { LoadingState } from "@/components/ui/loading-state";
+import { RELEASE, RELEASE_PARAM } from "@/features/release-recipe/release";
+import { ReleaseEditor } from "@/features/release-recipe/release-editor";
 import * as api from "@/features/workflows/api";
 import { newWorkflow } from "@/features/workflows/editor/draft";
 import type { Editing } from "@/features/workflows/editor/use-editor";
@@ -16,7 +19,7 @@ import { hasChoices } from "@/features/workflows/run-choices";
 import { RunForm } from "@/features/workflows/run-form";
 import type { RunChoices, Workflow } from "@/features/workflows/types";
 import { WorkflowActions } from "@/features/workflows/workflow-actions";
-import { WorkflowCard } from "@/features/workflows/workflow-card";
+import { ActionCard, WorkflowCard } from "@/features/workflows/workflow-card";
 import { WorkflowRun } from "@/features/workflows/workflow-run";
 import { outputOriginsKey } from "@/components/output-provenance";
 import { invalidateServerState, useServerState } from "@/lib/server-state";
@@ -42,6 +45,13 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
     checkoutBranch: string | null;
 }) {
     const list = useServerState(["project", projectId, "workflows"], (signal) => api.listWorkflows(projectId, signal));
+    const [searchParams, setSearchParams] = useSearchParams();
+    const showRelease = (open: boolean) => setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        if (open) next.set("workflow", RELEASE_PARAM);
+        else next.delete("workflow");
+        return next;
+    });
     const [run, setRun] = useState<ShownRun | null>(null);
     const [editing, setEditing] = useState<Editing | null>(null);
     const [asking, setAsking] = useState<string | null>(null);
@@ -92,6 +102,9 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
             />
         );
     }
+    if (searchParams.get("workflow") === RELEASE_PARAM && list.data) {
+        return <ReleaseEditor projectId={projectId} workflows={workflows} readOnly={!canRun} onClose={() => showRelease(false)} />;
+    }
     return (
         <div className="themed-scrollbar min-h-0 flex-1 overflow-auto p-6">
             <div className="flex min-h-8 flex-wrap items-center gap-2">
@@ -123,6 +136,7 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
             {list.error && <LoadError className="mb-4" error={list.error.message} onRetry={() => void list.refresh()} />}
             {list.loading && <LoadingState label="Loading workflows" />}
             <div className="mb-6 grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-4">
+                {list.data && <ActionCard definition={RELEASE} onClick={() => showRelease(true)} />}
                 {workflows.map((workflow) => {
                     if (workflow.settings.hidden && !showHidden) return null;
                     const last = runs.data?.find((candidate) => candidate.workflow === workflow.id);

@@ -236,9 +236,9 @@ class BuildTests(unittest.TestCase):
         self.assertEqual((read["replaces"], read["not_in_packs"]), ([], {}))
         self.assertEqual((made["replaces"], made["not_in_packs"]), (["gerbers", "bom"], {"jlcpcb": ["bom"]}))
         self.assertEqual([one["files"] for one in made["steps"]], [1, 1])
-        self.assertIn("The JLCPCB pack has Prism's own BOM, not the ones from Fab", self.warnings)
+        self.assertIn("The JLCPCB pack has Prism's own BOM, not the one from Fab", self.warnings)
         self.assertIn(
-            "The Gerbers are from Fab and the positions from Prism. Check that they have the same origin", self.warnings
+            "The Gerbers are from Fab and the drill files and positions from Prism. Check that they have the same origin", self.warnings
         )
 
     def test_some_files_are_attached_on_their_own_too(self) -> None:
@@ -376,7 +376,7 @@ class RequestTests(JobCase):
             ([{"workflow": fab, "makes": ["pdf"]}], "Input should be"),
             ([{"workflow": saved, "turned_off": ["one"]}], "can't be turned off"),
             ([{"workflow": saved, "options": {"x": 1}}], "no option x"),
-            ([{"workflow": "wf-none"}], "not found"),
+            ([{"workflow": "wf-none"}], "not in this project any more"),
             ([{"workflow": saved, "argv": ["sh"]}], "Extra"),
         ):
             with self.subTest(problem), self.assertRaisesRegex((Invalid, NotFound, ValidationError), problem):

@@ -1,7 +1,7 @@
 {
   "schema": "prism.workflow/1",
   "name": "KiKit panel",
-  "description": "Copies of the board on a panel, its Gerbers and its DRC",
+  "description": "Copies of the board on a panel, its Gerbers, positions and DRC",
   "icon": "grid-2x2",
   "save_to": "manufacturing",
   "options": {
@@ -76,7 +76,7 @@
           "files": "*",
           "to": "Panel/Gerbers/",
           "domain": "bare_board",
-          "replaces": "",
+          "replaces": "gerbers",
           "attach": false
         }
       ],
@@ -94,7 +94,25 @@
           "files": "*",
           "to": "Panel/Drill/",
           "domain": "bare_board",
-          "replaces": "",
+          "replaces": "drill",
+          "attach": false
+        }
+      ],
+      "runs": "once",
+      "in_project": false,
+      "optional": false,
+      "timeout_seconds": 120
+    },
+    {
+      "id": "positions",
+      "name": "Panel positions",
+      "command": "kicad-cli pcb export pos --format csv --units mm --exclude-dnp --output {out}/{name}-positions.csv {steps.panel}/panel.kicad_pcb",
+      "keep": [
+        {
+          "files": "*.csv",
+          "to": "Panel/",
+          "domain": "assembly",
+          "replaces": "positions",
           "attach": false
         }
       ],
@@ -106,7 +124,7 @@
     {
       "id": "archive",
       "name": "Archive",
-      "command": "python3 -m zipfile -c {out}/panel.zip {steps.gerbers} {steps.drill}",
+      "command": "python3 -m zipfile -c {out}/panel.zip {steps.gerbers} {steps.drill} {steps.positions}",
       "keep": [
         {
           "files": "panel.zip",

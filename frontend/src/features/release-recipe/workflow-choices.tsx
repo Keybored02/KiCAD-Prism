@@ -1,46 +1,34 @@
-import type { Ref } from "react";
-import { useSearchParams } from "react-router-dom";
+import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { HelpHint } from "@/components/ui/help-hint";
 import { Label } from "@/components/ui/label";
-import { LoadError } from "@/components/ui/load-error";
 import { OptionSelect } from "@/components/ui/option-select";
 import { CheckField } from "@/features/workflows/option-fields";
 import { hasChoices, RunChoicesFields } from "@/features/workflows/run-choices";
 import type { WorkflowDefinition } from "@/features/workflows/types";
 
-import type { ReleaseWorkflows } from "../use-release-workflows";
+import type { RecipeWorkflows } from "./use-recipe-workflows";
 
-/** Who makes each file of the release, and the workflows that add more. They are written on the Workflows page. */
-export function WorkflowChoices({ workflows, disabled, formRef }: {
-    workflows: ReleaseWorkflows;
+/** Who makes each file of the release, and the workflows that add more. */
+export function WorkflowChoices({ projectId, workflows, disabled, children }: {
+    projectId: string;
+    workflows: RecipeWorkflows;
     disabled: boolean;
-    /** To check the options before the build starts. */
-    formRef: Ref<HTMLFormElement>;
+    /** What else decides the files Prism makes. */
+    children: ReactNode;
 }) {
-    const [searchParams, setSearchParams] = useSearchParams();
-    const { projectId, files, rows, variants, error, refresh } = workflows;
+    const { files, rows } = workflows;
     const more = rows.filter(({ addsMore }) => addsMore);
     // Its options are here only when it has no row of its own below.
     const makers = rows.filter(({ makes, included, workflow: { definition } }) => makes.length > 0 && !included && hasOwnChoices(definition));
-    if (files.length === 0 && more.length === 0 && !error) return null;
-    const openWorkflows = () => {
-        const next = new URLSearchParams(searchParams);
-        next.set("section", "workflows");
-        setSearchParams(next);
-    };
     return (
-        <form ref={formRef} aria-label="Workflows" className="space-y-5" onSubmit={(event) => event.preventDefault()}>
-            <div className="space-y-2">
-                <div className="flex min-h-8 items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                        <Label asChild><span>Workflows</span></Label>
-                        {files.length > 0 && <MakersHelp jobset={rows.find(({ workflow: { id } }) => id === "manufacturing")?.workflow.definition.name} />}
-                    </div>
-                    <Button type="button" size="sm" variant="outline" onClick={openWorkflows}>Open Workflows</Button>
+        <>
+            <section aria-label="Files" className="space-y-3">
+                <div className="flex items-center gap-1.5">
+                    <Heading level="group">Files</Heading>
+                    {files.length > 0 && <MakersHelp jobset={rows.find(({ workflow: { id } }) => id === "manufacturing")?.workflow.definition.name} />}
                 </div>
-                {error && <LoadError error={error.message} onRetry={() => void refresh()} />}
                 {files.length > 0 && (
                     <fieldset disabled={disabled} className="grid gap-3 sm:grid-cols-2">
                         {files.map(({ file, label, maker, options, choose }) => (
@@ -56,17 +44,18 @@ export function WorkflowChoices({ workflows, disabled, formRef }: {
                         {makers.map(({ workflow: { id, definition }, chosen }) => (
                             <div key={id} className="grid gap-4 p-3">
                                 <p className="text-sm">{definition.name}</p>
-                                <RunChoicesFields projectId={projectId} definition={definition} chosen={chosen} variants={variants} />
+                                <RunChoicesFields projectId={projectId} definition={definition} chosen={chosen} />
                             </div>
                         ))}
                     </fieldset>
                 )}
-            </div>
+                {children}
+            </section>
             {more.length > 0 && (
-                <div className="space-y-2">
-                    <Label asChild><span>Additional files</span></Label>
+                <section aria-label="Additional files" className="space-y-3">
+                    <Heading level="group">Additional files</Heading>
                     <fieldset disabled={disabled} className="divide-y rounded-md border">
-                        {more.map(({ workflow: { id, definition }, included, chosen, include }) => (
+                        {more.map(({ workflow: { id, definition }, included, chosen, include, sameVariant, setSameVariant }) => (
                             <div key={id} className="p-3">
                                 <CheckField label={definition.name} checked={included} onChange={include} />
                                 {definition.description && (
@@ -74,15 +63,18 @@ export function WorkflowChoices({ workflows, disabled, formRef }: {
                                 )}
                                 {included && hasChoices(definition) && (
                                     <div className="mt-4 grid gap-4 pl-6">
-                                        <RunChoicesFields projectId={projectId} definition={definition} chosen={chosen} variants={variants} />
+                                        <RunChoicesFields projectId={projectId} definition={definition} chosen={chosen} />
+                                        {sameVariant !== null && (
+                                            <CheckField label="Same variant as the release" checked={sameVariant} onChange={setSameVariant} />
+                                        )}
                                     </div>
                                 )}
                             </div>
                         ))}
                     </fieldset>
-                </div>
+                </section>
             )}
-        </form>
+        </>
     );
 }
 

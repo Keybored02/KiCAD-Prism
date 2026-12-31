@@ -42,6 +42,7 @@ from app.api.project_files import router as project_files_router
 from app.api.project_search import router as project_search_router
 from app.api.project_properties import router as project_properties_router
 from app.api.project_viewer_sources import router as project_viewer_sources_router
+from app.api.release_recipe import router as release_recipe_router
 from app.api.workflow_definitions import router as workflow_definitions_router, settings_router as workflow_settings_router
 from app.api.repository_models import router as repository_models_router
 from app.api.project_variants import router as project_variants_router
@@ -451,6 +452,7 @@ app.include_router(project_files_router, prefix="/api/projects", tags=["projects
 app.include_router(project_search_router, prefix="/api/projects", tags=["projects"])
 app.include_router(project_properties_router, prefix="/api/projects", tags=["projects"])
 app.include_router(project_viewer_sources_router, prefix="/api/projects", tags=["projects"])
+app.include_router(release_recipe_router, prefix="/api/projects", tags=["projects"])
 app.include_router(workflow_definitions_router, prefix="/api/projects", tags=["projects"])
 app.include_router(repository_models_router, prefix="/api/projects", tags=["projects"])
 app.include_router(model_previews_router, prefix="/api/model-previews", tags=["projects"])

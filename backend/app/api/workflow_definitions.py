@@ -51,7 +51,6 @@ class WorkflowSettings(BaseModel):
     save_to: Literal["", "design", "manufacturing", "renders"] = Field(
         "", description="Where its files are committed. Empty is the workflow's own choice"
     )
-    include_in_releases: bool = False
     hidden: bool = False
 
 

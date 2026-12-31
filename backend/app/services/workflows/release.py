@@ -19,7 +19,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from app.core.errors import Invalid
+from app.core.errors import Invalid, NotFound
 from app.release_studio.bundle_design import BundleDesign
 from app.release_studio.canonical import AS_IS, canonicalize
 from app.release_studio.dossier import canonicalizer_for
@@ -67,7 +67,10 @@ def choose(project: Mapping[str, Any], wanted: Sequence[Mapping[str, Any]]) -> l
         more_files = choice["more_files"] and workflow not in builtin.BUILTINS
         if any(workflow == other["workflow"] for other in chosen):
             raise Invalid("A workflow can be in a release only once")
-        view = store.get(project, workflow)
+        try:
+            view = store.get(project, workflow)
+        except NotFound:
+            raise NotFound("A workflow of the release is not in this project any more") from None
         definition = view["definition"]
         store.check_files(definition)
         check_turned_off(definition, choice["turned_off"])
@@ -204,6 +207,8 @@ def run_all(
 
     outcome, source, problem = Outcome(dict(by_step)), None, ""
     build = _Build(candidate, config, design, outcome.by_step, staging, output_root)
+    # Read now: a workflow's positions take the place of this file.
+    own = frozenset(part.ref for part in release_sources.positions_of(by_step.get("positions"))) if workflows else frozenset()
     vendors = {vendor: profile_by_id(vendor).title for vendor in resolve_vendor_ids(config)} if workflows else {}
     records: dict[int, dict[str, Any]] = {}
     makers: dict[str, str] = {}
@@ -244,6 +249,10 @@ def run_all(
             prism, problem = _attempt(lambda: _prism_files(build))
     outcome.record = [records[workflow.number] for workflow in workflows]
     _limit_attached(outcome)
+    if "positions" in makers:
+        parts = release_sources.positions_of(outcome.by_step["positions"])
+        for vendor in vendors:
+            outcome.evidence |= profile_by_id(vendor).use_positions(parts, own=own, output_root=output_root) or {}
     outcome.warnings += release_sources.notes(outcome.by_step, makers, vendors)
     return outcome
 
@@ -412,8 +421,8 @@ def _add(
             why = "" if step.status == "off" else f": {step.reason}"
             outcome.warnings.append(f"{workflow.definition.name}: {name} {how}{why}")
         record.append({"id": step_id, "name": name, "status": step.status, "reason": step.reason, "files": len(made)})
-    # A manufacturer's pack has its own BOM and positions, in the format its order form reads.
-    not_in_packs = [kind for kind in ("bom", "positions") if kind in taken.outputs]
+    # A manufacturer's pack has its own BOM, with the part numbers its order form reads. It takes the positions.
+    not_in_packs = [kind for kind in ("bom",) if kind in taken.outputs]
     return {
         "name": workflow.definition.name,
         "workflow": workflow.choice["workflow"],
