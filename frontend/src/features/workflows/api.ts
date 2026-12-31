@@ -1,5 +1,6 @@
-import { fetchChecked, fetchDesignJson, fetchJson } from "@/lib/api";
+import { ApiHttpError, fetchChecked, fetchDesignJson, fetchJson } from "@/lib/api";
 
+import { asUsed } from "./after-run";
 import { freeName } from "./names";
 import type {
     LastRun, RunChoices, Workflow, WorkflowDefinition, WorkflowFile, WorkflowList, WorkflowSettings, WorkflowTrial, WorkflowVersion,
@@ -74,26 +75,31 @@ export const listVersions = (projectId: string, workflow: Workflow, signal?: Abo
 export const readVersion = (projectId: string, workflow: Workflow, version: number, signal?: AbortSignal) =>
     fetchJson<WorkflowDefinition>(`${one(projectId, workflow)}/versions/${version}`, { signal }, "Could not load this version");
 
-export const importWorkflow = (projectId: string, exported: { workflow: unknown }, name: string) =>
-    fetchJson<Workflow>(
-        `${definitions(projectId)}/import?${new URLSearchParams({ name })}`,
-        { method: "POST", body: JSON.stringify(exported) },
-        "Could not import the workflow",
+/** A file that Export wrote. The server refuses one that lacks files it uses, unless `withoutFiles`. */
+export function importWorkflow(projectId: string, file: File, withoutFiles = false): Promise<Workflow> {
+    const body = new FormData();
+    body.append("file", file);
+    return fetchJson<Workflow>(
+        `${definitions(projectId)}/import${withoutFiles ? "?without_files=true" : ""}`, { method: "POST", body }, "Could not import the workflow",
     );
+}
 
-/** Its files go with it. The copy takes a free name in the other project. */
-export async function copyWorkflow(projectId: string, workflow: Workflow, target: string): Promise<Workflow> {
-    const [exported, { workflows }] = await Promise.all([
-        fetchJson<{ workflow: unknown }>(exportUrl(projectId, workflow), {}, "Could not read the workflow"),
-        listWorkflows(target),
-    ]);
-    return importWorkflow(target, exported, freeName(workflow.definition.name, workflows));
+/** The files that an import was refused for, or null when something else is wrong. */
+export function filesMissing(error: unknown): string[] | null {
+    if (!(error instanceof ApiHttpError) || error.code !== "files_missing") return null;
+    return Array.isArray(error.payload.missing) ? error.payload.missing.map(String) : [];
+}
+
+/** Prism keeps the files of every project together, so they are there already. The copy takes a free name. */
+export async function copyWorkflow(workflow: Workflow, target: string): Promise<Workflow> {
+    const { workflows } = await listWorkflows(target);
+    return createWorkflow(target, { ...asUsed(workflow), name: freeName(workflow.definition.name, workflows) });
 }
 
 export const exportUrl = (projectId: string, workflow: Workflow) => `${one(projectId, workflow)}/export`;
 
 export const saveSettings = (projectId: string, workflow: Workflow, settings: WorkflowSettings) =>
-    fetchChecked(
+    fetchJson<Workflow>(
         `${one(projectId, workflow)}/settings`,
         { method: "PUT", headers: { "If-Match": workflow.settings_etag }, body: JSON.stringify(settings) },
         "Could not save the options",

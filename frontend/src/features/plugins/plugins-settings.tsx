@@ -18,7 +18,7 @@ import { addPlugin, applyVersion, checkPlugins, installVersion, listPlugins, lis
 import { AvailablePlugins } from "./available-plugins";
 import { CommandsDialog } from "./commands-dialog";
 import { InstallForm } from "./install-form";
-import { onPypi } from "./on-pypi";
+import { PackagesDialog } from "./packages-dialog";
 import { PluginRow, type PluginActions } from "./plugin-row";
 import { PluginVersions } from "./plugin-versions";
 import { RepositoriesView } from "./repositories-view";
@@ -42,7 +42,7 @@ export function PluginsSettings() {
     const [view, setView] = useState<View>("installed");
     const [search, setSearch] = useState("");
     const [repository, setRepository] = useState("");
-    const [dialog, setDialog] = useState<{ kind: "versions" | "commands"; id: string } | null>(null);
+    const [dialog, setDialog] = useState<{ kind: "versions" | "commands" | "packages"; id: string } | null>(null);
     const removing = useConfirmTarget<Plugin>();
 
     const plugins = read.data;
@@ -54,13 +54,14 @@ export function PluginsSettings() {
         update: (plugin) => void run(() => installVersion(plugin, plugin.update), "Could not update the plugin"),
         showVersions: ({ id }) => setDialog({ kind: "versions", id }),
         nameCommands: ({ id }) => setDialog({ kind: "commands", id }),
+        changePackages: ({ id }) => setDialog({ kind: "packages", id }),
         togglePin: (plugin) => void run(() => updatePlugin(plugin, { pinned: !plugin.pinned }), "Could not change the plugin"),
         toggle: (plugin) => void run(() => updatePlugin(plugin, { enabled: !plugin.enabled }), "Could not change the plugin"),
         remove: removing.request,
         switchToPypi: (plugin) => void run(async () => {
-            const pypi = plugin.source.kind === "repository" ? onPypi(plugin.source.identifier) : null;
-            if (!pypi) return;
-            if (!plugins?.some((one) => one.id === pypi.plugin)) await addPlugin({ kind: "pypi", package: pypi.package });
+            const name = plugin.tested?.pypi;
+            if (!name) return;
+            if (!plugins?.some(({ source }) => source.kind === "pypi" && source.package === name)) await addPlugin({ kind: "pypi", package: name });
             await removePlugin(plugin); // It has no command, so no workflow uses it.
         }, "Could not install the plugin"),
     };
@@ -124,11 +125,9 @@ export function PluginsSettings() {
             {view === "available" && plugins && (
                 <AvailablePlugins
                     search={search} repository={repository} installed={new Set(plugins.map((one) => one.id))} busy={busy}
-                    onInstall={({ repository_url, identifier, version }) => void run(() => {
-                        const pypi = onPypi(identifier);
-                        return pypi ? addPlugin({ kind: "pypi", package: pypi.package })
-                            : addPlugin({ kind: "repository", repository: repository_url, identifier }, version);
-                    }, "Could not install the plugin").then((added) => { if (added) { setSearch(""); setView("installed"); } })}
+                    onInstall={({ repository_url, identifier, version }) => void run(
+                        () => addPlugin({ kind: "repository", repository: repository_url, identifier }, version), "Could not install the plugin",
+                    ).then((added) => { if (added) { setSearch(""); setView("installed"); } })}
                 />
             )}
             {view === "installed" && plugins?.length === 0 && (
@@ -158,6 +157,12 @@ export function PluginsSettings() {
                 <CommandsDialog
                     plugin={chosen} busy={busy} onClose={() => setDialog(null)}
                     onSave={(starts) => closeAfter(run(() => updatePlugin(chosen, { starts }), "Could not change the commands"))}
+                />
+            )}
+            {chosen && dialog?.kind === "packages" && (
+                <PackagesDialog
+                    plugin={chosen} busy={busy} onClose={() => setDialog(null)}
+                    onSave={(extras) => closeAfter(run(() => installVersion(chosen, chosen.version, extras), "Could not install the packages"))}
                 />
             )}
             <ConfirmDialog

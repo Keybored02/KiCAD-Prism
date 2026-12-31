@@ -180,7 +180,7 @@ def _kicad(archive: _Archive) -> PackageFile:
             requires=tuple(_lines(archive.text("plugins/requirements.txt"))),
             folder="plugins/",
             # KiCad's name for the folder. Some plugins import themselves by it.
-            into=re.sub(r"[^a-zA-Z0-9]", "_", identifier),
+            into=identifier.replace(".", "_"),
             title=str(about.get("name") or identifier)[:120],
             summary=str(about.get("description") or "")[:500],
             license=str(about.get("license") or "")[:100],

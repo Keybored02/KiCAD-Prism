@@ -37,7 +37,7 @@ export function StepForm({ definition, index, destinations, readOnly, problem, o
     return (
         <>
             <div className="flex h-8 items-center gap-1">
-                <Heading level="group" className="flex-1">Step {index + 1}</Heading>
+                <Heading level="section" className="flex-1">Step {index + 1}</Heading>
                 {!readOnly && last > 0 && (
                     <>
                         <IconButton label="Move up" icon={ArrowUp} disabled={index === 0} onClick={() => move(index - 1)} />
@@ -85,7 +85,7 @@ export function StepForm({ definition, index, destinations, readOnly, problem, o
                 onChange={(command) => change({ command })}
             />
             <KeepFields keep={step.keep} readOnly={readOnly} error={errorOf("keep")} onChange={(keep) => change({ keep })} />
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-3">
                 <Field label="Runs">
                     {({ id }) => (
                         <OptionSelect

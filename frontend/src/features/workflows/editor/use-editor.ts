@@ -3,15 +3,20 @@ import { toast } from "sonner";
 
 import { ApiHttpError } from "@/lib/api";
 
+import { isOwn, NO_CHOICES, sameSettings, type AfterRun } from "../after-run";
 import * as api from "../api";
-import type { Workflow, WorkflowDefinition, WorkflowFile, WorkflowTrial } from "../types";
+import type { Workflow, WorkflowDefinition, WorkflowFile, WorkflowSettings, WorkflowTrial } from "../types";
 import { missing, sameDefinition, withFile, type Problem } from "./draft";
 
 /** What the editor opens with. A workflow that isn't saved yet has only its definition. */
 export interface Editing {
     workflow: Workflow | null;
     definition: WorkflowDefinition;
+    /** An empty one, that can still begin from another. */
+    fresh?: boolean;
 }
+
+const settingsOf = (workflow: Workflow | null): WorkflowSettings => workflow?.settings ?? NO_CHOICES;
 
 const text = (value: unknown) => (typeof value === "string" ? value : undefined);
 
@@ -27,12 +32,16 @@ function problemOf(error: unknown): Problem {
 export function useEditor(projectId: string, editing: Editing, onSaved: () => Promise<void>) {
     const [saved, setSaved] = useState(editing);
     const [draft, setDraft] = useState(editing.definition);
-    // The step in the form, or null for the workflow's name and folder.
-    const [selected, setSelected] = useState<number | null>(editing.workflow ? 0 : null);
+    /** What this project chose for the workflow. It is saved beside it. */
+    const [settings, setSettings] = useState(() => settingsOf(editing.workflow));
+    // The step in the form, or null for the details.
+    const [selected, setSelected] = useState<number | null>(null);
     const [problem, setProblem] = useState<Problem | null>(null);
     const [outdated, setOutdated] = useState(false);
     const [busy, setBusy] = useState(false);
-    const changed = !sameDefinition(draft, saved.definition);
+    const newDefinition = !sameDefinition(draft, saved.definition);
+    const newSettings = !sameSettings(settings, settingsOf(saved.workflow));
+    const changed = newDefinition || newSettings;
 
     useEffect(() => {
         if (!changed) return;
@@ -54,7 +63,16 @@ export function useEditor(projectId: string, editing: Editing, onSaved: () => Pr
     const open = (next: Editing) => {
         setSaved(next);
         setOutdated(false);
-        change(next.definition, next.workflow ? 0 : null);
+        setSettings(settingsOf(next.workflow));
+        change(next.definition, null);
+    };
+    /** The folder is part of the project's own workflow. Of any other, this project only chooses it. */
+    const setAfterRun = (chosen: AfterRun) => {
+        if (chosen === "download") return setSettings({ ...settings, after_run: "download" });
+        const { workflow } = saved;
+        const own = isOwn(workflow) && (!workflow || workflow.can_edit);
+        if (own) change({ ...draft, save_to: chosen });
+        setSettings({ ...settings, after_run: "commit", save_to: own || chosen === draft.save_to ? "" : chosen });
     };
     /** Do `action` with the draft. What is wrong with it is shown beside the field at fault. */
     const attempt = async (action: () => Promise<void>) => {
@@ -80,16 +98,26 @@ export function useEditor(projectId: string, editing: Editing, onSaved: () => Pr
 
     const save = async () => {
         const { workflow } = saved;
-        const next = workflow ? await api.updateWorkflow(projectId, workflow, draft) : await api.createWorkflow(projectId, draft);
-        setSaved({ workflow: next, definition: next.definition });
-        // What was typed while it was being saved stays, as a change to save.
-        setDraft((current) => (current === draft ? next.definition : current));
+        let next = workflow;
+        if (!next || newDefinition) {
+            next = next ? await api.updateWorkflow(projectId, next, draft) : await api.createWorkflow(projectId, draft);
+            const { definition } = next;
+            setSaved({ workflow: next, definition });
+            // What was typed while it was being saved stays, as a change to save.
+            setDraft((current) => (current === draft ? definition : current));
+        }
+        if (newSettings) {
+            next = await api.saveSettings(projectId, next, settings);
+            const { settings: kept } = next;
+            setSaved({ workflow: next, definition: next.definition });
+            setSettings((current) => (current === settings ? kept : current));
+        }
         toast.success(`${next.definition.name} saved`);
         await onSaved();
     };
 
     return {
-        workflow: saved.workflow, draft, selected, problem, outdated, busy, changed, change, addFile, open, setSelected,
+        workflow: saved.workflow, draft, settings, selected, problem, outdated, busy, changed, change, addFile, open, setSelected, setSettings, setAfterRun,
         // react-doctor-disable-next-line no-impure-state-updater - attempt() is no state setter: it runs the request
         save: () => attempt(save),
         tryOut: (trial: Omit<WorkflowTrial, "definition">, onStarted: (job: string) => void) =>

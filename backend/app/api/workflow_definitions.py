@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api._helpers import attachment_disposition, authorized_project
 from app.core import policy, preconditions
+from app.core.errors import Conflict
 from app.core.security import (
     AuthenticatedUser,
     require_admin,
@@ -26,7 +27,9 @@ from app.core.security import (
     require_workflow_editor,
 )
 from app.api.projects_models import WorkflowQueued
-from app.services.workflows import builtin, jobs, store
+from app.services import project_service
+from app.services.plugins import store as plugins
+from app.services.workflows import builtin, exchange, jobs, output_folder, store
 from app.services.workflows.definition import OptionValue, WorkflowDefinition, WorkflowKeep, check
 
 router = APIRouter()
@@ -46,6 +49,9 @@ class WorkflowSettings(BaseModel):
 
     options: dict[str, OptionValue] = Field(default_factory=dict, max_length=30)
     after_run: Literal["commit", "download"] = "commit"
+    save_to: Literal["", "design", "manufacturing", "renders"] = Field(
+        "", description="Where its files are committed. Empty is the workflow's own choice"
+    )
     include_in_releases: bool = False
     hidden: bool = False
 
@@ -61,6 +67,7 @@ class WorkflowView(BaseModel):
     updated_at: datetime | None
     updated_by: str
     definition: WorkflowDefinition
+    missing_files: list[str] = Field(description="Files it uses that Prism doesn't have. A run needs them")
     settings: WorkflowSettings
     etag: str
     settings_etag: str
@@ -83,6 +90,8 @@ class WorkflowList(BaseModel):
     jobset: WorkflowJobset | None = Field(description="The project's KiCad jobset and what it can write")
     separate_steps: dict[str, WorkflowDefinition] = Field(description="Prism's own workflows without a jobset")
     can_create: bool
+    folders: dict[str, str] = Field(description="The project's folder for each value of save_to")
+    commands: list[str] = Field(description="The commands of the plugins in use")
 
 
 class WorkflowVersion(BaseModel):
@@ -100,15 +109,6 @@ class WorkflowUpload(BaseModel):
     name: str
     sha256: str
     size: int
-
-
-class WorkflowExport(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    workflow: WorkflowDefinition
-    contents: dict[str, Annotated[str, Field(max_length=store.MAX_FILE_BYTES * 4 // 3 + 4)]] = Field(
-        default_factory=dict, max_length=50, description="The workflow's files in base64, by sha256"
-    )
 
 
 class RunRequest(BaseModel):
@@ -174,6 +174,8 @@ def list_workflow_definitions(project_id: str, user: User) -> dict[str, Any]:
         "jobset": store.jobset_of(project),
         "separate_steps": {kind: builtin.separate_steps(kind) for kind in builtin.BUILTINS},
         "can_create": _may_edit(user, only_admins),
+        "folders": output_folder.folders(project_service.path_config_for(project)),
+        "commands": sorted(command for plugin in plugins.in_use() for command in plugin["commands"]),
     }
 
 
@@ -186,14 +188,19 @@ def create_workflow(project_id: str, body: WorkflowDefinition, user: Writer, res
 @router.post(f"{_ROOT}/import", response_model=WorkflowView, status_code=201, summary="Import an exported workflow")
 def import_workflow(
     project_id: str,
-    body: WorkflowExport,
     user: Writer,
     response: Response,
-    name: Annotated[str, Query(max_length=120)] = "",
+    file: Annotated[UploadFile, File(description="The .json or .zip that Export wrote")],
+    without_files: Annotated[bool, Query(description="Import it also when some of its files are missing")] = False,
 ) -> dict[str, Any]:
+    """Its files are put in place. When some are missing, the answer is 409 ``files_missing`` with their names."""
+
     project = _writable(user, project_id)
-    definition = body.workflow.model_copy(update={"name": name.strip()}) if name.strip() else body.workflow
-    store.imported(definition, body.contents)
+    definition, contents = exchange.read(file.filename or "The file", file.file.read(exchange.MAX_BYTES + 1))
+    definition = exchange.with_files(definition, contents)
+    if (missing := store.missing_files(definition)) and not without_files:
+        raise Conflict(f"{definition.name} uses files that didn't come with it", code="files_missing", missing=missing)
+    definition = definition.model_copy(update={"name": store.free_name(project_id, definition.name)})
     return _shown(project, store.create(project_id, definition, by=user.email), user, response)
 
 
@@ -275,12 +282,14 @@ def read_workflow_version(project_id: str, workflow_id: str, version: int, user:
 
 
 @router.get(
-    f"{_ROOT}/{{workflow_id}}/export", response_model=WorkflowExport, summary="Export a workflow with its files"
+    f"{_ROOT}/{{workflow_id}}/export", response_class=Response, summary="Export a workflow with its files"
 )
-def export_workflow(project_id: str, workflow_id: str, user: User, response: Response) -> dict[str, Any]:
-    definition = store.get(authorized_project(user, project_id), workflow_id)["definition"]
-    response.headers["Content-Disposition"] = attachment_disposition(f"{definition.name}.prism-workflow.json")
-    return store.exported(definition)
+def export_workflow(project_id: str, workflow_id: str, user: User) -> Response:
+    """A JSON file, or a zip when the workflow has files."""
+
+    name, content = exchange.export(store.as_used(store.get(authorized_project(user, project_id), workflow_id)))
+    media = "application/zip" if name.endswith(".zip") else "application/json"
+    return Response(content, media_type=media, headers={"Content-Disposition": attachment_disposition(name)})
 
 
 @router.get(f"{_ROOT}/{{workflow_id}}/files/{{sha256}}", response_class=Response, summary="Download a workflow's file")

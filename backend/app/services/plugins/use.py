@@ -27,7 +27,7 @@ from app.services.workflows.source import Source
 ENVIRONMENT = {"PATH": COMMANDS_PATH, "INTERACTIVE_HTML_BOM_NO_DISPLAY": "1"}
 
 _COMMAND = """#!/usr/bin/python3 -I
-import os, runpy, sys
+import os, re, runpy, sys
 problem, site, name, target, python = {facts!r}
 if not problem and sys.version_info[:2] != python:
     problem = "It was installed for another version of Python. An administrator has to install it again."
@@ -39,8 +39,17 @@ sys.argv[0] = name
 path = os.path.join(site, target)
 if target.endswith(".py"):
     sys.argv[0] = path
-    sys.path.insert(0, os.path.dirname(path))
-    runpy.run_path(path, run_name="__main__")
+    # Its own folder and those above it, up to the plugin's: some files import from one, some from another.
+    parts = target.split("/")[:-1]
+    folders = [os.path.join(site, *parts[:count]) for count in range(len(parts), 0, -1)]
+    with open(path, "rb") as file:
+        relative = re.search(rb"^[ \\t]*from[ \\t]+[.]", file.read(), re.MULTILINE)
+    if relative:  # "from .thread import ..." only works in a module of its package, as "python -m" starts it.
+        sys.path += folders
+        runpy.run_module(".".join([*parts, os.path.basename(path)[:-3]]), run_name="__main__", alter_sys=True)
+    else:
+        sys.path[:0] = folders
+        runpy.run_path(path, run_name="__main__")
 elif ":" not in target:
     os.execv(path, [path, *sys.argv[1:]])
 else:

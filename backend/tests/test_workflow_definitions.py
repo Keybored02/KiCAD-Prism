@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 import tempfile
 import unittest
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
@@ -17,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.api import workflow_definitions as api  # noqa: E402
 from app.core.errors import Conflict, Invalid, NotFound, StaleVersion  # noqa: E402
 from app.core.security import AuthenticatedUser  # noqa: E402
+from app.services.plugins import store as plugins  # noqa: E402
 from app.services.workflows import builtin, store  # noqa: E402
 from app.services.workflows.definition import (  # noqa: E402
     TextOption,
@@ -276,7 +279,15 @@ def user(role: str, auth_type: str = "session") -> AuthenticatedUser:
 READ = (("GET", ""), ("GET", "/w/versions"), ("GET", "/w/versions/1"), ("GET", "/w/export"), ("GET", "/w/files/f"))
 WRITE = (("POST", ""), ("POST", "/import"), ("POST", "/files"), ("POST", "/try"), ("PUT", "/w"), ("DELETE", "/w"), ("POST", "/w/reset"))
 ALWAYS_DESIGNERS, ADMIN = ("PUT", "/w/settings"), ("PUT", "/w/sharing")
-BODIES = {"": PANEL, "/try": {"definition": PANEL}, "/import": {"workflow": PANEL}, "/w": PANEL, "/w/sharing": {"shared": True}, "/w/settings": {}}
+BODIES = {"": PANEL, "/try": {"definition": PANEL}, "/w": PANEL, "/w/sharing": {"shared": True}, "/w/settings": {}}
+
+
+def packed(files: dict[str, bytes]) -> bytes:
+    made = io.BytesIO()
+    with zipfile.ZipFile(made, "w") as archive:
+        for name, content in files.items():
+            archive.writestr(name, content)
+    return made.getvalue()
 
 
 @requires_scratch_postgres("workflows")
@@ -289,7 +300,8 @@ class ApiTests(unittest.TestCase):
 
         self.app = main.app
         scratch = scratch_schema(self, "workflows", ledgers=(WORKSPACE_LEDGER,))
-        self.enterContext(mock.patch.object(store, "connect", scratch.connection))
+        for module in (store, plugins):
+            self.enterContext(mock.patch.object(module, "connect", scratch.connection))
         self.db = scratch.connection
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory(ignore_cleanup_errors=True)))
         with self.db() as conn:
@@ -339,6 +351,8 @@ class ApiTests(unittest.TestCase):
     def attempt(self, method: str, path: str, **options) -> int:
         if path == "/files":
             return self.upload(b"x", **options).status
+        if path == "/import":
+            return self.bring(json.dumps(PANEL).encode(), **options).status
         return self.call(method, path, BODIES.get(path) if method != "GET" else None, **options).status
 
     def create(self, **fields: object) -> dict:
@@ -346,7 +360,10 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status, 201, response.text)
         return response.json
 
-    def upload(self, content: bytes, name: str = "preset.json", **options):
+    def bring(self, content: bytes, name: str = "panel.json", **options):
+        return self.upload(content, name, path="/import", **options)
+
+    def upload(self, content: bytes, name: str = "preset.json", path: str = "/files", **options):
         raw = (
             b'--b\r\nContent-Disposition: form-data; name="file"; filename="'
             + name.encode()
@@ -354,7 +371,7 @@ class ApiTests(unittest.TestCase):
             + content
             + b"\r\n--b--\r\n"
         )
-        return self.call("POST", "/files", raw=raw, content_type="multipart/form-data; boundary=b", **options)
+        return self.call("POST", path, raw=raw, content_type="multipart/form-data; boundary=b", **options)
 
     def listed(self, project: str = "one", role: str = "designer") -> dict[str, dict]:
         return {row["id"]: row for row in self.call("GET", project=project, role=role).json["workflows"]}
@@ -514,7 +531,7 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(self.call("DELETE", path, project=project, etag=mine["etag"]).status, 403)
         self.assertEqual(self.call("POST", "", PANEL, project="two").status, 409)
 
-        chosen = {"options": {"copies": 4}, "after_run": "download", "include_in_releases": True}
+        chosen = {"options": {"copies": 4}, "after_run": "download", "save_to": "", "include_in_releases": True}
         saved = self.call("PUT", f"{path}/settings", chosen, project="two", etag=there["settings_etag"])
         self.assertEqual((saved.status, saved.json["settings"]), (200, {**chosen, "hidden": False}))
         self.assertEqual(self.listed("one")[mine["id"]]["settings"]["options"], {})
@@ -563,13 +580,55 @@ class ApiTests(unittest.TestCase):
 
     # -- files, export and import
 
-    def test_a_file_travels_with_the_export_and_has_to_be_the_same(self) -> None:
+    def test_a_workflow_without_files_is_exported_as_json_that_people_can_read(self) -> None:
+        mine = self.create()
+        settings = {"save_to": "design"}
+        self.assertEqual(self.call("PUT", f"/{mine['id']}/settings", settings, etag=mine["settings_etag"]).status, 200)
+        exported = self.call("GET", f"/{mine['id']}/export", role="viewer")
+        self.assertIn('"Panel for the fab.json"', exported.headers["content-disposition"])
+        # With the folder that the project chose.
+        self.assertEqual(exported.json, {**mine["definition"], "save_to": "design"})
+        self.assertIn('\n  "name": "Panel for the fab",\n', exported.text)
+        again = self.bring(exported.text.encode())
+        self.assertEqual((again.status, again.json["definition"]["name"]), (201, "Panel for the fab copy"), again.text)
+        self.assertEqual(self.bring(exported.text.encode()).json["definition"]["name"], "Panel for the fab copy 2")
+
+    def test_what_isnt_an_exported_workflow_is_refused(self) -> None:
+        newer = json.dumps({**PANEL, "later": 1}).encode()
+        for content in (b"", b"[]", b"{", b"PK\x03\x04 broken", packed({"readme.txt": b"x"}), packed({"workflow.json": b"{}"}), newer):
+            with self.subTest(content=content[:20]):
+                self.assertEqual(self.bring(content, "it.zip").status, 422)
+
+    def test_a_workflow_without_one_of_its_files_is_imported_only_when_asked(self) -> None:
+        text = json.dumps({**PANEL, "files": [{"name": "a.json"}, {"name": "b.py", "sha256": "0" * 64}]}).encode()
+        whole = packed({"mine/workflow.json": text, "mine/files/a.json": b"{}", "mine/files/b.py": b"1", "mine/files/c": b"-"})
+        refused = self.bring(packed({"workflow.json": text, "files/a.json": b"{}"}), "it.zip")
+        self.assertEqual((refused.status, refused.json["code"], refused.json["missing"]), (409, "files_missing", ["b.py"]))
+        self.assertEqual(self.bring(text).json["missing"], ["a.json", "b.py"])
+        taken = self.bring(text, query="without_files=true")
+        self.assertEqual((taken.status, taken.json["missing_files"]), (201, ["a.json", "b.py"]), taken.text)
+        # It can be changed as it is, and exported. A run needs the files.
+        changed = self.call("PUT", f"/{taken.json['id']}", {**taken.json["definition"], "description": "x"}, etag=taken.json["etag"])
+        self.assertEqual((changed.status, changed.json["missing_files"]), (200, ["a.json", "b.py"]), changed.text)
+        with zipfile.ZipFile(io.BytesIO(self.call("GET", f"/{taken.json['id']}/export").body)) as exported:
+            self.assertEqual(exported.namelist(), ["workflow.json"])
+        with self.assertRaisesRegex(Invalid, "has no a.json, b.py"):
+            store.check_files(WorkflowDefinition.model_validate(changed.json["definition"]))
+        self.assertEqual(self.call("GET", f"/{taken.json['id']}/files/{'0' * 64}").status, 404)
+        # A folder packed again by hand has everything.
+        complete = self.bring(whole, "it.zip")
+        self.assertEqual((complete.status, complete.json["missing_files"]), (201, []), complete.text)
+        self.assertEqual([file["name"] for file in complete.json["definition"]["files"]], ["a.json", "b.py"])
+
+    def test_a_file_travels_with_the_export(self) -> None:
         uploaded = self.upload(b'{"layout": 1}')
         self.assertEqual((uploaded.status, uploaded.json["size"]), (201, 13), uploaded.text)
         file = {key: uploaded.json[key] for key in ("name", "sha256")}
         mine = self.create(files=[file])
         exported = self.call("GET", f"/{mine['id']}/export", role="viewer")
-        self.assertIn("Panel for the fab.prism-workflow.json", exported.headers["content-disposition"])
+        self.assertIn('"Panel for the fab.zip"', exported.headers["content-disposition"])
+        with zipfile.ZipFile(io.BytesIO(exported.body)) as archive:
+            self.assertEqual(archive.read("files/preset.json"), b'{"layout": 1}')
         got = self.call("GET", f"/{mine['id']}/files/{file['sha256']}")
         self.assertEqual((got.text, got.headers["content-type"]), ('{"layout": 1}', "application/octet-stream"))
         self.assertEqual(self.call("GET", f"/{mine['id']}/files/{'0' * 64}").status, 404)
@@ -577,11 +636,9 @@ class ApiTests(unittest.TestCase):
         with self.db() as conn:  # Another Prism.
             conn.execute("DELETE FROM ws_workflows")
             conn.execute("DELETE FROM ws_workflow_files")
-        self.assertEqual(self.call("POST", "", {**PANEL, "files": [file]}).status, 422)
-        for contents in ({}, {file["sha256"]: "e30="}, {file["sha256"]: "?"}):
-            self.assertEqual(self.call("POST", "/import", {**exported.json, "contents": contents}).status, 422)
-        imported = self.call("POST", "/import", exported.json, query="name=Mine", project="two")
-        self.assertEqual((imported.status, imported.json["definition"]), (201, {**mine["definition"], "name": "Mine"}))
+        imported = self.bring(exported.body, "it.zip", project="two")
+        self.assertEqual((imported.status, imported.json["definition"]), (201, mine["definition"]), imported.text)
+        self.assertEqual(imported.json["missing_files"], [])
 
     def test_limits_and_names_of_files(self) -> None:
         with mock.patch.object(store, "MAX_FILE_BYTES", 4), mock.patch.object(store, "MAX_FILES_BYTES", 6):

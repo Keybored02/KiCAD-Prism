@@ -1,16 +1,10 @@
 import type { ReactNode } from "react";
-import { FileText, Image as ImageIcon, Package, type LucideIcon } from "lucide-react";
 
 import { Heading } from "@/components/ui/heading";
 import { cn } from "@/lib/utils";
 
 import type { Workflow } from "./types";
-
-const ICONS: Record<Workflow["definition"]["save_to"], LucideIcon> = {
-    design: FileText,
-    manufacturing: Package,
-    renders: ImageIcon,
-};
+import { WorkflowIcon } from "./workflow-icon";
 
 /** A workflow. A click anywhere on it runs it, except on the menu in `children`. */
 export function WorkflowCard({ workflow, onRun, disabled, children }: {
@@ -20,7 +14,6 @@ export function WorkflowCard({ workflow, onRun, disabled, children }: {
     children?: ReactNode;
 }) {
     const { definition, settings, shared, origin, customized } = workflow;
-    const Icon = ICONS[definition.save_to];
     const mark = settings.hidden ? "Hidden" : shared ? "Shared" : origin === "prism" && customized ? "Edited" : "";
     return (
         <div className={cn(
@@ -28,7 +21,7 @@ export function WorkflowCard({ workflow, onRun, disabled, children }: {
             !disabled && "hover:border-primary/50",
         )}>
             <div className={cn("mb-4 rounded-md bg-primary/10 p-2 text-primary", disabled && "opacity-50")}>
-                <Icon className="h-6 w-6" aria-hidden />
+                <WorkflowIcon definition={definition} className="h-6 w-6" />
             </div>
             <Heading level="group" className={cn("mb-1", disabled && "opacity-50")}>
                 <button

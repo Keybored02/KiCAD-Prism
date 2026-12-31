@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiHttpError } from "@/lib/api";
 import { forgetServerState } from "@/lib/server-state";
+import { chooseOption } from "@/test/select";
 import * as api from "../api";
-import { DEFINITION, stepOf, workflow } from "../fixtures.test-support";
+import { DEFINITION, listOf, stepOf, workflow } from "../fixtures.test-support";
 import type { Workflow, WorkflowDefinition, WorkflowList } from "../types";
 import { newWorkflow } from "./draft";
 import { WorkflowEditor } from "./workflow-editor";
@@ -24,10 +25,15 @@ const PANEL = workflow("panel", { origin: "project" }, {
 const onClose = vi.fn();
 const onSaved = vi.fn(async () => {});
 
-function open(edited: Workflow | null, definition: WorkflowDefinition = edited?.definition ?? DEFINITION, list: Partial<WorkflowList> = {}) {
-    const all: WorkflowList = { workflows: edited ? [edited] : [], jobset: null, separate_steps: {}, can_create: true, ...list };
-    render(<WorkflowEditor projectId="p1" list={all} editing={{ workflow: edited, definition }} onSaved={onSaved} onClose={onClose} />);
+function open(edited: Workflow | null, definition: WorkflowDefinition = edited?.definition ?? DEFINITION, list: Partial<WorkflowList> = {}, canChoose = true) {
+    const all = listOf(edited ? [edited] : [], list);
+    render(
+        <WorkflowEditor
+            projectId="p1" list={all} editing={{ workflow: edited, definition, fresh: !edited }} canChoose={canChoose} onSaved={onSaved} onClose={onClose}
+        />,
+    );
 }
+const picked = (label: string) => screen.getByRole("combobox", { name: label });
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const saved = () => vi.mocked(api.updateWorkflow).mock.lastCall?.[2];
@@ -36,6 +42,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(api.updateWorkflow).mockImplementation(async (_, edited, definition) => ({ ...edited, definition, etag: '"next"' }));
     vi.mocked(api.createWorkflow).mockImplementation(async (_, definition) => workflow("new", { origin: "project" }, definition));
+    vi.mocked(api.saveSettings).mockImplementation(async (_, edited, settings) => ({ ...edited, settings, settings_etag: '"next-s"' }));
     vi.mocked(api.tryWorkflow).mockResolvedValue("j1");
     vi.mocked(api.listVariants).mockResolvedValue([]);
 });
@@ -64,6 +71,7 @@ describe("the workflow editor", () => {
             finish = () => resolve({ ...edited, definition, etag: '"next"' });
         }));
         open(PANEL);
+        click("1 Panel");
         type("Command", "make one");
         click("Save");
         type("Command", "make two");
@@ -75,6 +83,7 @@ describe("the workflow editor", () => {
 
     it("adds, renames, moves and removes steps", async () => {
         open(PANEL);
+        click("1 Panel");
         type("Name", "Fab panel");
         click("Add step");
         type("Command", "ls {steps.zip}");
@@ -110,6 +119,7 @@ describe("the workflow editor", () => {
             new ApiHttpError(422, "Zip: {steps.x} isn't an earlier step", "invalid", { step: "zip", field: "command" }),
         );
         open(PANEL);
+        click("1 Panel");
         type("Name", "Panels");
         click("Save");
         expect(await screen.findByText("Zip: {steps.x} isn't an earlier step")).toBeInTheDocument();
@@ -120,9 +130,10 @@ describe("the workflow editor", () => {
     it("keeps the changes when someone else saved, until theirs are loaded", async () => {
         vi.mocked(api.updateWorkflow).mockRejectedValue(new ApiHttpError(412, "Changed", "stale_version"));
         vi.mocked(api.listWorkflows).mockResolvedValue({
-            workflows: [{ ...PANEL, definition: { ...PANEL.definition, name: "Theirs" } }], jobset: null, separate_steps: {}, can_create: true,
+            ...listOf([{ ...PANEL, definition: { ...PANEL.definition, name: "Theirs" } }]),
         });
         open(PANEL);
+        click("1 Panel");
         type("Command", "mine");
         click("Save");
         expect(await screen.findByText(/Someone saved a newer version/)).toBeInTheDocument();
@@ -134,6 +145,7 @@ describe("the workflow editor", () => {
 
     it("asks before it drops changes", () => {
         open(PANEL);
+        click("1 Panel");
         type("Command", "mine");
         click("Back to workflows");
         expect(onClose).not.toHaveBeenCalled();
@@ -164,6 +176,7 @@ describe("the workflow editor", () => {
 
     it("tries what is in the editor, without saving it", async () => {
         open(PANEL);
+        click("1 Panel");
         type("Command", "mine");
         fireEvent.click(within(screen.getByRole("form", { name: "Try" })).getByLabelText("Frame"));
         fireEvent.click(screen.getByLabelText("Run twice and compare the files"));
@@ -182,6 +195,7 @@ describe("the workflow editor", () => {
             jobset: { file: "a.kicad_jobset", destinations: [{ id: "d1", name: "Docs", files: "**", sources: [] }] },
             separate_steps: { design: { ...DEFINITION, steps: [stepOf("bom", { name: "BOM" }), stepOf("pdf", { name: "PDF" })] } },
         });
+        click("1 jobset");
         expect(screen.getByLabelText("Jobset destination")).toHaveTextContent("Docs");
         click("Use separate steps");
         expect(screen.getByRole("button", { name: "2 PDF" })).toBeInTheDocument();
@@ -189,13 +203,80 @@ describe("the workflow editor", () => {
     });
 
     it("only shows a shared workflow, and opens a copy to change", async () => {
-        open(workflow("ours", { origin: "shared", shared: true, can_edit: false }, PANEL.definition));
+        open(workflow("ours", { origin: "shared", shared: true, can_edit: false }, PANEL.definition), PANEL.definition, {}, false);
+        expect(picked("After a run")).toBeDisabled();
+        click("1 Panel");
         expect(screen.getByLabelText("Command")).toBeDisabled();
         expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
         expect(screen.queryByRole("button", { name: "Add step" })).toBeNull();
         click("Duplicate");
+        expect(screen.queryByRole("combobox", { name: "Start from" })).toBeNull();
         expect(await screen.findByRole("heading", { name: "Panel copy" })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    });
+
+    it("lets a project choose how it uses a workflow it can't change", async () => {
+        open(workflow("ours", { origin: "shared", shared: true, can_edit: false }, PANEL.definition));
+        expect(screen.getByLabelText("Name")).toBeDisabled();
+        expect(picked("After a run")).toHaveTextContent("Commit to Design-Outputs");
+        await chooseOption("After a run", "Commit to assets/renders");
+        fireEvent.click(within(screen.getByRole("group", { name: "In this project" })).getByLabelText("Frame"));
+        fireEvent.click(screen.getByLabelText("Include in new releases"));
+        click("Save");
+        await waitFor(() => expect(onSaved).toHaveBeenCalled());
+        expect(api.updateWorkflow).not.toHaveBeenCalled();
+        expect(vi.mocked(api.saveSettings).mock.lastCall?.[2]).toEqual({
+            options: { frame: true }, after_run: "commit", save_to: "renders", include_in_releases: true, hidden: false,
+        });
+        expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+        await chooseOption("After a run", "Commit to Design-Outputs");
+        await chooseOption("After a run", "Keep for download");
+        click("Save");
+        await waitFor(() => expect(vi.mocked(api.saveSettings).mock.lastCall?.[2]).toMatchObject({ after_run: "download", save_to: "" }));
+    });
+
+    it("writes the folder and the icon in the project's own workflow", async () => {
+        open(PANEL);
+        expect(within(screen.getByRole("group", { name: "In this project" })).queryByLabelText("Frame")).toBeNull();
+        await chooseOption("After a run", "Commit to Manufacturing-Outputs");
+        click("Icon: Fab package");
+        click("Panel");
+        expect(screen.getByRole("button", { name: "Icon: Panel" })).toBeInTheDocument();
+        click("Save");
+        await waitFor(() => expect(saved()).toMatchObject({ save_to: "manufacturing", icon: "grid-2x2" }));
+        expect(api.saveSettings).not.toHaveBeenCalled();
+    });
+
+    it("starts a new workflow from another one, until it has steps of its own", async () => {
+        vi.mocked(api.uploadFile).mockImplementation(async (_, { name }) => ({ name, sha256: name }));
+        open(null, newWorkflow("New workflow"), { commands: ["kikit"] });
+        expect(picked("Start from")).toHaveTextContent("Empty");
+        fireEvent.keyDown(picked("Start from"), { key: "Enter" });
+        expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(["Empty", "Archive for the fab", "KiKit panel"]);
+        fireEvent.click(screen.getByRole("option", { name: "KiKit panel" }));
+        expect(await screen.findByRole("heading", { name: "KiKit panel" })).toBeInTheDocument();
+        expect(vi.mocked(api.uploadFile).mock.calls.map(([, file]) => file.name)).toEqual(["vcuts.json", "mouse-bites.json", "panel_drc.py"]);
+        expect(screen.getByText("panel_drc.py")).toBeInTheDocument();
+        type("Name", "Mine");
+        await chooseOption("Start from", "Archive for the fab");
+        expect(await screen.findByRole("button", { name: "1 Archive" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Mine" })).toBeInTheDocument();
+        click("Add step");
+        click("Details");
+        expect(screen.queryByRole("combobox", { name: "Start from" })).toBeNull();
+    });
+
+    it("marks a file that Prism doesn't have, until another takes its place", async () => {
+        vi.mocked(api.uploadFile).mockResolvedValue({ name: "other.json", sha256: "new" });
+        const files = [{ name: "a.json", sha256: "" }, { name: "b.json", sha256: "b" }];
+        open({ ...PANEL, missing_files: ["a.json"], definition: { ...PANEL.definition, files } });
+        expect(screen.getByText("Missing")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Download a.json" })).toBeNull();
+        click("Upload a.json");
+        fireEvent.change(screen.getByLabelText("Files for the workflow"), { target: { files: [new File(["x"], "other.json")] } });
+        await waitFor(() => expect(screen.queryByText("Missing")).toBeNull());
+        click("Save");
+        await waitFor(() => expect(saved()?.files).toContainEqual({ name: "a.json", sha256: "new" }));
     });
 
     it("tells an administrator who else uses a shared one", () => {

@@ -1,4 +1,5 @@
 import type { WorkflowDefinition, WorkflowOption, WorkflowStep } from "../types";
+import { WORKFLOW_ICONS } from "../workflow-icon";
 import { IN_RELEASE, inRelease, SAVE_TO } from "./labels";
 
 export interface Change {
@@ -19,12 +20,13 @@ export function changes(before: WorkflowDefinition, after: WorkflowDefinition): 
 
 type Lines = Map<string, { what: string; value: string }>;
 
-function lines({ name, description, save_to: saveTo, steps, options, files }: WorkflowDefinition): Lines {
+function lines({ name, description, icon, save_to: saveTo, steps, options, files }: WorkflowDefinition): Lines {
     const found: Lines = new Map();
     const add = (key: string, what: string, value: string) => { if (value) found.set(key, { what, value }); };
     add("name", "Name", name);
     add("description", "Description", description);
-    add("save_to", "Save to", SAVE_TO[saveTo]);
+    add("icon", "Icon", WORKFLOW_ICONS[icon]?.[0] ?? icon);
+    add("save_to", "Commit to", SAVE_TO[saveTo]);
     add("steps", "Steps", steps.map((step) => step.name).join(", "));
     for (const step of steps) {
         add(`step ${step.id} command`, `${step.name}: command`, step.command);

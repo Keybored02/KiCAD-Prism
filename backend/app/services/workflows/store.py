@@ -10,11 +10,9 @@ whether it may also change a shared one: that is known only once the row is lock
 
 from __future__ import annotations
 
-import base64
-import binascii
 import hashlib
 import uuid
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from typing import Any
 
@@ -34,6 +32,7 @@ MAX_PER_PROJECT = 100
 DEFAULT_SETTINGS: Mapping[str, Any] = {
     "options": {},
     "after_run": "commit",
+    "save_to": "",
     "include_in_releases": False,
     "hidden": False,
 }
@@ -75,11 +74,19 @@ def listing(project: Mapping[str, Any]) -> list[dict[str, Any]]:
              GROUP BY s.workflow
             """
         ).fetchall()
+        here = _here(conn, (file["sha256"] for row in rows for file in (row["definition"] or {}).get("files", ())))
     used = {row["workflow"]: row["projects"] for row in others}
     own = {row["builtin"]: row for row in rows if row["builtin"]}
     ordered = [own.get(kind) or _untouched(project_id, kind) for kind in builtin.BUILTINS]
     ordered += sorted((row for row in rows if not row["builtin"]), key=lambda row: row["project_id"] != project_id)
-    return [_view(row, project_id, jobset, chosen.get(_key(row)), used.get(row["id"], 0)) for row in ordered]
+    return [_view(row, project_id, jobset, chosen.get(_key(row)), used.get(row["id"], 0), here) for row in ordered]
+
+
+def as_used(view: Mapping[str, Any]) -> WorkflowDefinition:
+    """A project's workflow with the folder that the project chose for its files."""
+
+    folder = view["settings"]["save_to"]
+    return view["definition"].model_copy(update={"save_to": folder}) if folder else view["definition"]
 
 
 def get(project: Mapping[str, Any], workflow: str) -> dict[str, Any]:
@@ -246,14 +253,38 @@ def add_file(name: str, content: bytes) -> dict[str, Any]:
     return {"name": name, "sha256": digest, "size": len(content)}
 
 
-def check_files(definition: WorkflowDefinition, conn: Any = None) -> None:
-    """Refuse a definition whose files aren't here. The others count as used now, so no upload drops them."""
+def _here(conn: Any, digests: Iterable[str]) -> set[str]:
+    """Which of these files Prism has."""
+
+    wanted = list({digest for digest in digests if digest})
+    if not wanted:
+        return set()
+    rows = conn.execute("SELECT sha256 FROM ws_workflow_files WHERE sha256 = ANY(%s)", (wanted,)).fetchall()
+    return {row["sha256"] for row in rows}
+
+
+def missing_files(definition: WorkflowDefinition) -> list[str]:
+    """The names of the files that a workflow uses and Prism doesn't have."""
+
+    if not definition.files:
+        return []
+    with connect() as conn:
+        here = _here(conn, (file.sha256 for file in definition.files))
+    return [file.name for file in definition.files if file.sha256 not in here]
+
+
+def check_files(definition: WorkflowDefinition) -> None:
+    """Refuse to run a workflow without one of its files."""
+
+    if missing := missing_files(definition):
+        raise Invalid(f"{definition.name} has no {', '.join(missing)}. Upload it in the workflow's Files", missing=missing)
+
+
+def _keep_files(conn: Any, definition: WorkflowDefinition) -> None:
+    """The definition's files count as used now, so no upload drops them. One that is missing stays missing."""
 
     if not definition.files:
         return
-    if conn is None:
-        with connect() as own:
-            return check_files(definition, own)
     sizes = {
         row["sha256"]: row["size"]
         for row in conn.execute(
@@ -261,10 +292,7 @@ def check_files(definition: WorkflowDefinition, conn: Any = None) -> None:
             ([file.sha256 for file in definition.files],),
         )
     }
-    for file in definition.files:
-        if file.sha256 not in sizes:
-            raise Invalid(f"Upload {file.name} again")
-    if sum(sizes[file.sha256] for file in definition.files) > MAX_FILES_BYTES:
+    if sum(sizes.get(file.sha256, 0) for file in definition.files) > MAX_FILES_BYTES:
         raise Invalid(f"A workflow can have {MAX_FILES_BYTES // 1024 // 1024} MB of files")
 
 
@@ -275,30 +303,22 @@ def file_content(definition: WorkflowDefinition, sha256: str) -> tuple[str, byte
     if name is None:
         raise NotFound("The workflow has no such file")
     with connect() as conn:
-        return name, bytes(
-            conn.execute("SELECT content FROM ws_workflow_files WHERE sha256 = %s", (sha256,)).fetchone()["content"]
-        )
+        row = conn.execute("SELECT content FROM ws_workflow_files WHERE sha256 = %s", (sha256,)).fetchone()
+    if row is None:
+        raise NotFound(f"Prism doesn't have {name}. Upload it again")
+    return name, bytes(row["content"])
 
 
-def exported(definition: WorkflowDefinition) -> dict[str, Any]:
-    """A workflow with its files inside, for another project or another Prism."""
+def free_name(project_id: str, name: str) -> str:
+    """``name``, or ``name copy``, ``name copy 2``… when a workflow of the project already has it."""
 
-    contents = {
-        file.sha256: base64.b64encode(file_content(definition, file.sha256)[1]).decode() for file in definition.files
-    }
-    return {"workflow": definition, "contents": contents}
-
-
-def imported(definition: WorkflowDefinition, contents: Mapping[str, str]) -> None:
-    """Keep the files that came with ``definition``, which must be the ones it names."""
-
-    for file in definition.files:
-        try:
-            content = base64.b64decode(contents[file.sha256], validate=True)
-        except (KeyError, binascii.Error, ValueError):
-            raise Invalid(f"{file.name} is missing from the file") from None
-        if add_file(file.name, content)["sha256"] != file.sha256:
-            raise Invalid(f"{file.name} was changed after the export")
+    with connect() as conn:
+        taken = {found.casefold() for found in _names(conn, project_id).values()}
+    base, candidate, copy = name[:110], name, 1
+    while candidate.casefold() in taken:
+        candidate = f"{base} copy" if copy == 1 else f"{base} copy {copy}"
+        copy += 1
+    return candidate
 
 
 # -- who may write ----------------------------------------------------------
@@ -352,7 +372,12 @@ def _definition(row: Mapping[str, Any], jobset: Any) -> WorkflowDefinition:
 
 
 def _view(
-    row: Mapping[str, Any], project_id: str, jobset: builtin.Jobset | None, chosen: Mapping[str, Any] | None, using: int
+    row: Mapping[str, Any],
+    project_id: str,
+    jobset: builtin.Jobset | None,
+    chosen: Mapping[str, Any] | None,
+    using: int,
+    here: set[str],
 ) -> dict[str, Any]:
     definition, key = _definition(row, lambda: jobset), _key(row)
     settings = {**DEFAULT_SETTINGS, **(chosen["settings"] if chosen else {})}
@@ -366,6 +391,7 @@ def _view(
         "updated_at": row["created_at"],
         "updated_by": row["created_by"],
         "definition": definition,
+        "missing_files": [file.name for file in definition.files if file.sha256 not in here],
         "settings": {**settings, "options": usable_values(definition, settings["options"])},
         "etag": preconditions.etag(ETAG_KIND, key, row["version"]),
         "settings_etag": preconditions.etag(SETTINGS_KIND, key, chosen["row_version"] if chosen else 0),
@@ -404,14 +430,18 @@ def _locked(conn: Any, project_id: str, workflow: str, expected: int, admin: boo
 def _check_name(conn: Any, project_id: str | None, name: str, *, but: str = "") -> None:
     """No two workflows of a project have the same name, the shared and built-in ones included."""
 
+    taken = _names(conn, project_id)
+    taken.pop(but, None)
+    if name.casefold() in {found.casefold() for found in taken.values()}:
+        raise Conflict(f"A workflow is already named {name}", code="name_taken")
+
+
+def _names(conn: Any, project_id: str | None) -> dict[str, str]:
     rows = conn.execute(
         "SELECT id, builtin, name FROM ws_workflows WHERE (project_id = %s OR shared) AND removed_at IS NULL",
         (project_id,),
     ).fetchall()
-    taken = {kind: found.name for kind, found in builtin.BUILTINS.items()} | {_key(row): row["name"] for row in rows}
-    taken.pop(but, None)
-    if name.casefold() in {found.casefold() for found in taken.values()}:
-        raise Conflict(f"A workflow is already named {name}", code="name_taken")
+    return {kind: found.name for kind, found in builtin.BUILTINS.items()} | {_key(row): row["name"] for row in rows}
 
 
 @contextmanager
@@ -444,7 +474,7 @@ def _save(conn: Any, row: Mapping[str, Any], definition: WorkflowDefinition | No
 
 def _add_version(conn: Any, workflow_id: str, number: int, definition: WorkflowDefinition | None, by: str) -> None:
     if definition is not None:
-        check_files(definition, conn)
+        _keep_files(conn, definition)
     conn.execute(
         "INSERT INTO ws_workflow_versions (workflow_id, version, definition, created_by) VALUES (%s, %s, %s, %s)",
         (workflow_id, number, None if definition is None else Json(definition.model_dump(mode="json")), by),

@@ -133,7 +133,9 @@ services:
   # Off unless COMPOSE_PROFILES holds "workflows".
   output-runner:
     profiles: ["workflows"]
-    image: ${PRISM_BACKEND_IMAGE:?Set PRISM_BACKEND_IMAGE in .env}
+    # Prism's image, or one made from it with the programs that plugins need. That one can be only on this machine.
+    image: ${PRISM_OUTPUT_RUNNER_IMAGE:-${PRISM_BACKEND_IMAGE:?Set PRISM_BACKEND_IMAGE in .env}}
+    pull_policy: missing
     platform: linux/amd64
     container_name: kicad-prism-output-runner
     cpus: ${PRISM_OUTPUT_RUNNER_CPU_LIMIT:-2.0}

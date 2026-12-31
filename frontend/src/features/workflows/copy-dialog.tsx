@@ -26,7 +26,7 @@ export function CopyDialog({ projectId, workflow, onClose }: { projectId: string
     const copy = async () => {
         setCopying(true);
         try {
-            const { definition } = await copyWorkflow(projectId, workflow, target);
+            const { definition } = await copyWorkflow(workflow, target);
             const project = projects.find(({ id }) => id === target);
             toast.success(`${definition.name} copied to ${project ? nameOf(project) : "the project"}`);
             onClose();

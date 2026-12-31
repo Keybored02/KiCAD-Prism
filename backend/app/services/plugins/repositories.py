@@ -18,7 +18,7 @@ from urllib.parse import unquote, urlsplit
 from psycopg.types.json import Jsonb
 
 from app.core.errors import Conflict, Invalid, NotFound
-from app.services.plugins import online, store, use
+from app.services.plugins import online, store, tested, use
 from app.services.plugins.online import RemoteFile
 from app.services.workspace_connection import connect
 
@@ -102,12 +102,13 @@ def search(text: str = "", repository: int | None = None) -> list[dict[str, Any]
                         **{key: value for key, value in plugin.items() if key != "versions"},
                         "repository": row["id"],
                         "repository_url": row["url"],
-                        "plugin": store.slug(plugin["identifier"]),
+                        "plugin": tested.installed_as(plugin["identifier"]),
                         "version": best["version"],
                         "problem": problem(best, kicad),
+                        "tested": tested.of(plugin["identifier"]),
                     }
                 )
-    return sorted(found, key=lambda one: (one["name"].lower(), one["identifier"], one["repository"]))
+    return sorted(found, key=lambda one: (not one["tested"], one["name"].lower(), one["identifier"], one["repository"]))
 
 
 def releases(source: Mapping[str, Any]) -> list[dict[str, Any]]:

@@ -9,6 +9,7 @@ import { SEGMENT_GROUP, segmentItem } from "@/components/ui/studio-tabs";
 import { ApiHttpError } from "@/lib/api";
 
 import { addPlugin, uploadPlugin } from "./api";
+import { extrasOf } from "./status";
 
 type From = "github" | "pypi" | "file";
 const FROM: { value: From; label: string }[] = [
@@ -25,6 +26,7 @@ export function InstallForm({ onInstalled, onCancel }: { onInstalled: () => void
     const [from, setFrom] = useState<From>("github");
     const [name, setName] = useState("");
     const [version, setVersion] = useState("");
+    const [packages, setPackages] = useState("");
     const [upload, setUpload] = useState<File | null>(null);
     // Only a GitHub release with several files asks which one.
     const [files, setFiles] = useState<string[]>([]);
@@ -43,8 +45,8 @@ export function InstallForm({ onInstalled, onCancel }: { onInstalled: () => void
         setError("");
         try {
             if (from === "file") await uploadPlugin(upload as File);
-            else if (from === "pypi") await addPlugin({ kind: "pypi", package: name.trim() }, version.trim());
-            else await addPlugin({ kind: "github", repository: name.trim(), file }, version.trim());
+            else if (from === "pypi") await addPlugin({ kind: "pypi", package: name.trim(), extras: extrasOf(packages) }, version.trim());
+            else await addPlugin({ kind: "github", repository: name.trim(), file, extras: extrasOf(packages) }, version.trim());
             onInstalled();
         } catch (failure) {
             const choices = failure instanceof ApiHttpError && failure.code === "choose_file" ? failure.payload.files : null;
@@ -94,6 +96,11 @@ export function InstallForm({ onInstalled, onCancel }: { onInstalled: () => void
                             id={`${id}-version`} value={version} placeholder="Newest"
                             onChange={(event) => { setVersion(event.target.value); startOver(); }}
                         />
+                    </div>
+                    <div className="flex flex-col gap-1.5 sm:col-span-2">
+                        <Label htmlFor={`${id}-packages`}>Extra packages</Label>
+                        <Input id={`${id}-packages`} value={packages} placeholder="PcbDraw, numpy<3" onChange={(event) => setPackages(event.target.value)} />
+                        <p className="text-xs text-muted-foreground">Others from PyPI that the plugin&apos;s documentation asks for.</p>
                     </div>
                 </div>
             )}

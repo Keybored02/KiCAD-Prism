@@ -15,6 +15,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.api.plugins_settings import PluginTested
 from app.core.security import AuthenticatedUser, require_admin
 from app.services.plugins import repositories
 
@@ -51,6 +52,7 @@ class AvailablePlugin(BaseModel):
     plugin: str = Field(description="The id it has once installed")
     version: str = Field(description="The newest one that works on this server, or the newest")
     problem: str = Field(description="Why that version won't work here, or empty")
+    tested: PluginTested | None
 
 
 async def _run(work: Callable[[], Any]) -> Any:

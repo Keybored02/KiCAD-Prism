@@ -328,8 +328,8 @@ services:
   # Off unless COMPOSE_PROFILES holds "workflows".
   output-runner:
     profiles: ["workflows"]
-    # Built by the services above.
-    image: ${COMPOSE_PROJECT_NAME:-kicad-prism}-backend:local
+    # Built by the services above, or one made from it with the programs that plugins need.
+    image: ${PRISM_OUTPUT_RUNNER_IMAGE:-${COMPOSE_PROJECT_NAME:-kicad-prism}-backend:local}
     pull_policy: never
     platform: ${DOCKER_PLATFORM:-linux/amd64}
     container_name: kicad-prism-output-runner

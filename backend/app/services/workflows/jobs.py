@@ -112,7 +112,7 @@ def start_saved(
     settings = view["settings"]
     return start(
         project,
-        view["definition"],
+        store.as_used(view),
         workflow=workflow,
         version=view["version"],
         options={**settings["options"], **options},
@@ -133,6 +133,7 @@ def runs_as_before(project: Mapping[str, Any], workflow: str) -> bool:
     return (
         not view["customized"]
         and view["settings"]["after_run"] == "commit"
+        and store.as_used(view) == view["definition"]
         and view["definition"] != builtin.separate_steps(workflow)
     )
 

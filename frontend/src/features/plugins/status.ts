@@ -11,6 +11,9 @@ export function sourceText({ source }: Plugin, repositories: readonly PluginRepo
     return repositories.find((one) => one.url === source.repository)?.name ?? source.repository;
 }
 
+/** The packages in a text such as "PcbDraw, setuptools<81". */
+export const extrasOf = (text: string) => text.split(",").map((one) => one.trim()).filter(Boolean);
+
 const count = (number: number, one: string, many: string) => (number ? `${number} ${number === 1 ? one : many}` : "");
 
 /** What an administrator should know about the plugins in use, or nothing. */
