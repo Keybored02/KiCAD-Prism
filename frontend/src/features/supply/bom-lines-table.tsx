@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { User } from "@/types/auth";
@@ -14,15 +14,14 @@ import { useBomRowDetail } from "./use-bom-row-detail";
 import type { BomSupply } from "./use-bom-supply";
 
 /** The lines of a BOM that is not a project's, as a project's Supply page shows its own: tiles, chips, search, table and details.
- * `actions` go at the end of the chips' row; with `changes`, a column says what differs from the check before. */
-export function BomLinesTable({ supply, lookup, build, user, onBuild, actions, changes }: {
+ * With `changes`, a column says what differs from the check before. */
+export function BomLinesTable({ supply, lookup, build, user, onBuild, changes }: {
   supply: BomSupply;
   lookup: SupplyBomLookup;
   build: number;
   user: User | null;
   /** Lets the Build tile change the boards. */
   onBuild?: (boards: number) => void;
-  actions?: ReactNode;
   changes?: Record<string, BomCheckChange[]>;
 }) {
   const [chip, setChip] = useState<FileChip | null>(null);
@@ -54,7 +53,6 @@ export function BomLinesTable({ supply, lookup, build, user, onBuild, actions, c
           </div>
         ) : null}
         <SearchBox key={query} initial={query} onSearch={setQuery} placeholder="Part number, maker or reference" />
-        {actions ? <div className="ml-auto flex items-center gap-2">{actions}</div> : null}
       </div>
       <BomFileResults rows={visible} currency={lookup.rollup.currency ?? ""} changes={changes} sort={sort} onSort={setSort} onDetails={(line) => detail.openLines([line])} />
       {detail.element}
