@@ -7,8 +7,9 @@ sidebar:
 
 A workflow is a list of steps that makes files from a project: PDFs, Gerbers,
 renders, a panel or an archive for the fab. Prism comes with three, and you can
-change them or write your own. The same workflows can add files to a
-[release](/KiCAD-Prism/use/release-studio/#workflows-in-a-release).
+change them or write your own. The same workflows can make the files of a
+release: the **Release** card
+[chooses which](/KiCAD-Prism/use/release-studio/#choose-what-a-release-is-made-of).
 
 ![The Workflows page: the Design Outputs, Manufacturing Outputs and 3D Renders workflows, each with a short description](../../../assets/screenshots/workflows.jpg)
 
@@ -66,17 +67,16 @@ administrators, under **Settings → Access control**.
    **Import** [an example](#example-workflows) and change it.
 2. Give it an icon, a name and a description. Under **In this project**, choose
    what happens **After a run**: commit the files to one of the project's folders,
-   or keep them for download. **Include in new releases** selects the workflow in
-   every new release; see
-   [Workflows in a release](/KiCAD-Prism/use/release-studio/#workflows-in-a-release).
+   or keep them for download.
 3. Write the **Command** of each step as you would in a terminal. **Insert**
    adds the project's files, Prism's own exports, the files of an earlier step
    and the options.
 4. In **Files to keep**, name the files the step makes, such as `*.gbr`. The
    others are dropped, and the step's log lists them. **In a release** says what
    they can be there: one more file, or the release's own **Gerbers**, **Drill
-   files**, **BOM** or **Positions**; see
-   [Workflows in a release](/KiCAD-Prism/use/release-studio/#workflows-in-a-release).
+   files**, **BOM** or **Positions**. The **Release** card chooses which workflows
+   a release uses; see
+   [Choose what a release is made of](/KiCAD-Prism/use/release-studio/#choose-what-a-release-is-made-of).
    **Attach** publishes them on their own too, beside the release's zip.
 5. Select **Try workflow**. It runs what is in the editor on the commit you
    choose, and commits nothing.
@@ -95,8 +95,9 @@ of several choices, or something to turn on. The command reads one as
 `{option.name}`. Don't put a password in an option: anyone who sees the project
 can read it.
 
-**Files** are what the commands need besides the project, such as a preset or a
-script. They are in the `{files}` folder, up to 5 MB each and 20 MB in all.
+**Files** are what the commands need besides the project, such as a preset or
+[a script](#run-your-own-python-script). They are in the `{files}` folder, up to 5 MB
+each and 20 MB in all.
 
 **Design Outputs**, **Manufacturing Outputs** and **3D Renders** can be edited
 too, for one project. With a jobset they have one step, where you choose the
@@ -106,6 +107,75 @@ file.
 A changed or new workflow runs in the workflow container, which an
 administrator turns on.
 
+### Run your own Python script
+
+A step can run a script that you upload. It needs no plugin. This one lists the test
+points of the board, for whoever builds the test fixture:
+
+```python title="test_points.py"
+import csv
+import sys
+
+import pcbnew
+
+board = pcbnew.LoadBoard(sys.argv[1])
+points = [part for part in board.GetFootprints() if part.GetReference().startswith("TP")]
+if not points:
+    sys.exit("This board has no test points")
+
+with open(sys.argv[2], "w", newline="") as file:
+    table = csv.writer(file)
+    table.writerow(["Reference", "Net", "Side", "X (mm)", "Y (mm)"])
+    for part in sorted(points, key=lambda part: part.GetReference()):
+        side = "Bottom" if part.IsFlipped() else "Top"
+        x, y = (pcbnew.ToMM(value) for value in part.GetPosition())
+        table.writerow([part.GetReference(), part.Pads()[0].GetNetname(), side, x, y])
+print(len(points), "test points")
+```
+
+1. Open the workflow, or select **New workflow**. Under **Files**, select **Upload**
+   and choose `test_points.py`.
+2. Write the **Command** of a step:
+
+   ```
+   python3 {files}/test_points.py {board} {out}/test-points.csv
+   ```
+
+3. In **Files to keep**, enter `*.csv`. In **Save as**, enter
+   `{name}-test-points.csv`, which starts with the project's name.
+4. Select **Try workflow**, then read the step's log and download the file.
+5. Select **Save**.
+
+To change the script, upload a file with the same name. The versions of the workflow
+keep the earlier ones. The script goes with the workflow when you duplicate, export
+or share it.
+
+If the script is already in the repository, don't upload it: run
+`python3 {project_dir}/scripts/test_points.py`. Each run then uses the script of the
+commit it runs on.
+
+What a script finds:
+
+- **Its arguments.** Pass what it needs with **Insert**, such as `{board}`, an option
+  (`{option.side}`) or the files of an earlier step (`{steps.panel}`).
+- **Its folder.** It starts in `{out}`, which is empty. Only the files named in
+  **Files to keep** are kept.
+- **Python 3.13** with its standard library, KiCad's `pcbnew`, `yaml` and Pillow
+  (`PIL`). There is no network, so `pip install` doesn't work, and `numpy` and
+  `pandas` aren't there. A module that is one `.py` file can be uploaded beside the
+  script. For the others, an administrator can
+  [add programs](/KiCAD-Prism/admin/plugins/#add-programs), such as `python3-numpy`.
+- **A time limit.** A step has 120 seconds unless you change **Time limit, seconds**.
+
+What the script prints is in the step's log. When it ends with an error, such as
+`sys.exit("This board has no test points")`, the step fails and nothing is
+committed, so a script can also be a check that stops the workflow.
+
+:::caution
+Don't put a password or a token in a script. Anyone who sees the project can download
+it.
+:::
+
 ### Example workflows
 
 Download one, then select **Import** above the cards.
@@ -114,7 +184,7 @@ Download one, then select **Import** above the cards.
 | --- | --- | --- |
 | <a href="/KiCAD-Prism/workflows/archive-for-the-fab.json" download>Archive for the fab</a> | Gerbers and drill files in one zip | None |
 | <a href="/KiCAD-Prism/workflows/interactive-bom.json" download>Interactive BOM</a> | A page that shows where each part goes | [Interactive HTML BOM](/KiCAD-Prism/admin/plugins/) |
-| <a href="/KiCAD-Prism/workflows/kikit-panel.zip" download>KiKit panel</a> | [A panel](#make-a-panel), its Gerbers and its DRC | [KiKit](/KiCAD-Prism/admin/plugins/#kikit) |
+| <a href="/KiCAD-Prism/workflows/kikit-panel.zip" download>KiKit panel</a> | [A panel](#make-a-panel), its Gerbers, positions and DRC | [KiKit](/KiCAD-Prism/admin/plugins/#kikit) |
 
 ## Make a panel
 
@@ -127,8 +197,8 @@ Whoever runs it chooses the rows, the columns, the space between the boards,
 files go to the `Panel` folder of the manufacturing outputs:
 
 - The panel's board. In **Assets Portal**, select it to open it in the PCB viewer.
-- Its Gerbers and drill files, which open in the Gerber viewer, and a zip with
-  both.
+- Its Gerbers and drill files, which open in the Gerber viewer, and its positions.
+- A zip with all three.
 - `drc.md`, which compares KiCad's DRC of the panel with the DRC of the board. For
   each rule it shows what the board has, what that many boards would have and
   what the panel has. Rules that only the panel breaks are listed with their
@@ -140,9 +210,27 @@ connector that overhangs the next board, so a difference doesn't stop the
 workflow.
 :::
 
-The BOM, the positions and the packages for a manufacturer stay those of one
-board.
-
 For a panel that the options can't describe, change the **Panel** step. The files
 `vcuts.json` and `mouse-bites.json` are KiKit presets: replace them with your
 own.
+
+### Release a panel
+
+Choose how a release has the panel on the **Release** card of the **Workflows** page:
+
+- **The release is of the panel.** Under **Files**, choose **KiKit panel** for the
+  **Gerbers**. The drill files and the positions follow. The Gerbers and the
+  manufacturer packs are then of the panel, and the positions have each part once for
+  every board on it. Tick **KiKit panel** under **Additional files** too, to have the
+  panel's board and `drc.md` in the release.
+- **The release is of one board, and has the panel too.** Leave **Files** on
+  **Default** and tick **KiKit panel** under **Additional files**. The release and its
+  packs are those of one board. The panel's board, its zip and `drc.md` are beside
+  them, and the zip is attached to the published release on its own.
+
+The BOM and the drawings are of one board in both cases.
+
+Before you order the assembly of a panel, ask the manufacturer which positions they
+want. Some take the ones of the whole panel, others want one board and repeat it
+themselves. For these, set **Positions** back to **Default**: they are measured from
+one board's origin, so the release warns that they and the Gerbers may not match.

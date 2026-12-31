@@ -27,7 +27,7 @@ export type ReleaseConfiguration = {
     silkscreen_colour?: string;
     via_treatment?: string;
     /** The workflows of the Workflows page this build includes, as they were when it was asked for. */
-    workflows?: { chosen: { definition: { name: string }; makes?: string[] }[] };
+    workflows?: { chosen: { definition: { name: string }; makes?: string[]; more_files?: boolean }[] };
 };
 
 /** One workflow to run in a build: the release's own files to take from it, and whether to keep its other files too. */

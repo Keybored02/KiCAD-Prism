@@ -32,6 +32,12 @@ replaces the committed-configuration lookup. Committed YAML under the
 project's `.prism/release-studio/configurations/` remains a fallback when those
 paths are omitted (see CONFIGURATION.md for where a subproject's live).
 
+What a release is made of (who makes its files, IPC classes, BOM preset, vendors,
+stackup PDF, impedance table, workflows) is saved once per project, in
+`ws_release_recipes` (`services/release_recipe.py`). The browser sends its version
+(`recipe` in the build request), and the build is refused if someone saved another
+one meanwhile. A script can still send the values itself.
+
 `workflows` in the build request adds workflows of the Workflows page. Each one
 is copied into the request with its version, options and variants, so a later
 change doesn't reach the build (`services/workflows/release.py`). They are part
@@ -63,7 +69,15 @@ every reader finds one set (`services/workflows/release_sources.py`). The catalo
 first: they are what the release has if the step fails or its files can't be read.
 A workflow's other files are kept only with `more_files`, and never the four that
 come from someone else. The workflows that replace something run before the
-others. DRC and ERC can't be replaced.
+others. DRC and ERC can't be replaced. The documents are drawn from the board, so they
+show one board also when the Gerbers are of a panel; only the BOM PDF reads the chosen
+BOM.
+
+The vendor packs are built from the chosen Gerbers and drill files. When a workflow
+makes the positions, each vendor writes its placement file again from them
+(`VendorProfile.use_positions`), without the parts it left out of the board's own. The
+pack's BOM stays the vendor's. What may not fit together is a warning of the build:
+Gerbers and positions from different makers, and references that repeat, as on a panel.
 
 A step that fails, or a runner that isn't there, doesn't
 fail the build: the reason is in the build's warnings, in the manifest and in

@@ -31,8 +31,7 @@ canonicalized like Prism's. The files a release keeps can take
 `PRISM_OUTPUT_STEP_MAX_MB` in all, and a step that goes over it fails. The
 manifest's `workflows` lists each workflow with its version and how every step
 ended. `replaces` lists the release's own files that it made, and `not_in_packs`
-the ones a manufacturer pack doesn't take, because the vendor run writes its own
-BOM and positions. `attached` lists the files that publishing also uploads on
+the ones a manufacturer pack doesn't take: the BOM, because the vendor run writes its own. `attached` lists the files that publishing also uploads on
 their own, with the bytes of the dossier. `repeatable` is `unknown`: another build may give other files. The
 evidence keeps the whole workflow, with the files uploaded with it, in
 `raw/workflows/<workflow>/workflow.json`, ready to import. Its
