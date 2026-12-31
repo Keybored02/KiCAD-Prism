@@ -243,23 +243,35 @@ again in KiCad to embed its model.
 
 ## Offer the KiCad plugin
 
-Your server can be the place KiCad installs the
-[Prism plugin](/KiCAD-Prism/use/kicad-plugin/) from. The server image does not
-include the plugin, so you add its files:
+KiCad installs the [Prism plugin](/KiCAD-Prism/use/kicad-plugin/) and its
+updates from your server. The server image includes the plugin, so there is
+nothing to set up: people copy the address from **Settings → KiCad plugin**. When
+you upgrade Prism, KiCad offers them the new version.
 
-1. Download the plugin's zip for each system your team uses:
+KiCad gets only the file for its own system and version. Anyone who can reach the
+server can download the files, because KiCad cannot sign in.
+
+### Add your own version
+
+To offer a version that is not in the image, such as your own build:
+
+1. Get the zip for each system your team uses:
    `kicad-prism-<version>-<system>.zip` for KiCad 8 to 10, and
    `kicad-prism-<version>-kicad11-<system>.zip` for KiCad 11.
 2. Copy them, without unpacking or renaming them, to
    `data/projects/.kicad-prism/kicad-plugin`. Create the folder if it is not
    there.
 
-Prism lists them at once, with no restart. KiCad gets only the file for its own
-system and version. For an update, add the new files next to the old ones.
+Prism lists them at once, with no restart, and KiCad offers the highest version.
+Use only files you trust: every KiCad that has the address installs them. The
+backup leaves this folder out, so keep a copy of the files.
 
-Anyone who can reach the server can download these files, because KiCad cannot
-sign in. Use only files you trust: every KiCad that has the address installs
-them. The backup leaves this folder out, so keep a copy of the files.
+### If the server has no plugin
+
+**Settings → KiCad plugin** then shows a download link instead of the address.
+This happens in an image you built from source, when the build could not reach
+GitHub or the plugin's version was not published yet. Build the image again, or
+add the files as above.
 
 ## Common faults
 
