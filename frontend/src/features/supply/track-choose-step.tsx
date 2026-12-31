@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import { OptionSelect } from "@/components/ui/option-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { SupplyConnector, TrackingPreview } from "@/types/supply";
+import { SparesFields } from "./spares-fields";
 import { TrackCostBars } from "./track-cost-bars";
 
 export type ProjectPackaging = "cut_tape" | "custom_reel" | "tape_reel" | "tube_tray" | "smallest";
@@ -20,6 +21,8 @@ interface ChooseProps {
   onConnector: (id: string, on: boolean) => void;
   packaging: ProjectPackaging;
   onPackaging: (next: ProjectPackaging) => void;
+  spares: string;
+  onSpares: (next: string) => void;
   preview: TrackingPreview | null;
   onRaise?: (connectorId: string) => void;
 }
@@ -76,6 +79,8 @@ export function TrackChooseStep(props: ChooseProps) {
         />
         <p className="text-xs text-muted-foreground">{PACKAGING.find((option) => option.id === packaging)?.hint}. If not offered, the nearest one is used.</p>
       </section>
+
+      <SparesFields spares={props.spares} onChange={props.onSpares} />
 
       {preview ? (
         <section aria-label="Cost" className="space-y-1">

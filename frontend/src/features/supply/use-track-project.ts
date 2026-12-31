@@ -22,6 +22,7 @@ export function useTrackProject(projectId: string) {
   const [allVariants, setAllVariants] = useState(false);
   const [packaging, setPackaging] = useState<ProjectPackaging>("cut_tape");
   const [chosen, setChosen] = useState<string[] | null>(null);
+  const [spares, setSpares] = useState("0");
   if (state && seeded === null) {
     setSeeded(state);
     if (state.tracked) {
@@ -29,6 +30,7 @@ export function useTrackProject(projectId: string) {
       setAllVariants(state.tracked.all_variants);
       setChosen(state.tracked.connector_ids);
       setPackaging(state.tracked.packaging ?? "cut_tape");
+      setSpares(state.tracked.spares ?? "0");
     }
   }
   const [failed, setError] = useState("");
@@ -70,7 +72,7 @@ export function useTrackProject(projectId: string) {
 
   return {
     state, connectors, setError, error, reading, preview, choice, assembly, regular, ids,
-    variants, allVariants, packaging, setAllVariants, setPackaging,
+    variants, allVariants, packaging, spares, setAllVariants, setPackaging, setSpares,
     recheck: () => { setError(""); setAgain((count) => count + 1); },
     reload: () => { void invalidateSupply("connectors"); setAgain((count) => count + 1); },
     toggleVariant: (name: string, on: boolean) => setVariants((current) => (on ? [...current, name] : current.filter((item) => item !== name))),
