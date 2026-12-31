@@ -2176,6 +2176,30 @@
         "title": "Body_agent_token",
         "type": "object"
       },
+      "Body_create_local_part_import_session": {
+        "properties": {
+          "files": {
+            "default": [],
+            "description": "The 3D models its footprint names.",
+            "items": {
+              "contentMediaType": "application/octet-stream",
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "part": {
+            "description": "A LocalPart as JSON: its fields, and the text of its symbol and footprint.",
+            "title": "Part",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part"
+        ],
+        "title": "Body_create_local_part_import_session",
+        "type": "object"
+      },
       "Body_import_auxiliary_asset": {
         "properties": {
           "file": {
@@ -60388,6 +60412,47 @@
           }
         },
         "summary": "List import sessions",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/import-sessions/local-part": {
+      "post": {
+        "operationId": "create_local_part_import_session",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_local_part_import_session"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportSessionCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Propose a part from a local design",
         "tags": [
           "catalog"
         ]

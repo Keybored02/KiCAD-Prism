@@ -33,12 +33,13 @@ from app.services.catalog.project_import_sessions import import_job_ended
 from app.services.local_artifact_store import artifact_store
 from app.services.library_folder_import_service import configured_import_roots, resolve_server_import_path
 from app.services.kicad_library_discovery import discover_library
-from app.services import project_revision
+from app.services import local_part_import_service, project_revision
 from app.services.workspace_service import workspace
 
 _CSV_UPLOAD_MAX_BYTES = 32 * 1024 * 1024
 _ASSET_UPLOAD_MAX_BYTES = 128 * 1024 * 1024
 _UPLOAD_CHUNK_BYTES = 1024 * 1024
+_LOCAL_PART_MAX_MODELS = 8
 
 
 async def _read_bounded_upload(file: UploadFile, max_bytes: int, label: str = "Uploaded file") -> bytes:
@@ -372,6 +373,39 @@ def create_project_import_session(
             idempotency_key=f"project-import:{session['id']}",
         )
         return {**session, "job_id": job["id"]}
+
+
+@router.post("/import-sessions/local-part", status_code=202, response_model=models.ImportSessionCreated,
+             response_model_exclude_unset=True, summary="Propose a part from a local design")
+async def create_local_part_import_session(
+    part: str = Form(..., description="A LocalPart as JSON: its fields, and the text of its symbol and footprint."),
+    files: list[UploadFile] = File(default=[], description="The 3D models its footprint names."),
+    user: AuthenticatedUser = Depends(require_catalog_writer),
+):
+    if len(files) > _LOCAL_PART_MAX_MODELS:
+        raise HTTPException(status_code=413, detail="Too many 3D models")
+
+    def start(models_read: list[tuple[str, bytes]]) -> dict[str, Any]:
+        session = catalog_service.create_project_import_session(
+            scope=local_part_import_service.LOCAL_PART_SCOPE,
+            selection={"display_name": local_part.reference},
+            actor=user.email,
+        )
+        local_part_import_service.save_part(str(session["id"]), local_part, models_read)
+        job = _enqueue_catalog_job(
+            "project_component_import",
+            {"session_id": str(session["id"])},
+            actor=user.email,
+            idempotency_key=f"project-import:{session['id']}",
+        )
+        return {**session, "job_id": job["id"]}
+
+    with value_errors_as(400):
+        local_part = local_part_import_service.LocalPart.model_validate_json(part)
+        names = [file.filename or "" for file in files]
+        local_part_import_service.check_part(local_part, names)
+        payloads = [await _read_bounded_upload(file, _ASSET_UPLOAD_MAX_BYTES, "3D model") for file in files]
+        return await asyncio.to_thread(start, list(zip(names, payloads)))
 
 
 def _folder_snapshot_for_user(snapshot_id: str, user: AuthenticatedUser) -> dict[str, Any]:

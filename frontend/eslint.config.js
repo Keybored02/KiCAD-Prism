@@ -7,7 +7,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import uiStyle from './eslint-ui-style.js'
 
 export default defineConfig([
-  globalIgnores(['dist', 'public/ecad-viewer.js', 'public/glyph-full.js']),
+  globalIgnores(['dist', 'public/ecad-viewer.js', 'public/glyph-full.js', 'src/features/local-preview/prism-kicad-wasm']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

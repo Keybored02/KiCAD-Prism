@@ -11,7 +11,12 @@ import { LocalFileList } from "./local-file-list";
 import type { LocalFiles } from "./local-files";
 
 /** The designs in the opened files, one at a time. */
-export function LocalDesigns({ openedKey, opened, bomUser }: { openedKey: number; opened: LocalFiles; bomUser: User | null }) {
+export function LocalDesigns({ openedKey, opened, bomUser, canPropose }: {
+    openedKey: number;
+    opened: LocalFiles;
+    bomUser: User | null;
+    canPropose: boolean;
+}) {
     const { data: designs, error } = useServerState(["local-designs", openedKey], () => findDesigns(opened), { retainMs: 0 });
     const [chosen, setChosen] = useState<string | null>(null);
     if (error) return <LoadError error={error.message} className="m-6 w-auto" />;
@@ -32,6 +37,7 @@ export function LocalDesigns({ openedKey, opened, bomUser }: { openedKey: number
             opened={opened}
             design={design}
             bomUser={bomUser}
+            canPropose={canPropose}
             picker={designs.length > 1 && (
                 <Select value={design.path} onValueChange={setChosen}>
                     <SelectTrigger size="sm" className="max-w-72" aria-label="Design"><SelectValue /></SelectTrigger>

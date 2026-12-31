@@ -39,6 +39,11 @@ See `tests/browser/mesh/README.md`.
   overlay's host page and check (`mesh/`).
 - `docs/`: implementation notes.
 
+The local preview makes its 3D board in the browser with a second build of the
+same crate, in `frontend/src/features/local-preview/prism-kicad-wasm/`. After a
+change to the native materializer, rebuild it with
+`node scripts/build-analytic-wasm.mjs materialize`.
+
 ## Build and test
 
 ```bash

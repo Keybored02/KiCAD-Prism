@@ -399,6 +399,11 @@
     "path": "/api/v1/settings/kicad-libraries",
     "typed": true
   },
+  "create_local_part_import_session": {
+    "method": "POST",
+    "path": "/api/v1/catalog/import-sessions/local-part",
+    "typed": true
+  },
   "create_metadata_batch": {
     "method": "POST",
     "path": "/api/v1/catalog/metadata/batches",

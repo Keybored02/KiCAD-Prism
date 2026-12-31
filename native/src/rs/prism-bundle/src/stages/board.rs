@@ -15,6 +15,7 @@ use crate::manifest::{
 };
 use crate::paths::file_name;
 use crate::revision_key::EffectiveConfig;
+use prism_kicad_core::default_stackup::{COPPER_MM, MASK_MM, with_default_stackup};
 use prism_kicad_core::{PcbFamily, PcbLimits, PcbSelection, PcbView};
 use std::collections::BTreeMap;
 
@@ -268,15 +269,15 @@ fn materialize(
     project: &str,
     refilled: bool,
 ) -> Outcome<()> {
-    let implicit = super::stackup::with_default_stackup(board);
+    let implicit = with_default_stackup(board);
     if implicit.is_some() {
         work.warn(
             request.reporter,
             "kicad-default-stackup",
             format!(
                 "The board states no stackup; KiCad's default was used ({} um copper, {} um mask). Set the stackup in Board Setup to record your own.",
-                super::stackup::COPPER_MM * 1000.0,
-                super::stackup::MASK_MM * 1000.0,
+                COPPER_MM * 1000.0,
+                MASK_MM * 1000.0,
             ),
         )?;
     }

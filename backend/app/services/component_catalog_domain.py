@@ -275,7 +275,7 @@ class ComponentCatalogDomainService:
         selection: dict[str, Any] | None = None,
         actor: str = "",
     ) -> dict[str, Any]:
-        if scope not in {"component", "project", "all-projects", "folder"}:
+        if scope not in {"component", "project", "all-projects", "folder", "local-part"}:
             raise ValueError("Unsupported project import scope")
         if scope in {"component", "project"} and not project_id:
             raise ValueError("project_id is required for this import scope")
