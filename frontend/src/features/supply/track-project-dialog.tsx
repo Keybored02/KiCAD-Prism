@@ -30,14 +30,12 @@ function partsOf(preview: ProjectTrackingPreview | null): number {
   return Math.max(0, ...(preview?.connectors ?? []).map((item) => (item.admitted_new ?? 0) + (item.waiting_new ?? 0)));
 }
 
-interface Build { boards: number; spares: string }
-
 /**
- * Every decision tracking a project needs, in one dialog: the designs, the distributors, the packaging, the lines that
+ * Every decision tracking a project needs, in one dialog: the designs, the distributors, the packaging, the spares, the lines that
  * need a word, then the work starts and its progress shows here. Closing leaves the searching running. A project tracked for
- * the first time takes the `build` its page shows; later the page saves it.
+ * the first time takes the `boards` its page shows; later the page saves them.
  */
-function TrackProjectDialog({ projectId, build, onClose, onChanged }: { projectId: string; build?: Build; onClose: () => void; onChanged: () => void }) {
+function TrackProjectDialog({ projectId, boards, onClose, onChanged }: { projectId: string; boards?: number; onClose: () => void; onChanged: () => void }) {
   const track = useTrackProject(projectId);
   const { state, preview } = track;
   const [step, setStep] = useState<Step>("choose");
@@ -50,7 +48,8 @@ function TrackProjectDialog({ projectId, build, onClose, onChanged }: { projectI
 
   const start = () => {
     setBusy(true);
-    trackProject(projectId, build && !state?.tracked ? { ...track.choice, build_quantity: build.boards, spares: build.spares } : track.choice)
+    const choice = { ...track.choice, spares: track.spares };
+    trackProject(projectId, boards && !state?.tracked ? { ...choice, build_quantity: boards } : choice)
       .then((done) => { setResult(done); setStep("tracking"); onChanged(); })
       .catch((caught: Error) => track.setError(caught.message))
       .finally(() => setBusy(false));
@@ -107,6 +106,8 @@ function TrackProjectDialog({ projectId, build, onClose, onChanged }: { projectI
             onConnector={track.toggleConnector}
             packaging={track.packaging}
             onPackaging={track.setPackaging}
+            spares={track.spares}
+            onSpares={track.setSpares}
             preview={preview}
             onRaise={(id) => setRaising(id)}
           />
@@ -143,7 +144,7 @@ function TrackProjectDialog({ projectId, build, onClose, onChanged }: { projectI
 }
 
 /** "Track this project" while it is not tracked; once it is, a chip and a settings button that opens the same dialog. */
-export function TrackProjectButton({ projectId, build, onChanged }: { projectId: string; build?: Build; onChanged?: () => void }) {
+export function TrackProjectButton({ projectId, boards, onChanged }: { projectId: string; boards?: number; onChanged?: () => void }) {
   const [open, setOpen] = useState(false);
   const fetcher = useCallback((signal: AbortSignal) => getProjectTracking(projectId, signal), [projectId]);
   const tracked = Boolean(useLoaded(`projects/${projectId}/tracking`, fetcher, "Could not load the project's tracking").data?.tracked);
@@ -162,7 +163,7 @@ export function TrackProjectButton({ projectId, build, onChanged }: { projectId:
           <Radar className="h-3.5 w-3.5" />Track this project
         </Button>
       )}
-      {open ? <TrackProjectDialog projectId={projectId} build={build} onClose={() => setOpen(false)} onChanged={changed} /> : null}
+      {open ? <TrackProjectDialog projectId={projectId} boards={boards} onClose={() => setOpen(false)} onChanged={changed} /> : null}
     </>
   );
 }

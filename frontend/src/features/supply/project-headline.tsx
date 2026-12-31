@@ -1,15 +1,19 @@
+import { Pencil, Save } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { ProjectSupply, SupplyStatus } from "@/types/supply";
+import { NumberField } from "./number-field";
 import { StatusBar } from "./project-row-summary";
 import { StatusDot } from "./status-dot";
 import { formatPrice, STATUS_LABEL } from "./supply-format";
 import { TestDataChip } from "./test-data-chip";
 
-function Tile({ label, bad, children }: { label: string; bad?: boolean; children: ReactNode }) {
+function Tile({ label, bad, action, children }: { label: string; bad?: boolean; action?: ReactNode; children: ReactNode }) {
   return (
     <div className={`space-y-1 border p-3 ${bad ? "border-destructive/40" : ""}`}>
-      <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="flex items-center justify-between text-xs uppercase tracking-wider text-muted-foreground">{label}{action}</p>
       {children}
     </div>
   );
@@ -17,7 +21,22 @@ function Tile({ label, bad, children }: { label: string; bad?: boolean; children
 
 const big = (bad: boolean | undefined) => `text-xl font-semibold tabular-nums ${bad ? "text-destructive" : ""}`;
 
-function BuildTile({ supply, boards, onOpenPart }: { supply: ProjectSupply; boards: number; onOpenPart: (partId: string) => void }) {
+/** The pencil on the Build tile: the boards the page is for, and a way to keep them for a tracked project. */
+function BoardsEditor({ boards, onBoards, onSave }: { boards: number; onBoards: (next: number) => void; onSave?: () => void }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Change the number of boards" title="Change the number of boards"><Pencil className="h-3.5 w-3.5" /></Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="flex w-auto flex-col items-start gap-2 p-3">
+        <NumberField label="Boards" value={boards} low={1} high={1_000_000} className="w-28" onChange={onBoards} />
+        {onSave ? <Button size="sm" variant="outline" onClick={onSave}><Save className="h-4 w-4" />Save for this project</Button> : null}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function BuildTile({ supply, boards, onOpenPart, editor }: { supply: ProjectSupply; boards: number; onOpenPart: (partId: string) => void; editor: ReactNode }) {
   const rollup = supply.rollup!;
   const limiting = (supply.parts ?? []).find((part) => part.key === rollup.limited_by);
   const covered = rollup.can_build;
@@ -31,7 +50,7 @@ function BuildTile({ supply, boards, onOpenPart }: { supply: ProjectSupply; boar
   const unchecked = rollup.unchecked;
   if (unchecked > 0 && !short) {
     return (
-      <Tile label="Build" bad>
+      <Tile label="Build" bad action={editor}>
         <p className={big(true)}>Unconfirmed</p>
         <p className="text-xs tabular-nums text-muted-foreground">
           {covered === null ? "" : `${Math.min(covered, boards).toLocaleString()} of ${boards.toLocaleString()} boards · `}{unchecked.toLocaleString()} unchecked
@@ -41,7 +60,7 @@ function BuildTile({ supply, boards, onOpenPart }: { supply: ProjectSupply; boar
     );
   }
   return (
-    <Tile label="Build" bad={short}>
+    <Tile label="Build" bad={short} action={editor}>
       <p className={big(short)}>{covered === null ? "Not known" : `${Math.min(covered, boards).toLocaleString()} of ${boards.toLocaleString()} boards`}</p>
       <p className="text-xs text-muted-foreground">
         {covered === null ? "No stock figure" : limitedBy ?? `Covers ${covered.toLocaleString()}`}
@@ -57,7 +76,8 @@ function CostTile({ supply, boards }: { supply: ProjectSupply; boards: number })
     return <Tile label="Cost"><p className={big(false)}>No total</p></Tile>;
   }
   const waste = rollup.waste_cost && Number(rollup.waste_cost) > 0 ? `${formatPrice(rollup.waste_cost, currency, 2)} left over` : "";
-  const notes = [waste, rollup.lines_priced < rollup.lines ? `${rollup.lines_priced} of ${rollup.lines} lines priced` : ""].filter(Boolean);
+  const spares = supply.attrition_percent === null ? "spares by package" : supply.attrition_percent ? `${supply.attrition_percent}% spares` : "";
+  const notes = [waste, spares, rollup.lines_priced < rollup.lines ? `${rollup.lines_priced} of ${rollup.lines} lines priced` : ""].filter(Boolean);
   return (
     <Tile label="Cost">
       <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
@@ -124,11 +144,13 @@ function CoverageTile({ supply, boards }: { supply: ProjectSupply; boards: numbe
 }
 
 /** Four tiles that answer "can we build N boards, and what stops us": the build, its cost, the health of the parts and how much the stock covers. */
-export function ProjectHeadline({ supply, boards, onOpenPart }: { supply: ProjectSupply; boards: number; onOpenPart: (partId: string) => void }) {
+export function ProjectHeadline({ supply, boards, onOpenPart, onBoards, onSave }: {
+  supply: ProjectSupply; boards: number; onOpenPart: (partId: string) => void; onBoards: (next: number) => void; onSave?: () => void;
+}) {
   if (!supply.rollup) return null;
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Headline">
-      <BuildTile supply={supply} boards={boards} onOpenPart={onOpenPart} />
+      <BuildTile supply={supply} boards={boards} onOpenPart={onOpenPart} editor={supply.available ? <BoardsEditor boards={boards} onBoards={onBoards} onSave={onSave} /> : null} />
       <CostTile supply={supply} boards={boards} />
       <HealthTile supply={supply} />
       <CoverageTile supply={supply} boards={boards} />

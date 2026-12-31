@@ -103,7 +103,7 @@ describe("tracking a project", () => {
     await chooseOption("Packaging", "Full reel");
     fireEvent.click(await screen.findByRole("button", { name: "Track (104)" }));
     await waitFor(() => expect(tracking.trackProject).toHaveBeenCalledWith(
-      "prj_1", { variants: ["", "Lite"], all_variants: false, packaging: "tape_reel", connector_ids: null },
+      "prj_1", { variants: ["", "Lite"], all_variants: false, packaging: "tape_reel", connector_ids: null, spares: "0" },
     ));
     expect(await screen.findByRole("progressbar", { name: "DigiKey searched" })).toBeTruthy();
     expect(screen.getByText("40 of 100")).toBeTruthy();
@@ -130,28 +130,38 @@ describe("tracking a project", () => {
     fireEvent.click(await screen.findByLabelText("Also designs added later"));
     fireEvent.click(await screen.findByRole("button", { name: "Track (104)" }));
     await waitFor(() => expect(tracking.trackProject).toHaveBeenCalledWith(
-      "prj_1", { variants: [""], all_variants: true, packaging: "cut_tape", connector_ids: null },
+      "prj_1", { variants: [""], all_variants: true, packaging: "cut_tape", connector_ids: null, spares: "0" },
     ));
   });
 
-  it("takes the boards and spares its page shows the first time, and leaves a tracked project's own", async () => {
+  it("takes the boards its page shows the first time, and keeps the spares set here", async () => {
     tracking.getProjectTracking.mockResolvedValue({ tracked: null, has_usage: true, variants: [] });
     tracking.previewTrackProject.mockResolvedValue(preview());
     tracking.trackProject.mockResolvedValue(preview());
-    const view = render(<MemoryRouter><TrackProjectButton projectId="prj_1" build={{ boards: 250, spares: "5" }} /></MemoryRouter>);
+    const view = render(<MemoryRouter><TrackProjectButton projectId="prj_1" boards={250} /></MemoryRouter>);
     fireEvent.click(screen.getByRole("button", { name: /Track this project/ }));
+    const percent = await screen.findByLabelText("Spares, percent");
+    fireEvent.change(percent, { target: { value: "5" } });
+    fireEvent.blur(percent);
     fireEvent.click(await screen.findByRole("button", { name: /^Track \(/ }));
     const choice = { variants: [""], all_variants: false, packaging: "cut_tape", connector_ids: null };
     await waitFor(() => expect(tracking.trackProject).toHaveBeenCalledWith("prj_1", { ...choice, build_quantity: 250, spares: "5" }));
+    // The spares change no call, so the preview does not ask with them.
+    expect(tracking.previewTrackProject).toHaveBeenLastCalledWith("prj_1", choice, expect.anything());
     view.unmount();
     await invalidateSupply();
     tracking.getProjectTracking.mockResolvedValue({
       tracked: { ...choice, project_id: "prj_1", packaging: "cut_tape", build_quantity: 15, spares: "2", tracked_by: "a", tracked_at: "2026-10-01" }, has_usage: true, variants: [],
     });
-    render(<MemoryRouter><TrackProjectButton projectId="prj_1" build={{ boards: 250, spares: "5" }} /></MemoryRouter>);
+    render(<MemoryRouter><TrackProjectButton projectId="prj_1" boards={250} /></MemoryRouter>);
     fireEvent.click(await screen.findByRole("button", { name: "Tracking settings" }));
+    expect((await screen.findByLabelText<HTMLInputElement>("Spares, percent")).value).toBe("2");
+    await chooseOption("Spares", "By package");
+    const small = await screen.findByLabelText(/01005 to 0603 passives/);
+    fireEvent.change(small, { target: { value: "3" } });
+    fireEvent.keyDown(small, { key: "Enter" });
     fireEvent.click(await screen.findByRole("button", { name: /^Save/ }));
-    await waitFor(() => expect(tracking.trackProject).toHaveBeenLastCalledWith("prj_1", choice));
+    await waitFor(() => expect(tracking.trackProject).toHaveBeenLastCalledWith("prj_1", { ...choice, spares: "auto:3:0" }));
   });
 
   it("refuses to track when nothing fits anywhere", async () => {

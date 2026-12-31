@@ -76,7 +76,7 @@ Tracking a project reads every part of its BOM every day and keeps the history.
 1. Open the project and choose **Supply**.
 2. Choose **Track this project**.
 3. Pick the designs to follow, the distributors you buy from (**Bought from**), the
-   packaging you prefer. The boards and spares are the ones shown on the page.
+   packaging you prefer and the spares. The boards are the ones shown on the page.
 4. Check the daily call limit. Each distributor's bar shows what tracking adds
    to its day. Parts that don't fit are **Queued for calls**: they're read with
    calls nothing else needs, and join the schedule when room frees up.
@@ -176,9 +176,9 @@ administrator are listed in [Supply Roles](/KiCAD-Prism/use/supply/#supply-roles
 Open the project and choose **Supply**. The tiles answer for the build size
 shown: how many boards the stock covers and the line that limits it, what the
 build and one board cost, the health score and the stock coverage. To check
-another build size, change **Boards** at the top. The
+another build size, use the <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Change the number of boards" style="display:inline;margin:0;vertical-align:-0.2em"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg> on **Build**. The
 [project's Supply tab](/KiCAD-Prism/use/supply/#check-whether-a-project-can-be-built)
-section covers the boards and spares, costing, charts and releases, and the rules are
+section covers the usual build, costing, charts and releases, and the rules are
 in [Can the project be built](/KiCAD-Prism/use/supply-figures/#can-the-project-be-built)
 and [What it costs](/KiCAD-Prism/use/supply-figures/#what-it-costs).
 
