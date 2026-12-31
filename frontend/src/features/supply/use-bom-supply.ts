@@ -41,6 +41,8 @@ interface BomSupplyOptions {
   /** The build and spares to price for; left out, they are the project's usual ones. */
   buildQuantity?: number;
   attritionPercent?: number;
+  /** Keep the last answer on screen while another build size is read. */
+  keepPrevious?: boolean;
 }
 
 const BUILD_QUANTITY = 1;
@@ -98,7 +100,7 @@ export function useFixedBomSupply(lines: BomLineDetail[], lookup: SupplyBomLooku
 
 /** Supply figures for the lines of a BOM, looked up once per change of lines or build size. */
 export function useBomLinesSupply(
-  allLines: BomLineDetail[], user: User | null, { projectId = "", buildQuantity: boards, attritionPercent: spares }: BomSupplyOptions = {},
+  allLines: BomLineDetail[], user: User | null, { projectId = "", buildQuantity: boards, attritionPercent: spares, keepPrevious }: BomSupplyOptions = {},
 ): BomSupply {
   const enabled = canOpenSupply(user?.role);
   const lines = useMemo(() => allLines.slice(0, MAX_LINES), [allLines]);
@@ -114,7 +116,7 @@ export function useBomLinesSupply(
     (signal: AbortSignal) => lookupSupplyBom(lines.map(lineInput), { signal, projectId, buildQuantity: boards, attritionPercent: spares }),
     [lines, projectId, boards, spares],
   );
-  const { status: loadStatus, data, error, retry, refresh } = useLoaded<SupplyBomLookup>(requestKey === null ? null : `bom-lookup/${requestKey}`, fetcher, "Could not look the BOM up");
+  const { status: loadStatus, data, error, retry, refresh } = useLoaded<SupplyBomLookup>(requestKey === null ? null : `bom-lookup/${requestKey}`, fetcher, "Could not look the BOM up", { keepPrevious });
   const buildQuantity = data?.build_quantity ?? BUILD_QUANTITY;
   const attritionPercent = data?.attrition_percent ?? null;
 

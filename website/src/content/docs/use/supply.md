@@ -138,13 +138,16 @@ at a distributor**. An administrator can also raise a connector's budget.
 ### Check a BOM file that isn't a project
 
 **Upload BOM** checks an XLSX or CSV, such as a customer's BOM or a quote. Map the manufacturer part number (or LCSC number) and
-quantity columns, set how many boards to build, and choose **Check N distinct
-parts**. The lines come back in the columns of a project's BOM.
+quantity columns, and choose **Check N distinct parts**. The answer looks like a
+project's Supply page: the Build, Cost, Health and Stock coverage tiles, then the
+lines.
 
+- The check is for one board. Use the pencil on the **Build** tile to change that.
 - The buttons above the table show only the lines that need a look: unchecked,
   not found, short for this build, not priced or end of life. The search finds a
   part number, a maker or a reference.
-- The arrow on a line opens its details, where you can also track the part.
+- A line opens its details, where you can also track the part. A column's name
+  sorts the list.
 - **Check once** reads the parts nobody reads yet at your distributors, a single
   time and without tracking them. You can close the window while it runs. A line
   needs a manufacturer to be read.
