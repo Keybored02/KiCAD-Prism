@@ -68,6 +68,7 @@ function serve(lines: ProjectSupplyPart[]) {
 }
 
 async function boardsTo(count: number) {
+  if (!screen.queryByLabelText("Boards")) fireEvent.click(await screen.findByRole("button", { name: "Change the number of boards" }));
   const field = await screen.findByLabelText("Boards");
   fireEvent.change(field, { target: { value: String(count) } });
   fireEvent.blur(field);
@@ -170,7 +171,7 @@ describe("the project Supply tab", () => {
   it("sends the boards to the costing, and the file follows them", async () => {
     renderTab();
     await boardsTo(250);
-    await waitFor(() => expect(mocked.getProjectSupply).toHaveBeenLastCalledWith("prj", "", 250, "", expect.anything()));
+    await waitFor(() => expect(mocked.getProjectSupply).toHaveBeenLastCalledWith("prj", "", 250, expect.anything()));
     expect((await screen.findByRole("link", { name: "Costing" })).getAttribute("href")).toBe("/api/supply/projects/prj/costing.zip?build_quantity=250&spares=0");
   });
 
@@ -202,22 +203,20 @@ describe("the project Supply tab", () => {
     expect(screen.getByText("100 of 100 boards · 1 unchecked")).toBeTruthy();
   });
 
-  it("opens at the project's own boards and spares, tries others, and saves them only when asked", async () => {
-    mocked.getProjectSupply.mockImplementation(async (_project, _variant, boards, spares) => supply({ build_quantity: boards ?? 50, spares: spares || "5", usual_build: 50, usual_spares: "5" }));
-    vi.mocked(keepUsualBuild).mockResolvedValue({ project_id: "prj", build_quantity: 200, spares: "auto:3:0" });
+  it("opens at the project's own boards and spares, tries other boards, and saves them only when asked", async () => {
+    mocked.getProjectSupply.mockImplementation(async (_project, _variant, boards) => supply({ build_quantity: boards ?? 50, spares: "5", attrition_percent: 5, usual_build: 50 }));
+    vi.mocked(keepUsualBuild).mockResolvedValue({ project_id: "prj", build_quantity: 200, spares: "5" });
     renderTab();
     expect(await screen.findByText(/of 50 boards/)).toBeTruthy();
-    expect((screen.getByLabelText("Spares, percent") as HTMLInputElement).value).toBe("5");
+    expect(within(screen.getByLabelText("Headline")).getByText(/5% spares/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Costing" }).getAttribute("href")).toContain("build_quantity=50&spares=5");
+    fireEvent.click(screen.getByRole("button", { name: "Change the number of boards" }));
     expect(screen.queryByRole("button", { name: "Save for this project" })).toBeNull();
     await boardsTo(200);
-    await chooseOption("Spares", "By package");
-    const small = await screen.findByLabelText(/01005 to 0603 passives/);
-    fireEvent.change(small, { target: { value: "3" } });
-    fireEvent.keyDown(small, { key: "Enter" });
-    await waitFor(() => expect(mocked.getProjectSupply).toHaveBeenLastCalledWith("prj", "", 200, "auto:3:0", expect.anything()));
-    await waitFor(() => expect(mocked.getProjectParts).toHaveBeenLastCalledWith("prj", expect.objectContaining({ boards: 200, spares: "auto:3:0" }), expect.anything()));
-    fireEvent.click(screen.getByRole("button", { name: "Save for this project" }));
-    await waitFor(() => expect(keepUsualBuild).toHaveBeenCalledWith("prj", 200, "auto:3:0"));
+    await waitFor(() => expect(mocked.getProjectSupply).toHaveBeenLastCalledWith("prj", "", 200, expect.anything()));
+    await waitFor(() => expect(mocked.getProjectParts).toHaveBeenLastCalledWith("prj", expect.objectContaining({ boards: 200 }), expect.anything()));
+    fireEvent.click(await screen.findByRole("button", { name: "Save for this project" }));
+    await waitFor(() => expect(keepUsualBuild).toHaveBeenCalledWith("prj", 200));
   });
 
   it("has nothing to save for a project nobody tracks, and puts back what is not a number", async () => {
@@ -302,7 +301,7 @@ describe("the project Supply tab", () => {
     renderTab();
     await screen.findByLabelText("Design variant");
     await chooseOption("Design variant", "Lite");
-    await waitFor(() => expect(mocked.getProjectSupply).toHaveBeenLastCalledWith("prj", "Lite", undefined, "", expect.anything()));
+    await waitFor(() => expect(mocked.getProjectSupply).toHaveBeenLastCalledWith("prj", "Lite", undefined, expect.anything()));
   });
 
   it("starts the parts list again at the first page when the variant changes", async () => {

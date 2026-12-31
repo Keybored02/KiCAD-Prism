@@ -527,7 +527,7 @@ def overview(
     status_now = {part["part_id"]: part["status"] for part in parts if part["part_id"]}
     return {
         "available": True, "has_usage": has_usage, "variant": variant, "build_quantity": build_quantity, "usual_build": usual, "attrition_percent": attrition.flat_percent(spares),
-        "spares": attrition.to_text(spares), "usual_spares": attrition.to_text(usual_attrition(tracked)) if tracked else None,
+        "spares": attrition.to_text(spares),
         "variants": usage.project_variants(conn, project_id), "rollup": rollup,
         "parts": parts, "cost_curve": curve, "money": money, "cost_history": history, "cost_history_left_out": left_out, "releases": _releases(conn, project_id, status_now, build_quantity), "notes": notes,
     }

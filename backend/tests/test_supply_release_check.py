@@ -461,7 +461,7 @@ class ReleaseCheckTests(unittest.TestCase):
             page = self.request("prj_56/supply", query="build_quantity=10").json
             own = self.request("prj_56/supply", query="build_quantity=10&spares=10").json
             package = self.request("prj_56/supply", query="build_quantity=10&spares=auto:2:20").json
-        self.assertEqual((page["spares"], page["usual_spares"], page["parts"][0]["need"]), ("0", None, 10))
+        self.assertEqual((page["spares"], page["parts"][0]["need"]), ("0", 10))
         self.assertEqual((own["attrition_percent"], own["parts"][0]["need"]), (10.0, 11), "10 pieces and 10%")
         self.assertEqual((package["spares"], package["attrition_percent"], package["parts"][0]["need"]), ("auto:2:20", None, 12), "no footprint: an other part")
 
@@ -638,7 +638,7 @@ class ReleaseCheckTests(unittest.TestCase):
         with mock.patch("app.api.supply_release.get_project_for_role_or_404", return_value=project):
             own = self.request("prj_45/supply").json
             asked = self.request("prj_45/supply", query="spares=0").json
-        self.assertEqual((own["attrition_percent"], own["usual_spares"]), (10.0, "10"), "the page opens on the project's own spares")
+        self.assertEqual((own["attrition_percent"], own["spares"]), (10.0, "10"), "the page opens on the project's own spares")
         self.assertEqual(asked["attrition_percent"], 0.0, "and a request can still name others")
         self.assertEqual(own["parts"][0]["need"], 110, "10% spares on 100 boards")
 
