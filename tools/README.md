@@ -38,7 +38,7 @@ Copy the address from **Settings → KiCad plugin** in your Prism server, and ad
 KiCad: **Plugin and Content Manager → Manage… → +**. Then install **Prism** from its list.
 KiCad offers the updates from there too.
 
-The server offers the zips that came with its image, and any its operator put in
+The server offers the published version, and any zips its operator put in
 `data/projects/.kicad-prism/kicad-plugin`. Without a server, download the zip for your
 platform from the [releases][releases] and use **Install from File…**. The ones with
 `kicad11` in the name are for KiCad 11, the others for KiCad 8 to 10.
@@ -347,16 +347,15 @@ python tools/package_plugin.py --binaries <dir> --out dist
 PyInstaller **cannot cross-compile** — a macOS binary must be built on macOS, a
 Linux one on Linux — so the real packages come from CI:
 `.github/workflows/build-plugin.yml`, a matrix of `windows-latest` /
-`macos-latest` / `ubuntu-latest`. A merge into `dev` that raises `VERSION` builds the
-packages and publishes them as `kicad-plugin-v<version>`. To try a build without
-publishing it, run it by hand (Actions → Build KiCad Plugin → Run workflow).
+`macos-latest` / `ubuntu-latest`. The plugin has its own version and release, apart from
+Prism's: [Release the KiCad plugin][release] says when it is published. To try a build
+without publishing it, run it by hand (Actions → Build KiCad Plugin → Run workflow).
 
-**Raise the version with every change to the plugin or the agent**, or nobody receives
-it. CI refuses a change without a new version. The steps are in
+**A change to the plugin or the agent needs a version that is not released yet**, or
+nobody receives it. CI refuses it otherwise. The steps are in
 [CONTRIBUTING.md](../CONTRIBUTING.md#kicad-plugin-and-agent).
 
-The backend image takes the published zips of the version in its own source
-(`scripts/kicad_plugin_release.py`), and the server offers them to KiCad.
+[release]: ../website/src/content/docs/contribute/release-process.md#release-the-kicad-plugin
 
 Two zips per platform, one for KiCad 8 to 10 and one for KiCad 11, each carrying its
 own agent binary. KiCad 11 refuses a package whose `runtime` is not `ipc`. The layout is fixed by

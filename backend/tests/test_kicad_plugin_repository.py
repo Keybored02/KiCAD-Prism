@@ -38,10 +38,6 @@ class KiCadPluginRepositoryTests(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.folder = Path(folder.name) / ".kicad-prism" / "kicad-plugin"
-        self.image = Path(folder.name) / "image"
-        included = patch.object(repository, "_FROM_IMAGE", self.image)
-        included.start()
-        self.addCleanup(included.stop)
 
     def put(self, label: str, system: str, version: str = "0.6.0", **more: str) -> Path:
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -101,17 +97,17 @@ class KiCadPluginRepositoryTests(unittest.TestCase):
             plugin.plugin_version(self.request())["repository_url"], "https://prism.example/api/plugin/repository.json"
         )
 
-    def test_the_image_brings_a_version_and_the_operator_can_add_or_replace(self) -> None:
-        self.image.mkdir()
-        included = self.put("windows", "windows").rename(self.image / "kicad-prism-0.6.0-windows.zip")
-        self.assertEqual(Path(plugin.plugin_package(included.name).path), included)
+    def test_the_operator_can_add_to_the_published_version_or_replace_it(self) -> None:
+        repository.published_folder().mkdir(parents=True)
+        published = self.put("windows", "windows").rename(repository.published_folder() / "kicad-prism-0.6.0-windows.zip")
+        self.assertEqual(Path(plugin.plugin_package(published.name).path), published)
         self.assertNotEqual(plugin.plugin_version(self.request())["repository_url"], "")
 
         self.put("windows", "windows", version="0.7.0")
         replaced = self.put("windows", "windows")
         (package,) = plugin.plugin_packages(self.request(AGENTS["windows"]))["packages"]
         self.assertEqual([version["version"] for version in package["versions"]], ["0.6.0", "0.7.0"])
-        self.assertEqual(Path(plugin.plugin_package(included.name).path), replaced)
+        self.assertEqual(Path(plugin.plugin_package(published.name).path), replaced)
 
     def test_other_files_are_neither_listed_nor_served(self) -> None:
         self.put("windows", "windows")
