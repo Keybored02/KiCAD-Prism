@@ -34,12 +34,12 @@ short-lived process and a client of the agent like the older plugin. It shares
 
 ## Installing
 
-Add your Prism server to KiCad: **Plugin and Content Manager → Manage… → +**, with
-`https://<your server>/api/plugin/repository.json`. Then install **Prism** from its list.
+Copy the address from **Settings → KiCad plugin** in your Prism server, and add it to
+KiCad: **Plugin and Content Manager → Manage… → +**. Then install **Prism** from its list.
 KiCad offers the updates from there too.
 
-The server offers the zips its operator put in
-`data/projects/.kicad-prism/kicad-plugin`. Without them, download the zip for your
+The server offers the zips that came with its image, and any its operator put in
+`data/projects/.kicad-prism/kicad-plugin`. Without a server, download the zip for your
 platform from the [releases][releases] and use **Install from File…**. The ones with
 `kicad11` in the name are for KiCad 11, the others for KiCad 8 to 10.
 
@@ -56,7 +56,7 @@ per-user integrations, each of which you can decline:
 Nothing is written unless you tick the box. You can change both later, or re-run
 setup, from **Settings** in the plugin.
 
-[releases]: https://github.com/krishna-swaroop/KiCAD-Prism/releases
+[releases]: https://github.com/krishna-swaroop/KiCAD-Prism/releases?q=kicad-plugin
 
 ### macOS may ask you to authorise the agent
 
@@ -347,9 +347,16 @@ python tools/package_plugin.py --binaries <dir> --out dist
 PyInstaller **cannot cross-compile** — a macOS binary must be built on macOS, a
 Linux one on Linux — so the real packages come from CI:
 `.github/workflows/build-plugin.yml`, a matrix of `windows-latest` /
-`macos-latest` / `ubuntu-latest`. It's **manual dispatch only** (Actions → Build
-KiCad Plugin → Run workflow); building three binaries on every commit would be
-waste, and it's a release step, not a check.
+`macos-latest` / `ubuntu-latest`. A merge into `dev` that raises `VERSION` builds the
+packages and publishes them as `kicad-plugin-v<version>`. To try a build without
+publishing it, run it by hand (Actions → Build KiCad Plugin → Run workflow).
+
+**Raise the version with every change to the plugin or the agent**, or nobody receives
+it. CI refuses a change without a new version. The steps are in
+[CONTRIBUTING.md](../CONTRIBUTING.md#kicad-plugin-and-agent).
+
+The backend image takes the published zips of the version in its own source
+(`scripts/kicad_plugin_release.py`), and the server offers them to KiCad.
 
 Two zips per platform, one for KiCad 8 to 10 and one for KiCad 11, each carrying its
 own agent binary. KiCad 11 refuses a package whose `runtime` is not `ipc`. The layout is fixed by

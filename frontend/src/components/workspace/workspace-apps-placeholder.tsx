@@ -2,7 +2,6 @@ import { Blocks, ChevronRight } from "lucide-react";
 
 import { PermissionHint } from "@/components/ui/permission-hint";
 import { cn } from "@/lib/utils";
-import { KiCadPluginCard } from "./kicad-plugin-card";
 
 interface WorkspaceAppsPlaceholderProps {
   canOpenLibraryManager: boolean;
@@ -55,8 +54,6 @@ export function WorkspaceAppsPlaceholder({ canOpenLibraryManager, onOpenLibraryM
           </span>
         </button>
         </PermissionHint>
-
-        <KiCadPluginCard />
       </div>
     </div>
   );

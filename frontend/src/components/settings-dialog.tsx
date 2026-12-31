@@ -8,7 +8,7 @@ import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { GitBranch, Copy, Shield, Plus, Trash2, KeyRound, Cpu, Link2, MoreHorizontal, Server, Webhook, Library, ListOrdered, Puzzle, HardDrive, Palette, type LucideIcon, Users } from "lucide-react";
+import { GitBranch, Copy, Shield, Plus, Trash2, KeyRound, Cpu, Link2, MoreHorizontal, Server, Webhook, Library, ListOrdered, CircuitBoard, Puzzle, HardDrive, Palette, type LucideIcon, Users } from "lucide-react";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -23,6 +23,7 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { CodeHostsSettings } from "@/features/code-hosts/code-hosts-settings";
 import { ConnectedAccounts } from "@/features/code-hosts/connected-accounts";
 import { KicadLibrariesSettings } from "@/features/kicad-libraries/kicad-libraries-settings";
+import { KiCadPluginSettings } from "@/features/kicad-plugin/kicad-plugin-settings";
 import { PluginsSettings } from "@/features/plugins/plugins-settings";
 import { usePluginNotice } from "@/features/plugins/use-plugin-notice";
 import { StorageSettings } from "@/features/storage/storage-settings";
@@ -81,6 +82,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
             { tab: "code-hosts", label: "Code hosts", icon: Server, adminOnly: true },
             { tab: "git", label: "Git & SSH", icon: GitBranch, adminOnly: true },
             { tab: "kicad-libraries", label: "KiCad libraries", icon: Library, adminOnly: true },
+            { tab: "kicad-plugin", label: "KiCad plugin", icon: CircuitBoard },
             { tab: "plugins", label: "Plugins", icon: Puzzle, adminOnly: true },
             { tab: "storage", label: "Storage", icon: HardDrive, adminOnly: true },
             { tab: "bom-presets", label: "BOM presets", icon: ListOrdered, adminOnly: true },
@@ -161,6 +163,7 @@ export function SettingsDialog({ open, onOpenChange, user, initialTab }: Setting
                         <CodeHostsSettings />
                     )}
                     {activeTab === "kicad-libraries" && isAdmin && <KicadLibrariesSettings />}
+                    {activeTab === "kicad-plugin" && <KiCadPluginSettings />}
                     {activeTab === "plugins" && isAdmin && <PluginsSettings />}
                     {activeTab === "storage" && isAdmin && <StorageSettings />}
                     {activeTab === "bom-presets" && isAdmin && <BomPresetsSettings />}
