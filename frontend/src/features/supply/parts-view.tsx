@@ -26,6 +26,7 @@ import { sortFromParam } from "./parts-sort";
 import { PartsTable } from "./parts-table";
 import { useSupplyPartsFeed } from "./use-supply-parts";
 import { SearchBox } from "./search-box";
+import { StandardQuantity } from "./standard-quantity";
 import { ReadProjectBomsButton } from "./read-project-boms-button";
 import { WatchPartDialog } from "./watch-part-dialog";
 
@@ -109,7 +110,7 @@ export function PartsView({ user, headerSlot }: { user: User | null; headerSlot?
           <LifecycleSelect only={only} onChange={(next) => setParams({ partsOnly: next })} />
           <VendorSelect vendor={vendor} onChange={(next) => setParams({ partsVendor: next })} />
           <ActiveFilterChip only={only} onClear={() => setParams({ partsOnly: null })} />
-          <div className="ml-auto"><LayoutToggle layout={layout} onChange={(next) => setParams({ partsLayout: next === "compact" ? null : next })} /></div>
+          <div className="ml-auto flex items-center gap-3"><StandardQuantity canEdit={user?.role === "admin"} /><LayoutToggle layout={layout} onChange={(next) => setParams({ partsLayout: next === "compact" ? null : next })} /></div>
         </div>
         <div className="themed-scrollbar min-h-0 flex-1 space-y-5 overflow-auto">
 

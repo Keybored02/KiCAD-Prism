@@ -4,7 +4,7 @@ import type {
   AlertRules, BudgetConnector, PartAlertRules, RulesRequest, CheckProgress, CheckStarted, JobProgress, SupplyChoice, PartTracking, ProjectTrackingState, ScheduleSettings, SupplyComponentWatch, SupplyWatch,
   TrackProgress, TrackingPreview, TrackingRoom, WatchPackaging,
 } from "@/types/supply";
-import type { Items, ProjectTrackingPreview } from "@/types/supply.generated";
+import type { Items, ProjectTrackingPreview, UsualBuild } from "@/types/supply.generated";
 import { changesSupply } from "./supply-writes";
 
 const BASE = "/api/supply/tracking";
@@ -19,9 +19,8 @@ export interface ProjectChoice {
   packaging?: "cut_tape" | "custom_reel" | "tape_reel" | "tube_tray" | "smallest";
   /** The distributors the project is bought from; null is all but the assembly-only ones. */
   connector_ids: string[] | null;
-  /** The usual build, in boards: the project's cost is worked out for it each day. */
+  /** The boards and spares the project's cost is worked out for each day. Left out, it keeps its own. */
   build_quantity?: number;
-  /** What the cost is worked out with: "" the workspace's setting, "auto" by package, else a percent. */
   spares?: string;
 }
 
@@ -45,7 +44,7 @@ export function getTrackProgress(projectId: string, signal?: AbortSignal): Promi
 
 /** Read the project's BOM now; "running" while its newest revision is still being indexed. */
 export function readProjectBom(projectId: string): Promise<JobProgress & { changed?: boolean }> {
-  return fetchJson(`${BASE}/projects/${encodeURIComponent(projectId)}/read`, { method: "POST" }, "Could not read the project's BOM");
+  return fetchJson(`${BASE}/projects/${encodeURIComponent(projectId)}/read`, { method: "POST" }, "Could not read the BOM");
 }
 
 export function getProjectTracking(projectId: string, signal?: AbortSignal): Promise<ProjectTrackingState> {
@@ -60,9 +59,9 @@ function trackProjectRequest(projectId: string, choice: ProjectChoice): Promise<
   return fetchJson(`${BASE}/projects/${encodeURIComponent(projectId)}`, put(choice), "Could not track the project");
 }
 
-/** Keep a build size as the tracked project's usual build. */
-function keepUsualBuildRequest(projectId: string, buildQuantity: number): Promise<{ project_id: string; build_quantity: number }> {
-  return fetchJson(`${BASE}/projects/${encodeURIComponent(projectId)}/build`, put({ build_quantity: buildQuantity }), "Could not keep the usual build");
+/** Keep the boards and spares a tracked project is costed for. */
+function keepUsualBuildRequest(projectId: string, buildQuantity: number, spares: string): Promise<UsualBuild> {
+  return fetchJson(`${BASE}/projects/${encodeURIComponent(projectId)}/build`, put({ build_quantity: buildQuantity, spares }), "Could not save the build");
 }
 
 async function untrackProjectRequest(projectId: string): Promise<void> {

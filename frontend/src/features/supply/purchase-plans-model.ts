@@ -1,44 +1,31 @@
 import type { PlanLineLeftOut, ProjectPurchasePlans, PurchasePlan } from "@/types/supply";
+import { formatPrice } from "./supply-format";
 
 export interface PlanRow {
-  /** The server's name for the plan: one of the three, or its number of distributors. */
-  name: string;
+  /** The server's name for the plan. */
+  name: "current" | "cheapest" | "fewer_deliveries";
   label: string;
+  /** What it saves on the current one: "Saves €17.00, 2 fewer deliveries". */
+  saves: string;
   plan: PurchasePlan;
 }
 
 export const REASON: Record<PlanLineLeftOut["reason"], string> = {
   not_tracked: "Not tracked",
   no_price: "No price",
-  no_stock: "Not enough stock at any distributor",
+  no_stock: "Not enough stock",
+  not_compared: "Distributor not compared",
 };
 
-const buys = (plan: PurchasePlan) => plan.lines.map((line) => `${line.key}|${line.connector_id}|${line.sku}|${line.quantity}`).sort().join("\n");
-
-/** The plans to compare. Two that buy the same share a row, with both names. */
-export function planRows(plans: ProjectPurchasePlans): PlanRow[] {
-  const named: Array<[string, string, PurchasePlan | null]> = [
-    ["lowest_total", "Lowest total", plans.lowest_total],
-    ["fewest", "Fewest distributors", plans.fewest],
-    ["preferred", "Preferred distributors", plans.preferred],
-    ...[...plans.fewer].reverse().map((plan): [string, string, PurchasePlan] => {
-      const count = plan.distributors.length;
-      return [String(count), `Only ${count} ${count === 1 ? "distributor" : "distributors"}`, plan];
-    }),
-  ];
-  const rows = new Map<string, PlanRow>();
-  for (const [name, label, plan] of named) {
-    if (!plan) continue;
-    const same = rows.get(buys(plan));
-    if (same) same.label = `${same.label}, ${label.toLowerCase()}`;
-    else rows.set(buys(plan), { name, label, plan });
+/** What buying costs now, then the plans that cost less. */
+export function planRows({ current, cheapest, fewer_deliveries: fewer, currency }: ProjectPurchasePlans): PlanRow[] {
+  if (!current) return [];
+  const saved = (plan: PurchasePlan) => `Saves ${formatPrice((Number(current.total) - Number(plan.total)).toFixed(2), currency, 2)}`;
+  const rows: PlanRow[] = [{ name: "current", label: "Current", saves: "", plan: current }];
+  if (cheapest) rows.push({ name: "cheapest", label: "Cheapest", saves: saved(cheapest), plan: cheapest });
+  if (fewer) {
+    const less = current.distributors.length - fewer.distributors.length;
+    rows.push({ name: "fewer_deliveries", label: "Fewer deliveries", saves: `${saved(fewer)}, ${less} fewer ${less === 1 ? "delivery" : "deliveries"}`, plan: fewer });
   }
-  return [...rows.values()];
-}
-
-/** How much more a plan costs than the lowest total. Null for one that buys fewer lines, whose total does not compare. */
-export function costsMore(plan: PurchasePlan, lowest: PurchasePlan | null): number | null {
-  if (!lowest || plan.missing.length > 0) return null;
-  const more = Math.round((Number(plan.total) - Number(lowest.total)) * 100) / 100;
-  return more > 0 ? more : null;
+  return rows;
 }

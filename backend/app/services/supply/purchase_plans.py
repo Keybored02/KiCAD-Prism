@@ -1,10 +1,13 @@
-"""Which distributors to buy a build from, counting what each one charges to deliver.
+"""Cheaper ways to buy a build, counting what each distributor charges to deliver.
 
-A costing prices each line alone, and the cheapest offer on every line can mean nine deliveries. This looks at the lines together:
+A costing buys each line alone, at its cheapest offer, and that can mean nine deliveries. This looks at the lines together:
 
-* ``lowest_total``: the parts and their delivery cost the least.
-* ``fewest``: the fewest distributors that have every part any of them has, and the cheapest of those.
-* ``preferred``: each part at the first preferred distributor that has it.
+* ``current``: what the costing buys.
+* ``cheapest``: the parts and their delivery cost the least.
+* ``fewer_deliveries``: from the fewest distributors that still cost less than ``current``.
+
+The last two are there only when they cost less than ``current``, and ``fewer_deliveries`` only when it needs fewer distributors than
+both.
 
 Every set of distributors is tried, with each part at the cheapest of the set, so the result is exact when delivery has one cost.
 With a free delivery limit, parts are also moved to a distributor that is short of its limit when that costs less. That step takes
@@ -25,6 +28,8 @@ from app.services.supply.pricing import Quote
 MAX_DISTRIBUTORS = 11
 # Whole numbers add up faster than decimals, and exactly.
 _SCALE = 10**6
+# The least a plan must save to be worth showing.
+_CENT = _SCALE // 100
 # More than any build costs: a part a set of distributors does not have.
 _MISSING = 10**24
 
@@ -57,10 +62,9 @@ class Plan:
 
 @dataclass(frozen=True, slots=True)
 class Plans:
-    lowest_total: Plan
-    fewest: Plan
-    preferred: Plan | None  # None when no distributor is preferred
-    fewer: list[Plan]  # the best plan at one distributor, at two and so on, up to one below ``fewest``: each lacks some parts
+    current: Plan
+    cheapest: Plan | None
+    fewer_deliveries: Plan | None
     left_out: list[str]  # distributors past ``MAX_DISTRIBUTORS``, which no plan looks at
 
 
@@ -175,45 +179,35 @@ def _looked_at(offers: Mapping[str, Mapping[str, Quote]]) -> tuple[list[str], li
     return ranked[:MAX_DISTRIBUTORS], ranked[MAX_DISTRIBUTORS:]
 
 
-def work_out(
-    offers: Mapping[str, Mapping[str, Quote]], delivery: Mapping[str, Delivery], preferred: Mapping[str, Sequence[str]],
-) -> Plans | None:
-    """The plans for the parts ``offers`` has: per part, the quote at each distributor (``cheapest_by_distributor``). ``preferred`` is
-    the distributors a part is preferably bought at, the first one first. None when no part has a quote."""
+def work_out(offers: Mapping[str, Mapping[str, Quote]], delivery: Mapping[str, Delivery]) -> Plans | None:
+    """The plans for the parts ``offers`` has: per part, the quote at each distributor (``cheapest_by_distributor``). None when no part
+    has a quote."""
 
     distributors, left_out = _looked_at(offers)
     parts = [part for part, by_distributor in offers.items() if any(name in by_distributor for name in distributors)]
     if not parts:
         return None
     table = _Table(parts, distributors, offers, delivery)
-    # The best of each size: the parts it lacks, its total and where each part is bought.
-    best: dict[int, tuple[int, int, list[int]]] = {}
-    # The cheapest set that has every part, and its size: a larger one is only of use when it costs less.
-    complete: tuple[int, int] | None = None
+    now = [min(range(len(distributors)), key=lambda at: table.costs[at][part]) for part in range(len(parts))]
+    spent = table.total(now)
+    # The cheapest way to buy every part at each number of distributors: its total and where each part is bought.
+    best: dict[int, tuple[int, list[int]]] = {}
+    # The cheapest set so far and its size: a larger one is only of use when it costs less.
+    least: tuple[int, int] | None = None
     for size, costs, where in table.sets():
-        lacks, goods = divmod(sum(costs), _MISSING)
-        if size in best and (lacks, goods) >= best[size][:2]:
-            continue
-        if complete is not None and size >= complete[1] and (lacks or goods >= complete[0]):
+        goods = sum(costs)
+        if goods >= _MISSING or (size in best and goods >= best[size][0]) or (least is not None and size >= least[1] and goods >= least[0]):
             continue
         held, total = table.reach_free_delivery(where, table.total(where))
-        if size not in best or (lacks, total) < best[size][:2]:
-            best[size] = (lacks, total, held)
-            if not lacks and (complete is None or total < complete[0]):
-                complete = (total, size)
-    whole = [size for size, (lacks, _total, _where) in best.items() if not lacks]
-    fewest = min(whole)
-    lowest = min(whole, key=lambda size: (best[size][1], size))
+        if size not in best or total < best[size][0]:
+            best[size] = (total, held)
+            if least is None or total < least[0]:
+                least = (total, size)
+    # The smallest set first, so on a tie the plan has fewer deliveries.
+    cheaper = [(total, where) for _size, (total, where) in sorted(best.items()) if spent - total >= _CENT]
+    cheapest = min(cheaper, key=lambda found: found[0], default=None)
+    fewer = cheaper[0][1] if cheaper and len(set(cheaper[0][1])) < min(len(set(now)), len(set(cheapest[1]))) else None
     return Plans(
-        lowest_total=table.plan(best[lowest][2]), fewest=table.plan(best[fewest][2]),
-        preferred=_preferred(parts, offers, preferred) if any(preferred.get(part) for part in parts) else None,
-        fewer=[table.plan(best[size][2]) for size in range(1, fewest)], left_out=left_out,
+        current=table.plan(now), cheapest=table.plan(cheapest[1]) if cheapest else None,
+        fewer_deliveries=table.plan(fewer) if fewer else None, left_out=left_out,
     )
-
-
-def _preferred(parts: Sequence[str], offers: Mapping[str, Mapping[str, Quote]], preferred: Mapping[str, Sequence[str]]) -> Plan:
-    picks = {}
-    for part in parts:
-        chosen = next((name for name in preferred.get(part, ()) if name in offers[part]), None)
-        picks[part] = offers[part][chosen] if chosen else min(offers[part].values(), key=lambda quote: quote.cost)
-    return Plan(picks)

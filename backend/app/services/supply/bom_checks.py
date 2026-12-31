@@ -64,7 +64,7 @@ def _answer(conn, lines: Sequence[Mapping[str, Any]], build_quantity: int) -> di
     from app.services.supply import catalog_read
 
     found = bom_lookup.lookup(conn, _bom_lines(lines), build_quantity, 0, identities=catalog_read.identities, in_library=catalog_read.in_library)
-    return {**found, "build_quantity": build_quantity, "attrition_percent": 0}
+    return {**found, "build_quantity": build_quantity, "attrition_percent": 0.0}
 
 
 def _parts_of(entry: Mapping[str, Any]) -> list[str]:

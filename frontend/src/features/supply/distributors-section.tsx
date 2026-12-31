@@ -48,7 +48,7 @@ export function DistributorsSection({ distributors, onOpen }: { distributors: Su
       {distributors.scorecard ? <ScorecardTable scorecard={distributors.scorecard} /> : null}
       <Bars
         title="Days between price changes"
-        empty="Not enough price changes seen yet."
+        empty="Not enough price changes yet"
         rows={distributors.repricing.map((item) => ({ name: item.name, value: item.days, label: `${item.days} ${item.days === 1 ? "day" : "days"}` }))}
         filter="repricing" onOpen={onOpen}
       />
@@ -60,7 +60,7 @@ export function DistributorsSection({ distributors, onOpen }: { distributors: Su
       />
       <Bars
         title="Restocks first"
-        empty="No restock order seen yet."
+        empty="No restock order yet"
         rows={distributors.restock_first.map((item) => ({ name: item.name, value: item.parts, label: `${item.parts} ${item.parts === 1 ? "part" : "parts"}` }))}
         filter="restock_first" onOpen={onOpen}
       />

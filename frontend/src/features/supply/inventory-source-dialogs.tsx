@@ -56,7 +56,7 @@ export function InventorySourceDialog({ open, source, onClose, onSaved }: {
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{source ? `Edit ${source.display_name}` : "Add inventory source"}</DialogTitle>
-          <DialogDescription className="sr-only">An InvenTree-compatible server and its API token, or a source that pushes its stock</DialogDescription>
+          <DialogDescription className="sr-only">Server address and API token</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
           {source ? null : (
@@ -124,7 +124,7 @@ export function InventoryCategoryDialog({ source, onClose, onSaved }: {
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>What to read</DialogTitle>
-          <DialogDescription className="sr-only">The whole inventory, or one server category whose parts and stock Prism reads</DialogDescription>
+          <DialogDescription className="sr-only">Everything, or one category</DialogDescription>
         </DialogHeader>
         {failed ? <LoadError error={failed} /> : null}
         {!check && !failed ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Asking {source?.base_url}</p> : null}

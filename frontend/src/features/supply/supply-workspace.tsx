@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Boxes, FileSpreadsheet, FolderKanban, LayoutDashboard, LineChart, ListChecks, Plug, ShieldAlert, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Boxes, FileSpreadsheet, FolderKanban, LayoutDashboard, LineChart, ListChecks, Plug, Settings, ShieldAlert, type LucideIcon } from "lucide-react";
 
 import { Heading } from "@/components/ui/heading";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,8 @@ const InsightsView = lazy(() => import("./insights-view").then((module) => ({ de
 const ProjectsView = lazy(() => import("./projects-view").then((module) => ({ default: module.ProjectsView })));
 const ReviewPage = lazy(() => import("./review-page").then((module) => ({ default: module.ReviewPage })));
 const SourcesView = lazy(() => import("./sources-view").then((module) => ({ default: module.SourcesView })));
+
+const SettingsDialog = lazy(() => import("./settings-view").then((module) => ({ default: module.SettingsDialog })));
 
 const VIEWS: ReadonlyArray<{ id: SupplyTab; label: string; title: string; icon: LucideIcon }> = [
   { id: "dashboard", label: "Dashboard", title: "Dashboard", icon: LayoutDashboard },
@@ -50,6 +52,7 @@ export function SupplyWorkspace({ user }: { user: User | null }) {
   const current = bomFile ? BOM_FILE : (VIEWS.find((item) => item.id === view) ?? VIEWS[0]);
   // The Parts tab puts its buttons here, on the right of the page title.
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // Counted again whenever the tab changes, so a decision made on Review shows when leaving it.
   const reviewWaiting = useReviewWaiting(canOpenSupply(user?.role));
   // A link to one part opens the component it counts for, on its Supply tab; a part the library has no component for opens its
@@ -136,6 +139,7 @@ export function SupplyWorkspace({ user }: { user: User | null }) {
         <div className="flex items-center gap-2">
           <OutOfDateChip />
           <div ref={setHeaderSlot} className="flex items-center gap-2" />
+          <Button variant="outline" size="icon" aria-label="Supply settings" title="Supply settings" onClick={() => setSettingsOpen(true)}><Settings className="h-4 w-4" /></Button>
         </div>
       </header>
       <Suspense fallback={<LoadingState label="Loading" className="h-full" />}>
@@ -153,6 +157,7 @@ export function SupplyWorkspace({ user }: { user: User | null }) {
           </div>
         </div>
       </Suspense>
+      {settingsOpen ? <Suspense fallback={null}><SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} user={user} /></Suspense> : null}
     </div>
   );
 }

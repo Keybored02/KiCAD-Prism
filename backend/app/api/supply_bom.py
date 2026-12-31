@@ -36,7 +36,7 @@ from app.api.supply_bom_models import (
 )
 from app.api.supply_call import run_supply
 from app.core.security import AuthenticatedUser, require_supply_reader, require_supply_tracker, require_supply_writer
-from app.services.supply import admission, bom_lookup, catalog_read, clock, project_bom, project_supply, spreadsheet, usage
+from app.services.supply import admission, attrition, bom_lookup, catalog_read, clock, project_bom, project_supply, spreadsheet, tracking, usage
 from app.services.supply.inventory import levels
 
 router = APIRouter(prefix="/api/supply/bom", tags=["supply"])
@@ -133,16 +133,18 @@ async def lookup(body: LookupRequest, user: AuthenticatedUser = Depends(require_
 
     if body.project_id:
         await asyncio.to_thread(get_project_for_role_or_404, body.project_id, user.role)
-    spares = body.attrition_percent if "attrition_percent" in body.model_fields_set else project_supply.DEFAULT
+    spares: project_supply.Asked = project_supply.DEFAULT
+    if "attrition_percent" in body.model_fields_set:
+        spares = attrition.ByPackage() if body.attrition_percent is None else body.attrition_percent
 
     def read() -> dict[str, Any]:
         with _store().connection() as conn:
-            _tracked, build_quantity, attrition_percent = project_supply.build_of(conn, body.project_id, body.build_quantity, spares, fallback_build=1)
+            tracked, build_quantity, used = project_supply.build_of(conn, body.project_id, body.build_quantity, spares, fallback_build=1)
             found = bom_lookup.lookup(
-                conn, _lines(body.lines), build_quantity, attrition_percent, identities=catalog_read.identities,
-                in_library=catalog_read.in_library,
+                conn, _lines(body.lines), build_quantity, used, identities=catalog_read.identities,
+                in_library=catalog_read.in_library, bought_from=tracking.bought_from(conn, tracked),
             )
-        return {**found, "build_quantity": build_quantity, "attrition_percent": attrition_percent}
+        return found
 
     return await _run(read)
 

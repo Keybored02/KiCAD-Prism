@@ -46,6 +46,7 @@ function EditForm({ connector, storefronts = [], onClose, onSaved }: { connector
   const { busy, error, run } = useConnectorSubmit();
   const changes = changesFrom(connector, values);
   const problem = settingsProblem(values);
+  const unit = values.currency.trim() ? ` (${values.currency.trim().toUpperCase()})` : "";
   const unchanged = Object.keys(changes).length === 0;
 
   const submit = async () => {
@@ -86,6 +87,18 @@ function EditForm({ connector, storefronts = [], onClose, onSaved }: { connector
           <Label htmlFor="edit-connector-currency">Currency</Label>
           <Input id="edit-connector-currency" maxLength={3} value={values.currency} onChange={(event) => update({ currency: event.target.value })} />
         </div>
+        {connector.assembly_only ? null : (
+          <>
+            <div className="col-start-1 space-y-1.5">
+              <Label htmlFor="edit-connector-delivery">Delivery cost{unit}</Label>
+              <Input id="edit-connector-delivery" inputMode="decimal" placeholder="Not set" value={values.deliveryCost} onChange={(event) => update({ deliveryCost: event.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-connector-free">Free from{unit}</Label>
+              <Input id="edit-connector-free" inputMode="decimal" placeholder="Never" disabled={!values.deliveryCost.trim()} value={values.deliveryCost.trim() ? values.deliveryFree : ""} onChange={(event) => update({ deliveryFree: event.target.value })} />
+            </div>
+          </>
+        )}
         {connector.metered ? (
           <>
             <div className="space-y-1.5">
@@ -93,11 +106,11 @@ function EditForm({ connector, storefronts = [], onClose, onSaved }: { connector
               <Input id="edit-connector-budget" inputMode="numeric" value={values.budget} onChange={(event) => update({ budget: event.target.value })} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="edit-connector-reserve">Held for people and one-off checks (%)</Label>
+              <Label htmlFor="edit-connector-reserve">Reserved for manual checks (%)</Label>
               <Input id="edit-connector-reserve" inputMode="numeric" value={values.reserve} onChange={(event) => update({ reserve: event.target.value })} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="edit-connector-reset">Provider's day begins at</Label>
+              <Label htmlFor="edit-connector-reset">Budget resets at</Label>
               <Input id="edit-connector-reset" placeholder="00:00" value={values.resetTime} onChange={(event) => update({ resetTime: event.target.value })} />
             </div>
             <div className="space-y-1.5">

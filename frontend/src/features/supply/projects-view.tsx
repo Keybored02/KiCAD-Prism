@@ -58,7 +58,7 @@ export function ProjectsView({ user }: { user: User | null }) {
         ) : null}
         {loaded.status === "ready" ? (
           groups.length === 0 ? (
-            <EmptyState icon={FolderOpen} title={query || only || vendor ? "No project matches" : "No project uses a part Prism knows yet"} className="border border-dashed">
+            <EmptyState icon={FolderOpen} title={query || only || vendor ? "No project matches" : "No projects with known parts"} className="border border-dashed">
               {!query && !only && !vendor && canEditSupply(user?.role) ? <ReadProjectBomsButton /> : null}
             </EmptyState>
           ) : (

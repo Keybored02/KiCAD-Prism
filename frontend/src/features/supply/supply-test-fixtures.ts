@@ -15,6 +15,8 @@ export function connectorFixture(overrides: Partial<SupplyConnector> = {}): Supp
     enabled: true,
     paused_reason: "",
     daily_budget: 1000,
+    delivery_cost: null,
+    delivery_free_from: null,
     retention_days: null,
     keep_days: null,
     limits_storage: false,

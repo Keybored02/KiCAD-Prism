@@ -53,11 +53,11 @@ export function rollupSentences(rollup: SupplyBomRollup, build: number, lines: r
     sentences.push({
       kind: "cost",
       short: `${formatPrice(rollup.cost_build, rollup.currency)}${rollup.lines_priced < rollup.lines ? "+" : ""}`,
-      text: `${formatPrice(rollup.cost_build, rollup.currency)} to buy for ${plural(build, "board", "boards")}${each}${covers}${rollup.converted && rollup.rates_day ? `, converted at the rates of ${rollup.rates_day}${originals(rollup)}` : ""}, list prices without VAT or shipping`,
+      text: `${formatPrice(rollup.cost_build, rollup.currency)} to buy for ${plural(build, "board", "boards")}${each}${covers}${rollup.converted && rollup.rates_day ? `, rates of ${rollup.rates_day}${originals(rollup)}` : ""}, VAT and shipping not included`,
       tone: rollup.lines_priced < rollup.lines ? "warn" : "plain",
     });
   } else if (rollup.priced > 0) {
-    sentences.push({ kind: "cost", short: "?", text: "Prices are in more than one currency and the exchange rates are missing, so no total", tone: "warn" });
+    sentences.push({ kind: "cost", short: "?", text: "No total: exchange rates missing", tone: "warn" });
   }
 
   if (rollup.at_risk > 0) sentences.push({ kind: "risk", short: rollup.at_risk.toLocaleString(), text: `${rollup.at_risk.toLocaleString()} at risk`, tone: "bad" });

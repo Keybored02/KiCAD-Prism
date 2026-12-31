@@ -53,6 +53,13 @@ describe("edit form model", () => {
     expect(changesFrom(connector, values)).toEqual({ display_name: "Renamed", currency: "GBP", daily_budget: 500 });
   });
 
+  it("sets the delivery, and drops its free limit with the cost", () => {
+    const kept = connectorFixture({ delivery_cost: "7.5", delivery_free_from: "50" });
+    expect(changesFrom(kept, { ...valuesOf(kept), deliveryCost: "7.50" })).toEqual({});
+    expect(changesFrom(kept, { ...valuesOf(kept), deliveryCost: "" })).toEqual({ delivery_cost: null, delivery_free_from: null });
+    expect(settingsProblem({ ...valuesOf(kept), deliveryCost: "8 euro" })).toMatch(/amount/);
+  });
+
   it("sets and clears how long raw samples are kept", () => {
     const set = { ...valuesOf(connector), retention: "14" };
     expect(changesFrom(connector, set)).toEqual({ retention_days: 14 });

@@ -24,11 +24,11 @@ function useRoom() {
 }
 
 function basis(item: TrackingRoomAccount): string {
-  const parts = [`carries ${item.carried_percent}% of ${item.searched} parts searched`];
+  const parts = [`lists ${item.carried_percent}% of ${item.searched} parts`];
   if (item.measured_per_day !== null) {
-    parts.push(`tracking spent ${item.measured_per_day} calls a day last week, against ${item.estimated_per_day} estimated`);
+    parts.push(`${item.measured_per_day} calls a day last week, ${item.estimated_per_day} expected`);
   }
-  return parts.join("; ");
+  return parts.join(", ");
 }
 
 /** Yesterday's spend against the estimate. A gap of more than a quarter either way means the room estimate is off. */
@@ -52,7 +52,7 @@ function RoomRow({ item }: { item: TrackingRoomAccount }) {
       <td className="py-1.5 pr-3 text-right tabular-nums">{withheld ? "–" : roughly(item.room.daily ?? 0)}</td>
       <td className="py-1.5 pr-3 text-right tabular-nums">{withheld ? "–" : roughly(item.room.weekly ?? 0)}</td>
       <td className="py-1.5 text-muted-foreground">
-        {withheld ? "Too few parts searched there to tell" : item.waiting > 0 ? `${item.waiting} wait for room` : basis(item)}
+        {withheld ? "Not enough parts searched" : item.waiting > 0 ? `${item.waiting} wait for room` : basis(item)}
       </td>
     </tr>
   );
