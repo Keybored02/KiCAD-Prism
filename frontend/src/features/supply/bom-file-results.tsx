@@ -74,13 +74,11 @@ function LineRow({ row: { line, result, part }, lines, onDetails, children }: { 
   const tracked = result?.state === "tracked";
   const buy = result?.bought_with ? null : result?.buy;
   return (
-    <tr data-row className={cn("border-b last:border-0", onDetails && "cursor-pointer hover:bg-muted/30")} onClick={() => onDetails?.(line)}>
+    <tr data-row className={cn("border-b last:border-0", onDetails && "cursor-pointer hover:bg-muted/30")} onClick={onDetails ? () => onDetails(line) : undefined}>
       <td className="px-3 py-2">{tracked ? <StatusDot status={part.status ?? "unknown"} /> : null}</td>
       <td className="px-3 py-2">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          {onDetails
-            ? <button type="button" className="text-left font-medium hover:underline" onClick={(event) => { event.stopPropagation(); onDetails(line); }}>{part.mpn}</button>
-            : <span className="font-medium">{part.mpn}</span>}
+          <button type="button" disabled={!onDetails} className="text-left font-medium enabled:hover:underline" onClick={(event) => { event.stopPropagation(); onDetails?.(line); }}>{part.mpn}</button>
           <span className="text-xs text-muted-foreground">{line.manufacturer}{line.mpn && line.lcsc ? ` ${line.lcsc}` : ""}</span>
           {tracked ? <ManufacturerHint result={result} /> : null}
           <JlcIcon jlc={result?.jlc} />

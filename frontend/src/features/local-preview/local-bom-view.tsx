@@ -20,7 +20,7 @@ export function LocalBomView({ sources, user }: { sources: readonly EcadSource[]
                 </p>
                 <div ref={setActions} className="flex items-center gap-2" />
             </div>
-            <BomLinesCheck lines={lines} user={user} headerSlot={actions} listed />
+            <BomLinesCheck lines={lines} user={user} headerSlot={actions} />
         </div>
     );
 }
