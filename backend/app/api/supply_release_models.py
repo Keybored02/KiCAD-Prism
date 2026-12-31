@@ -119,7 +119,8 @@ class ProjectSupply(SupplyModel):
     build_quantity: Optional[int] = Field(default=None, description="The boards the page is worked out for.")
     usual_build: Optional[int] = Field(default=None, description="The tracked project's usual build; null when it is not tracked.")
     attrition_percent: Optional[float] = Field(default=None, description="The spares, in percent; null is by kind of part.")
-    usual_spares: Optional[str] = Field(default=None, description="The tracked project's own spares: auto or a percent.")
+    spares: Optional[str] = Field(default=None, description='The spares it is worked out with: a percent, "auto" or "auto:2:0".')
+    usual_spares: Optional[str] = Field(default=None, description="The tracked project's own spares; null when it is not tracked.")
     rollup: Optional[SupplyBomRollup] = None
     parts: Optional[list[ProjectSupplyPart]] = None
     cost_curve: Optional[list[ProjectCostPoint]] = Field(default=None, description="The cost at 1 to 10,000 boards and the chosen size.")
@@ -163,7 +164,6 @@ class PurchasePlan(SupplyModel):
     lines: list[PlanLine]
     extra_pieces: int = Field(description="Pieces beyond the need, over all lines.")
     extra_cost: str = Field(description="What those pieces cost. It is part of the total.")
-    missing: list[str] = Field(description="Lines that other distributors have and this plan's don't.")
     oldest_read: Optional[str] = Field(description="When the oldest of the plan's prices was read.")
     test_data: bool
 
@@ -172,21 +172,21 @@ class PlanLineLeftOut(SupplyModel):
     key: str
     manufacturer: str
     mpn: str
-    reason: Literal["not_tracked", "no_price", "no_stock"] = Field(description="no_stock: no distributor has enough for the whole order.")
+    reason: Literal["not_tracked", "no_price", "no_stock", "not_compared"] = Field(
+        description="no_stock: no distributor has enough for the whole order. not_compared: only distributors in left_out have it.")
 
 
 class ProjectPurchasePlans(SupplyModel):
-    """Ways to buy a build's parts. The three plans are null when no distributor has any of them."""
+    """What buying a build costs, and cheaper ways to buy it: null when there are none."""
 
     variant: str
     build_quantity: int
-    attrition_percent: Optional[float] = Field(description="The spares, in percent; null is by kind of part.")
+    spares: str = Field(description='The spares it is worked out with: a percent, "auto" or "auto:2:0".')
     currency: str
     rates_day: Optional[str]
-    lowest_total: Optional[PurchasePlan] = Field(description="The parts and their delivery cost the least.")
-    fewest: Optional[PurchasePlan] = Field(description="The fewest distributors that have every part any of them has.")
-    preferred: Optional[PurchasePlan] = Field(description="Each part at the first preferred distributor that has it; null when none is preferred.")
-    fewer: list[PurchasePlan] = Field(description="The best plan with one distributor, with two and so on, below the count of fewest.")
+    current: Optional[PurchasePlan] = Field(description="Each part at its cheapest offer, as the costing buys it. Null when nothing can be bought.")
+    cheapest: Optional[PurchasePlan] = Field(description="The parts and their delivery cost the least. Null unless it costs less than current.")
+    fewer_deliveries: Optional[PurchasePlan] = Field(description="The fewest distributors that still cost less than current.")
     not_bought: list[PlanLineLeftOut] = Field(description="Lines no plan can buy.")
     without_rate: list[str] = Field(description="Currencies with no exchange rate. Offers in them are not looked at.")
     left_out: list[str] = Field(description="Connector ids the plans do not look at, because there are too many distributors.")

@@ -54,41 +54,45 @@ def every_way(given: dict[str, dict[str, Quote]], delivery: dict[str, Delivery])
 
 
 class PlanTests(unittest.TestCase):
-    def test_delivery_can_make_a_dearer_offer_the_cheaper_way_to_buy(self) -> None:
+    def test_nothing_is_suggested_when_buying_each_part_at_its_cheapest_costs_the_least(self) -> None:
+        plans = purchase_plans.work_out(offers(r1={"a": "1.00", "b": "1.50"}, r2={"a": "3.00", "b": "2.00"}), {})
+        self.assertEqual(bought_at(plans.current), {"r1": "a", "r2": "b"})
+        self.assertEqual((plans.cheapest, plans.fewer_deliveries), (None, None))
+
+    def test_a_dearer_offer_can_be_the_cheaper_way_to_buy_once_delivery_counts(self) -> None:
         given = offers(r1={"a": "1.00", "b": "1.50"}, r2={"a": "3.00", "b": "2.00"})
-        alone = purchase_plans.work_out(given, {}, {})
-        self.assertEqual(bought_at(alone.lowest_total), {"r1": "a", "r2": "b"}, "delivery costs nothing: each part at its cheapest")
-        together = purchase_plans.work_out(given, {"a": Delivery(Decimal(5)), "b": Delivery(Decimal(5))}, {})
-        self.assertEqual(bought_at(together.lowest_total), {"r1": "b", "r2": "b"})
+        plans = purchase_plans.work_out(given, {"a": Delivery(Decimal(5)), "b": Delivery(Decimal(5))})
+        self.assertEqual(bought_at(plans.current), {"r1": "a", "r2": "b"}, "what the costing buys")
+        self.assertEqual(bought_at(plans.cheapest), {"r1": "b", "r2": "b"})
+        self.assertIsNone(plans.fewer_deliveries, "the cheapest already has one delivery")
+
+    def test_fewer_deliveries_is_there_only_while_it_still_saves(self) -> None:
+        # Now: a, b and c for 3.00 and three deliveries of 2.00. Two distributors save 1.90, one saves 1.00.
+        given = offers(r1={"a": "1.00", "c": "2.00"}, r2={"b": "1.00", "c": "1.10"}, r3={"c": "1.00"})
+        delivery = {name: Delivery(Decimal(2)) for name in "abc"}
+        plans = purchase_plans.work_out(given, delivery)
+        self.assertEqual(bought_at(plans.cheapest), {"r1": "c", "r2": "c", "r3": "c"})
+        dearer = purchase_plans.work_out({**given, "r1": {"a": quote("a", "1.00"), "c": quote("c", "4.50")}}, delivery)
+        self.assertEqual(bought_at(dearer.cheapest), {"r1": "a", "r2": "c", "r3": "c"})
+        self.assertEqual(bought_at(dearer.fewer_deliveries), {"r1": "c", "r2": "c", "r3": "c"}, "8.60 now 9.00")
+        too_dear = purchase_plans.work_out({**given, "r1": {"a": quote("a", "1.00"), "c": quote("c", "4.90")}}, delivery)
+        self.assertIsNone(too_dear.fewer_deliveries)
 
     def test_a_part_is_moved_to_reach_free_delivery(self) -> None:
         given = offers(r1={"a": "9.00"}, r2={"a": "1.50", "b": "1.00"}, r3={"b": "20.00"})
         delivery = {"a": Delivery(Decimal(8), Decimal(10)), "b": Delivery(Decimal(8), Decimal(15))}
-        self.assertEqual(bought_at(purchase_plans.work_out(given, delivery, {}).lowest_total), {"r1": "a", "r2": "a", "r3": "b"})
-
-    def test_the_fewest_distributors_and_what_fewer_would_lack(self) -> None:
-        given = offers(r1={"a": "1", "b": "2", "c": "9"}, r2={"b": "1", "c": "9"}, r3={"a": "1", "c": "9"}, r4={"b": "1"})
-        plans = purchase_plans.work_out(given, {}, {})
-        self.assertEqual(bought_at(plans.fewest), {"r1": "a", "r2": "b", "r3": "a", "r4": "b"}, "a and b are cheaper than b and c")
-        (one,) = plans.fewer
-        self.assertEqual(bought_at(one), {"r1": "b", "r2": "b", "r4": "b"}, "three parts at b cost less than three at c")
-
-    def test_the_preferred_plan_follows_the_order_of_each_part(self) -> None:
-        given = offers(r1={"a": "1", "b": "2"}, r2={"a": "1", "c": "3"}, r3={"a": "4", "c": "3"})
-        plans = purchase_plans.work_out(given, {}, {"r1": ["b", "a"], "r2": ["b", "c"], "r3": ["b"]})
-        self.assertEqual(bought_at(plans.preferred), {"r1": "b", "r2": "c", "r3": "c"}, "the first that has it, else the cheapest")
-        self.assertIsNone(purchase_plans.work_out(given, {}, {"r1": []}).preferred)
+        self.assertEqual(bought_at(purchase_plans.work_out(given, delivery).cheapest), {"r1": "a", "r2": "a", "r3": "b"})
 
     def test_only_offers_whose_stock_covers_the_order_count(self) -> None:
         self.assertEqual(purchase_plans.cheapest_by_distributor([quote("a", 1, covers=False), quote("a", 3), quote("a", 2), quote("b", 1, covers=False)]), {"a": quote("a", 2)})
-        self.assertIsNone(purchase_plans.work_out({}, {}, {}))
+        self.assertIsNone(purchase_plans.work_out({}, {}))
 
     def test_past_the_limit_the_distributors_with_the_most_parts_are_tried(self) -> None:
         names = [f"d{index:02}" for index in range(purchase_plans.MAX_DISTRIBUTORS + 1)]
-        plans = purchase_plans.work_out(offers(r1={name: 1 for name in names}, r2={name: 1 for name in names[1:]}), {}, {})
+        plans = purchase_plans.work_out(offers(r1={name: 1 for name in names}, r2={name: 1 for name in names[1:]}), {})
         self.assertEqual(plans.left_out, ["d00"])
 
-    def test_the_lowest_total_is_the_one_a_full_search_finds(self) -> None:
+    def test_the_cheapest_is_the_one_a_full_search_finds(self) -> None:
         pick, missed = random.Random(5), 0
         for case in range(120):
             names = ["a", "b", "c"]
@@ -98,7 +102,11 @@ class PlanTests(unittest.TestCase):
             }
             # Every other case has free delivery limits, where moving a part can pay and a rare combination is missed.
             delivery = {name: Delivery(Decimal(pick.randint(2, 12)), Decimal(pick.randint(5, 40)) if case % 2 else None) for name in names}
-            found, best = total(purchase_plans.work_out(given, delivery, {}).lowest_total, delivery), every_way(given, delivery)
+            plans = purchase_plans.work_out(given, delivery)
+            found, best = total(plans.cheapest or plans.current, delivery), every_way(given, delivery)
+            if plans.fewer_deliveries:
+                self.assertLess(total(plans.fewer_deliveries, delivery), total(plans.current, delivery))
+                self.assertLess(len(plans.fewer_deliveries.goods()), len(plans.cheapest.goods()))
             if case % 2:
                 missed += found > best
                 self.assertLessEqual(found, best * Decimal("1.05"))
@@ -124,7 +132,7 @@ class ProjectPlanTests(unittest.TestCase):
         cls.store = type("TestSupplyStore", (SupplyStore,), {"schema": f"supply_plans_test_{uuid.uuid4().hex[:8]}"})()
         cls.store.initialize()
         ring = CredentialKeyring({"t": os.urandom(32)}, "t")
-        connectors = ConnectorService(cls.store, keyring_factory=lambda: ring, allow_dev=lambda: True)
+        cls.connectors = connectors = ConnectorService(cls.store, keyring_factory=lambda: ring, allow_dev=lambda: True)
         cls.app = FastAPI()
         install_error_handlers(cls.app)
         cls.app.include_router(supply_release.router)
@@ -165,11 +173,15 @@ class ProjectPlanTests(unittest.TestCase):
         with self.store.connection() as conn:
             usage.store_project(conn, project, project, "rev1", usage.lines_from_components(parts), NOW)
 
-    def settings(self, **pricing) -> None:
-        from app.services.supply import settings
+    def delivery(self, connector: str, cost: str | None, free_from: str | None = None, currency: str = "EUR") -> None:
+        self.connectors.update(connector, actor="seed@example.com", delivery_cost=cost, delivery_free_from=free_from, currency=currency)
+        self.addCleanup(self.connectors.update, connector, actor="seed@example.com", delivery_cost=None, delivery_free_from=None)
+
+    def track(self, project: str, **choice) -> None:
+        from app.services.supply import tracking
 
         with self.store.connection() as conn:
-            settings.save_form(conn, pricing, "seed@example.com")
+            tracking.track_project(conn, project, [""], "seed@example.com", **choice)
 
     def plans(self, project: str, query: str = "build_quantity=10", role: str = "designer"):
         with mock.patch("app.api.supply_release.get_project_for_role_or_404"):
@@ -182,21 +194,44 @@ class ProjectPlanTests(unittest.TestCase):
         self.offer("PLAN-3", self.first, [[1, "5.00"]], stock=4)
         self.offer("PLAN-4", self.first, [[1, "5.00"]], currency="XYZ")
         self.bom("plan_a", "PLAN-1", "PLAN-2", "PLAN-3", "PLAN-4", "PLAN-9")
-        self.settings(delivery={self.first: {"cost": "10", "free_from": "30", "currency": "EUR"}, self.second: {"cost": "3.00", "free_from": None, "currency": "EUR"}})
+        self.delivery(self.first, "10", "30")
+        self.delivery(self.second, "3")
         found = self.plans("plan_a").json
-        lowest = found["lowest_total"]
-        # At the first for both: 10.00 and 12 pieces of the other for 18.00, and 10.00 to deliver. The second would add 3.00 to save 1.00.
-        self.assertEqual((lowest["goods"], lowest["delivery"], lowest["total"]), ("28.00", "10.00", "38.00"))
-        (only,) = lowest["distributors"]
+        now, cheapest = found["current"], found["cheapest"]
+        # Now: 9.00 at the second and 12 pieces of the other for 18.00, with both deliveries. The first alone costs 1.00 more and saves 3.00.
+        self.assertEqual((now["goods"], now["delivery"], now["total"]), ("27.00", "13.00", "40.00"))
+        self.assertEqual((cheapest["goods"], cheapest["delivery"], cheapest["total"]), ("28.00", "10.00", "38.00"))
+        (only,) = cheapest["distributors"]
         self.assertEqual((only["connector_name"], only["parts"], only["to_free_delivery"]), ("First", 2, "2.00"))
-        self.assertEqual((lowest["extra_pieces"], lowest["extra_cost"]), (2, "3.00"), "12 are bought for the price break, 10 are needed")
+        self.assertEqual((cheapest["extra_pieces"], cheapest["extra_cost"]), (2, "3.00"), "12 are bought for the price break, 10 are needed")
         self.assertEqual({row["mpn"]: row["reason"] for row in found["not_bought"]}, {"PLAN-3": "no_stock", "PLAN-4": "no_price", "PLAN-9": "not_tracked"})
-        self.assertEqual((found["without_rate"], found["preferred"], found["build_quantity"]), (["XYZ"], None, 10))
+        self.assertEqual((found["without_rate"], found["fewer_deliveries"], found["build_quantity"], found["spares"]), (["XYZ"], None, 10, "0"))
+        self.assertEqual(self.plans("plan_a", "build_quantity=10&spares=auto:2:10").json["current"]["lines"][0]["need"], 11)
 
-        self.settings(distributor_order=[self.second])
-        found = self.plans("plan_a").json
-        self.assertEqual({row["connector_name"] for row in found["preferred"]["distributors"]}, {"First", "Second"})
-        self.assertEqual({row["delivery"] for row in found["preferred"]["distributors"]}, {None}, "no cost is set, so it is not known")
+        self.delivery(self.second, None)
+        self.assertEqual({row["delivery"] for row in self.plans("plan_a").json["current"]["distributors"]}, {"10.00", None}, "no cost is set, so it is not known")
+
+    def test_a_projects_distributors_and_a_parts_preferred_one_hold_in_every_plan(self) -> None:
+        from app.services.supply import parts, preferences, project_supply
+
+        self.offer("OWN-1", self.first, [[1, "1.00"]], stock=30)
+        self.offer("OWN-1", self.second, [[1, "0.10"]], stock=70)
+        self.bom("plan_own", "OWN-1")
+        self.track("plan_own", connector_ids=[self.first])
+        found = self.plans("plan_own").json
+        self.assertEqual([row["connector_name"] for row in found["current"]["distributors"]], ["First"], "the project does not buy from the second")
+        with self.store.connection() as conn:
+            page = project_supply.overview(conn, "plan_own", build_quantity=10)
+        self.assertEqual((page["parts"][0]["stock"], page["rollup"]["can_build"], page["parts"][0]["unit_price"]), (30, 30, "1"), "nor counts its stock")
+
+        self.track("plan_own")
+        self.assertEqual([row["connector_name"] for row in self.plans("plan_own").json["current"]["distributors"]], ["Second"])
+        with self.store.connection() as conn:
+            preferences.set_preferred(conn, parts.find_part(conn, "Acme", "OWN-1").id, self.first, "seed@example.com")
+        self.delivery(self.first, "50")
+        found = self.plans("plan_own").json
+        self.assertEqual(([row["connector_name"] for row in found["current"]["distributors"]], found["cheapest"]), (["First"], None))
+        self.assertEqual([row["connector_name"] for row in self.plans("plan_own", "build_quantity=40").json["current"]["distributors"]], ["Second"], "it has 30")
 
     def plan_files(self, project: str, plan: str, query: str = "build_quantity=10") -> dict[str, list[list[str]]]:
         """The rows of each CSV in a plan's zip."""
@@ -212,8 +247,8 @@ class ProjectPlanTests(unittest.TestCase):
         self.offer("FILE-1", self.first, [[1, "1.00"], [12, "0.80"]])
         self.offer("FILE-2", self.second, [[1, "2.00"]])
         self.bom("plan_files", "FILE-1", "FILE-1", "FILE-2", "FILE-2", "FILE-9")
-        self.settings(delivery={self.first: {"cost": "10", "free_from": None, "currency": "EUR"}})
-        files = self.plan_files("plan_files", "lowest_total", "build_quantity=5")
+        self.delivery(self.first, "10")
+        files = self.plan_files("plan_files", "current", "build_quantity=5")
         self.assertEqual(sorted(files), ["by-distributor/First.csv", "by-distributor/No distributor.csv", "by-distributor/Second.csv", "plan.csv"])
         rows = [dict(zip(files["plan.csv"][0], row)) for row in files["plan.csv"][1:4]]
         self.assertEqual(
@@ -223,26 +258,46 @@ class ProjectPlanTests(unittest.TestCase):
         self.assertEqual((ends["Parts"], ends["Delivery, First"], ends["Delivery, Second"], ends["Total"]), ("29.60", "10.00", "not set", "39.60"))
         self.assertEqual(files["by-distributor/First.csv"][3][-1], "9.6")
 
-        # With one distributor the other's line is with those nobody has.
-        alone = self.plan_files("plan_files", "1", "build_quantity=5")
-        self.assertEqual(len(alone["by-distributor/No distributor.csv"]), 3, "the heading and two lines")
-        self.assertEqual((self.plan_files("plan_files", "2"), self.plan_files("plan_none", "fewest")), ({}, {}))
-        self.settings(delivery={})
+        self.assertEqual((self.plan_files("plan_files", "cheapest"), self.plan_files("plan_files", "lowest_total"), self.plan_files("plan_none", "current")), ({}, {}, {}))
 
     def test_a_project_without_a_bom_and_a_viewer_get_no_plans(self) -> None:
         self.assertEqual(self.plans("plan_none").status, 404)
         self.assertEqual(self.plans("plan_none", query="spares=lots").status, 422)
         self.assertEqual(self.plans("plan_none", role="viewer").status, 403)
 
-    def test_delivery_costs_are_checked_and_kept(self) -> None:
-        from app.services.supply import settings
+    def test_a_distributors_delivery_is_in_its_own_currency(self) -> None:
+        from app.services.supply import fx
+        from app.services.supply.connectors import ConnectorError
 
-        self.settings(delivery={"c1": {"cost": "7.50", "free_from": 50, "currency": "USD"}})
+        self.offer("FX-1", self.first, [[1, "1.00"]])
+        self.bom("plan_fx", "FX-1")
+        self.delivery(self.first, "7.50", "50", currency="USD")
+        self.addCleanup(self.connectors.update, self.first, actor="seed@example.com", currency="EUR")
+        kept = self.connectors.get(self.first)
+        self.assertEqual((kept["delivery_cost"], kept["delivery_free_from"]), ("7.5", "50"))
+        self.assertIsNone(self.plans("plan_fx").json["current"]["distributors"][0]["delivery"], "no rate for it")
         with self.store.connection() as conn:
-            self.assertEqual(settings.to_dto(settings.load(conn))["delivery"], {"c1": {"cost": "7.5", "free_from": "50", "currency": "USD"}})
-        for wrong in ({"cost": "-1", "currency": "EUR"}, {"cost": "x", "currency": "EUR"}, {"cost": "NaN", "currency": "EUR"}, {"cost": "1", "currency": "eur"}, {"cost": True, "currency": "EUR"}):
-            with self.subTest(wrong), self.assertRaises(settings.SettingsError):
-                self.settings(delivery={"c1": wrong})
+            fx.enter_manually(conn, NOW.date(), {"USD": "1.25"}, "seed@example.com")
+        self.assertEqual(self.plans("plan_fx").json["current"]["delivery"], "6.00")
+        for wrong in ("-1", "x", "NaN", 7, "100001"):
+            with self.subTest(wrong), self.assertRaises(ConnectorError):
+                self.connectors.update(self.first, actor="seed@example.com", delivery_cost=wrong)
+
+    def test_the_workspaces_spares_move_to_the_projects_that_had_none(self) -> None:
+        from app.services.supply.schema import add_delivery_and_project_spares
+
+        for project in ("spares_a", "spares_b", "spares_c"):
+            self.bom(project, "FX-1")
+            self.track(project)
+        with self.store.connection() as conn:
+            conn.execute("UPDATE supply_tracked_projects SET spares = '5' WHERE project_id = 'spares_b'")
+            conn.execute("UPDATE supply_tracked_projects SET spares = 'auto' WHERE project_id = 'spares_c'")
+            setting = {"spares_mode": "flat", "spares_percent": 10, "spares_small_passives": 3, "spares_others": 1}
+            conn.execute("INSERT INTO supply_settings (key, value, updated_by) VALUES ('spares', %s::jsonb, 'x')", (json.dumps(setting),))
+            for _run in range(2):
+                add_delivery_and_project_spares(conn)
+            kept = {row["project_id"]: row["spares"] for row in conn.execute("SELECT project_id, spares FROM supply_tracked_projects WHERE project_id LIKE 'spares%%'").fetchall()}
+        self.assertEqual(kept, {"spares_a": "10", "spares_b": "5", "spares_c": "auto:3:1"})
 
 
 if __name__ == "__main__":

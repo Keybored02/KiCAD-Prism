@@ -105,7 +105,7 @@ function buildSupplyUsageIndexesRequest(): Promise<SupplyIndexBuild> {
 
 /**
  * Stock, price and status of a BOM's lines for a build. Left out, the build and spares are the project's usual ones (one board and
- * the workspace's spares without a tracked project); the answer says which it priced for.
+ * no spares without a tracked project); the answer says which it priced for.
  */
 export function lookupSupplyBom(
   lines: BomLineInput[],
@@ -447,6 +447,7 @@ function saveAssessmentSettingsRequest(settings: AssessmentSettings): Promise<As
 export interface ProjectPartsQuery {
   variant?: string;
   boards?: number;
+  spares?: string;
   chip?: string;
   q?: string;
   only?: string;
@@ -472,19 +473,19 @@ export function getProjectSupply(projectId: string, variant = "", boards?: numbe
   return fetchJson(`${BASE}/projects/${encodeURIComponent(projectId)}/supply?${query.toString()}`, { signal }, "Could not load the project's supply");
 }
 
-function plansQuery(variant: string, boards: number): string {
-  const query = new URLSearchParams({ build_quantity: String(boards) });
+function plansQuery(variant: string, boards: number, spares: string): string {
+  const query = new URLSearchParams({ build_quantity: String(boards), spares });
   if (variant) query.set("variant", variant);
   return query.toString();
 }
 
-export function getPurchasePlans(projectId: string, variant: string, boards: number, signal?: AbortSignal): Promise<ProjectPurchasePlans> {
-  return fetchJson(`${BASE}/projects/${encodeURIComponent(projectId)}/purchase-plans?${plansQuery(variant, boards)}`, { signal }, "Could not load the purchase plans");
+export function getPurchasePlans(projectId: string, variant: string, boards: number, spares: string, signal?: AbortSignal): Promise<ProjectPurchasePlans> {
+  return fetchJson(`${BASE}/projects/${encodeURIComponent(projectId)}/purchase-plans?${plansQuery(variant, boards, spares)}`, { signal }, "Could not load the purchase plans");
 }
 
 /** A plan's files: the whole BOM and one for each distributor. `plan` is the server's name for it. */
-export function purchasePlanUrl(projectId: string, plan: string, variant: string, boards: number): string {
-  return `${BASE}/projects/${encodeURIComponent(projectId)}/purchase-plans/${plan}.zip?${plansQuery(variant, boards)}`;
+export function purchasePlanUrl(projectId: string, plan: string, variant: string, boards: number, spares: string): string {
+  return `${BASE}/projects/${encodeURIComponent(projectId)}/purchase-plans/${plan}.zip?${plansQuery(variant, boards, spares)}`;
 }
 
 export function getPartDatasheet(partId: string, signal?: AbortSignal): Promise<{ url: string }> {

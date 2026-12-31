@@ -342,7 +342,7 @@ describe("a part", () => {
     }));
     renderView("designer", "/?part=p1");
     const sheet = await screen.findByRole("dialog");
-    const icon = await within(sheet).findByRole("button", { name: "Show the stock trend and restock promises" });
+    const icon = await within(sheet).findByRole("button", { name: "Show the stock trend" });
     expect(icon.hasAttribute("title")).toBe(false);
     expect(icon.parentElement?.textContent).toContain("12,500");
     fireEvent.mouseEnter(icon);
@@ -357,7 +357,7 @@ describe("a part", () => {
     renderView("designer", "/?part=p1");
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).queryByRole("region", { name: "Restock promises" })).toBeNull();
-    fireEvent.mouseEnter(await within(sheet).findByRole("button", { name: "Show the stock trend and restock promises" }));
+    fireEvent.mouseEnter(await within(sheet).findByRole("button", { name: "Show the stock trend" }));
     const promises = await screen.findByLabelText("Restock promises");
     expect(within(promises).getByText("kept 2 of 3 here")).toBeTruthy();
     expect(within(sheet).getByRole("link", { name: "Open the datasheet" }).getAttribute("href")).toBe("https://acme.example/lm358.pdf");
@@ -385,7 +385,7 @@ describe("a part", () => {
     mocked.getSupplyPart.mockResolvedValue(partDetailFixture({ outlook: { band: "warning_signs", label: "Warning signs", method: "rule-based", signals: [{ text: "Fewer distributors", source: "distributors", weight: "watch" }] } }));
     renderView("designer", "/?part=p1");
     const sheet = await screen.findByRole("dialog");
-    fireEvent.mouseEnter(await within(sheet).findByRole("button", { name: /Show what the outlook/ }));
+    fireEvent.mouseEnter(await within(sheet).findByRole("button", { name: "Show the reasons" }));
     fireEvent.keyDown(document.body, { key: "Escape" });
     await waitFor(() => expect(search()).not.toContain("part="));
   });
@@ -454,7 +454,7 @@ describe("watching", () => {
     fireEvent.change(await screen.findByLabelText("Manufacturer (optional)"), { target: { value: "Acme" } });
     fireEvent.change(screen.getByLabelText("Part number"), { target: { value: "X1" } });
     fireEvent.change(screen.getByLabelText("Warn when stock is at or below"), { target: { value: "1.5" } });
-    expect(screen.getByText("A whole number, or leave it empty.")).toBeTruthy();
+    expect(screen.getByText("Whole number or empty")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Track part" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -520,7 +520,7 @@ describe("the watch settings", () => {
     renderView("designer", "/?part=p1");
     await openWatch();
     fireEvent.change(await screen.findByLabelText("Warn when stock is at or below"), { target: { value: "-5" } });
-    expect(screen.getByText("A whole number, or leave it empty.")).toBeTruthy();
+    expect(screen.getByText("Whole number or empty")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -564,17 +564,17 @@ describe("the watch settings", () => {
     const sheet = await screen.findByRole("dialog");
     const stock = await within(sheet).findByRole("region", { name: "Stock" });
     expect(within(sheet).queryByRole("heading", { name: "Trend" })).toBeNull();
-    fireEvent.mouseEnter(within(stock).getByRole("button", { name: "Show the stock trend and restock promises" }));
+    fireEvent.mouseEnter(within(stock).getByRole("button", { name: "Show the stock trend" }));
     const trend = await screen.findByLabelText("Stock trend");
     expect(within(trend).getByText("High confidence")).toBeTruthy();
-    expect(within(trend).getByText("Observed net decrease: 50 a day.")).toBeTruthy();
-    expect(within(trend).getByText("At that rate it reaches zero in about 6 days.")).toBeTruthy();
+    expect(within(trend).getByText("−50 a day")).toBeTruthy();
+    expect(within(trend).getByText("Runs out in 6 days")).toBeTruthy();
   });
 
   it("shows no trend section while there is no insight to give", async () => {
     renderView("designer", "/?part=p1");
     await screen.findByRole("region", { name: "Stock" });
-    expect(screen.queryByRole("button", { name: "Show the stock trend and restock promises" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show the stock trend" })).toBeNull();
   });
 
   it("reads where parts are used when the In use scope is chosen, then reloads the list", async () => {

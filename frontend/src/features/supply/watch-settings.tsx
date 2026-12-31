@@ -97,7 +97,7 @@ export function WatchSettings({ part, watch, canEdit, onChanged }: WatchSettings
           value={draft.threshold}
           onChange={(event) => update({ threshold: event.target.value })}
         />
-        {threshold === undefined ? <p className="text-xs text-destructive">A whole number, or leave it empty.</p> : null}
+        {threshold === undefined ? <p className="text-xs text-destructive">Whole number or empty</p> : null}
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="watch-packaging">Count stock of</Label>

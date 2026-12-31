@@ -10,7 +10,7 @@ import { formatPrice, packagingName } from "./supply-format";
 import { vendorColor } from "./vendor-colors";
 
 const HEAD = "px-2 py-1";
-const REEL_NOTE = "A re-reeled length. Farnell gives it the cut tape's prices; re-reeling may add a charge that its data does not include.";
+const REEL_NOTE = "Re-reeled: cut tape price, a reeling fee may apply";
 
 function OfferRow({ part, offer }: { part: SupplyPartRow; offer: SupplyRowOffer }) {
   return (

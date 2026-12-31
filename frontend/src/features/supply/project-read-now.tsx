@@ -19,18 +19,18 @@ export function ProjectReadNow({ projectId, onRead }: { projectId: string; onRea
   const [now, setNow] = useState(() => Date.now());
   const fetcher = useCallback(() => readProjectBom(projectId), [projectId]);
   // Each Read now is its own read, so an earlier answer is never taken for this one.
-  useLoaded(started === null ? null : `projects/${projectId}/read/${started}`, fetcher, "Could not read the project's BOM", {
+  useLoaded(started === null ? null : `projects/${projectId}/read/${started}`, fetcher, "Could not read the BOM", {
     refreshEvery: POLL_MS,
     refreshWhile: isRunning,
     onData: (progress) => {
       if (progress.state === "running") return;
       setStarted(null);
-      if (progress.state === "failed") toast.error(progress.reason || "Could not read the project's BOM");
+      if (progress.state === "failed") toast.error(progress.reason || "Could not read the BOM");
       onRead();
     },
     onError: (error) => {
       setStarted(null);
-      toast.error(error.message || "Could not read the project's BOM");
+      toast.error(error.message || "Could not read the BOM");
     },
   });
 

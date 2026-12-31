@@ -78,7 +78,7 @@ export function MakerChoices({ choices, onDecided }: { choices: readonly SupplyC
               <Link to={partHref(choice.part_id)} className="text-sm font-medium text-primary hover:underline">{choice.mpn}</Link>
               <span className="text-xs text-muted-foreground">
                 {choice.kind === "number"
-                  ? "Not listed by its own number. Sold as:"
+                  ? "Sold as:"
                   : choice.kind === "unlisted" ? `No distributor lists it under ${choice.manufacturer}` : `Written as ${choice.manufacturer}`}
               </span>
             </div>

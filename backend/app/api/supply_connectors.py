@@ -61,6 +61,9 @@ class UpdateSupplyConnectorInput(BaseModel):
     keep_days: Optional[int] = None
     # The administrator holds the distributor's written leave to keep prices and stock of parts not in use.
     keep_unused: Optional[bool] = None
+    # What one order costs to deliver and the parts cost it is free from, in the connector's currency. Null is not known, and never.
+    delivery_cost: Optional[str] = Field(default=None, max_length=12)
+    delivery_free_from: Optional[str] = Field(default=None, max_length=12)
     # Read the provider's published catalogue in place of an uploaded offers file.
     catalogue: Optional[bool] = None
     # When the provider's day begins (HH:MM) and in which time zone; its budget resets then.

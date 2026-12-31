@@ -15,7 +15,7 @@ export function InsightDetails({ insight }: { insight: SupplyInsight }) {
       </div>
       {lines.map((line) => <p key={line} className="text-sm">{line}</p>)}
       <p className="text-xs text-muted-foreground">
-        {insightBasis(insight)} A fall in stock is not always sales: transfers between warehouses and reporting caps look the same.
+        {insightBasis(insight)}. Stock can also fall because of transfers.
       </p>
     </div>
   );

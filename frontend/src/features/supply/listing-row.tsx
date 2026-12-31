@@ -66,12 +66,12 @@ export function ListingRow({ listing, canDecide, onDecided }: ListingRowProps) {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Same part under another number?</DialogTitle>
-            <DialogDescription>{listing.raw_mpn} is not {listing.part?.mpn ?? "this part"}. Its stock and price will count as the part's.</DialogDescription>
+            <DialogDescription>{listing.raw_mpn} is not {listing.part?.mpn ?? "this part"}. Its stock and price will count for this part.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={() => setConfirming(false)}>Cancel</Button>
             <Button variant="outline" disabled={busy} onClick={() => { setConfirming(false); decide((id) => pinSupplyListing(id, false)); }}>Pin this listing only</Button>
-            <Button disabled={busy} onClick={() => { setConfirming(false); decide((id) => pinSupplyListing(id, true)); }}>Add as a number of the part</Button>
+            <Button disabled={busy} onClick={() => { setConfirming(false); decide((id) => pinSupplyListing(id, true)); }}>Add to this part</Button>
           </div>
         </DialogContent>
       </Dialog>

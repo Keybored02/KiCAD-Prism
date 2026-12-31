@@ -26,7 +26,7 @@ export function ListingTable({
   if (listings.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        No listings yet. Connectors search for new watches within a minute or two.
+        No listings yet
       </p>
     );
   }

@@ -44,18 +44,23 @@ export function reducer(state: FormState, action: FormAction): FormState {
   }
 }
 
+const AMOUNT = /^\d{1,6}([.,]\d{1,2})?$/;
+const amount = (text: string): string | null => text.trim().replace(",", ".") || null;
+const same = (text: string | null, kept: string | null) => (text === null || kept === null ? text === kept : Number(text) === Number(kept));
+
 /** Currency, budget and reserve checks shared by the create and edit forms. */
-export function settingsProblem(values: { currency: string; budget: string; reserve: string; retention?: string; keep?: string; resetTime?: string }): string | null {
+export function settingsProblem(values: { currency: string; budget: string; reserve: string; retention?: string; keep?: string; resetTime?: string; deliveryCost?: string; deliveryFree?: string }): string | null {
   if (values.currency && !/^[A-Za-z]{3}$/.test(values.currency)) return "Currency is a three letter code.";
   if (!/^\d+$/.test(values.budget)) return "Daily budget is a whole number.";
   if (!/^\d+$/.test(values.reserve) || Number(values.reserve) > 50) return "Reserve is 0 to 50 percent.";
   if (values.retention && (!/^\d+$/.test(values.retention) || Number(values.retention) < 1 || Number(values.retention) > 365)) {
-    return "Keep raw samples for 1 to 365 days, or leave it empty.";
+    return "Keep raw samples: 1 to 365 days, or empty.";
   }
   if (values.keep && (!/^\d+$/.test(values.keep) || Number(values.keep) < 1 || Number(values.keep) > 3650)) {
-    return "Keep history for 1 to 3650 days, or leave it empty.";
+    return "Keep history: 1 to 3650 days, or empty.";
   }
-  if (values.resetTime !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.resetTime.trim())) return "The reset time is hours and minutes, such as 00:00.";
+  if ([values.deliveryCost, values.deliveryFree].some((text) => text?.trim() && !AMOUNT.test(text.trim()))) return "Delivery is an amount, such as 7.50.";
+  if (values.resetTime !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.resetTime.trim())) return "Reset time as 00:00.";
   return null;
 }
 
@@ -74,6 +79,9 @@ export interface EditValues {
   currency: string;
   budget: string;
   reserve: string;
+  /** What an order costs to deliver, and the order it is free from; empty is not set. */
+  deliveryCost: string;
+  deliveryFree: string;
   /** Days raw samples are kept; empty is the server's default. */
   retention: string;
   /** Days any history is kept; empty keeps it for good. */
@@ -94,6 +102,8 @@ export function valuesOf(connector: SupplyConnector): EditValues {
     currency: connector.currency,
     budget: String(connector.daily_budget),
     reserve: String(connector.interactive_reserve_pct),
+    deliveryCost: connector.delivery_cost ?? "",
+    deliveryFree: connector.delivery_free_from ?? "",
     retention: connector.retention_days === null ? "" : String(connector.retention_days),
     keep: connector.keep_days === null ? "" : String(connector.keep_days),
     keepUnused: connector.keep_unused,
@@ -111,6 +121,10 @@ export function changesFrom(connector: SupplyConnector, values: EditValues): Upd
   if (values.currency.trim().toUpperCase() !== connector.currency) changes.currency = values.currency.trim().toUpperCase();
   if (Number(values.budget) !== connector.daily_budget) changes.daily_budget = Number(values.budget);
   if (Number(values.reserve) !== connector.interactive_reserve_pct) changes.interactive_reserve_pct = Number(values.reserve);
+  const cost = amount(values.deliveryCost);
+  if (!same(cost, connector.delivery_cost)) changes.delivery_cost = cost;
+  const free = cost === null ? null : amount(values.deliveryFree);
+  if (!same(free, connector.delivery_free_from)) changes.delivery_free_from = free;
   const retention = values.retention.trim() === "" ? null : Number(values.retention);
   if (retention !== connector.retention_days) changes.retention_days = retention;
   const keep = values.keep.trim() === "" ? null : Number(values.keep);
