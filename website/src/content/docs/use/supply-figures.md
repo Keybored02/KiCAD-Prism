@@ -178,8 +178,8 @@ shown and the project's spares.
 A plan shows only when it saves money, with how much. Otherwise the table says
 **No cheaper way found**.
 
-- Every plan buys the same lines. Lines that cannot be bought are listed under
-  the table, with the reason.
+- Every plan buys the same lines. Under the table, open **lines not bought** to
+  see which ones cannot be bought and why.
 - Only offers whose stock covers the whole order count.
 - A part with a preferred distributor stays there while it has the stock.
 - An administrator sets what a distributor charges to deliver, and the order

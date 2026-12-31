@@ -3,6 +3,7 @@ import { Fragment, useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { ProjectPurchasePlans, ProjectSupplyPart, PurchasePlan } from "@/types/supply";
@@ -88,21 +89,26 @@ function basis(plans: ProjectPurchasePlans, rows: readonly PlanRow[]): string {
   ].filter(Boolean).join(" · ");
 }
 
-/** The lines that cannot be bought, always in sight, with the reason. */
+/** How many lines cannot be bought; opened, which ones and why. */
 function NotBought({ plans, parts }: { plans: ProjectPurchasePlans; parts: ReadonlyMap<string, ProjectSupplyPart> }) {
   if (plans.not_bought.length === 0) return null;
   return (
-    <section aria-label="Lines not bought" className="border">
-      <h4 className="border-b bg-muted/30 px-2 py-1 text-xs font-medium text-destructive">{plans.not_bought.length} {plans.not_bought.length === 1 ? "line" : "lines"} not bought</h4>
-      <ul className="themed-scrollbar max-h-48 divide-y divide-dashed overflow-y-auto text-xs">
-        {plans.not_bought.map((line) => (
-          <li key={line.key} className="flex justify-between gap-3 px-2 py-1">
-            <span className="min-w-0 truncate">{line.mpn || parts.get(line.key)?.references || "No part number"}</span>
-            <span className="shrink-0 text-muted-foreground">{REASON[line.reason]}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <Collapsible aria-label="Lines not bought" role="region" className="border">
+      <CollapsibleTrigger className="group flex w-full items-center gap-1 bg-muted/30 px-2 py-1 text-left text-xs font-medium text-destructive hover:bg-muted/50">
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
+        {plans.not_bought.length} {plans.not_bought.length === 1 ? "line" : "lines"} not bought
+      </CollapsibleTrigger>
+      <CollapsibleContent asChild>
+        <ul className="themed-scrollbar max-h-48 divide-y divide-dashed overflow-y-auto border-t text-xs">
+          {plans.not_bought.map((line) => (
+            <li key={line.key} className="flex justify-between gap-3 px-2 py-1">
+              <span className="min-w-0 truncate">{line.mpn || parts.get(line.key)?.references || "No part number"}</span>
+              <span className="shrink-0 text-muted-foreground">{REASON[line.reason]}</span>
+            </li>
+          ))}
+        </ul>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
