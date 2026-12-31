@@ -24,7 +24,7 @@ export function LineNotes({ line }: { line: ProjectSupplyPart | undefined }) {
     <>
       {line.references || line.stores ? (
         <div className="flex gap-3 text-xs text-muted-foreground">
-          {line.references ? <span className="truncate">{line.references}</span> : null}
+          {line.references ? <span className="max-w-96 truncate" title={line.references}>{line.references}</span> : null}
           {line.stores ? <span className="shrink-0">Stores <StoresCell stores={line.stores} /></span> : null}
         </div>
       ) : null}

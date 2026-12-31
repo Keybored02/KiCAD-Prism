@@ -22,6 +22,12 @@ function manufacturerHint(result: SupplyBomLineResult): string {
   return "";
 }
 
+/** A warning when the part was found by less than its maker and number; nothing when both matched. */
+export function ManufacturerHint({ result }: { result: SupplyBomLineResult }) {
+  const hint = manufacturerHint(result);
+  return hint ? <AlertTriangle role="img" aria-label={hint} className="h-3 w-3 shrink-0 self-center text-warning"><title>{hint}</title></AlertTriangle> : null;
+}
+
 /** ", alternate ALT-1" when the purchase is of an approved alternate, not the line's own part. */
 function alternateBought(result: SupplyBomLineResult): string {
   const bought = result.buy?.part_id;
@@ -44,7 +50,7 @@ function LineCell({ column, result }: { column: string; result: SupplyBomLineRes
           <StatusDot status={result.status ?? "unknown"} />
           {STATUS_LABEL[result.status ?? "unknown"]}
           {result.watched ? null : <span className="text-muted-foreground">(not watched)</span>}
-          {hint ? <AlertTriangle aria-label={hint} className="h-3 w-3 text-warning" /> : null}
+          <ManufacturerHint result={result} />
           <JlcIcon jlc={result.jlc} />
         </span>
       );

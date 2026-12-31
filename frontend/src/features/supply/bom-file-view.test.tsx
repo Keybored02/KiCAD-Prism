@@ -45,7 +45,14 @@ async function choose(text: string, name = "bom.csv") {
   const file = new File([text], name, { type: "text/csv" });
   Object.defineProperty(file, "text", { value: () => Promise.resolve(text) });
   fireEvent.change(screen.getByLabelText(/BOM file/), { target: { files: [file] } });
-  await screen.findByLabelText("Boards to build");
+  await screen.findByLabelText("Quantity per board (optional)");
+}
+
+function boardsTo(count: number) {
+  if (!screen.queryByLabelText("Boards")) fireEvent.click(screen.getByRole("button", { name: "Change the number of boards" }));
+  const field = screen.getByLabelText("Boards");
+  fireEvent.change(field, { target: { value: String(count) } });
+  fireEvent.blur(field);
 }
 
 const CSV = 'Reference,Qty,Manufacturer,MPN\nR1,1,Acme,"R-10K"\nR2,1,acme,R-10K\nU1,2,Globex,"LM,358"\nTP1,1,,\n';
@@ -91,40 +98,41 @@ describe("the BOM file view", () => {
     expect(await screen.findByText(/4 rows/)).toBeTruthy();
     expect(screen.getByText("bom.csv")).toBeTruthy();
     expect(screen.getByLabelText("Manufacturer part number")).toHaveTextContent("MPN");
-    fireEvent.change(screen.getByLabelText("Boards to build"), { target: { value: "5" } });
     fireEvent.click(screen.getByRole("button", { name: "Check 2 distinct parts" }));
     await waitFor(() => expect(mocked.lookupSupplyBom).toHaveBeenCalled());
     expect(mocked.lookupSupplyBom.mock.calls[0][0]).toEqual([
       { key: "acme | r10k", manufacturer: "Acme", mpn: "R-10K", quantity: 2 },
       { key: "globex | lm,358", manufacturer: "Globex", mpn: "LM,358", quantity: 2 },
     ]);
-    expect(mocked.lookupSupplyBom.mock.calls[0][1]).toMatchObject({ buildQuantity: 5, attritionPercent: 0 });
-    expect(await screen.findByText("Stock covers 5 boards")).toBeTruthy();
-    expect(screen.getByText("R-10K")).toBeTruthy();
+    expect(mocked.lookupSupplyBom.mock.calls[0][1]).toMatchObject({ buildQuantity: 1, attritionPercent: 0 });
+    expect(await screen.findByText("1 of 1 board")).toBeTruthy();
+    expect(screen.getByText("Covers 10")).toBeTruthy();
+    expect(screen.getByText("50%")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "R-10K" })).toBeTruthy();
   });
 
-  it("hides a check's answer when the lines or build it was worked out from change", async () => {
-    const lookup: SupplyBomLookup = {
-      build_quantity: 5, attrition_percent: 0, attrition_by_part: null, rollup,
-      lines: { "acme | r10k": bomLineFixture({ state: "tracked", part_id: "p1", manufacturer_match: "exact", need: 10, watched: true, status: "ok", stock: 500, short: false, buy: null }) },
-    };
-    mocked.lookupSupplyBom.mockResolvedValue(lookup);
+  it("reads again for another number of boards, with the old figures dimmed, and hides the answer when the lines change", async () => {
+    const lookup = (boards: number): SupplyBomLookup => ({
+      build_quantity: boards, attrition_percent: 0, attrition_by_part: null, rollup,
+      lines: { "acme | r10k": bomLineFixture({ need: 2 * boards, watched: true, status: "ok", stock: 500, short: false, buy: null }) },
+    });
+    let answer: (value: SupplyBomLookup) => void = () => undefined;
+    mocked.lookupSupplyBom.mockResolvedValueOnce(lookup(1)).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
     render(<BomFileView user={QA} onOpenCheck={onOpenCheck} />);
-    const file = new File([CSV], "bom.csv", { type: "text/csv" });
-    Object.defineProperty(file, "text", { value: () => Promise.resolve(CSV) });
-    fireEvent.change(screen.getByLabelText(/BOM file/), { target: { files: [file] } });
-    fireEvent.change(await screen.findByLabelText("Boards to build"), { target: { value: "5" } });
+    await choose(CSV);
     fireEvent.click(screen.getByRole("button", { name: "Check 2 distinct parts" }));
-    expect(await screen.findByText("Stock covers 5 boards")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Boards to build"), { target: { value: "7" } });
-    expect(screen.queryByText("Stock covers 5 boards")).toBeNull();
-    expect(screen.queryByText("R-10K")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Boards to build"), { target: { value: "5" } });
-    expect(await screen.findByText("Stock covers 5 boards")).toBeTruthy();
-    expect(screen.getByText("R-10K")).toBeTruthy();
+    await screen.findByText("1 of 1 board");
+    boardsTo(7);
+    expect(await screen.findByText("7 of 7 boards")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "R-10K", hidden: true }).closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");
+    answer(lookup(7));
+    await waitFor(() => expect(screen.getByRole("button", { name: "R-10K", hidden: true }).closest("[aria-busy]")).toHaveAttribute("aria-busy", "false"));
+    expect(mocked.lookupSupplyBom.mock.calls[1][1]).toMatchObject({ buildQuantity: 7 });
+    fireEvent.click(screen.getByLabelText("First row is a header", { exact: false }));
+    expect(screen.queryByText("7 of 7 boards")).toBeNull();
   });
 
-  it("shows a project BOM's columns, filters by what needs a look and opens a part", async () => {
+  it("lists the lines as a project's parts, filters by what needs a look and opens a part", async () => {
     mocked.lookupSupplyBom.mockResolvedValue({
       build_quantity: 1, attrition_percent: 0, attrition_by_part: null, rollup,
       lines: {
@@ -137,7 +145,7 @@ describe("the BOM file view", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check 2 distinct parts" }));
     await screen.findByText("Mouser");
     expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
-      "Reference", "Manufacturer Part Number", "Manufacturer", "Qty", "Supply", "Stock", "Stores", "Unit price", "Extended", "Distributor", "Lead time",
+      "Status", "Part", "Per board", "Need", "In stock", "Price", "Line cost", "Vendor", "Lifecycle",
     ]);
     expect(screen.getByRole("group", { name: "Needs a look" }).textContent).toBe("Short for this build1Not priced1End of life1");
     fireEvent.click(screen.getByRole("button", { name: /End of life/ }));
@@ -147,7 +155,7 @@ describe("the BOM file view", () => {
     fireEvent.change(screen.getByLabelText("Search parts"), { target: { value: "r2" } });
     fireEvent.submit(screen.getByRole("search"));
     expect(screen.queryByText("LM,358")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Show part details" }));
+    fireEvent.click(screen.getByRole("button", { name: "R-10K" }));
     expect(await screen.findByText("Sheet of p1")).toBeTruthy();
   });
 
@@ -178,9 +186,10 @@ describe("the BOM file view", () => {
     vi.mocked(saveBomCheck).mockResolvedValue({ id: "s1" } as SavedBomCheckDetail);
     render(<BomFileView user={QA} onOpenCheck={onOpenCheck} />);
     await choose(CSV, "Customer quote.csv");
-    fireEvent.change(screen.getByLabelText("Boards to build"), { target: { value: "3" } });
     fireEvent.click(screen.getByRole("button", { name: "Check 2 distinct parts" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Save check" }));
+    await screen.findByRole("button", { name: "Save check" });
+    boardsTo(3);
+    fireEvent.click(screen.getByRole("button", { name: "Save check", hidden: true }));
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Customer quote");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onOpenCheck).toHaveBeenCalledWith("s1"));
