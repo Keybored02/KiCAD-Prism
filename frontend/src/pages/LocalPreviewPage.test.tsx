@@ -1,15 +1,19 @@
 import { File as NodeFile } from "node:buffer";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { LocalPreviewProvider } from "@/features/local-preview/local-preview-provider";
+import type { EcadViewer } from "@/lib/ecad-viewer";
 import type { User, UserRole } from "@/types/auth";
 import { LocalPreviewPage } from "./LocalPreviewPage";
 
+const drawn = vi.hoisted(() => new Map<string, EcadViewer>());
 vi.mock("@/components/ecad-viewer-host", () => ({
-    EcadViewerHost: ({ sources, active }: { sources: { filename: string }[]; active: boolean }) =>
-        <p>{`${active ? "shown" : "hidden"}: ${sources.map((source) => source.filename).join(" ")}`}</p>,
+    EcadViewerHost: ({ viewer, sources, active }: { viewer: EcadViewer; sources: { filename: string }[]; active: boolean }) => {
+        drawn.set(viewer.view, viewer);
+        return <p>{`${active ? "shown" : "hidden"}: ${sources.map((source) => source.filename).join(" ")}`}</p>;
+    },
 }));
 vi.mock("@/components/ecad-viewer-controls", () => ({ EcadViewerControls: () => null }));
 
@@ -91,5 +95,60 @@ it("lists the files when there is no KiCad design among them", async () => {
 it("says why the files cannot be opened, and lets the user choose again", async () => {
     choose({ "broken.zip": "not a zip file at all, only text" });
     expect((await screen.findByRole("alert")).textContent).toBe("This is not a ZIP file, or it is not complete.");
-    expect(screen.getByRole("button", { name: "Choose folder" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Choose project" })).toBeTruthy();
+});
+
+/** jsdom's own refuses the files of Node, which are the ones that can be read here. */
+class SentForm {
+    entries: [string, unknown, string?][] = [];
+    append(name: string, value: unknown, filename?: string) { this.entries.push([name, value, filename]); }
+}
+
+const PLACED = `(kicad_sch (version 20250114) (uuid "top") (lib_symbols (symbol "Device:R" (pin "1")) (symbol "Lib:Secret"))
+    (symbol (lib_id "Device:R") (uuid "1") (property "Reference" "R42") (property "Value" "10k") (property "Footprint" "Res:R_0402") (property "Tolerance" "1%")))`;
+const BOARD = `(kicad_pcb (version 20241229) (footprint "Lib:Secret" (property "Reference" "U1"))
+    (footprint "Res:R_0402" (property "Reference" "R42") (model "\${KIPRJMOD}/3d/R_0402.step")))`;
+
+/** Opens the design and selects R42 in the schematic. */
+async function pickR42(role?: UserRole) {
+    choose({ ...PROJECT, "secret.kicad_sch": PLACED, "secret.kicad_pcb": BOARD, "R_0402.STEP": "solid", "other.step": "secret" }, role);
+    await screen.findByText("shown: secret.kicad_sch secret.kicad_pro");
+    const element = Object.assign(document.createElement("div"), { replaceSources: () => Promise.resolve() });
+    act(() => drawn.get("sch")!.attach(element as never));
+    act(() => { element.dispatchEvent(new CustomEvent("ecad-viewer:selection", { detail: { sourceContext: "SCH", itemType: "symbol", reference: "R42", uuid: "1" } })); });
+}
+
+it("shows the selected part, without asking the server", async () => {
+    await pickR42();
+    expect(screen.getByRole("heading", { name: "R42" })).toBeTruthy();
+    expect(screen.getByText("1%")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Propose part" })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "Escape", code: "Escape" });
+    expect(screen.queryByRole("heading", { name: "R42" })).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+});
+
+it("proposes one part to the library when told to, and sends nothing else of the design", async () => {
+    send.mockResolvedValue(Response.json({ id: "import-1" }, { status: 202 }));
+    vi.stubGlobal("FormData", SentForm);
+    await pickR42();
+    fireEvent.click(screen.getByRole("button", { name: "Propose part" }));
+    expect((await screen.findByRole("link", { name: "Open" })).getAttribute("href")).toContain("session=import-1");
+    expect(send).toHaveBeenCalledTimes(1);
+    const [url, { body }] = send.mock.calls[0];
+    expect(url).toBe("/api/catalog/import-sessions/local-part");
+    const [[, part], ...files] = (body as SentForm).entries;
+    expect(JSON.parse(part as string)).toEqual({
+        reference: "R42", value: "10k", footprint: "Res:R_0402", symbol_lib_id: "Device:R",
+        fields: { Reference: "R42", Value: "10k", Footprint: "Res:R_0402", Tolerance: "1%" },
+        symbol: '(symbol "Device:R" (pin "1"))', symbol_version: "20250114",
+        footprint_text: '(footprint "Res:R_0402" (property "Reference" "R42") (model "${KIPRJMOD}/3d/R_0402.step"))', footprint_version: "20241229",
+    });
+    expect(files.map(([name, , filename]) => [name, filename])).toEqual([["files", "R_0402.STEP"]]);
+});
+
+it("offers no proposal to a user who cannot write to the library", async () => {
+    await pickR42("viewer");
+    expect(screen.getByRole("heading", { name: "R42" })).toBeTruthy();
+    expect(screen.queryByText("Library & sourcing")).toBeNull();
 });

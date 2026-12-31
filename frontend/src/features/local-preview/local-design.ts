@@ -21,7 +21,7 @@ function finder({ files }: LocalFiles) {
     return (path: string) => byPath.get(path.toLowerCase());
 }
 
-async function textOf(file: LocalFile): Promise<string> {
+export async function textOf(file: LocalFile): Promise<string> {
     let content: Blob;
     try {
         content = await file.read();
@@ -112,6 +112,9 @@ export async function readLocalSchematic(opened: LocalFiles, design: LocalDesign
     });
     return { sources: [root, ...settings, ...sheets], missing };
 }
+
+/** The 3D export of the board, by the name KiCad gives it. */
+export const exportOf = (opened: LocalFiles, design: LocalDesign) => finder(opened)(`${design.path}.glb`);
 
 export async function readLocalBoard(opened: LocalFiles, design: LocalDesign): Promise<EcadSource[]> {
     const [board, settings] = await Promise.all([

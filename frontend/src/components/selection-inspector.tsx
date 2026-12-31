@@ -61,6 +61,8 @@ interface SelectionInspectorProps {
     catalogPresence?: { projectId: string; commit: string | null };
     /** Who is looking, when Supply may be shown for the selected component (the viewer is at the head of the project). */
     supplyUser?: User | null;
+    /** In place of the library and supply rows, for a design Prism does not hold. Null hides them. */
+    sourcing?: ReactNode;
     /** Matching schematic label instances for net / global-label selections. */
     labelInstances?: LabelInstanceRef[];
     onNavigateLabelInstance?: (direction: -1 | 1) => void;
@@ -438,6 +440,7 @@ export function SelectionInspector({
     importingComponent = false,
     catalogPresence,
     supplyUser = null,
+    sourcing,
     labelInstances = [],
     onNavigateLabelInstance,
     onFocusLabelInstance,
@@ -643,12 +646,12 @@ export function SelectionInspector({
                         </>
                     )}
 
-                    {selection.kind !== "net" && (
+                    {sourcing !== null && selection.kind !== "net" && (
                         <>
                             <Separator />
                             <CollapsibleSection title="Library & sourcing">
                                 <div className="border bg-card/40 px-3">
-                                    {onImportComponent && catalogPresence && component ? (
+                                    {sourcing ? sourcing : onImportComponent && catalogPresence && component ? (
                                         <CatalogPresenceRow
                                             projectId={catalogPresence.projectId}
                                             commit={catalogPresence.commit}
