@@ -27,8 +27,7 @@ that runs Git for it.
 
 ## Install
 
-1. In Prism, open **Apps & Integrations** and copy the **Repository address**
-   on the **KiCad plugin** card.
+1. In Prism, open **Settings → KiCad plugin** and copy the **Repository address**.
 2. In KiCad's project window, open **Plugin and Content Manager**.
 3. Select **Manage…**, select **+**, paste the address and save.
 4. Choose **Prism** in the repository list at the top.
@@ -41,8 +40,8 @@ that runs Git for it.
 The first time, Prism starts its agent and offers two options: start at login,
 and open `prism://` links. Then enter your server in **Settings** and sign in.
 
-If the card has a download link instead of an address, your server does not
-offer the plugin. Download the file for your system, then use **Install from
+If you see a download link instead of an address, your server does not have the
+plugin. Download the file for your system, then use **Install from
 File…** in **Plugin and Content Manager**. For KiCad 11, take the file with
 `kicad11` in its name. Updates are then manual too.
 

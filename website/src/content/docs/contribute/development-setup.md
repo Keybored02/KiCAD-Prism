@@ -428,6 +428,21 @@ cargo deny check licenses sources
 - After changing a crate the 3D viewer compiles, rebuild its WebAssembly with
   `npm run build:analytic-wasm` in `kicad-prism-viewer/`.
 
+### KiCad plugin and agent
+
+Every change to the plugin or its agent needs a new version, or nobody receives
+it. Raise `VERSION` in `tools/kicad_plugin/version.py`, copy that file to
+`tools/prism_agent/version.py`, then run:
+
+```bash
+python -m pytest tools/tests
+python scripts/kicad_plugin_release.py check --since origin/dev
+```
+
+`CONTRIBUTING.md` lists the files this covers.
+[Release process](/KiCAD-Prism/contribute/release-process/#other-release-workflows)
+explains how a new version reaches KiCad.
+
 ### Compose files
 
 From the repository root:
