@@ -4,14 +4,14 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { downloadFile } from "@/components/release-studio/api";
 
+import { asUsed } from "./after-run";
 import * as api from "./api";
 import { CopyDialog } from "./copy-dialog";
 import { freeName } from "./names";
-import { OptionsDialog } from "./options-dialog";
 import type { Workflow } from "./types";
 import { WorkflowMenu, type WorkflowAction } from "./workflow-menu";
 
-type Asked = "options" | "copy" | "unshare" | "reset" | "remove";
+type Asked = "copy" | "unshare" | "reset" | "remove";
 
 /** A card's menu, with the dialogs and requests behind it. */
 export function WorkflowActions({ projectId, workflow, workflows, canChoose, canCreate, isAdmin, onOpen, onLastRun, onChanged }: {
@@ -21,7 +21,7 @@ export function WorkflowActions({ projectId, workflow, workflows, canChoose, can
     canChoose: boolean;
     canCreate: boolean;
     isAdmin: boolean;
-    /** Show its steps in the editor. */
+    /** Show it in the editor. */
     onOpen: () => void;
     onLastRun?: () => void;
     onChanged: () => Promise<void>;
@@ -48,11 +48,10 @@ export function WorkflowActions({ projectId, workflow, workflows, canChoose, can
         edit: onOpen,
         view: onOpen,
         "last-run": () => onLastRun?.(),
-        options: () => setAsked("options"),
-        duplicate: () => void change(() => api.createWorkflow(projectId, { ...definition, name: freeName(definition.name, workflows) })),
+        duplicate: () => void change(() => api.createWorkflow(projectId, { ...asUsed(workflow), name: freeName(definition.name, workflows) })),
         copy: () => setAsked("copy"),
         export: () => {
-            void downloadFile(api.exportUrl(projectId, workflow), `${definition.name}.prism-workflow.json`)
+            void downloadFile(api.exportUrl(projectId, workflow), `${definition.name}.${definition.files.length > 0 ? "zip" : "json"}`)
                 .catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Download failed"));
         },
         share: () => void change(() => api.shareWorkflow(projectId, workflow, true)),
@@ -88,10 +87,10 @@ export function WorkflowActions({ projectId, workflow, workflows, canChoose, can
     const prisms = origin === "prism";
     const canHide = canChoose && (origin !== "project" || shared);
     const allowed: Record<WorkflowAction, boolean> = {
-        edit: canEdit,
-        view: !canEdit,
+        // Who can't change its steps still chooses how this project uses it.
+        edit: canEdit || canChoose,
+        view: !canEdit && !canChoose,
         "last-run": onLastRun !== undefined,
-        options: canChoose,
         duplicate: canCreate,
         copy: canCreate,
         export: true,
@@ -102,7 +101,7 @@ export function WorkflowActions({ projectId, workflow, workflows, canChoose, can
         reset: canEdit && prisms && customized,
         remove: canEdit && !prisms,
     };
-    const confirm = asked && asked !== "options" && asked !== "copy" ? confirms[asked] : null;
+    const confirm = asked && asked !== "copy" ? confirms[asked] : null;
 
     return (
         <>
@@ -111,9 +110,6 @@ export function WorkflowActions({ projectId, workflow, workflows, canChoose, can
                 allowed={allowed}
                 onAction={(action) => run[action]()}
             />
-            {asked === "options" && (
-                <OptionsDialog projectId={projectId} workflow={workflow} onSaved={onChanged} onClose={() => setAsked(null)} />
-            )}
             {asked === "copy" && <CopyDialog projectId={projectId} workflow={workflow} onClose={() => setAsked(null)} />}
             {confirm && (
                 <ConfirmDialog

@@ -125,7 +125,8 @@ class WorkflowFile(_Model):
     """A file uploaded with the workflow. ``{files}`` is the folder that holds them."""
 
     name: str
-    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    #: Empty, or of no file that Prism has, when the workflow was imported without it.
+    sha256: str = Field("", pattern=r"^([0-9a-f]{64})?$")
 
 
 class WorkflowDefinition(_Model):
@@ -134,6 +135,8 @@ class WorkflowDefinition(_Model):
     schema_name: Literal["prism.workflow/1"] = Field(SCHEMA, alias="schema")
     name: Label
     description: str = Field("", max_length=2000)
+    #: One of the names the browser has a picture for. Empty is the one of ``save_to``.
+    icon: str = Field("", pattern=r"^[a-z0-9-]{0,40}$")
     #: The project's design or manufacturing outputs folder, or ``assets/renders``.
     save_to: Literal["design", "manufacturing", "renders"] = "manufacturing"
     options: dict[Identifier, Option] = Field(default_factory=dict, max_length=30)

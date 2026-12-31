@@ -33,9 +33,9 @@ export function uploadPlugin(file: File): Promise<Plugin> {
     return fetchJson<Plugin>(`${PLUGINS}/upload`, { method: "POST", body }, "Could not install the plugin");
 }
 
-/** Another version, or with none the newest. */
-export const installVersion = (plugin: Plugin, version = "") =>
-    fetchJson<Plugin>(at(plugin, "/install"), json("POST", { version }), "Could not install that version");
+/** Another version, or with none the newest. ``extras`` changes the packages installed with it. */
+export const installVersion = (plugin: Plugin, version = "", extras?: string[]) =>
+    fetchJson<Plugin>(at(plugin, "/install"), json("POST", { version, extras }), "Could not install that version");
 
 export const applyVersion = (plugin: Plugin, { digest }: Pick<InstalledVersion, "digest">) =>
     fetchJson<Plugin>(at(plugin, `/versions/${digest}/use`), { method: "POST", headers: { "If-Match": plugin.etag } }, "Could not use that version");

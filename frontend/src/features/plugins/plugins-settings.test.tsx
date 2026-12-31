@@ -29,14 +29,14 @@ const kicad: PluginRepository = { id: 1, name: "KiCad official repository", url:
 const kikit: Plugin = {
     id: "kikit", name: "KiKit", source: { kind: "pypi", package: "KiKit" }, version: "1.8.1", enabled: true, pinned: false,
     commands: ["kikit"], starts: {}, about: { summary: "Panels", license: "MIT", homepage: "https://example.org", starts: [], size: 1 },
-    ready: true, problem: "", update: "", check_error: "", job: null, etag: '"plugin:kikit:3"',
+    ready: true, problem: "", tested: null, update: "", check_error: "", job: null, etag: '"plugin:kikit:3"',
 };
 const bom: Plugin = {
     ...kikit, id: "bom", name: "BOM", version: "2.9", commands: [], source: { kind: "repository", repository: URL, identifier: "org.bom" },
     about: { ...kikit.about, summary: "Parts", starts: ["bom/run.py", "bom/window.py"] }, update: "2.10", etag: '"plugin:bom:1"',
 };
 const listed: AvailablePlugin = {
-    identifier: "org.bom", name: "BOM", description: "Parts", author: "Ada", repository: 1, repository_url: URL, plugin: "bom", version: "2.10", problem: "",
+    identifier: "org.bom", name: "BOM", description: "Parts", author: "Ada", repository: 1, repository_url: URL, plugin: "bom", version: "2.10", problem: "", tested: null,
 };
 const old: AvailablePlugin = { ...listed, identifier: "org.old", name: "Old", plugin: "org-old", version: "1.0", problem: "For KiCad 9.0" };
 
@@ -68,7 +68,7 @@ it("lists the installed plugins with their commands, and updates one", async () 
     expect(screen.getByText("kikit")).toBeTruthy();
     expect(screen.getByText("PyPI, KiKit")).toBeTruthy();
     expect(await screen.findByText("KiCad official repository")).toBeTruthy();
-    expect(screen.getByText(/declares no command/)).toBeTruthy();
+    expect(screen.getByText(/names no command/)).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Update BOM" }));
     await waitFor(() => expect(mocks.installVersion).toHaveBeenCalledWith(bom, "2.10"));
     type("Search plugins", "panel");
@@ -105,9 +105,10 @@ it("tells administrators on the Settings button, and nobody else", async () => {
 });
 
 it("installs KiKit from PyPI, where its command is", async () => {
-    const window: AvailablePlugin = { ...listed, identifier: "com.github.yaqwsx.kikit", name: "KiKit", plugin: "com-github-yaqwsx-kikit" };
+    const tested = { version: "1.8.1", kicad: "10.0.4", pypi: "KiKit", note: "3D printed stencils need OpenSCAD on the server." };
+    const window: AvailablePlugin = { ...listed, identifier: "com.github.yaqwsx.kikit", name: "KiKit", plugin: "kikit", tested };
     const installed: Plugin = {
-        ...bom, id: window.plugin, name: "KiKit", source: { kind: "repository", repository: URL, identifier: window.identifier }, about: { ...bom.about, starts: [] },
+        ...bom, id: "com-github-yaqwsx-kikit", name: "KiKit", tested, source: { kind: "repository", repository: URL, identifier: window.identifier }, about: { ...bom.about, starts: [] },
     };
     mocks.listPlugins.mockResolvedValue([installed]);
     mocks.searchPlugins.mockResolvedValue([window]);
@@ -117,10 +118,23 @@ it("installs KiKit from PyPI, where its command is", async () => {
     await waitFor(() => expect(mocks.removePlugin).toHaveBeenCalledWith(installed));
     click("Available");
     expect(await screen.findByText("from PyPI")).toBeTruthy();
+    expect(screen.getByText("Tested on KiCad 10.0.4")).toBeTruthy();
+    expect(screen.getByText(tested.note)).toBeTruthy();
     await waitFor(() => expect((screen.getByRole("button", { name: "Install KiKit" }) as HTMLButtonElement).disabled).toBe(false));
     click("Install KiKit");
     await waitFor(() => expect(mocks.addPlugin).toHaveBeenCalledTimes(2));
-    expect(mocks.addPlugin).toHaveBeenLastCalledWith({ kind: "pypi", package: "KiKit" });
+    // The server knows that the command is on PyPI.
+    expect(mocks.addPlugin).toHaveBeenLastCalledWith({ kind: "repository", repository: URL, identifier: window.identifier }, "2.10");
+});
+
+it("installs other packages with a plugin", async () => {
+    mocks.listPlugins.mockResolvedValue([{ ...kikit, source: { ...kikit.source, extras: ["setuptools<81"] } }]);
+    render(<PluginsSettings />);
+    expect(await screen.findByText("PyPI, KiKit, with setuptools<81")).toBeTruthy();
+    await choose("KiKit", "Extra packages");
+    type("Packages", "setuptools<81, PcbDraw,");
+    click("Install again");
+    await waitFor(() => expect(mocks.installVersion).toHaveBeenCalledWith(expect.objectContaining({ id: "kikit" }), "1.8.1", ["setuptools<81", "PcbDraw"]));
 });
 
 it("installs an available plugin at the version it shows", async () => {
@@ -210,7 +224,7 @@ it("installs from GitHub, and asks which file when there are several", async () 
     fireEvent.keyDown(await screen.findByLabelText("The release has several files"), { key: "Enter" });
     fireEvent.click(await screen.findByRole("option", { name: "b.zip" }));
     click("Install");
-    await waitFor(() => expect(mocks.addPlugin).toHaveBeenLastCalledWith({ kind: "github", repository: "o/tool", file: "b.zip" }, ""));
+    await waitFor(() => expect(mocks.addPlugin).toHaveBeenLastCalledWith({ kind: "github", repository: "o/tool", file: "b.zip", extras: [] }, ""));
     expect(await screen.findByText("kikit")).toBeTruthy();
 });
 
@@ -222,9 +236,10 @@ it("says why a package can't be installed, and takes a file", async () => {
     click("PyPI");
     type("Package", "nope");
     type("Version", "2");
+    type("Extra packages", "numpy<3");
     click("Install");
     expect((await screen.findByRole("alert")).textContent).toBe("there is no package nope");
-    expect(mocks.addPlugin).toHaveBeenCalledWith({ kind: "pypi", package: "nope" }, "2");
+    expect(mocks.addPlugin).toHaveBeenCalledWith({ kind: "pypi", package: "nope", extras: ["numpy<3"] }, "2");
     click("File");
     expect(screen.queryByRole("alert")).toBeNull();
     const file = new File(["x"], "tool.zip");

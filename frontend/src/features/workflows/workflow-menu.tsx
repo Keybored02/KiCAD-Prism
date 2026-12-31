@@ -1,5 +1,5 @@
 import {
-    Copy, Download, Eye, EyeOff, FolderInput, History, ListOrdered, MoreHorizontal, Pencil, RotateCcw, Share2, SlidersHorizontal, Trash2, type LucideIcon,
+    Copy, Download, Eye, EyeOff, FolderInput, History, ListOrdered, MoreHorizontal, Pencil, RotateCcw, Share2, Trash2, type LucideIcon,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -7,13 +7,12 @@ import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-export type WorkflowAction = "edit" | "view" | "last-run" | "options" | "duplicate" | "copy" | "export" | "share" | "unshare" | "hide" | "show" | "reset" | "remove";
+export type WorkflowAction = "edit" | "view" | "last-run" | "duplicate" | "copy" | "export" | "share" | "unshare" | "hide" | "show" | "reset" | "remove";
 
 const USE: [WorkflowAction, string, LucideIcon][] = [
     ["edit", "Edit", Pencil],
     ["view", "View steps", ListOrdered],
     ["last-run", "Last run", History],
-    ["options", "Options", SlidersHorizontal],
     ["duplicate", "Duplicate", Copy],
     ["copy", "Copy to a project", FolderInput],
     ["export", "Export", Download],

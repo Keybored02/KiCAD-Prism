@@ -13,7 +13,6 @@ import {
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { useJob } from "@/features/workflows/use-job";
 
-import { onPypi } from "./on-pypi";
 import { isInstalling } from "./status";
 import type { Plugin } from "./types";
 
@@ -21,6 +20,7 @@ export interface PluginActions {
     update: (plugin: Plugin) => void;
     showVersions: (plugin: Plugin) => void;
     nameCommands: (plugin: Plugin) => void;
+    changePackages: (plugin: Plugin) => void;
     togglePin: (plugin: Plugin) => void;
     toggle: (plugin: Plugin) => void;
     remove: (plugin: Plugin) => void;
@@ -41,7 +41,8 @@ export function PluginRow({ plugin, from, busy, actions }: PluginRowProps) {
     const { about, job, version, update } = plugin;
     const installing = isInstalling(plugin);
     const failed = job?.status === "failed";
-    const pypi = plugin.source.kind === "repository" ? onPypi(plugin.source.identifier) : null;
+    const pypi = plugin.source.kind === "repository" ? plugin.tested?.pypi : "";
+    const extras = plugin.source.extras ?? [];
     return (
         <li className="flex flex-col gap-2 rounded-lg border p-4">
             <div className="flex items-start justify-between gap-3">
@@ -59,7 +60,7 @@ export function PluginRow({ plugin, from, busy, actions }: PluginRowProps) {
                         </div>
                     )}
                     {about.summary && <p className="text-sm text-muted-foreground">{about.summary}</p>}
-                    <p className="break-words text-xs text-muted-foreground">{from}</p>
+                    <p className="break-words text-xs text-muted-foreground">{extras.length > 0 ? `${from}, with ${extras.join(", ")}` : from}</p>
                 </div>
                 <div className="flex shrink-0 gap-2">
                     {update && !installing && (
@@ -80,11 +81,11 @@ export function PluginRow({ plugin, from, busy, actions }: PluginRowProps) {
             {version && plugin.commands.length === 0 && !installing && (
                 pypi ? (
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-sm text-muted-foreground">Its command is in the package on PyPI, {pypi.package}.</p>
+                        <p className="text-sm text-muted-foreground">Its command is in the package on PyPI, {pypi}.</p>
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => actions.switchToPypi(plugin)}>Switch to it</Button>
                     </div>
                 ) : <p className="text-sm text-muted-foreground">
-                    {about.starts.length > 0 ? "It declares no command. Name one from Commands." : "It has no file to start."}
+                    {about.starts.length > 0 ? "It names no command. Name one from Commands." : "Prism found no file to start."}
                 </p>
             )}
             {plugin.problem && <p className="text-sm text-muted-foreground">{plugin.problem}.</p>}
@@ -117,6 +118,7 @@ function Menu({ plugin, busy, actions }: Omit<PluginRowProps, "from">) {
             <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => actions.showVersions(plugin)}>Versions</DropdownMenuItem>
                 {plugin.about.starts.length > 0 && <DropdownMenuItem onSelect={() => actions.nameCommands(plugin)}>Commands</DropdownMenuItem>}
+                {installed && <DropdownMenuItem onSelect={() => actions.changePackages(plugin)}>Extra packages</DropdownMenuItem>}
                 {installed && <DropdownMenuItem onSelect={() => actions.togglePin(plugin)}>{plugin.pinned ? "Unpin" : "Pin this version"}</DropdownMenuItem>}
                 {installed && <DropdownMenuItem onSelect={() => actions.toggle(plugin)}>{plugin.enabled ? "Turn off" : "Turn on"}</DropdownMenuItem>}
                 <DropdownMenuSeparator />

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DEFINITION, stepOf, workflow } from "@/features/workflows/fixtures.test-support";
+import { DEFINITION, listOf, stepOf, workflow } from "@/features/workflows/fixtures.test-support";
 import type { LastRun, Workflow } from "@/features/workflows/types";
 import { fetchApi } from "@/lib/api";
 import { forgetServerState } from "@/lib/server-state";
@@ -57,7 +57,7 @@ function serve(workflows: Workflow[], jobs: Route = {}, runs: LastRun[] = []) {
             if (init?.body instanceof FormData) return Response.json({ name: (init.body.get("file") as File).name, sha256: "a".repeat(64), size: 1 });
             return Response.json(path === "workflows" ? { job_id: "j1" } : path.endsWith("/commit") ? { job_id: "c1" } : workflows[0]);
         }
-        if (path === "workflow-definitions") return Response.json({ workflows, jobset: null, separate_steps: {}, can_create: true });
+        if (path === "workflow-definitions") return Response.json(listOf(workflows));
         if (path === "workflow-runs") return Response.json(runs);
         if (path === "variants") return Response.json({ variants: [{ name: "Lite" }] });
         if (path.includes("/logs")) return Response.json({ lines: ["first", "second"] });
@@ -66,7 +66,7 @@ function serve(workflows: Workflow[], jobs: Route = {}, runs: LastRun[] = []) {
 }
 
 const show = (canRun = true, role = "designer") =>
-    render(<WorkflowsPanel projectId="p1" user={{ role } as User} canRun={canRun} />);
+    render(<WorkflowsPanel projectId="p1" user={{ role } as User} canRun={canRun} checkoutBranch={null} />);
 const openMenu = async (name: string) =>
     fireEvent.keyDown(await screen.findByRole("button", { name: `Actions for ${name}` }), { key: "Enter" });
 const choose = async (label: string) => fireEvent.click(await screen.findByRole("menuitem", { name: label }));
@@ -173,9 +173,9 @@ describe("the menu of a workflow", () => {
         serve([workflow("design", { customized: true }), mine, shared]);
         const { unmount } = show();
         const expected = {
-            "Design Outputs": ["Edit", "Options", "Duplicate", "Copy to a project", "Export", "Hide", "Reset to default"],
-            Mine: ["Edit", "Options", "Duplicate", "Copy to a project", "Export", "Remove"],
-            Ours: ["View steps", "Options", "Duplicate", "Copy to a project", "Export", "Hide"],
+            "Design Outputs": ["Edit", "Duplicate", "Copy to a project", "Export", "Hide", "Reset to default"],
+            Mine: ["Edit", "Duplicate", "Copy to a project", "Export", "Remove"],
+            Ours: ["Edit", "Duplicate", "Copy to a project", "Export", "Hide"],
         };
         for (const [name, labels] of Object.entries(expected)) {
             await openMenu(name);
@@ -210,19 +210,18 @@ describe("the menu of a workflow", () => {
     });
 
     it("saves only the options that differ from the workflow's", async () => {
-        serve([PANEL]);
+        serve([{ ...PANEL, origin: "shared", shared: true, can_edit: false }]);
         show();
         await openMenu("Panel");
-        await choose("Options");
-        const dialog = within(await screen.findByRole("dialog"));
-        fireEvent.change(dialog.getByLabelText("Columns"), { target: { value: "5" } });
-        fireEvent.click(dialog.getByLabelText("Include in new releases"));
-        fireEvent.click(dialog.getByRole("button", { name: "Save" }));
-        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-        expect(sent).toEqual([{
+        await choose("Edit");
+        const choices = within(await screen.findByRole("group", { name: "In this project" }));
+        fireEvent.change(choices.getByLabelText("Columns"), { target: { value: "5" } });
+        fireEvent.click(choices.getByLabelText("Include in new releases"));
+        fireEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(sent).toEqual([{
             method: "PUT", path: "workflow-definitions/panel/settings", etag: '"panel-s"',
             body: { ...PANEL.settings, options: { columns: 5 }, include_in_releases: true },
-        }]);
+        }]));
     });
 
     it("hides one and brings it back", async () => {
@@ -231,7 +230,7 @@ describe("the menu of a workflow", () => {
         show();
         await screen.findByRole("button", { name: "Panel" });
         expect(screen.queryByRole("button", { name: "Design Outputs" })).toBeNull();
-        fireEvent.click(screen.getByRole("button", { name: "Hidden (1)" }));
+        fireEvent.click(screen.getByRole("button", { name: "Show hidden (1)" }));
         await openMenu("Design Outputs");
         await choose("Show");
         await waitFor(() => expect(sent).toHaveLength(1));
@@ -251,32 +250,15 @@ describe("the menu of a workflow", () => {
 });
 
 describe("the editor", () => {
-    const openNew = async (label: string) => {
-        fireEvent.keyDown(await screen.findByRole("button", { name: "New workflow" }), { key: "Enter" });
-        await choose(label);
-    };
-
-    it("opens a new workflow under a free name, and gives the cards back", async () => {
-        serve([workflow("archive", { origin: "project" }, { name: "Archive for the fab" })]);
+    it("opens an empty new workflow under a free name, and gives the cards back", async () => {
+        serve([workflow("one", { origin: "project" }, { name: "New workflow" })]);
         show();
-        await openNew("Archive for the fab");
-        expect(await screen.findByRole("heading", { name: "Archive for the fab copy" })).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Archive for the fab" })).toBeNull();
+        const cards = () => screen.findAllByRole("button", { name: "New workflow" });
+        fireEvent.click((await cards())[0]);
+        expect(await screen.findByRole("heading", { name: "New workflow copy" })).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Back to workflows" }));
-        expect(await screen.findByRole("button", { name: "Archive for the fab" })).toBeInTheDocument();
+        expect(await cards()).toHaveLength(2);
         expect(sent).toEqual([]);
-    });
-
-    it("uploads the files that a workflow to start from needs", async () => {
-        serve([]);
-        show();
-        await openNew("KiKit panel");
-        expect(await screen.findByRole("heading", { name: "KiKit panel" })).toBeInTheDocument();
-        expect(sent.map(({ path, body }) => [path, (body as File).name])).toEqual(
-            ["vcuts.json", "mouse-bites.json", "panel_drc.py"].map((name) => ["workflow-definitions/files", name]),
-        );
-        expect(screen.getByText("panel_drc.py")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Edit Separate boards with" })).toBeInTheDocument();
     });
 
     it("opens a workflow from its card", async () => {
@@ -284,19 +266,17 @@ describe("the editor", () => {
         show();
         await openMenu("Panel");
         await choose("Edit");
-        expect(await screen.findByRole("group", { name: "Panelize" })).toBeInTheDocument();
+        expect(await screen.findByRole("group", { name: "Details" })).toBeInTheDocument();
     });
 });
 
 describe("copying a workflow to a project", () => {
-    it("sends it with its files, under a name that is free there", async () => {
-        serve([PANEL]);
+    it("sends it as this project uses it, under a name that is free there", async () => {
+        serve([{ ...PANEL, settings: { ...PANEL.settings, save_to: "renders" } }]);
         const here = vi.mocked(fetchApi).getMockImplementation()!;
-        const exported = { workflow: PANEL.definition, contents: { x: "y" } };
         vi.mocked(fetchApi).mockImplementation(async (input, init) => {
             const url = String(input);
             if (url === "/api/projects/") return Response.json([{ id: "p1", name: "Here" }, { id: "p2", name: "b", display_name: "Beta" }]);
-            if (url.endsWith("/export")) return Response.json(exported);
             return here(url.replace("/projects/p2/", "/projects/p1/there/"), init);
         });
         vi.mocked(fetchApi).mockImplementationOnce(here);
@@ -306,37 +286,51 @@ describe("copying a workflow to a project", () => {
         expect(screen.getByRole("button", { name: "Copy" })).toBeDisabled();
         await waitFor(() => expect(screen.getByRole("combobox", { name: "To project" })).toHaveTextContent("Choose a project"));
         await chooseOption("To project", "Beta");
-        const list = { workflows: [PANEL], jobset: null, separate_steps: {}, can_create: true };
+        const list = listOf([PANEL]);
         const now = vi.mocked(fetchApi).getMockImplementation()!;
         vi.mocked(fetchApi).mockImplementation(async (input, init) =>
-            (String(input) === "/api/projects/p2/workflow-definitions" ? Response.json(list) : now(input, init)));
+            (String(input) === "/api/projects/p2/workflow-definitions" && !init?.method ? Response.json(list) : now(input, init)));
         fireEvent.click(screen.getByRole("button", { name: "Copy" }));
         await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Panel copied to Beta"));
-        expect(sent).toEqual([{ method: "POST", path: "there/workflow-definitions/import?name=Panel+copy", body: exported, etag: null }]);
+        expect(sent).toEqual([{
+            method: "POST", path: "there/workflow-definitions", body: { ...PANEL.definition, name: "Panel copy", save_to: "renders" }, etag: null,
+        }]);
         expect(screen.queryByRole("dialog")).toBeNull();
     });
 });
 
 describe("importing a workflow", () => {
-    const chooseFile = async (content: string) => {
+    const chooseFile = async (answer: () => Response) => {
         serve([PANEL]);
+        const here = vi.mocked(fetchApi).getMockImplementation()!;
+        vi.mocked(fetchApi).mockImplementation(async (input, init) => {
+            const answered = await here(input, init);
+            return String(input).endsWith("/import") ? answer() : answered;
+        });
         show();
         await screen.findByRole("button", { name: "Panel" });
-        // jsdom has no File.text().
-        const file = Object.assign(new File([content], "p.json"), { text: async () => content });
+        const file = new File(["x"], "Panel.zip");
         fireEvent.change(screen.getByLabelText("Workflow file"), { target: { files: [file] } });
+        return file;
     };
+    const refusal = (status: number, body: object) => () => Response.json(body, { status });
 
-    it("gives it a free name", async () => {
-        const exported = { workflow: { ...PANEL.definition }, contents: {} };
-        await chooseFile(JSON.stringify(exported));
-        await waitFor(() => expect(sent).toHaveLength(1));
-        expect(sent[0]).toMatchObject({ path: "workflow-definitions/import?name=Panel+copy", body: exported });
+    it("sends the file, and says which workflow it was", async () => {
+        const file = await chooseFile(() => Response.json(workflow("new", {}, { name: "Panel copy" })));
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Panel copy imported"));
+        expect(sent).toEqual([{ method: "POST", path: "workflow-definitions/import", body: file, etag: null }]);
     });
 
-    it.each(["not json", "{}"])("refuses another file: %s", async (content) => {
-        await chooseFile(content);
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("p.json isn't a workflow exported from Prism"));
-        expect(sent).toEqual([]);
+    it("lists the files that didn't come with it, and imports it anyway", async () => {
+        await chooseFile(refusal(409, { detail: "x", code: "files_missing", missing: ["a.json", "b.py"] }));
+        expect(await screen.findByText(/Panel.zip doesn't have a.json, b.py/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Import anyway" }));
+        await waitFor(() => expect(sent.at(-1)?.path).toBe("workflow-definitions/import?without_files=true"));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("says why a file can't be imported", async () => {
+        await chooseFile(refusal(422, { detail: "Panel.zip isn't a workflow exported from Prism" }));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Panel.zip isn't a workflow exported from Prism"));
     });
 });

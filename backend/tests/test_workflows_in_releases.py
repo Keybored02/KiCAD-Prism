@@ -86,7 +86,6 @@ class BuildTests(unittest.TestCase):
             (release.project_service, "get_project_by_id", lambda _id: project),
             (release.project_service, "path_config_for", lambda _project: paths),
             (release.jobs, "check_variants", mock.Mock()),
-            (store, "exported", lambda definition: {"workflow": definition, "contents": {}}),
         ):
             self.enterContext(mock.patch.object(target, name, value))
         self.enterContext(mock.patch.dict(replayed.CANDIDATE, {"commit_sha": self.commit}))
@@ -159,7 +158,7 @@ class BuildTests(unittest.TestCase):
         self.build(chosen(workflow(step("one", "make a=1 b=2 {revision} {date}", "a"))), revision="R7", release_date="2026-12-01")
         evidence = unpacked(self.dossier.evidence_bytes)
         saved = json.loads(evidence["raw/workflows/W/workflow.json"])
-        self.assertEqual((saved["workflow"]["name"], saved["contents"]), ("W", {}))
+        self.assertEqual((saved["name"], len(saved["steps"])), ("W", 1))
         log = evidence["logs/workflow-1-1-one.log"].decode()
         self.assertIn("argv: make a=1 b=2 R7 2026-12-01", log)
         self.assertIn("b: not kept", log)

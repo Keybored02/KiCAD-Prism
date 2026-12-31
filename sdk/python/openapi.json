@@ -1971,6 +1971,16 @@
             "title": "Repository Url",
             "type": "string"
           },
+          "tested": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginTested"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "version": {
             "description": "The newest one that works on this server, or the newest",
             "title": "Version",
@@ -1988,7 +1998,8 @@
           "repository_url",
           "plugin",
           "version",
-          "problem"
+          "problem",
+          "tested"
         ],
         "title": "AvailablePlugin",
         "type": "object"
@@ -2303,6 +2314,21 @@
           "file"
         ],
         "title": "Body_import_symbol_library",
+        "type": "object"
+      },
+      "Body_import_workflow": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "The .json or .zip that Export wrote",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_workflow",
         "type": "object"
       },
       "Body_preview_metadata_csv": {
@@ -18066,6 +18092,18 @@
       "GitHubSource": {
         "additionalProperties": false,
         "properties": {
+          "extras": {
+            "default": [],
+            "description": "Packages of PyPI to install with it, such as PcbDraw or setuptools<81",
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Extras",
+            "type": "array"
+          },
           "file": {
             "default": "",
             "description": "The release's file, when it has several",
@@ -33137,6 +33175,24 @@
       "PluginInstall": {
         "additionalProperties": false,
         "properties": {
+          "extras": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The packages to install with it from now on. Left out, the same as before",
+            "title": "Extras"
+          },
           "version": {
             "default": "",
             "description": "Empty for the newest one",
@@ -33287,6 +33343,36 @@
           "error"
         ],
         "title": "PluginRepository",
+        "type": "object"
+      },
+      "PluginTested": {
+        "description": "What someone who made files with it in Prism wrote down. A plugin without this may work as well.",
+        "properties": {
+          "kicad": {
+            "title": "Kicad",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "pypi": {
+            "description": "The package on PyPI that has the command, when the KiCad plugin doesn't",
+            "title": "Pypi",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "kicad",
+          "pypi",
+          "note"
+        ],
+        "title": "PluginTested",
         "type": "object"
       },
       "PluginUpdate": {
@@ -33505,6 +33591,16 @@
             },
             "title": "Starts",
             "type": "object"
+          },
+          "tested": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginTested"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "update": {
             "description": "A newer version that works here. Empty for a pinned plugin",
@@ -38511,6 +38607,18 @@
       "PyPiSource": {
         "additionalProperties": false,
         "properties": {
+          "extras": {
+            "default": [],
+            "description": "Packages of PyPI to install with it, such as PcbDraw or setuptools<81",
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Extras",
+            "type": "array"
+          },
           "kind": {
             "const": "pypi",
             "title": "Kind",
@@ -40219,6 +40327,18 @@
       "RepositorySource": {
         "additionalProperties": false,
         "properties": {
+          "extras": {
+            "default": [],
+            "description": "Packages of PyPI to install with it, such as PcbDraw or setuptools<81",
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Extras",
+            "type": "array"
+          },
           "identifier": {
             "maxLength": 100,
             "title": "Identifier",
@@ -53408,7 +53528,20 @@
         "type": "object"
       },
       "UploadSource": {
+        "additionalProperties": false,
         "properties": {
+          "extras": {
+            "default": [],
+            "description": "Packages of PyPI to install with it, such as PcbDraw or setuptools<81",
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Extras",
+            "type": "array"
+          },
           "file": {
             "title": "File",
             "type": "string"
@@ -55514,6 +55647,12 @@
             "title": "Files",
             "type": "array"
           },
+          "icon": {
+            "default": "",
+            "pattern": "^[a-z0-9-]{0,40}$",
+            "title": "Icon",
+            "type": "string"
+          },
           "name": {
             "maxLength": 120,
             "minLength": 1,
@@ -55631,29 +55770,6 @@
         "title": "WorkflowEditors",
         "type": "object"
       },
-      "WorkflowExport": {
-        "additionalProperties": false,
-        "properties": {
-          "contents": {
-            "additionalProperties": {
-              "maxLength": 6990510,
-              "type": "string"
-            },
-            "description": "The workflow's files in base64, by sha256",
-            "maxProperties": 50,
-            "title": "Contents",
-            "type": "object"
-          },
-          "workflow": {
-            "$ref": "#/components/schemas/WorkflowDefinition"
-          }
-        },
-        "required": [
-          "workflow"
-        ],
-        "title": "WorkflowExport",
-        "type": "object"
-      },
       "WorkflowFile": {
         "additionalProperties": false,
         "description": "A file uploaded with the workflow. ``{files}`` is the folder that holds them.",
@@ -55663,14 +55779,14 @@
             "type": "string"
           },
           "sha256": {
-            "pattern": "^[0-9a-f]{64}$",
+            "default": "",
+            "pattern": "^([0-9a-f]{64})?$",
             "title": "Sha256",
             "type": "string"
           }
         },
         "required": [
-          "name",
-          "sha256"
+          "name"
         ],
         "title": "WorkflowFile",
         "type": "object"
@@ -55786,6 +55902,22 @@
             "title": "Can Create",
             "type": "boolean"
           },
+          "commands": {
+            "description": "The commands of the plugins in use",
+            "items": {
+              "type": "string"
+            },
+            "title": "Commands",
+            "type": "array"
+          },
+          "folders": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The project's folder for each value of save_to",
+            "title": "Folders",
+            "type": "object"
+          },
           "jobset": {
             "anyOf": [
               {
@@ -55817,7 +55949,9 @@
           "workflows",
           "jobset",
           "separate_steps",
-          "can_create"
+          "can_create",
+          "folders",
+          "commands"
         ],
         "title": "WorkflowList",
         "type": "object"
@@ -55966,6 +56100,18 @@
             "maxProperties": 30,
             "title": "Options",
             "type": "object"
+          },
+          "save_to": {
+            "default": "",
+            "description": "Where its files are committed. Empty is the workflow's own choice",
+            "enum": [
+              "",
+              "design",
+              "manufacturing",
+              "renders"
+            ],
+            "title": "Save To",
+            "type": "string"
           }
         },
         "title": "WorkflowSettings",
@@ -56232,6 +56378,14 @@
             "title": "Id",
             "type": "string"
           },
+          "missing_files": {
+            "description": "Files it uses that Prism doesn't have. A run needs them",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Files",
+            "type": "array"
+          },
           "origin": {
             "enum": [
               "prism",
@@ -56289,6 +56443,7 @@
           "updated_at",
           "updated_by",
           "definition",
+          "missing_files",
           "settings",
           "etag",
           "settings_etag"
@@ -76723,6 +76878,7 @@
     },
     "/api/v1/projects/{project_id}/workflow-definitions/import": {
       "post": {
+        "description": "Its files are put in place. When some are missing, the answer is 409 ``files_missing`` with their names.",
         "operationId": "import_workflow",
         "parameters": [
           {
@@ -76735,22 +76891,23 @@
             }
           },
           {
+            "description": "Import it also when some of its files are missing",
             "in": "query",
-            "name": "name",
+            "name": "without_files",
             "required": false,
             "schema": {
-              "default": "",
-              "maxLength": 120,
-              "title": "Name",
-              "type": "string"
+              "default": false,
+              "description": "Import it also when some of its files are missing",
+              "title": "Without Files",
+              "type": "boolean"
             }
           }
         ],
         "requestBody": {
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/WorkflowExport"
+                "$ref": "#/components/schemas/Body_import_workflow"
               }
             }
           },
@@ -76942,6 +77099,7 @@
     },
     "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/export": {
       "get": {
+        "description": "A JSON file, or a zip when the workflow has files.",
         "operationId": "export_workflow",
         "parameters": [
           {
@@ -76965,13 +77123,6 @@
         ],
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkflowExport"
-                }
-              }
-            },
             "description": "Successful Response"
           },
           "422": {
@@ -79603,6 +79754,7 @@
         ]
       },
       "post": {
+        "description": "Prism knows some plugins (``tested``): it names their commands and adds the packages they don't ask for.",
         "operationId": "add_plugin",
         "requestBody": {
           "content": {

@@ -167,6 +167,23 @@ class RepositoryTests(PluginCase):
         self.repo("DELETE", f"/{self.repo('GET').json[0]['id']}")
         self.assertIn("isn't in the list anymore", self.call("GET", "/org-example-tool/releases").json["detail"])
 
+    def test_a_plugin_whose_command_is_somewhere_else(self) -> None:
+        kikit = {**package("KiKit", version("1.6.0")), "identifier": "com.github.yaqwsx.kikit"}
+        known = {**package("Pdf", version("2.0")), "identifier": "com.gitlab.dennevi.Board2Pdf"}
+        self.publish(package("Any"), kikit, known)
+        listed = self.repo("GET", "/plugins").json
+        self.assertEqual([(one["name"], one["plugin"], bool(one["tested"])) for one in listed], [
+            ("KiKit", "kikit", True), ("Pdf", "com-gitlab-dennevi-board2pdf", True), ("Any", "org-example-any", False),
+        ])
+        self.internet.wheel("kikit", "1.8.1")
+        source = {"kind": "repository", "repository": URL, "identifier": "com.github.yaqwsx.kikit"}
+        added = self.call("POST", "", {"source": source, "version": "1.6.0"})
+        self.assertEqual((added.status, added.json["id"]), (202, "kikit"), added.text)
+        self.assertEqual(added.json["source"], {"kind": "pypi", "package": "KiKit", "extras": ["setuptools<81"]})
+        self.assertEqual(self.queue[-1][0]["version"], "")
+        added = self.call("POST", "", {"source": {**source, "identifier": "com.gitlab.dennevi.Board2Pdf"}}).json
+        self.assertEqual(added["starts"], {"board2pdf": "com_gitlab_dennevi_Board2Pdf/cli.py"})
+
     def test_only_administrators(self) -> None:
         paths = (("GET", ""), ("POST", ""), ("GET", "/plugins"), ("POST", "/1/refresh"), ("DELETE", "/1"))
         for method, path in paths:

@@ -36,10 +36,15 @@ export interface WorkflowFile {
     sha256: string;
 }
 
+/** Which of the project's output folders a run commits to. */
+export type SaveTo = "design" | "manufacturing" | "renders";
+
 export interface WorkflowDefinition {
     name: string;
     description: string;
-    save_to: "design" | "manufacturing" | "renders";
+    /** One of `WORKFLOW_ICONS`, or empty for the picture of `save_to`. */
+    icon: string;
+    save_to: SaveTo;
     options: Record<string, WorkflowOption>;
     steps: WorkflowStep[];
     files: WorkflowFile[];
@@ -48,6 +53,8 @@ export interface WorkflowDefinition {
 export interface WorkflowSettings {
     options: Record<string, OptionValue>;
     after_run: "commit" | "download";
+    /** Empty for the workflow's own. */
+    save_to: SaveTo | "";
     include_in_releases: boolean;
     hidden: boolean;
 }
@@ -61,6 +68,8 @@ export interface Workflow {
     can_edit: boolean;
     version: number;
     definition: WorkflowDefinition;
+    /** Files it uses that Prism doesn't have. A run needs them. */
+    missing_files: string[];
     settings: WorkflowSettings;
     etag: string;
     settings_etag: string;
@@ -90,6 +99,10 @@ export interface WorkflowList {
     /** Prism's own workflows with one step for each file, by id. */
     separate_steps: Record<string, WorkflowDefinition>;
     can_create: boolean;
+    /** The project's folder for each value of `save_to`. */
+    folders: Record<SaveTo, string>;
+    /** The commands of the plugins in use. */
+    commands: string[];
 }
 
 export interface LastRun {

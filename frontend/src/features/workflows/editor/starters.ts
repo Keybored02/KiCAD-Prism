@@ -9,6 +9,8 @@ export interface Starter {
     make: (name: string) => WorkflowDefinition;
     /** The files its commands need, by name. */
     files?: Record<string, string>;
+    /** The command of the plugin it needs. */
+    needs?: string;
 }
 
 /** A board of many copies takes KiKit and KiCad more than the two minutes of an ordinary step. */
@@ -21,13 +23,14 @@ const step = (id: string, name: string, command: string, keep: Partial<WorkflowK
     ...fields,
 });
 
-/** Workflows to start from. The last two need a plugin that an administrator installs in Settings > Plugins. */
+/** Workflows to start from. One that needs a plugin is offered once an administrator has installed it. */
 export const STARTERS: Starter[] = [
     { label: "Empty", make: (name) => newWorkflow(name) },
     {
         label: "Archive for the fab",
         make: (name) => newWorkflow(name, {
             description: "Gerbers and drill files in one zip",
+            icon: "archive",
             steps: [step(
                 "archive", "Archive", "python3 -m zipfile -c {out}/fab.zip {prism.gerbers} {prism.drill}",
                 { files: "fab.zip", to: "{name}-fab.zip", attach: true },
@@ -36,8 +39,10 @@ export const STARTERS: Starter[] = [
     },
     {
         label: "Interactive BOM",
+        needs: "generate_interactive_bom",
         make: (name) => newWorkflow(name, {
-            description: "A page that shows where each part goes. Needs the InteractiveHtmlBom plugin",
+            description: "A page that shows where each part goes",
+            icon: "map-pin",
             steps: [step(
                 "bom", "Interactive BOM", "generate_interactive_bom --no-browser --dest-dir {out} --name-format bom {board}",
                 { files: "bom.html", to: "{name}-interactive-bom.html", domain: "assembly" },
@@ -46,9 +51,11 @@ export const STARTERS: Starter[] = [
     },
     {
         label: "KiKit panel",
+        needs: "kikit",
         files: { "vcuts.json": vcuts, "mouse-bites.json": mouseBites, "panel_drc.py": panelDrc },
         make: (name) => newWorkflow(name, {
-            description: "Copies of the board on a panel, its Gerbers and its DRC. Needs the KiKit plugin",
+            description: "Copies of the board on a panel, its Gerbers and its DRC",
+            icon: "grid-2x2",
             options: {
                 rows: { type: "number", label: "Rows", minimum: 1, maximum: 20, default: 2 },
                 columns: { type: "number", label: "Columns", minimum: 1, maximum: 20, default: 2 },

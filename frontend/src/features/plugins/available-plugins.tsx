@@ -9,7 +9,6 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { useServerState } from "@/lib/server-state";
 
 import { REPOSITORIES_KEY, searchPlugins } from "./api";
-import { onPypi } from "./on-pypi";
 import type { AvailablePlugin } from "./types";
 
 /** The plugins of KiCad's repository and the others, to install one. */
@@ -30,19 +29,21 @@ export function AvailablePlugins({ search, repository, installed, busy, onInstal
     return (
         <ul className="divide-y rounded-lg border">
             {read.data.map((plugin) => {
-                const pypi = onPypi(plugin.identifier);
+                const { tested } = plugin;
                 return (
                 <li key={`${plugin.repository}/${plugin.identifier}`} className="flex items-start justify-between gap-3 p-3">
                     <div className="min-w-0">
                         <p className="flex flex-wrap items-center gap-2 text-sm">
                             <span className="font-medium">{plugin.name}</span>
-                            <span className="text-muted-foreground">{pypi ? "from PyPI" : plugin.version}</span>
-                            {plugin.problem && !pypi && <Badge variant="warning">{plugin.problem}</Badge>}
+                            <span className="text-muted-foreground">{tested?.pypi ? "from PyPI" : plugin.version}</span>
+                            {tested && <Badge variant="outline">Tested on KiCad {tested.kicad}</Badge>}
+                            {plugin.problem && !tested?.pypi && <Badge variant="warning">{plugin.problem}</Badge>}
                         </p>
                         <p className="text-sm text-muted-foreground">{plugin.description}</p>
+                        {tested?.note && <p className="text-sm text-muted-foreground">{tested.note}</p>}
                         <p className="text-xs text-muted-foreground">{plugin.author}</p>
                     </div>
-                    {installed.has(pypi?.plugin ?? plugin.plugin) ? (
+                    {installed.has(plugin.plugin) ? (
                         <span className="shrink-0 text-sm text-muted-foreground">Installed</span>
                     ) : (
                         <Button

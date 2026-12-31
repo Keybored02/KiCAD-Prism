@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core import preconditions
 from app.core.errors import Conflict, Invalid
 from app.core.security import AuthenticatedUser, require_admin
-from app.services.plugins import jobs, online, packages, repositories, store, updates, use
+from app.services.plugins import jobs, online, packages, repositories, store, tested, updates, use
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/settings/plugins", tags=["settings"])
@@ -35,27 +35,42 @@ class _Input(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class PyPiSource(_Input):
+class _Source(_Input):
+    extras: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
+        [], max_length=20, description="Packages of PyPI to install with it, such as PcbDraw or setuptools<81"
+    )
+
+
+class PyPiSource(_Source):
     kind: Literal["pypi"]
     package: str = Field(max_length=200, pattern=r"^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$")
 
 
-class GitHubSource(_Input):
+class GitHubSource(_Source):
     kind: Literal["github"]
     repository: str = Field(max_length=200, pattern=r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", description="owner/name")
     file: str = Field("", max_length=200, description="The release's file, when it has several")
 
 
-class RepositorySource(_Input):
+class RepositorySource(_Source):
     kind: Literal["repository"]
     repository: str = Field(max_length=500, description="The repository's address, from the list of repositories")
     identifier: str = Field(max_length=100)
 
 
-class UploadSource(BaseModel):
+class UploadSource(_Source):
     kind: Literal["upload"]
     file: str
     sha256: str
+
+
+class PluginTested(BaseModel):
+    """What someone who made files with it in Prism wrote down. A plugin without this may work as well."""
+
+    version: str
+    kicad: str
+    pypi: str = Field(description="The package on PyPI that has the command, when the KiCad plugin doesn't")
+    note: str
 
 
 class PluginAdd(_Input):
@@ -65,6 +80,9 @@ class PluginAdd(_Input):
 
 class PluginInstall(_Input):
     version: VersionText = Field("", description="Empty for the newest one")
+    extras: list[Annotated[str, Field(min_length=1, max_length=200)]] | None = Field(
+        None, max_length=20, description="The packages to install with it from now on. Left out, the same as before"
+    )
 
 
 class PluginUpdate(_Input):
@@ -107,6 +125,7 @@ class PluginView(BaseModel):
     about: PluginAbout
     ready: bool = Field(description="Whether its files are on the server")
     problem: str = Field("", description="Another KiCad than the server's, when the plugin says it is for that one")
+    tested: PluginTested | None = None
     update: str = Field(description="A newer version that works here. Empty for a pinned plugin")
     checked_at: datetime | None = Field(description="When Prism last looked for a newer version")
     check_error: str = Field(description="Why it could not look")
@@ -160,6 +179,12 @@ async def _run(work: Callable[[], Any]) -> Any:
     return await asyncio.to_thread(work)
 
 
+def _check_extras(extras: list[str]) -> list[str]:
+    for text in extras:
+        packages.requirement(text, "The administrator")
+    return extras
+
+
 def _expected(request: Request, plugin: str) -> int | None:
     return preconditions.int_version(preconditions.if_match(request, store.ETAG_KIND, plugin))
 
@@ -175,7 +200,8 @@ def _with_problem(view: dict[str, Any]) -> dict[str, Any]:
 
     kicad, wanted = use.server_kicad(), view["about"].get("kicad") or ("", "")
     fits = use.fits(kicad, wanted)
-    return {**view, "problem": "" if fits else f"It is for {use.kicad_range(wanted)}, and this server has {kicad}"}
+    problem = "" if fits else f"It is for {use.kicad_range(wanted)}, and this server has {kicad}"
+    return {**view, "problem": problem, "tested": tested.of_source(view["source"])}
 
 
 @router.get("", response_model=list[PluginView], summary="List the plugins")
@@ -196,9 +222,12 @@ async def check_plugins(_user: Admin) -> list[dict[str, Any]]:
 
 @router.post("", response_model=PluginView, status_code=202, summary="Install a plugin from a repository, PyPI or GitHub")
 async def add_plugin(body: PluginAdd, response: Response, user: Admin) -> dict[str, Any]:
-    source = body.source.model_dump()
+    """Prism knows some plugins (``tested``): it names their commands and adds the packages they don't ask for."""
+
+    source, starts = tested.best_source(body.source.model_dump())
 
     def add() -> dict[str, Any]:
+        _check_extras(source["extras"])
         # A source that can't work is refused here, before the plugin is in the list.
         if source["kind"] == "repository":
             repositories.file_of(source, body.version)
@@ -211,8 +240,10 @@ async def add_plugin(body: PluginAdd, response: Response, user: Admin) -> dict[s
             online.pypi_files(source["package"])
             name = source["package"]
             plugin = store.slug(name)
-        store.add(plugin, name, source, by=user.email)
-        jobs.request(plugin, source, body.version, by=user.email)
+        store.add(plugin, name, source, starts=starts, by=user.email)
+        # The version is one of the source that was asked for.
+        version = body.version if source["kind"] == body.source.kind else ""
+        jobs.request(plugin, source, version, by=user.email)
         logger.info("Plugin %s added by %s", plugin, user.email)
         return _answer(plugin, response)
 
@@ -242,11 +273,11 @@ async def upload_plugin(
         kept = store.upload_file(digest)
         kept.parent.mkdir(parents=True, exist_ok=True)
         kept.write_bytes(content)
-        source = {"kind": "upload", "file": name, "sha256": digest}
+        source = {"kind": "upload", "file": name, "sha256": digest, "extras": []}
         try:
             store.add(plugin, title, source, by=user.email)
-        except Conflict:
-            store.get(plugin)  # It is there: this is another version of it.
+        except Conflict:  # It is there: this is another version of it.
+            source["extras"] = store.get(plugin)["source"].get("extras") or []
         jobs.request(plugin, source, about.version, by=user.email)
         logger.info("Plugin %s uploaded by %s: %s", plugin, user.email, digest)
         return _answer(plugin, response)
@@ -293,7 +324,11 @@ async def install_plugin(plugin: str, body: PluginInstall, response: Response, u
     """The version in use stays until the new one is ready. The same version checks the same hashes."""
 
     def install() -> dict[str, Any]:
-        jobs.request(plugin, store.get(plugin)["source"], body.version, by=user.email)
+        view = store.get(plugin)
+        source = view["source"]
+        if body.extras is not None:
+            source = {**source, "extras": _check_extras(body.extras)}
+        jobs.request(plugin, source, body.version, by=user.email)
         return _answer(plugin, response)
 
     return await _run(install)

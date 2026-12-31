@@ -1,6 +1,7 @@
 import { Ban, Check, Circle, CircleDot, X } from "lucide-react";
 
 import { ReleaseSupplyDot } from "@/features/supply/release-supply-dot";
+import { RailItem } from "@/components/ui/rail-item";
 import { cn } from "@/lib/utils";
 
 import { RUN_STAGES } from "./flow";
@@ -51,22 +52,17 @@ export function StageRail({
                 const Icon = ICONS[state];
                 const active = stage === item.id;
                 return (
-                    <button
+                    <RailItem
                         key={item.id}
-                        type="button"
+                        active={active}
                         onClick={() => onSelect(item.id)}
                         disabled={state === "locked"}
-                        aria-current={active ? "step" : undefined}
                         // Exposed so the stage's state is assertable: it is
                         // otherwise carried only by an icon, and "a finished
                         // run's ticks leaking onto a new one" is exactly the
                         // regression worth catching.
                         data-state={state}
-                        className={cn(
-                            "flex items-center gap-2 rounded px-2 py-1.5 text-left text-sm leading-snug",
-                            active ? "bg-muted font-medium" : "hover:bg-muted/40",
-                            state === "locked" && "cursor-not-allowed opacity-50 hover:bg-transparent",
-                        )}
+                        className={cn(state === "locked" && "cursor-not-allowed opacity-50 hover:bg-transparent")}
                     >
                         <Icon className={cn("h-4 w-4 shrink-0", TONES[state])} />
                         <span className="font-mono text-xs text-muted-foreground">
@@ -81,7 +77,7 @@ export function StageRail({
                                 </span>
                             )}
                         </span>
-                    </button>
+                    </RailItem>
                 );
             })}
         </nav>

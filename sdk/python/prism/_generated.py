@@ -336,6 +336,7 @@ class AvailablePlugin(TypedDict, total=True):
     problem: str
     repository: int
     repository_url: str
+    tested: PluginTested | None
     version: str
 
 
@@ -408,6 +409,10 @@ class Body_import_symbol_library(TypedDict, total=False):
     file: str
     selected_symbol: str
     target_library: str
+
+
+class Body_import_workflow(TypedDict, total=True):
+    file: str
 
 
 class Body_preview_metadata_csv(TypedDict, total=False):
@@ -3298,6 +3303,7 @@ class GitAccessResponse(TypedDict, total=True):
 
 
 class GitHubSource(TypedDict, total=False):
+    extras: list[str]
     file: str
     kind: str
     repository: str
@@ -5824,6 +5830,7 @@ class PluginFile(TypedDict, total=True):
 
 
 class PluginInstall(TypedDict, total=False):
+    extras: list[str] | None
     version: str
 
 
@@ -5850,6 +5857,14 @@ class PluginRepository(TypedDict, total=True):
     name: str
     plugins: int
     url: str
+
+
+class PluginTested(TypedDict, total=True):
+    """What someone who made files with it in Prism wrote down. A plugin without this may work as well."""
+    kicad: str
+    note: str
+    pypi: str
+    version: str
 
 
 class PluginUpdate(TypedDict, total=False):
@@ -5884,6 +5899,7 @@ class PluginView(TypedDict, total=False):
     ready: bool
     source: PyPiSource | GitHubSource | RepositorySource | UploadSource
     starts: dict[str, str]
+    tested: PluginTested | None
     update: str
     version: str
 
@@ -6763,7 +6779,8 @@ class PushedOffer(TypedDict, total=False):
     stock: int
 
 
-class PyPiSource(TypedDict, total=True):
+class PyPiSource(TypedDict, total=False):
+    extras: list[str]
     kind: str
     package: str
 
@@ -7078,7 +7095,8 @@ class RepositoryModels(TypedDict, total=False):
     outputFolders: dict[str, str]
 
 
-class RepositorySource(TypedDict, total=True):
+class RepositorySource(TypedDict, total=False):
+    extras: list[str]
     identifier: str
     kind: str
     repository: str
@@ -9283,7 +9301,8 @@ class UploadSlotRequest(TypedDict, total=True):
     file_name: str
 
 
-class UploadSource(TypedDict, total=True):
+class UploadSource(TypedDict, total=False):
+    extras: list[str]
     file: str
     kind: str
     sha256: str
@@ -9674,6 +9693,7 @@ class WorkflowChoice(TypedDict, total=True):
 class WorkflowDefinition(TypedDict, total=False):
     description: str
     files: list[WorkflowFile]
+    icon: str
     name: str
     options: dict[str, Any]
     save_to: str
@@ -9692,12 +9712,7 @@ class WorkflowEditors(TypedDict, total=True):
     only_admins: bool
 
 
-class WorkflowExport(TypedDict, total=False):
-    contents: dict[str, str]
-    workflow: WorkflowDefinition
-
-
-class WorkflowFile(TypedDict, total=True):
+class WorkflowFile(TypedDict, total=False):
     """A file uploaded with the workflow. ``{files}`` is the folder that holds them."""
     name: str
     sha256: str
@@ -9727,6 +9742,8 @@ class WorkflowLastRun(TypedDict, total=True):
 
 class WorkflowList(TypedDict, total=True):
     can_create: bool
+    commands: list[str]
+    folders: dict[str, str]
     jobset: WorkflowJobset | None
     separate_steps: dict[str, WorkflowDefinition]
     workflows: list[WorkflowView]
@@ -9752,6 +9769,7 @@ class WorkflowSettings(TypedDict, total=False):
     hidden: bool
     include_in_releases: bool
     options: dict[str, bool | int | float | str]
+    save_to: str
 
 
 class WorkflowSharing(TypedDict, total=True):
@@ -9807,6 +9825,7 @@ class WorkflowView(TypedDict, total=True):
     definition: WorkflowDefinition
     etag: str
     id: str
+    missing_files: list[str]
     origin: str
     projects_using: int
     settings: WorkflowSettings
@@ -11043,7 +11062,7 @@ class GeneratedClient:
             query={"field": field},
         )
 
-    def export_workflow(self, project_id: str, workflow_id: str) -> WorkflowExport:
+    def export_workflow(self, project_id: str, workflow_id: str) -> None:
         """Export a workflow with its files"""
         return self._request(
             "GET",
@@ -12291,14 +12310,13 @@ class GeneratedClient:
             path_params={"component_id": component_id},
         )
 
-    def import_workflow(self, project_id: str, *, name: str = '', body: dict[str, Any] | None = None) -> WorkflowView:
+    def import_workflow(self, project_id: str, *, without_files: bool = False) -> WorkflowView:
         """Import an exported workflow"""
         return self._request(
             "POST",
             "/api/v1/projects/{project_id}/workflow-definitions/import",
             path_params={"project_id": project_id},
-            query={"name": name},
-            body=body,
+            query={"without_files": without_files},
         )
 
     def infer_power_tree(self, project_id: str, *, commit: str | None = None) -> dict[str, Any]:

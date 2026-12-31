@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Eye, EyeOff, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -6,10 +7,11 @@ import { Heading } from "@/components/ui/heading";
 import { LoadError } from "@/components/ui/load-error";
 import { LoadingState } from "@/components/ui/loading-state";
 import * as api from "@/features/workflows/api";
+import { newWorkflow } from "@/features/workflows/editor/draft";
 import type { Editing } from "@/features/workflows/editor/use-editor";
 import { WorkflowEditor } from "@/features/workflows/editor/workflow-editor";
 import { ImportButton } from "@/features/workflows/import-button";
-import { NewWorkflowButton } from "@/features/workflows/new-workflow-button";
+import { freeName, NEW_NAME } from "@/features/workflows/names";
 import { hasChoices } from "@/features/workflows/run-choices";
 import { RunForm } from "@/features/workflows/run-form";
 import type { RunChoices, Workflow } from "@/features/workflows/types";
@@ -84,6 +86,7 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
                 projectId={projectId}
                 list={list.data}
                 editing={editing}
+                canChoose={canRun}
                 onSaved={list.refresh}
                 onClose={() => setEditing(null)}
             />
@@ -94,18 +97,21 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
             <div className="flex min-h-8 flex-wrap items-center gap-2">
                 <Heading as="h2" level="section" className="flex-1">Workflows</Heading>
                 {hidden > 0 && (
-                    <Button size="sm" variant={showHidden ? "secondary" : "ghost"} aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)}>
-                        Hidden ({hidden})
+                    <Button size="sm" variant={showHidden ? "secondary" : "outline"} aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)}>
+                        {showHidden ? <EyeOff /> : <Eye />}
+                        Show hidden ({hidden})
                     </Button>
                 )}
                 {list.data?.can_create && (
                     <>
-                        <ImportButton projectId={projectId} workflows={workflows} onImported={list.refresh} />
-                        <NewWorkflowButton
-                            projectId={projectId}
-                            workflows={workflows}
-                            onNew={(definition) => setEditing({ workflow: null, definition })}
-                        />
+                        <ImportButton projectId={projectId} onImported={list.refresh} />
+                        <Button
+                            size="sm" variant="outline"
+                            onClick={() => setEditing({ workflow: null, definition: newWorkflow(freeName(NEW_NAME, workflows)), fresh: true })}
+                        >
+                            <Plus />
+                            New workflow
+                        </Button>
                     </>
                 )}
             </div>

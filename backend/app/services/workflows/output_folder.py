@@ -38,11 +38,19 @@ class Saved:
     notes: list[str] = field(default_factory=list)
 
 
+def folders(config: Any) -> dict[str, str]:
+    """The folder for each value of ``save_to``, as the project's settings write it."""
+
+    return {
+        key: str(getattr(config, _SETTINGS.get(key, ""), None) or default).replace("\\", "/")
+        for key, default in _DEFAULTS.items()
+    }
+
+
 def folder_for(project: Any, save_to: str) -> str:
     """The folder of ``save_to``, from the project's, or ``CannotSave``."""
 
-    config = project_service.path_config_for(project)
-    chosen = str(getattr(config, _SETTINGS.get(save_to, ""), None) or _DEFAULTS[save_to]).replace("\\", "/")
+    chosen = folders(project_service.path_config_for(project))[save_to]
     parts = [part for part in PurePosixPath(chosen.removeprefix("./")).parts if part != "."]
     if chosen.startswith("/") or not parts or safe_path("/".join(parts)) != "/".join(parts):
         raise CannotSave(

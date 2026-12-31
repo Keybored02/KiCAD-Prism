@@ -3,29 +3,27 @@ import { Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
-import { importWorkflow } from "./api";
-import { freeName } from "./names";
-import type { Workflow } from "./types";
+import { filesMissing, importWorkflow } from "./api";
 
 /** Adds a workflow from a file that Export wrote, here or on another Prism. */
-export function ImportButton({ projectId, workflows, onImported }: {
-    projectId: string;
-    workflows: readonly Workflow[];
-    onImported: () => Promise<void>;
-}) {
+export function ImportButton({ projectId, onImported }: { projectId: string; onImported: () => Promise<void> }) {
     const input = useRef<HTMLInputElement>(null);
     const [busy, setBusy] = useState(false);
+    const [asked, setAsked] = useState<{ file: File; missing: string[] } | null>(null);
 
-    const add = async (file: File) => {
+    const add = async (file: File, withoutFiles = false) => {
         setBusy(true);
         try {
-            const exported = await readExport(file);
-            const { definition } = await importWorkflow(projectId, exported, freeName(exported.workflow.name, workflows));
+            const { definition } = await importWorkflow(projectId, file, withoutFiles);
+            setAsked(null);
             toast.success(`${definition.name} imported`);
             await onImported();
         } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Could not import the workflow");
+            const missing = filesMissing(error);
+            if (missing) setAsked({ file, missing });
+            else toast.error(error instanceof Error ? error.message : "Could not import the workflow");
         } finally {
             setBusy(false);
         }
@@ -36,7 +34,7 @@ export function ImportButton({ projectId, workflows, onImported }: {
             <input
                 ref={input}
                 type="file"
-                accept=".json,application/json"
+                accept=".json,.zip,application/json,application/zip"
                 className="sr-only"
                 tabIndex={-1}
                 aria-label="Workflow file"
@@ -50,18 +48,16 @@ export function ImportButton({ projectId, workflows, onImported }: {
                 <Upload />
                 Import
             </Button>
+            <ConfirmDialog
+                open={asked !== null}
+                onOpenChange={(open) => { if (!open) setAsked(null); }}
+                title={asked?.missing.length === 1 ? "A file is missing" : "Some files are missing"}
+                description={`${asked?.file.name ?? ""} doesn't have ${asked?.missing.join(", ") ?? ""}. You can upload them later in the workflow's Files.`}
+                confirmLabel="Import anyway"
+                destructive={false}
+                busy={busy}
+                onConfirm={() => { if (asked) void add(asked.file, true); }}
+            />
         </>
     );
-}
-
-async function readExport(file: File): Promise<{ workflow: { name: string } }> {
-    let content: unknown;
-    try {
-        content = JSON.parse(await file.text());
-    } catch {
-        content = null;
-    }
-    const workflow = (content as { workflow?: { name?: unknown } } | null)?.workflow;
-    if (typeof workflow?.name !== "string") throw new Error(`${file.name} isn't a workflow exported from Prism`);
-    return content as { workflow: { name: string } };
 }

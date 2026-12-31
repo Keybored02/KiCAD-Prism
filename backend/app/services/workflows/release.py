@@ -32,7 +32,7 @@ from app.services.job_runtime import JobCancelled, LostJobLease, PermanentJobErr
 from app.services.output_runner.client import OutputRunner, RunnerUnavailable, configured_limits
 from app.services.output_runner.handover import DoesNotFit
 from app.services.plugins import use as plugins
-from app.services.workflows import builtin, jobs, release_sources, store
+from app.services.workflows import builtin, exchange, jobs, release_sources, store
 from app.services.workflows.definition import WorkflowDefinition, check, check_turned_off, check_values
 from app.services.workflows.run import KeptFile, Report, StepReport, WorkflowRun, folder_names, planned, title
 from app.services.workflows.source import Source, stage
@@ -343,14 +343,13 @@ def _prism_files(build: _Build) -> dict[str, Path | str]:
 def _own_files(build: _Build, workflow: Included, outcome: Outcome) -> Path:
     """The files uploaded with the workflow. The build's evidence keeps them, with the workflow."""
 
-    exported = store.exported(workflow.definition)
     folder = build.staging / "files" / str(workflow.number)
     folder.mkdir(parents=True)
     for file in workflow.definition.files:
-        (folder / file.name).write_bytes(store.file_content(workflow.definition, file.sha256)[1])
-    outcome.evidence[f"workflows/{workflow.folder}/workflow.json"] = json.dumps(
-        {**exported, "workflow": workflow.definition.model_dump(mode="json")}, indent=2, ensure_ascii=False
-    ).encode()
+        content = store.file_content(workflow.definition, file.sha256)[1]
+        (folder / file.name).write_bytes(content)
+        outcome.evidence[f"workflows/{workflow.folder}/{exchange.FILES}{file.name}"] = content
+    outcome.evidence[f"workflows/{workflow.folder}/{exchange.DEFINITION}"] = exchange.as_text(workflow.definition).encode()
     if workflow.plugins:
         outcome.evidence[f"workflows/{workflow.folder}/plugins.json"] = json.dumps(
             plugins.locked(workflow.plugins), indent=2, ensure_ascii=False

@@ -128,22 +128,26 @@ def version(plugin: str, digest: str) -> dict[str, Any] | None:
 # -- write ------------------------------------------------------------------------
 
 
-def add(plugin: str, name: str, source: Mapping[str, Any], *, by: str) -> None:
-    """Make room for a plugin that is about to be installed. One that was removed comes back."""
+def add(plugin: str, name: str, source: Mapping[str, Any], *, by: str, starts: Mapping[str, str] | None = None) -> None:
+    """Make room for a plugin that is about to be installed. One that was removed comes back.
+
+    ``starts`` names its commands, when Prism knows them. An administrator can change them.
+    """
 
     if not plugin:
         raise Invalid("The plugin has no name")
     with connect() as conn:
         added = conn.execute(
             """
-            INSERT INTO ws_plugins AS p (id, name, source) VALUES (%s, %s, %s)
+            INSERT INTO ws_plugins AS p (id, name, source, starts) VALUES (%s, %s, %s, %s)
             ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, source = EXCLUDED.source, removed_at = NULL,
+                   starts = CASE WHEN EXCLUDED.starts = '{}' THEN p.starts ELSE EXCLUDED.starts END,
                    enabled = TRUE, digest = NULL, pinned = FALSE, row_version = p.row_version + 1,
                    newest = '', checked_at = NULL, check_error = ''
              WHERE p.removed_at IS NOT NULL
             RETURNING id
             """,
-            (plugin, name, Jsonb(dict(source))),
+            (plugin, name, Jsonb(dict(source)), Jsonb(dict(starts or {}))),
         ).fetchone()
         if added is None:
             raise Conflict(f"{name} is already in the list", code="already_added", plugin=plugin)
@@ -250,8 +254,8 @@ def _view(row: Mapping[str, Any], job: Mapping[str, Any] | None) -> dict[str, An
     about = row["about"] or {}
     return {
         **{key: row[key] for key in ("id", "name", "enabled", "pinned", "starts", "digest", "installed_by")},
-        # Each version of an uploaded plugin has its own file.
-        "source": about["source"] if about and row["source"]["kind"] == "upload" else row["source"],
+        # Each version has its own file, when it was uploaded, and its own extra packages.
+        "source": about["source"] if about else row["source"],
         "version": row["version"] or "",
         "installed_at": row["installed_at"],
         "commands": sorted(_all(row)),

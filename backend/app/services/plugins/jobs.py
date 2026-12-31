@@ -133,6 +133,7 @@ class _Installation:
             about = resolver.read(plugin)
             self._check_same_file(plugin, about)
             wanted = [packages.requirement(text, plugin.name) for text in about.requires]
+            wanted += [packages.requirement(text, "The administrator") for text in self._source.get("extras") or ()]
             for number in range(MAX_BUILDS):
                 files = self._as_before(plugin, system) or self._everything(resolver, plugin, wanted)
                 self._progress("Installing", 60)
@@ -222,7 +223,8 @@ class _Installation:
         python = ".".join(map(str, system.python))
         for before in self._before:
             files = [RemoteFile(**file) for file in before["files"]]
-            if before["about"]["python"] == python and any(
+            same_extras = before["about"]["source"].get("extras") == self._source.get("extras")
+            if same_extras and before["about"]["python"] == python and any(
                 (file.role, file.sha256) == ("plugin", plugin.sha256) for file in files
             ):
                 return [file if file.role == "plugin" else self._downloads.get(file) for file in files]

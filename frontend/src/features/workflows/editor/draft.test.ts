@@ -80,7 +80,7 @@ describe("two versions", () => {
         };
         expect(changes(TWO, TWO)).toEqual([]);
         expect(changes(TWO, after)).toEqual([
-            { what: "Save to", before: "Design outputs", after: "Manufacturing outputs" },
+            { what: "Commit to", before: "Design outputs", after: "Manufacturing outputs" },
             { what: "Steps", before: "Panel, zip", after: "Panel" },
             { what: "Panel: command", before: "make panel", after: "kikit panelize" },
             { what: "zip: command", before: TWO.steps[1].command, after: undefined },

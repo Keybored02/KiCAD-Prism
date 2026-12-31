@@ -24,7 +24,7 @@ from app.core.errors import Invalid  # noqa: E402
 from app.core.security import AuthenticatedUser  # noqa: E402
 from app.services.job_runtime import PermanentJobError  # noqa: E402
 from app.services.output_runner.client import FILES_DIR, STEPS_DIR, RunnerUnavailable, StepResult  # noqa: E402
-from app.services.plugins import in_runner, jobs, online, packages, store, use  # noqa: E402
+from app.services.plugins import in_runner, jobs, online, packages, store, tested, use  # noqa: E402
 from app.services.plugins.resolve import Resolver, System, builders  # noqa: E402
 from app.services.supply.http_client import HttpResponse  # noqa: E402
 from app.services.workflows.definition import WorkflowDefinition  # noqa: E402
@@ -473,6 +473,48 @@ class InstallTests(PluginCase):
         self.call("PATCH", "/org-example-tool", {"starts": {"tool": "org_example_tool/tool"}}, etag=view["etag"])
         shown = self.run_command(workflow("tool"), "tool")
         self.assertEqual(shown.stdout, "native\n", shown.stderr)
+
+    def test_a_file_that_belongs_to_a_package(self) -> None:
+        """Fabrication Toolkit's own page starts it with ``python -m``, from the folder above the plugin's."""
+
+        about = {"identifier": "org.example.JLC-tool", "name": "Tool", "versions": [{"version": "1.0"}]}
+        cli = "import sys\nfrom .sub.helper import x\nif __name__ == '__main__':\n    print(x, sys.argv[1:], __package__)\n"
+        files = {"plugins/__init__.py": "", "plugins/cli.py": cli, "plugins/sub/helper.py": "from ..top import x", "plugins/top.py": "x = 5"}
+        self.upload("tool.zip", zipped({"metadata.json": json.dumps(about), **files}))
+        self.work()
+        view = self.call("GET", "/org-example-jlc-tool").json["plugin"]
+        self.assertEqual(view["about"]["starts"], ["org_example_JLC-tool/cli.py"])  # The folder has the name KiCad gives it.
+        self.call("PATCH", "/org-example-jlc-tool", {"starts": {"tool": "org_example_JLC-tool/cli.py"}}, etag=view["etag"])
+        shown = self.run_command(workflow("tool"), "tool")
+        self.assertEqual(shown.stdout, "5 [] org_example_JLC-tool\n", shown.stderr)
+
+    def test_other_packages_with_a_plugin(self) -> None:
+        self.internet.wheel("late", "3.0", files={"late.py": ""})
+        view = self.install("one")
+        self.assertEqual(view["source"]["extras"], [])
+        self.assertEqual(self.call("POST", "/one/install", {"version": "1.0", "extras": ["late<4"]}).status, 202)
+        self.work()
+        view = self.call("GET", "/one").json["plugin"]
+        self.assertEqual(view["source"]["extras"], ["late<4"])
+        digest = use.used_by(workflow("one"))[0]["digest"]
+        with tarfile.open(store.installed_file("one", digest)) as installed:
+            self.assertTrue(any(name.endswith("late.py") for name in installed.getnames()))
+        self.call("POST", "/one/install", {})  # An update keeps them.
+        self.assertEqual(self.queue.pop()[0]["source"]["extras"], ["late<4"])
+        self.assertEqual(self.call("POST", "/one/install", {"extras": ["late @ https://x/y.whl"]}).status, 422)
+        self.assertEqual(self.call("POST", "", {"source": {"kind": "pypi", "package": "two", "extras": ["-r x"]}}).status, 422)
+
+    def test_a_plugin_that_prism_knows(self) -> None:
+        self.internet.wheel("kikit", "1.8.1", files={"one.py": "def main(): pass"}, scripts="kikit = one:main")
+        view = self.install("KiKit")
+        self.assertEqual((view["source"]["extras"], view["commands"]), (["setuptools<81"], ["kikit"]))
+        self.assertEqual((view["tested"]["version"], view["tested"]["pypi"]), ("1.8.1", "KiKit"))
+        for one in json.loads(Path(tested.__file__).with_name("tested.json").read_text(encoding="utf-8"))["plugins"]:
+            with self.subTest(one["identifier"]):
+                store._check_starts(one.get("starts", {}))
+                self.assertTrue(one.get("starts") or one.get("pypi"))
+                for text in one.get("extras", []):
+                    packages.requirement(text, "x")
 
     def test_a_command_that_can_not_start_says_why(self) -> None:
         self.install("one")

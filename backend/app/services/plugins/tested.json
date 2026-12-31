@@ -1,0 +1,122 @@
+{
+  "kicad": "10.0.4",
+  "plugins": [
+    {
+      "identifier": "ch.ethz.atuzlak.splitplane",
+      "version": "0.12.0",
+      "starts": {
+        "kicad-splitplane": "ch_ethz_atuzlak_splitplane/kicad_splitplane.py"
+      }
+    },
+    {
+      "identifier": "com.github.adamws.kicad-kbplacer",
+      "version": "0.20",
+      "starts": {
+        "kbplacer": "com_github_adamws_kicad-kbplacer/__main__.py"
+      }
+    },
+    {
+      "identifier": "com.github.bennymeg.JLC-Plugin-for-KiCad",
+      "version": "5.3.0",
+      "starts": {
+        "fabrication-toolkit": "com_github_bennymeg_JLC-Plugin-for-KiCad/cli.py"
+      },
+      "note": "It writes in the folder production of the project."
+    },
+    {
+      "identifier": "com.github.BPS-Corp.export-all",
+      "version": "0.1.2",
+      "starts": {
+        "export-all": "com_github_BPS-Corp_export-all/exporter.py"
+      },
+      "note": "It writes next to the board. Its KiKit, BOM and Board2Pdf outputs look for those plugins in KiCad's own folder."
+    },
+    {
+      "identifier": "com.github.danielboston38.prefab-gate",
+      "version": "0.2.0",
+      "starts": {
+        "prefab-gate": "com_github_danielboston38_prefab-gate/prefab_gate.py"
+      }
+    },
+    {
+      "identifier": "com.github.drandyhaas.kicadroutingtools",
+      "version": "0.24.3",
+      "starts": {
+        "kicad-route": "com_github_drandyhaas_kicadroutingtools/py_router/route.py"
+      }
+    },
+    {
+      "identifier": "com.github.michaelgaylor.tracklayer",
+      "version": "0.2.7",
+      "starts": {
+        "tracklayer": "com_github_michaelgaylor_tracklayer/tracklayer/__main__.py"
+      }
+    },
+    {
+      "identifier": "com.github.RakTikoo.kicad-preflight",
+      "version": "0.7.2",
+      "starts": {
+        "kicad-preflight": "com_github_RakTikoo_kicad-preflight/preflight/__main__.py"
+      }
+    },
+    {
+      "identifier": "com.github.sparkfun.SparkFunKiCadCAMmer",
+      "version": "1.2.2",
+      "starts": {
+        "cammer": "com_github_sparkfun_SparkFunKiCadCAMmer/cammer/cammer.py"
+      },
+      "note": "It writes next to the board, and needs the list of layers."
+    },
+    {
+      "identifier": "com.github.SteveMayze.pcb2fritzing",
+      "version": "0.4.2",
+      "starts": {
+        "pcb2fritzing": "com_github_SteveMayze_pcb2fritzing/pcb2fritzing/__main__.py"
+      }
+    },
+    {
+      "identifier": "com.github.vpkrishnakumar.pcb-assembly-guide",
+      "version": "1.1.0",
+      "starts": {
+        "pcb-assembly-guide": "com_github_vpkrishnakumar_pcb-assembly-guide/pcb_assembly_guide.py"
+      }
+    },
+    {
+      "identifier": "com.github.yaqwsx.kikit",
+      "version": "1.8.1",
+      "pypi": "KiKit",
+      "extras": [
+        "setuptools<81"
+      ],
+      "note": "3D printed stencils need OpenSCAD on the server."
+    },
+    {
+      "identifier": "com.github.yuri-ncs.t-junction-teardrops",
+      "version": "0.4.4",
+      "starts": {
+        "teardrops": "com_github_yuri-ncs_t-junction-teardrops/teardrop_core.py"
+      }
+    },
+    {
+      "identifier": "com.gitlab.dennevi.Board2Pdf",
+      "version": "2.0.0",
+      "starts": {
+        "board2pdf": "com_gitlab_dennevi_Board2Pdf/cli.py"
+      }
+    },
+    {
+      "identifier": "com.gitlab.opsfreetools.board-revision-report",
+      "version": "1.1.0",
+      "starts": {
+        "board-revision-report": "com_gitlab_opsfreetools_board-revision-report/brr/__main__.py"
+      }
+    },
+    {
+      "identifier": "org.openscopeproject.InteractiveHtmlBom",
+      "version": "2.13.0",
+      "starts": {
+        "generate_interactive_bom": "org_openscopeproject_InteractiveHtmlBom/generate_interactive_bom.py"
+      }
+    }
+  ]
+}

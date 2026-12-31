@@ -1,11 +1,24 @@
 import type { PrismJobState } from "@/lib/jobs";
 
 /** Where a plugin comes from. */
-export type PluginSource =
+export type PluginSource = (
     | { kind: "pypi"; package: string }
     | { kind: "github"; repository: string; file: string }
     | { kind: "repository"; repository: string; identifier: string }
-    | { kind: "upload"; file: string; sha256: string };
+    | { kind: "upload"; file: string; sha256: string }
+) & {
+    /** Packages of PyPI installed with it. */
+    extras?: string[];
+};
+
+/** What someone who made files with a plugin in Prism wrote down. One without it may work as well. */
+export interface PluginTested {
+    version: string;
+    kicad: string;
+    /** The package on PyPI that has the command, when the KiCad plugin doesn't. */
+    pypi: string;
+    note: string;
+}
 
 export interface Plugin {
     id: string;
@@ -29,6 +42,7 @@ export interface Plugin {
     ready: boolean;
     /** Why it doesn't work with this server's KiCad, or empty. */
     problem: string;
+    tested: PluginTested | null;
     /** A newer version that works here, or empty. A pinned plugin has none. */
     update: string;
     /** Why Prism could not look for one, or empty. */
@@ -79,4 +93,5 @@ export interface AvailablePlugin {
     plugin: string;
     version: string;
     problem: string;
+    tested: PluginTested | null;
 }
