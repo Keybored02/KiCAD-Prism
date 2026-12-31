@@ -102,6 +102,16 @@ def choose(project: Mapping[str, Any], wanted: Sequence[Mapping[str, Any]]) -> l
     return chosen
 
 
+def problem(project: Mapping[str, Any], wanted: Sequence[Mapping[str, Any]]) -> str:
+    """Why ``choose`` would refuse these workflows, in its words. Empty if it wouldn't."""
+
+    try:
+        choose(project, wanted)
+    except (Invalid, NotFound) as refused:
+        return str(refused)
+    return ""
+
+
 @dataclass(frozen=True, slots=True)
 class Included:
     """One workflow of a build. Its steps are named here, before any of them runs."""

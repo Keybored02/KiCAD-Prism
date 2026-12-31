@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api._helpers import attachment_disposition, authorized_project
 from app.api.release_studio import CandidateWorkflow
 from app.core import preconditions
-from app.core.errors import Invalid, NotFound
+from app.core.errors import NotFound
 from app.core.security import AuthenticatedUser, require_designer, require_viewer
 from app.services import release_recipe
 from app.services.workflows import release as release_workflows
@@ -59,12 +59,7 @@ class RecipeView(ReleaseRecipe):
 def _shown(project: dict[str, Any], response: Response) -> dict[str, Any]:
     recipe = release_recipe.read(project["id"])
     response.headers["ETag"] = recipe["etag"]
-    problem = ""
-    try:
-        release_workflows.choose(project, recipe["workflows"])
-    except (Invalid, NotFound) as error:
-        problem = str(error)
-    return {**recipe, "problem": problem}
+    return {**recipe, "problem": release_workflows.problem(project, recipe["workflows"])}
 
 
 @router.get(_PATH, response_model=RecipeView, summary="Read what the project's releases are made of")
