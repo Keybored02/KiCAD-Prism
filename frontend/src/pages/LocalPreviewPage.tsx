@@ -7,10 +7,10 @@ import { LocalDesigns } from "@/features/local-preview/local-designs";
 import { LocalFilePicker } from "@/features/local-preview/local-file-picker";
 import { useLocalPreview } from "@/features/local-preview/local-preview-context";
 import { useLocalDrop } from "@/features/local-preview/use-local-drop";
-import { canOpenSupply } from "@/lib/roles";
+import { canOpenSupply, canWriteCatalog } from "@/lib/roles";
 import type { User } from "@/types/auth";
 
-/** Shows a KiCad project from this computer. The server never receives its files. */
+/** Shows a KiCad project from this computer. The server receives only what the user checks or proposes. */
 export function LocalPreviewPage({ user }: { user: User }) {
     const navigate = useNavigate();
     const { preview, close } = useLocalPreview();
@@ -32,7 +32,10 @@ export function LocalPreviewPage({ user }: { user: User }) {
             </header>
             <main className="flex min-h-0 flex-1 flex-col">
                 {ready ? (
-                    <LocalDesigns key={preview.id} openedKey={preview.id} opened={preview.opened} bomUser={canOpenSupply(user.role) ? user : null} />
+                    <LocalDesigns
+                        key={preview.id} openedKey={preview.id} opened={preview.opened}
+                        bomUser={canOpenSupply(user.role) ? user : null} canPropose={canWriteCatalog(user.role)}
+                    />
                 ) : preview.status === "reading" ? (
                     <p className="p-6 text-sm text-muted-foreground">Reading files...</p>
                 ) : (

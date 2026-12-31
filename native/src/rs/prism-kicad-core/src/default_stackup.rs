@@ -6,8 +6,8 @@
 //! stated board thickness, and the silkscreen and paste layers the board's
 //! layer table enables). The materializer reads only what the file
 //! states, so such a board would reach an engine with no copper thickness.
-//! Before materializing, the build writes the stackup KiCad would write
-//! when that board's Board Setup is saved, and the manifest records a
+//! Before materializing, the bundle build and the browser write the stackup
+//! KiCad would write when that board's Board Setup is saved. A bundle records a
 //! `kicad-default-stackup` warning (sim-adr-0010: the value is what KiCad
 //! states, and the bundle says where it came from).
 

@@ -10,7 +10,7 @@ const LCSC_NUMBER = /^C\d{1,12}$/;
 export type Mapping = Record<Role, number | null>;
 
 const GUESSES: Record<Role, readonly string[]> = {
-  manufacturer: ["manufacturer", "manufacturer name", "mfr", "mfr.", "mfg", "mnf", "make", "brand"],
+  manufacturer: ["manufacturer", "manufacturer name", "mfr", "mfr.", "mfg", "mnf", "mnf.", "make", "brand"],
   mpn: ["manufacturer part number", "mpn", "mfr. no.", "mfr part number", "mfg part number", "manufacturer pn", "mfr pn", "part number", "partnumber"],
   lcsc: ["lcsc", "lcsc part", "lcsc part #", "lcsc part number", "lcsc pn", "lcsc#", "supplier part"],
   quantity: ["quantity", "qty", "qnty", "count", "amount", "per board"],

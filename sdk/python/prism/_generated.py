@@ -359,6 +359,11 @@ class Body_agent_token(TypedDict, total=True):
     redirect_uri: str
 
 
+class Body_create_local_part_import_session(TypedDict, total=False):
+    files: list[str]
+    part: str
+
+
 class Body_import_auxiliary_asset(TypedDict, total=False):
     file: str
     target_library: str
@@ -9975,6 +9980,13 @@ class GeneratedClient:
             "POST",
             "/api/v1/settings/kicad-libraries",
             body=body,
+        )
+
+    def create_local_part_import_session(self) -> ImportSessionCreated:
+        """Propose a part from a local design"""
+        return self._request(
+            "POST",
+            "/api/v1/catalog/import-sessions/local-part",
         )
 
     def create_metadata_batch(self, *, body: dict[str, Any] | None = None) -> MetadataBatch:

@@ -359,25 +359,38 @@ you, without importing it. Anyone who can sign in can do this.
    on the project list. You can also select **Open Local Files** and choose
    them there.
 2. Read the design in the **Schematic** and **PCB** tabs, with the same panels,
-   layers, measuring, insets and cross-probing as an imported project. The
-   **Files** tab lists everything you opened.
+   layers, measuring, insets and cross-probing as an imported project. Select a
+   part to see its value, footprint and fields, or a net to see how it is
+   routed. The **Files** tab lists everything you opened.
 3. If the files hold several designs, pick one in the menu on the right.
 4. Select **Close files** when you are done.
 
-The files never leave your browser: Prism's server does not receive them, and
-closing or reloading the page forgets them. When you select **Choose folder**,
-the browser may ask whether to upload the files. That is its standard question
-for choosing a folder; dropping the folder skips it.
+The files stay in your browser, and closing or reloading the page forgets them.
+Prism's server receives something only when you check the BOM or propose a part,
+as described below. When you choose a folder, the browser may ask whether to
+upload the files. That is its standard question for choosing a folder; dropping
+the folder skips it.
 
 **Check the BOM.** If you can open **Supply**, the **BOM** tab lists the
 schematic's parts by manufacturer and part number, without the ones marked as
 not fitted or excluded from the BOM. Enter how many boards to build and select
 **Check … distinct parts** to see their stock, status and cost from what Supply
-already knows. Only then does anything reach the server: the manufacturer, the
-part number, the LCSC number and the quantity of each line. Prism saves none of
-it. Parts without a part number or an LCSC number are left out and counted.
+already knows. This sends the manufacturer, the part number, the LCSC number and
+the quantity of each line. Prism saves none of it. Parts without a part number or
+an LCSC number are left out and counted.
 
-A preview has no comments, releases, history, 3D view or link to share.
+**See the parts in 3D.** The **3D** tab draws the bare board. To see its parts
+too, export it from KiCad's PCB editor with **File > Export > STEP / GLB**, in
+the GLB format. Save the file next to the board with the board's name, such as
+`power.glb` for `power.kicad_pcb`, and open the project again.
+
+**Propose a part to the library.** Designers and admins can select a part and
+choose **Propose part**, to keep it without importing the project. This sends that
+part only: its symbol, its footprint, its fields, and its 3D model if it is among
+the files. It then waits in **Import Center**, where it is
+[reviewed like any other import](/KiCAD-Prism/use/library-manager/#import-components).
+
+A preview has no comments, releases, history or link to share.
 [Import the project](/KiCAD-Prism/use/projects/#import-a-project) for those.
 Prism opens files from KiCad 6 or later, and only lists the rest. It takes up
 to 20,000 files at a time and ZIP files up to 512 MB, and leaves out hidden
