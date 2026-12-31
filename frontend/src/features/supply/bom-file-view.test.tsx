@@ -205,11 +205,11 @@ describe("the BOM file view", () => {
   it("lists the saved checks until a file is read", async () => {
     vi.mocked(listBomChecks).mockResolvedValue([{
       id: "s1", name: "Quote 12", file_name: "q.csv", build_quantity: 10, line_count: 2, created_by_name: "Ann", created_at: "2026-01-01T10:00:00Z",
-      checked_at: "2026-01-08T10:00:00Z", running: false, rollup: { ...rollup, unchecked: 1 },
+      checked_at: "2026-01-08T10:00:00Z", running: false, rollup: { ...rollup, unchecked: 1 }, statuses: { ok: 1, unknown: 1 },
     }]);
     render(<BomFileView user={QA} onOpenCheck={onOpenCheck} />);
     const row = await screen.findByRole("button", { name: /Quote 12/ });
-    expect(row.textContent).toContain("2 parts · 10 boards · €5.00 · 1 unchecked");
+    expect(row.textContent).toMatch(/^Quote 1221110 boards · €5\.00 a board for 1 of 2 lines · unconfirmed · 1 unchecked · checked .+ ago by Ann$/);
     fireEvent.click(row);
     expect(onOpenCheck).toHaveBeenCalledWith("s1");
     await choose(CSV);
