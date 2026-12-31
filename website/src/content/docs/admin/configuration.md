@@ -631,7 +631,7 @@ credentials are encrypted with `TRACKER_CREDENTIAL_ROOT_KEY`
 | `REMOTE_PROVIDER_ACCESS_TOKEN_TTL_SECONDS` | `3600` | Lifetime of KiCad's access tokens, 300 to 86400. |
 | `REMOTE_PROVIDER_REFRESH_TOKEN_TTL_SECONDS` | `604800` | Lifetime of KiCad's refresh tokens, 3600 to 2592000. |
 | `AGENT_TOKEN_TTL_SECONDS` | `2592000` (30 days) | Lifetime of a KiCad plugin sign-in token, 3600 to 7776000. |
-| `PRISM_PLUGIN_DOWNLOAD_URL` | the latest Prism release on GitHub | Where the KiCad plugin's update prompt sends people. Point it at your own build if you ship one. To let KiCad install the plugin from this server, see [Offer the KiCad plugin](/KiCAD-Prism/admin/operations/#offer-the-kicad-plugin). |
+| `PRISM_PLUGIN_DOWNLOAD_URL` | the plugin's releases on GitHub | Where the KiCad plugin's update prompt sends people. Point it at your own build if you ship one. For the plugin KiCad installs from this server, see [Offer the KiCad plugin](/KiCAD-Prism/admin/operations/#offer-the-kicad-plugin). |
 
 ## Simulation Studio
 
