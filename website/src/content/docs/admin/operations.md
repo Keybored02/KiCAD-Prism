@@ -272,7 +272,7 @@ again in KiCad to embed its model.
 
 KiCad installs the [Prism plugin](/KiCAD-Prism/use/kicad-plugin/) and its
 updates from your server. There is nothing to set up: people copy the address from
-**Settings → KiCad plugin**.
+**Settings → KiCad Agent**.
 
 The plugin has its own version, apart from Prism's. The worker looks on GitHub for
 a new one when it starts and then every six hours, and keeps its files in
@@ -301,7 +301,7 @@ backup leaves this folder out, so keep a copy of the files.
 
 ### If the server has no plugin
 
-**Settings → KiCad plugin** then shows a download link instead of the address.
+**Settings → KiCad Agent** then shows a download link instead of the address.
 Either no version is published yet, or the worker could not reach GitHub. When it
 cannot, its log says why and it tries again every hour. You can also add the files
 yourself, as above.
