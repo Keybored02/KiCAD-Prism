@@ -39,7 +39,7 @@ def _has_schematic(project) -> bool:
     return project_service.find_schematic_file(project.path, anchor=project.project_file) is not None
 
 
-def _attrition(spares: str) -> float | None | str:
+def _attrition(spares: str) -> project_supply.Asked:
     try:
         return project_supply.attrition_of(spares)
     except ValueError as exc:
@@ -55,7 +55,7 @@ async def project_overview(
     project_id: str,
     build_quantity: int | None = Query(default=None, ge=1, le=1_000_000),
     variant: str = Query(default="", max_length=120),
-    spares: str = Query(default="", max_length=12),
+    spares: str = Query(default="", max_length=24),
     user: AuthenticatedUser = Depends(require_supply_reader),
 ) -> dict[str, Any]:
     """The project's parts, planned builds, releases (with what changed since) and line notes, from its stored BOM. Calls no distributor.
@@ -79,7 +79,7 @@ async def project_parts_page(
     project_id: str,
     build_quantity: int | None = Query(default=None, ge=1, le=1_000_000),
     variant: str = Query(default="", max_length=120),
-    spares: str = Query(default="", max_length=12),
+    spares: str = Query(default="", max_length=24),
     chip: str = Query(default="", max_length=20),
     q: str = Query(default="", max_length=200),
     only: str = Query(default="", max_length=60),
@@ -98,7 +98,7 @@ async def project_parts_page(
     def read() -> dict[str, Any]:
         with _store().connection() as conn:
             return project_parts.page(
-                conn, project_id, variant=variant, build_quantity=build_quantity, attrition_percent=attrition, chip=chip, query=q,
+                conn, project_id, variant=variant, build_quantity=build_quantity, spares=attrition, chip=chip, query=q,
                 only=only, vendor=vendor, sort=sort, offset=offset, limit=limit, role=user.role,
             )
 
@@ -114,15 +114,17 @@ async def costing_zip(
     project_id: str,
     variant: str = Query(default="", max_length=120),
     build_quantity: int = Query(default=1, ge=1, le=1_000_000),
+    spares: str = Query(default="", max_length=24),
     user: AuthenticatedUser = Depends(require_supply_reader),
 ) -> Response:
     """The costing as a zip: the whole costing, the costing by distributor, the draft RoHS and REACH declaration and the trade classification."""
 
     project = await asyncio.to_thread(get_project_for_role_or_404, project_id, user.role)
+    attrition = _attrition(spares)
 
     def read() -> bytes | None:
         with _store().connection() as conn:
-            return project_supply.costing_zip(conn, project_id, variant, build_quantity)
+            return project_supply.costing_zip(conn, project_id, variant, build_quantity, attrition)
 
     content = await _run(read)
     if content is None:
@@ -136,11 +138,11 @@ async def purchase_plans(
     project_id: str,
     variant: str = Query(default="", max_length=120),
     build_quantity: int | None = Query(default=None, ge=1, le=1_000_000),
-    spares: str = Query(default="", max_length=12),
+    spares: str = Query(default="", max_length=24),
     user: AuthenticatedUser = Depends(require_supply_reader),
 ) -> dict[str, Any]:
-    """Which distributors to buy a build from: the lowest total with delivery, the fewest distributors, and the preferred ones. It calculates
-    from stored prices, calls no distributor and orders nothing. ``spares`` is "auto" (by package) or a percent."""
+    """What buying a build costs with delivery, and cheaper ways to buy it. It calculates from stored prices, calls no distributor and
+    orders nothing. ``spares`` is a percent, "auto" (by package) or "auto:2:0" (small passives and other parts)."""
 
     await asyncio.to_thread(get_project_for_role_or_404, project_id, user.role)
     attrition = _attrition(spares)
@@ -162,13 +164,10 @@ async def purchase_plans(
 )
 async def purchase_plan_zip(
     project_id: str,
-    plan: Annotated[
-        str,
-        Path(pattern=r"^(lowest_total|fewest|preferred|[1-9][0-9]?)$", description="One of the three plans, or the number of distributors of one in `fewer`."),
-    ],
+    plan: Annotated[str, Path(pattern=r"^(current|cheapest|fewer_deliveries)$")],
     variant: str = Query(default="", max_length=120),
     build_quantity: int | None = Query(default=None, ge=1, le=1_000_000),
-    spares: str = Query(default="", max_length=12),
+    spares: str = Query(default="", max_length=24),
     user: AuthenticatedUser = Depends(require_supply_reader),
 ) -> Response:
     """A purchase plan as files: the whole BOM, one CSV for each distributor, and the lines the plan does not buy."""

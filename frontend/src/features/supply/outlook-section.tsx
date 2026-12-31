@@ -39,7 +39,7 @@ export function OutlookSection({ outlook, partId = null, role, me, below = null 
             <span className="text-xs text-muted-foreground">{STATUS_LABEL[data.status]}</span>
           </span>
         ) : assessment.status === "loading" && partId ? <span className="text-xs text-muted-foreground">Assessing…</span> : null}
-        {outlook.signals.length > 0 || (data && scored && partId) || error ? <HoverDetails label="Show what the outlook and the health rest on">
+        {outlook.signals.length > 0 || (data && scored && partId) || error ? <HoverDetails label="Show the reasons">
           {outlook.signals.length > 0 ? (
             <ul aria-label="Outlook signals" className="space-y-0.5 text-sm">
               {outlook.signals.map((signal) => (

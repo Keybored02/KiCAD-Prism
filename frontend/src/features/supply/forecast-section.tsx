@@ -74,7 +74,7 @@ export function ForecastSection({ forecast, currency, titled = true }: {
         </div>
       ) : null}
       {forecast.out_now ? (
-        <p className="text-sm">Out of stock at every distributor now.</p>
+        <p className="text-sm">Out of stock everywhere</p>
       ) : forecast.runout ? (
         <Line model={forecast.runout.state}>
           Runs out <strong>{rangeText(forecast.runout.low, forecast.runout.median, forecast.runout.high, today)}</strong>
@@ -92,7 +92,7 @@ export function ForecastSection({ forecast, currency, titled = true }: {
       ))}
       {forecast.price ? (
         <Line model={forecast.price.h90.state}>
-          In 90 days, at its price quantity: <strong>{priceRange(forecast.price.h90.low, forecast.price.h90.high, format, forecast.price.h90.flat)}</strong>
+          Price in 90 days: <strong>{priceRange(forecast.price.h90.low, forecast.price.h90.high, format, forecast.price.h90.flat)}</strong>
         </Line>
       ) : null}
     </section>
@@ -105,7 +105,7 @@ export function EndOfLifeLine({ forecast }: { forecast: PartForecast | null }) {
   if (!eol) return null;
   return (
     <Line model={eol.state}>
-      Chance of an end-of-life change within 12 months: <strong>{chanceText(eol.p12)}</strong>
+      End of life within 12 months: <strong>{chanceText(eol.p12)}</strong>
     </Line>
   );
 }

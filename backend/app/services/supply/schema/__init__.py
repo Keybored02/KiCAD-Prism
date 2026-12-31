@@ -101,6 +101,28 @@ def add_saved_bom_checks(conn) -> None:
     )
 
 
+def add_delivery_and_project_spares(conn) -> None:
+    """What a distributor charges to deliver, and the spares on each project (catalog ledger step ``supply_delivery_and_spares``).
+
+    Spares used to be a workspace setting a project could replace. Each tracked project without its own takes the setting it was
+    costed with, and one by package takes the setting's percents; then the setting goes. Tests run this after
+    :func:`create_supply_tables`, as the ledger does."""
+
+    from app.services.supply import attrition
+
+    conn.execute("ALTER TABLE supply_connectors ADD COLUMN IF NOT EXISTS delivery_cost NUMERIC(12, 2)", prepare=False)
+    conn.execute("ALTER TABLE supply_connectors ADD COLUMN IF NOT EXISTS delivery_free_from NUMERIC(12, 2)", prepare=False)
+    row = conn.execute("SELECT value FROM supply_settings WHERE key = 'spares'").fetchone()
+    if row is None:
+        return
+    kept = row["value"]
+    by_package = attrition.to_text(attrition.ByPackage(float(kept.get("spares_small_passives", 2)), float(kept.get("spares_others", 0))))
+    usual = by_package if kept.get("spares_mode") == "package" else attrition.to_text(float(kept.get("spares_percent", 0)))
+    conn.execute("UPDATE supply_tracked_projects SET spares = %s WHERE spares IS NULL", (usual,))
+    conn.execute("UPDATE supply_tracked_projects SET spares = %s WHERE spares = 'auto'", (by_package,))
+    conn.execute("DELETE FROM supply_settings WHERE key = 'spares'")
+
+
 def seed(conn) -> None:
     """The usual manufacturer spellings and part-number suffixes in code that the tables do not have yet. A group's head
     is its first spelling. Rows a person changed are kept."""

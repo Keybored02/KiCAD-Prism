@@ -76,7 +76,7 @@ function UploadForm({ connector, onClose, onUploaded }: { connector: SupplyConne
           onChange={(event) => { setFile(event.target.files?.[0] ?? null); setRejection(null); }}
         />
         <p className="text-xs text-muted-foreground">
-          Needs sku, mpn, manufacturer and stock columns. Price columns are named price_1, price_10, price_100.{" "}
+          Columns: sku, mpn, manufacturer, stock, price_1, price_10, price_100.{" "}
           <a className="underline underline-offset-2" href={SUPPLY_CSV_TEMPLATE_URL} download>Download a template</a>
         </p>
         {tooLarge ? <p className="text-xs text-destructive">The file is larger than 5 MB.</p> : null}

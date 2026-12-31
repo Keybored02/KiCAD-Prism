@@ -5,7 +5,7 @@ import type { ProjectSupplyPart, PurchasePlan } from "@/types/supply";
 
 const HEAD = "px-2 py-1 font-normal";
 
-/** What a plan buys, by distributor, and the lines only other distributors have. */
+/** What a plan buys, by distributor. */
 export function PurchasePlanLines({ plan, label, currency, parts }: {
   plan: PurchasePlan; label: string; currency: string; parts: ReadonlyMap<string, ProjectSupplyPart>;
 }) {
@@ -59,14 +59,6 @@ export function PurchasePlanLines({ plan, label, currency, parts }: {
             })}
           </tbody>
         ))}
-        {plan.missing.length > 0 ? (
-          <tbody>
-            <tr className="border-t bg-muted/30"><th colSpan={7} scope="rowgroup" className="px-2 py-1 text-left font-medium text-destructive">Only at other distributors</th></tr>
-            {plan.missing.map((key) => (
-              <tr key={key} className="border-t border-dashed"><td colSpan={7} className="px-2 py-1">{parts.get(key)?.mpn || key}</td></tr>
-            ))}
-          </tbody>
-        ) : null}
       </table>
     </div>
   );

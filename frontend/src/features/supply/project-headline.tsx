@@ -1,19 +1,15 @@
-import { Pencil } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { ProjectSupply, SupplyStatus } from "@/types/supply";
-import { BoardCount } from "./board-count";
 import { StatusBar } from "./project-row-summary";
 import { StatusDot } from "./status-dot";
 import { formatPrice, STATUS_LABEL } from "./supply-format";
 import { TestDataChip } from "./test-data-chip";
 
-function Tile({ label, bad, action, children }: { label: string; bad?: boolean; action?: ReactNode; children: ReactNode }) {
+function Tile({ label, bad, children }: { label: string; bad?: boolean; children: ReactNode }) {
   return (
     <div className={`space-y-1 border p-3 ${bad ? "border-destructive/40" : ""}`}>
-      <p className="flex items-center justify-between text-xs uppercase tracking-wider text-muted-foreground">{label}{action}</p>
+      <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
       {children}
     </div>
   );
@@ -21,24 +17,7 @@ function Tile({ label, bad, action, children }: { label: string; bad?: boolean; 
 
 const big = (bad: boolean | undefined) => `text-xl font-semibold tabular-nums ${bad ? "text-destructive" : ""}`;
 
-/** The pencil on the Build tile: the number of boards the page is for, and a way to keep it as the project's usual build. */
-function BoardsEditor({ boards, usualBuild, onBoards, onKeepUsual }: { boards: number; usualBuild: number | null | undefined; onBoards: (next: number) => void; onKeepUsual: () => void }) {
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Change the number of boards" title="Change the number of boards"><Pencil className="h-3.5 w-3.5" /></Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 space-y-2 p-3">
-        <BoardCount key={boards} boards={boards} onChange={onBoards} />
-        {usualBuild != null && usualBuild !== boards ? (
-          <Button size="sm" variant="outline" onClick={onKeepUsual}>Keep {boards.toLocaleString()} as the usual build</Button>
-        ) : null}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function BuildTile({ supply, boards, onOpenPart, editor }: { supply: ProjectSupply; boards: number; onOpenPart: (partId: string) => void; editor: ReactNode }) {
+function BuildTile({ supply, boards, onOpenPart }: { supply: ProjectSupply; boards: number; onOpenPart: (partId: string) => void }) {
   const rollup = supply.rollup!;
   const limiting = (supply.parts ?? []).find((part) => part.key === rollup.limited_by);
   const covered = rollup.can_build;
@@ -52,7 +31,7 @@ function BuildTile({ supply, boards, onOpenPart, editor }: { supply: ProjectSupp
   const unchecked = rollup.unchecked;
   if (unchecked > 0 && !short) {
     return (
-      <Tile label="Build" bad action={editor}>
+      <Tile label="Build" bad>
         <p className={big(true)}>Unconfirmed</p>
         <p className="text-xs tabular-nums text-muted-foreground">
           {covered === null ? "" : `${Math.min(covered, boards).toLocaleString()} of ${boards.toLocaleString()} boards · `}{unchecked.toLocaleString()} unchecked
@@ -62,7 +41,7 @@ function BuildTile({ supply, boards, onOpenPart, editor }: { supply: ProjectSupp
     );
   }
   return (
-    <Tile label="Build" bad={short} action={editor}>
+    <Tile label="Build" bad={short}>
       <p className={big(short)}>{covered === null ? "Not known" : `${Math.min(covered, boards).toLocaleString()} of ${boards.toLocaleString()} boards`}</p>
       <p className="text-xs text-muted-foreground">
         {covered === null ? "No stock figure" : limitedBy ?? `Covers ${covered.toLocaleString()}`}
@@ -78,12 +57,11 @@ function CostTile({ supply, boards }: { supply: ProjectSupply; boards: number })
     return <Tile label="Cost"><p className={big(false)}>No total</p></Tile>;
   }
   const waste = rollup.waste_cost && Number(rollup.waste_cost) > 0 ? `${formatPrice(rollup.waste_cost, currency, 2)} left over` : "";
-  const spares = supply.attrition_percent === null ? "spares by package" : supply.attrition_percent ? `${supply.attrition_percent}% spares` : "";
-  const notes = [waste, spares, rollup.lines_priced < rollup.lines ? `${rollup.lines_priced} of ${rollup.lines} lines priced` : ""].filter(Boolean);
+  const notes = [waste, rollup.lines_priced < rollup.lines ? `${rollup.lines_priced} of ${rollup.lines} lines priced` : ""].filter(Boolean);
   return (
     <Tile label="Cost">
       <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-        <p><span className={big(false)}>{formatPrice(rollup.cost_build, currency, 2)}</span> <span className="text-xs text-muted-foreground">for {boards.toLocaleString()} boards</span><TestDataChip show={rollup.test_data} /></p>
+        <p><span className={big(false)}>{formatPrice(rollup.cost_build, currency, 2)}</span> <span className="text-xs text-muted-foreground">for {boards.toLocaleString()} {boards === 1 ? "board" : "boards"}</span><TestDataChip show={rollup.test_data} /></p>
         {rollup.cost_per_board ? <p><span className={big(false)}>{formatPrice(rollup.cost_per_board, currency, 2)}</span> <span className="text-xs text-muted-foreground">a board</span></p> : null}
       </div>
       {notes.length > 0 ? <p className="text-xs text-muted-foreground">{notes.join(", ")}</p> : null}
@@ -146,14 +124,11 @@ function CoverageTile({ supply, boards }: { supply: ProjectSupply; boards: numbe
 }
 
 /** Four tiles that answer "can we build N boards, and what stops us": the build, its cost, the health of the parts and how much the stock covers. */
-export function ProjectHeadline({ supply, boards, onOpenPart, onBoards, onKeepUsual }: {
-  supply: ProjectSupply; boards: number; onOpenPart: (partId: string) => void;
-  onBoards: (next: number) => void; onKeepUsual: () => void;
-}) {
+export function ProjectHeadline({ supply, boards, onOpenPart }: { supply: ProjectSupply; boards: number; onOpenPart: (partId: string) => void }) {
   if (!supply.rollup) return null;
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Headline">
-      <BuildTile supply={supply} boards={boards} onOpenPart={onOpenPart} editor={supply.available ? <BoardsEditor boards={boards} usualBuild={supply.usual_build} onBoards={onBoards} onKeepUsual={onKeepUsual} /> : null} />
+      <BuildTile supply={supply} boards={boards} onOpenPart={onOpenPart} />
       <CostTile supply={supply} boards={boards} />
       <HealthTile supply={supply} />
       <CoverageTile supply={supply} boards={boards} />

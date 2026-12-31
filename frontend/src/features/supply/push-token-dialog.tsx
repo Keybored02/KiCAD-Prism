@@ -69,7 +69,7 @@ export function PushTokenDialog({ target, id, name, onClose }: {
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{`Push token for ${name}`}</DialogTitle>
-          <DialogDescription className="sr-only">A token that can push to this target and nowhere else</DialogDescription>
+          <DialogDescription className="sr-only">Works for this target only</DialogDescription>
         </DialogHeader>
         {current === undefined ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /> : null}
         {current ? (
