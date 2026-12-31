@@ -176,7 +176,9 @@ describe("Workflows in New release", () => {
             for (const name of ["Gerbers", "Drill files"]) expect(list.getByRole("combobox", { name })).toHaveTextContent("Default");
             // Nothing makes these two, and what else the jobset writes is in a release already.
             expect(list.queryByRole("combobox", { name: "BOM" })).toBeNull();
-            expect(list.queryByText("More files")).toBeNull();
+            expect(list.queryByText("Additional files")).toBeNull();
+            fireEvent.focus(list.getByRole("button", { name: "Who makes these files" }));
+            expect(await screen.findByRole("tooltip")).toHaveTextContent("Manufacturing OutputsThe same files as on the Workflows page");
             await chooseOption("Drill files", "Manufacturing Outputs");
             expect(list.getByRole("combobox", { name: "Gerbers" })).toHaveTextContent("Default");
             expect(await asked()).toEqual([
