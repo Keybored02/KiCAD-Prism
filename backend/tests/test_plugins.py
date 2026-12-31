@@ -488,6 +488,18 @@ class InstallTests(PluginCase):
         shown = self.run_command(workflow("tool"), "tool")
         self.assertEqual(shown.stdout, "5 [] org_example_JLC-tool\n", shown.stderr)
 
+    def test_a_plugin_that_finishes_its_installation_when_kicad_loads_it(self) -> None:
+        load = "import pathlib\npathlib.Path(__file__).with_name('ready.py').write_text('x = 5')\nimport pcbnew_window_of_kicad\n"
+        about = {"identifier": "tool", "name": "Tool", "versions": [{"version": "1.0"}]}
+        files = {"plugins/__init__.py": load, "plugins/cli.py": "from ready import x\nif __name__ == '__main__':\n    print(x)\n"}
+        self.upload("tool.zip", zipped({"metadata.json": json.dumps(about), **files}))
+        self.work()
+        view = self.call("GET", "/tool").json["plugin"]
+        self.assertEqual(view["about"]["starts"], ["tool/cli.py"])
+        self.call("PATCH", "/tool", {"starts": {"tool": "tool/cli.py"}}, etag=view["etag"])
+        shown = self.run_command(workflow("tool"), "tool")
+        self.assertEqual(shown.stdout, "5\n", shown.stderr)
+
     def test_other_packages_with_a_plugin(self) -> None:
         self.internet.wheel("late", "3.0", files={"late.py": ""})
         view = self.install("one")
@@ -508,6 +520,7 @@ class InstallTests(PluginCase):
         self.internet.wheel("kikit", "1.8.1", files={"one.py": "def main(): pass"}, scripts="kikit = one:main")
         view = self.install("KiKit")
         self.assertEqual((view["source"]["extras"], view["commands"]), (["setuptools<81"], ["kikit"]))
+        self.assertEqual(view["name"], "KiKit")
         self.assertEqual((view["tested"]["version"], view["tested"]["pypi"]), ("1.8.1", "KiKit"))
         for one in json.loads(Path(tested.__file__).with_name("tested.json").read_text(encoding="utf-8"))["plugins"]:
             with self.subTest(one["identifier"]):

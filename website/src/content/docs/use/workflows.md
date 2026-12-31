@@ -41,17 +41,17 @@ one log, and its commit holds everything that changed in the project's folder.
 
 The **⋯** menu of a card has:
 
-- **Edit**, or **View steps** for who can't change it; see
-  [Write a workflow](#write-a-workflow).
-- **Options**: what this project starts the workflow with, whether a run
-  commits its files or only keeps them for download, and whether new releases
-  include it; see
-  [Workflows in a release](/KiCAD-Prism/use/release-studio/#workflows-in-a-release).
+- **Edit**: its details and steps; see [Write a workflow](#write-a-workflow). In
+  a workflow you can't change, such as a shared one, you still choose how this
+  project uses it.
 - **Duplicate**: a copy in this project.
 - **Copy to a project**: a copy in another project, with its files.
-- **Export**: the workflow and its files as one `.json` file. **Import**, above
-  the cards, adds it to another project or another Prism.
-- **Hide**, for Prism's own and shared workflows. **Hidden**, above the cards,
+- **Export**: a `.json` file you can read and change, or a `.zip` with that file
+  and a `files` folder when the workflow has files. **Import**, above the cards,
+  adds either to another project or another Prism. If a file is missing, Prism
+  names it and asks whether to import anyway; the workflow then marks the file
+  **Missing** until you upload it.
+- **Hide**, for Prism's own and shared workflows. **Show hidden**, above the cards,
   shows them again.
 - **Reset to default**, for one of Prism's that was changed in this project.
 - **Share with all projects** and **Stop sharing**, for administrators.
@@ -62,11 +62,13 @@ The **⋯** menu of a card has:
 Designers write the workflows of a project. An administrator can keep that to
 administrators, under **Settings → Access control**.
 
-1. Select **New workflow**. **Empty** starts with a step to fill in. The others
-   work as they are: **Archive for the fab**, **Interactive BOM** and
-   [**KiKit panel**](#make-a-panel).
-2. In **Details**, give it a name and choose the folder its files go to. Design
-   and manufacturing outputs are the folders of the project's settings.
+1. Select **New workflow**. It opens on **Details**, with one step to fill in. Or
+   **Import** [an example](#example-workflows) and change it.
+2. Give it an icon, a name and a description. Under **In this project**, choose
+   what happens **After a run**: commit the files to one of the project's folders,
+   or keep them for download. **Include in new releases** selects the workflow in
+   every new release; see
+   [Workflows in a release](/KiCAD-Prism/use/release-studio/#workflows-in-a-release).
 3. Write the **Command** of each step as you would in a terminal. **Insert**
    adds the project's files, Prism's own exports, the files of an earlier step
    and the options.
@@ -104,10 +106,21 @@ file.
 A changed or new workflow runs in the workflow container, which an
 administrator turns on.
 
+### Example workflows
+
+Download one, then select **Import** above the cards.
+
+| Workflow | What it makes | Plugin |
+| --- | --- | --- |
+| <a href="/KiCAD-Prism/workflows/archive-for-the-fab.json" download>Archive for the fab</a> | Gerbers and drill files in one zip | None |
+| <a href="/KiCAD-Prism/workflows/interactive-bom.json" download>Interactive BOM</a> | A page that shows where each part goes | [Interactive HTML BOM](/KiCAD-Prism/admin/plugins/) |
+| <a href="/KiCAD-Prism/workflows/kikit-panel.zip" download>KiKit panel</a> | [A panel](#make-a-panel), its Gerbers and its DRC | [KiKit](/KiCAD-Prism/admin/plugins/#kikit) |
+
 ## Make a panel
 
-**New workflow → KiKit panel** repeats the board on a panel. It needs the KiKit
-plugin, which an administrator [installs](/KiCAD-Prism/admin/plugins/#choose-a-plugin-that-has-a-command).
+The **KiKit panel** [example](#example-workflows) repeats the board on a panel. It
+needs KiKit, which an administrator
+[installs](/KiCAD-Prism/admin/plugins/#kikit).
 
 Whoever runs it chooses the rows, the columns, the space between the boards,
 **V-cuts** or **Mouse bites**, and whether there are rails above and below. The

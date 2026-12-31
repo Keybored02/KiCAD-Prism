@@ -24,6 +24,7 @@ from pathlib import Path
 
 WORK = Path("/tmp/plugin")
 MAX_STARTS = 50
+LOAD = "import sys; sys.path.insert(0, sys.argv[1]); __import__(sys.argv[2])"
 
 
 def look() -> dict:
@@ -73,6 +74,18 @@ def _unpack(archive: Path, folder: str, target: Path) -> None:
                     path.chmod(0o755)  # A zip made on Windows doesn't say so.
 
 
+def _load(site: Path, package: str) -> None:
+    """Load a plugin as KiCad does when it starts. Some finish their installation then.
+
+    One that needs KiCad's windows fails here, and that says nothing about its commands.
+    """
+
+    try:
+        subprocess.run([sys.executable, "-B", "-c", LOAD, str(site), package], capture_output=True, timeout=60, check=False)
+    except subprocess.TimeoutExpired:
+        print("The plugin didn't finish loading")
+
+
 def _is_program(path: Path) -> bool:
     """A file Linux itself can start: a native program, or a script that names its interpreter."""
 
@@ -116,8 +129,10 @@ def build(packages: Path) -> dict:
     shutil.rmtree(site / "bin", ignore_errors=True)
     starts = [] if points else _starts(main)
     shutil.copytree(main, site, dirs_exist_ok=True)
+    if about["into"]:
+        _load(site, about["into"])
     everything = list(importlib.metadata.distributions(path=[str(site)]))
-    with tarfile.open("plugin.tar", "w") as packed:
+    with tarfile.open("plugin.tar", "w:gz", compresslevel=1) as packed:  # A plugin with scipy is 450 MB of files.
         packed.add(site, "site", filter=lambda info: info.replace(uid=0, gid=0, uname="", gname="", deep=False))
     return {
         "version": declared.version if declared else "",

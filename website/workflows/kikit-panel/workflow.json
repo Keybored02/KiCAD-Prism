@@ -1,0 +1,157 @@
+{
+  "schema": "prism.workflow/1",
+  "name": "KiKit panel",
+  "description": "Copies of the board on a panel, its Gerbers and its DRC",
+  "icon": "grid-2x2",
+  "save_to": "manufacturing",
+  "options": {
+    "rows": {
+      "type": "number",
+      "label": "Rows",
+      "minimum": 1,
+      "maximum": 20,
+      "default": 2
+    },
+    "columns": {
+      "type": "number",
+      "label": "Columns",
+      "minimum": 1,
+      "maximum": 20,
+      "default": 2
+    },
+    "space": {
+      "type": "number",
+      "label": "Space between boards (mm)",
+      "minimum": 0,
+      "maximum": 50,
+      "default": 2
+    },
+    "separate": {
+      "type": "choice",
+      "label": "Separate boards with",
+      "choices": [
+        {
+          "label": "V-cuts",
+          "value": "vcuts"
+        },
+        {
+          "label": "Mouse bites",
+          "value": "mouse-bites"
+        }
+      ],
+      "default": "vcuts"
+    },
+    "rails": {
+      "type": "switch",
+      "label": "Rails above and below",
+      "value": "--framing=railstb; width: 5mm; space: 2mm",
+      "default": false
+    }
+  },
+  "steps": [
+    {
+      "id": "panel",
+      "name": "Panel",
+      "command": "kikit panelize --preset '{files}/{option.separate}.json' --layout 'grid; rows: {option.rows}; cols: {option.columns}; space: {option.space}mm' {option.rails} {board} {out}/panel.kicad_pcb",
+      "keep": [
+        {
+          "files": "panel.kicad_pcb",
+          "to": "Panel/{name}-panel.kicad_pcb",
+          "domain": "bare_board",
+          "replaces": "",
+          "attach": false
+        }
+      ],
+      "runs": "once",
+      "in_project": false,
+      "optional": false,
+      "timeout_seconds": 900
+    },
+    {
+      "id": "gerbers",
+      "name": "Panel Gerbers",
+      "command": "kicad-cli pcb export gerbers --output {out}/ {steps.panel}/panel.kicad_pcb",
+      "keep": [
+        {
+          "files": "*",
+          "to": "Panel/Gerbers/",
+          "domain": "bare_board",
+          "replaces": "",
+          "attach": false
+        }
+      ],
+      "runs": "once",
+      "in_project": false,
+      "optional": false,
+      "timeout_seconds": 120
+    },
+    {
+      "id": "drill",
+      "name": "Panel drill files",
+      "command": "kicad-cli pcb export drill --format excellon --excellon-units mm --output {out}/ {steps.panel}/panel.kicad_pcb",
+      "keep": [
+        {
+          "files": "*",
+          "to": "Panel/Drill/",
+          "domain": "bare_board",
+          "replaces": "",
+          "attach": false
+        }
+      ],
+      "runs": "once",
+      "in_project": false,
+      "optional": false,
+      "timeout_seconds": 120
+    },
+    {
+      "id": "archive",
+      "name": "Archive",
+      "command": "python3 -m zipfile -c {out}/panel.zip {steps.gerbers} {steps.drill}",
+      "keep": [
+        {
+          "files": "panel.zip",
+          "to": "Panel/{name}-panel.zip",
+          "domain": "bare_board",
+          "replaces": "",
+          "attach": true
+        }
+      ],
+      "runs": "once",
+      "in_project": false,
+      "optional": false,
+      "timeout_seconds": 120
+    },
+    {
+      "id": "drc",
+      "name": "Panel DRC",
+      "command": "python3 {files}/panel_drc.py {board} {steps.panel}/panel.kicad_pcb {option.rows}x{option.columns} {out}/drc.md",
+      "keep": [
+        {
+          "files": "drc.md",
+          "to": "Panel/drc.md",
+          "domain": "documentation",
+          "replaces": "",
+          "attach": false
+        }
+      ],
+      "runs": "once",
+      "in_project": false,
+      "optional": false,
+      "timeout_seconds": 900
+    }
+  ],
+  "files": [
+    {
+      "name": "vcuts.json",
+      "sha256": "0af7269003dd149ea6a822058e7f5dbfd5b91959da4708232e160273cb630ba0"
+    },
+    {
+      "name": "mouse-bites.json",
+      "sha256": "ec2999435734faf6a4a716a80171d6ed3fbb92639ed9c013de4069329a715f74"
+    },
+    {
+      "name": "panel_drc.py",
+      "sha256": "ffc88ed71b049208b96cdf3e0b3cf47d66fadcad35aaa3ba65b1bf66c066740c"
+    }
+  ]
+}

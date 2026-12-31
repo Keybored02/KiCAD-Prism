@@ -9742,7 +9742,6 @@ class WorkflowLastRun(TypedDict, total=True):
 
 class WorkflowList(TypedDict, total=True):
     can_create: bool
-    commands: list[str]
     folders: dict[str, str]
     jobset: WorkflowJobset | None
     separate_steps: dict[str, WorkflowDefinition]

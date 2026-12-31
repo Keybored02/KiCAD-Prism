@@ -113,7 +113,6 @@ all use what you choose.
   jobset. Choose it when the release must have the same files as the Workflows page.
 - Another workflow is in the list if one of its steps has that file under **In a
   release** (see [Write a workflow](/KiCAD-Prism/use/workflows/#write-a-workflow)).
-  release** (see [Write a workflow](/KiCAD-Prism/use/workflows/#write-a-workflow)).
 - If the step fails, the release has Prism's own files and a warning says so.
 - The Gerbers need their usual file extensions, the drill files must be Excellon,
   and the BOM and positions must be CSV.
@@ -126,7 +125,7 @@ all use what you choose.
 archive for the fab. Their files go in the dossier under `outputs/`. A release can
 use up to 10 workflows.
 
-- To have a workflow selected in every new release, open its **⋯ → Options** on
+- To have a workflow selected in every new release, open its **⋯ → Edit** on
   the **Workflows** page and tick **Include in new releases**. It is also chosen for
   the files it can make.
 - A selected workflow shows its options, its optional steps and its variants.

@@ -64,7 +64,7 @@ def install_job(context: JobContext) -> JobResult:
             files=files,
             commands=_commands(done.answer),
             about={
-                "title": done.about.title or done.about.name,
+                "title": done.about.title or _written(payload["source"], done.about.name),
                 "summary": done.about.summary,
                 "license": done.about.license,
                 "homepage": done.about.homepage,
@@ -85,6 +85,13 @@ def install_job(context: JobContext) -> JobResult:
     message = f"Version {version} installed"
     print(message, flush=True)
     return JobResult(message=message, details={"plugin": plugin, "version": version, "digest": digest})
+
+
+def _written(source: Mapping[str, Any], name: str) -> str:
+    """A package's name as its author writes it. Its file has it in lower case."""
+
+    package = str(source.get("package") or "")
+    return package if store.slug(package) == store.slug(name) else name
 
 
 def _commands(answer: Mapping[str, Any]) -> dict[str, str]:

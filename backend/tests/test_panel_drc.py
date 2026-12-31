@@ -4,7 +4,7 @@ import importlib.util
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).parents[2] / "frontend/src/features/workflows/starters/panel_drc.py"
+SCRIPT = Path(__file__).parents[2] / "website/workflows/kikit-panel/files/panel_drc.py"
 
 
 def _script():

@@ -28,7 +28,6 @@ from app.core.security import (
 )
 from app.api.projects_models import WorkflowQueued
 from app.services import project_service
-from app.services.plugins import store as plugins
 from app.services.workflows import builtin, exchange, jobs, output_folder, store
 from app.services.workflows.definition import OptionValue, WorkflowDefinition, WorkflowKeep, check
 
@@ -91,7 +90,6 @@ class WorkflowList(BaseModel):
     separate_steps: dict[str, WorkflowDefinition] = Field(description="Prism's own workflows without a jobset")
     can_create: bool
     folders: dict[str, str] = Field(description="The project's folder for each value of save_to")
-    commands: list[str] = Field(description="The commands of the plugins in use")
 
 
 class WorkflowVersion(BaseModel):
@@ -175,7 +173,6 @@ def list_workflow_definitions(project_id: str, user: User) -> dict[str, Any]:
         "separate_steps": {kind: builtin.separate_steps(kind) for kind in builtin.BUILTINS},
         "can_create": _may_edit(user, only_admins),
         "folders": output_folder.folders(project_service.path_config_for(project)),
-        "commands": sorted(command for plugin in plugins.in_use() for command in plugin["commands"]),
     }
 
 

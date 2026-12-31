@@ -101,8 +101,6 @@ export interface WorkflowList {
     can_create: boolean;
     /** The project's folder for each value of `save_to`. */
     folders: Record<SaveTo, string>;
-    /** The commands of the plugins in use. */
-    commands: string[];
 }
 
 export interface LastRun {

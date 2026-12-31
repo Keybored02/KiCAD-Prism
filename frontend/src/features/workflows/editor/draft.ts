@@ -34,8 +34,8 @@ export function newStep(steps: readonly WorkflowStep[]): WorkflowStep {
     };
 }
 
-export function newWorkflow(name: string, fields: Partial<WorkflowDefinition> = {}): WorkflowDefinition {
-    return { name, description: "", icon: "", save_to: "manufacturing", options: {}, steps: [newStep([])], files: [], ...fields };
+export function newWorkflow(name: string): WorkflowDefinition {
+    return { name, description: "", icon: "", save_to: "manufacturing", options: {}, steps: [newStep([])], files: [] };
 }
 
 const otherIds = ({ steps }: WorkflowDefinition, index: number) => steps.flatMap(({ id }, at) => (at === index ? [] : [id]));
@@ -112,10 +112,6 @@ export function missing(definition: WorkflowDefinition): Problem | null {
 
 export const sameDefinition = (one: WorkflowDefinition, other: WorkflowDefinition) =>
     JSON.stringify(one) === JSON.stringify(other);
-
-/** Whether both do the same, whatever their names, descriptions and icons are. */
-export const sameSteps = (one: WorkflowDefinition, other: WorkflowDefinition) =>
-    JSON.stringify([one.steps, one.options, one.files]) === JSON.stringify([other.steps, other.options, other.files]);
 
 /** The workflow with the file. One with the same name gives it its place. */
 export const withFile = (definition: WorkflowDefinition, file: WorkflowFile): WorkflowDefinition =>
