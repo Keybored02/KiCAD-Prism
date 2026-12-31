@@ -114,7 +114,7 @@ describe("deciding", () => {
     fireEvent.click(within(row).getByRole("button", { name: "Confirm as this part" }));
     expect(await screen.findByText("Same part under another number?")).toBeTruthy();
     expect(mocked.pinSupplyListing).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Add as a number of the part" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add to this part" }));
     await waitFor(() => expect(mocked.pinSupplyListing).toHaveBeenCalledWith("l2", true));
   });
 

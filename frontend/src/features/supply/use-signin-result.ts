@@ -3,13 +3,13 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 const REASONS: Record<string, string> = {
-  denied: "DigiKey did not give access.",
-  expired: "This sign-in expired or was already used. Start it again from the connector.",
-  wrong_person: "Finish the sign-in as the person who started it.",
-  no_code: "DigiKey did not send a code back.",
-  no_tokens: "DigiKey did not issue the tokens.",
-  refused: "DigiKey refused the sign-in.",
-  unreadable: "The connector or its credentials cannot be read.",
+  denied: "DigiKey denied access",
+  expired: "Sign-in expired. Start it again.",
+  wrong_person: "Started by another person",
+  no_code: "DigiKey sent no code",
+  no_tokens: "DigiKey issued no tokens",
+  refused: "DigiKey refused the sign-in",
+  unreadable: "Could not read the credentials",
 };
 
 /**
@@ -24,10 +24,10 @@ export function useSigninResult(): void {
 
   useEffect(() => {
     if (!result) return;
-    if (result === "ok") toast.success("Signed in at DigiKey", { description: "Change notices will be read with the next polls." });
+    if (result === "ok") toast.success("Signed in at DigiKey", undefined);
     else {
       const message = REASONS[reason];
-      toast.error("The DigiKey sign-in did not finish", message ? { description: message } : undefined);
+      toast.error("DigiKey sign-in failed", message ? { description: message } : undefined);
     }
     setSearchParams((current) => {
       const next = new URLSearchParams(current);

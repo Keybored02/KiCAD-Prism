@@ -67,10 +67,8 @@ function serve(lines: ProjectSupplyPart[]) {
   });
 }
 
-/** The boards are set from the pencil on the Build tile. */
 async function boardsTo(count: number) {
-  fireEvent.click(await screen.findByRole("button", { name: "Change the number of boards" }));
-  const field = await screen.findByLabelText("Boards to cost");
+  const field = await screen.findByLabelText("Boards");
   fireEvent.change(field, { target: { value: String(count) } });
   fireEvent.blur(field);
 }
@@ -173,7 +171,7 @@ describe("the project Supply tab", () => {
     renderTab();
     await boardsTo(250);
     await waitFor(() => expect(mocked.getProjectSupply).toHaveBeenLastCalledWith("prj", "", 250, "", expect.anything()));
-    expect((await screen.findByRole("link", { name: "Download the costing for 250 boards as a zip" })).getAttribute("href")).toBe("/api/supply/projects/prj/costing.zip?build_quantity=250");
+    expect((await screen.findByRole("link", { name: "Costing" })).getAttribute("href")).toBe("/api/supply/projects/prj/costing.zip?build_quantity=250&spares=0");
   });
 
   it("answers whether the boards can be built and what stops it, and a chip filters the parts", async () => {
@@ -204,16 +202,32 @@ describe("the project Supply tab", () => {
     expect(screen.getByText("100 of 100 boards · 1 unchecked")).toBeTruthy();
   });
 
-  it("opens at the project's usual build and offers to keep another size as the usual one", async () => {
-    mocked.getProjectSupply.mockResolvedValue(supply({ build_quantity: 50, usual_build: 50 }));
-    vi.mocked(keepUsualBuild).mockResolvedValue({ project_id: "prj", build_quantity: 200 });
+  it("opens at the project's own boards and spares, tries others, and saves them only when asked", async () => {
+    mocked.getProjectSupply.mockImplementation(async (_project, _variant, boards, spares) => supply({ build_quantity: boards ?? 50, spares: spares || "5", usual_build: 50, usual_spares: "5" }));
+    vi.mocked(keepUsualBuild).mockResolvedValue({ project_id: "prj", build_quantity: 200, spares: "auto:3:0" });
     renderTab();
     expect(await screen.findByText(/of 50 boards/)).toBeTruthy();
-    expect(mocked.getProjectSupply).toHaveBeenCalledWith("prj", "", undefined, "", expect.anything());
-    expect(screen.queryByRole("button", { name: /as the usual build/ })).toBeNull();
+    expect((screen.getByLabelText("Spares, percent") as HTMLInputElement).value).toBe("5");
+    expect(screen.queryByRole("button", { name: "Save for this project" })).toBeNull();
     await boardsTo(200);
-    fireEvent.click(await screen.findByRole("button", { name: "Keep 200 as the usual build" }));
-    await waitFor(() => expect(keepUsualBuild).toHaveBeenCalledWith("prj", 200));
+    await chooseOption("Spares", "By package");
+    const small = await screen.findByLabelText(/01005 to 0603 passives/);
+    fireEvent.change(small, { target: { value: "3" } });
+    fireEvent.keyDown(small, { key: "Enter" });
+    await waitFor(() => expect(mocked.getProjectSupply).toHaveBeenLastCalledWith("prj", "", 200, "auto:3:0", expect.anything()));
+    await waitFor(() => expect(mocked.getProjectParts).toHaveBeenLastCalledWith("prj", expect.objectContaining({ boards: 200, spares: "auto:3:0" }), expect.anything()));
+    fireEvent.click(screen.getByRole("button", { name: "Save for this project" }));
+    await waitFor(() => expect(keepUsualBuild).toHaveBeenCalledWith("prj", 200, "auto:3:0"));
+  });
+
+  it("has nothing to save for a project nobody tracks, and puts back what is not a number", async () => {
+    mocked.getProjectSupply.mockResolvedValue(supply({ usual_build: null }));
+    renderTab();
+    await boardsTo(0);
+    expect((screen.getByLabelText("Boards") as HTMLInputElement).value).toBe("100");
+    await boardsTo(20);
+    await screen.findByText(/of 20 boards/);
+    expect(screen.queryByRole("button", { name: "Save for this project" })).toBeNull();
   });
 
   it("shows how much of the build the stock covers, line by line, instead of a forecast tile", async () => {
@@ -258,14 +272,6 @@ describe("the project Supply tab", () => {
     expect(await within(parts).findByText("No MPN")).toBeTruthy();
     await waitFor(() => expect(within(parts).queryByText("GOOD-1")).toBeNull());
     expect(screen.queryByText("In 8 weeks")).toBeNull();
-  });
-
-  it("leaves the spares to the project's tracking settings, and says which the cost has", async () => {
-    mocked.getProjectSupply.mockResolvedValue(supply({ attrition_percent: 10 }));
-    renderTab();
-    expect(await screen.findByText(/10% spares/)).toBeTruthy();
-    expect(screen.queryByLabelText("Spare parts, percent")).toBeNull();
-    expect(mocked.getProjectSupply).toHaveBeenLastCalledWith("prj", "", undefined, "", expect.anything());
   });
 
   it("says when the BOM has not been read, offers to read it now, and still offers tracking", async () => {

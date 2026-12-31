@@ -17,10 +17,10 @@ const QUICK: Record<QuickAction, { run: (connector: SupplyConnector) => Promise<
   "apply-reset": {
     run: (connector) => {
       const guess = connector.reset_suggestion;
-      if (!guess) return Promise.reject(new Error("There is no reset time to apply"));
+      if (!guess) return Promise.reject(new Error("No reset time to apply"));
       return updateSupplyConnector(connector.id, { reset_time: guess.suggested, reset_tz: guess.tz, reset_from_provider: true });
     },
-    done: "Reset time set from the provider's readings",
+    done: "Reset time updated",
   },
 };
 

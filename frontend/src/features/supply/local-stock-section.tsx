@@ -31,9 +31,9 @@ export function LocalStockSection({ componentId }: { componentId: string }) {
     );
   }
   const totals = [
-    { label: "Available", value: stock.available, title: "OK stock at our locations, less what is allocated" },
-    { label: "Held", value: stock.held, title: "At our locations, on hold or otherwise not usable" },
-    { label: "At vendor", value: stock.at_vendor, title: "At an external location; not counted as on hand" },
+    { label: "Available", value: stock.available, title: "At our locations, not allocated" },
+    { label: "Held", value: stock.held, title: "At our locations, on hold or not usable" },
+    { label: "At vendor", value: stock.at_vendor, title: "At an external location" },
   ];
   return (
     <section className="space-y-2" aria-label="Stores">

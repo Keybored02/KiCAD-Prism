@@ -33,6 +33,7 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from app.services.supply import attrition, clock, component_parts, ending_parts, fx, offer_rules, parts, parts_view, preferences, pricing, usage, watches
 from app.services.supply import settings as supply_settings
+from app.services.supply import stock as stock_rules
 from app.services.supply.assessment import line_checks
 from app.services.supply.assessment import health as health_rules
 from app.services.supply.assessment import service as assessment
@@ -152,18 +153,6 @@ def resolve_lines(lines: Sequence[BomLine], conn) -> dict[str, tuple[str, str | 
     """Per line key: (state, part id, how the manufacturer matched). Reads only."""
 
     return _resolve(lines, conn)
-
-
-def _preferred_for(part_id: str, own: Mapping[str, str], settings) -> list[str]:
-    """The distributors to price a part at first. Empty while the option is off."""
-
-    return preferred_order(part_id, own, settings) if settings.pricing.prefer_distributors else []
-
-
-def preferred_order(part_id: str, own: Mapping[str, str], settings) -> list[str]:
-    """A part's own preferred distributor, then the workspace's order."""
-
-    return list(dict.fromkeys([*([own[part_id]] if part_id in own else []), *settings.pricing.distributor_order]))
 
 
 def _preferred_standing(offers: Sequence[Mapping[str, Any]], connector_id: str | None) -> dict[str, Any] | None:
@@ -304,7 +293,8 @@ class Loaded:
     known: Mapping[str, tuple[str, str]]
     resolved: Mapping[str, tuple[str, str | None, str]]
     items: list[dict[str, Any]]
-    offers: Mapping[str, Sequence[Mapping[str, Any]]]
+    offers: Mapping[str, Sequence[Mapping[str, Any]]]  # of every distributor: a part's status is told by all of them
+    usable: Mapping[str, Sequence[Mapping[str, Any]]]  # those the lines may be bought with
     summary: Mapping[str, dict[str, Any]]
     per_board: Mapping[str, int]
     first_line: Mapping[str, str]
@@ -326,7 +316,10 @@ def load(
     lines: Sequence[BomLine],
     identities: usage.Identities | None = None,
     in_library: Callable[[Iterable[tuple[str, str]]], set[tuple[str, str]]] | None = None,
+    bought_from: frozenset[str] | None = None,
 ) -> Loaded:
+    """``bought_from`` is the connectors to price the lines at and count the stock of (a project's own choice); None is every one."""
+
     if len(lines) > MAX_LINES:
         raise ValueError(f"At most {MAX_LINES} lines can be looked up at once.")
     known = library_identities(lines, identities)
@@ -336,6 +329,9 @@ def load(
     part_ids = sorted({part_id for _, part_id, _ in resolved.values() if part_id} | {other for others in alternates.values() for other in others})
     items, offers = parts_view.summaries_with_offers(conn, part_ids)
     summary = {item["id"]: item for item in items}
+    usable = offers if bought_from is None else {
+        part_id: [offer for offer in found if offer["connector_id"] in bought_from] for part_id, found in offers.items()
+    }
 
     # Two lines can be one part (one names the manufacturer, one leaves it blank). The part is
     # checked against stock and bought once, for everything the lines need together.
@@ -377,7 +373,7 @@ def load(
     )
     stores = _stores_of_lines(conn, lines, resolved, known)
     return Loaded(
-        lines=list(lines), known=known, resolved=resolved, items=items, offers=offers, summary=summary, per_board=per_board,
+        lines=list(lines), known=known, resolved=resolved, items=items, offers=offers, usable=usable, summary=summary, per_board=per_board,
         first_line=first_line, by_key={line.key: line for line in lines}, settings=settings, extras=extras,
         rates=fx.latest(conn), preferred_of=preferences.of_parts(conn, list(per_board)),
         library=_library_lines(lines, known, in_library, have_in_library=have_in_library),
@@ -403,17 +399,33 @@ def _stores_of_lines(
     return {key: states[component] for key, component in component_of.items() if component in states}
 
 
-def needs_of(loaded: Loaded, build_quantity: int, attrition_percent: float | None) -> dict[str, int]:
+def needs_of(loaded: Loaded, build_quantity: int, spares: attrition.Spares) -> dict[str, int]:
     """The pieces of each part a build needs, spares included."""
 
-    percents = _percents(loaded, attrition_percent)
+    percents = _percents(loaded, spares)
     return {part_id: needed(count, build_quantity, percents[part_id]) for part_id, count in loaded.per_board.items()}
 
 
 def offers_of(loaded: Loaded, part_id: str) -> list[Mapping[str, Any]]:
     """The offers a line's part can be bought with: its own and those of its approved alternates."""
 
-    return [offer for other in _counted(loaded, part_id) for offer in loaded.offers.get(other, [])]
+    return [offer for other in _counted(loaded, part_id) for offer in loaded.usable.get(other, [])]
+
+
+def preferred_of(loaded: Loaded, part_id: str) -> tuple[str, ...]:
+    """The distributor a person prefers for the part: it is bought there whenever the stock covers the order."""
+
+    own = loaded.preferred_of.get(part_id)
+    return (own,) if own else ()
+
+
+def _stock_of(loaded: Loaded, part_id: str) -> int | None:
+    """The stock the line can draw on, or None when nobody it may be bought from has been read."""
+
+    if loaded.usable is loaded.offers or loaded.summary[part_id]["stock"] is None:
+        return loaded.summary[part_id]["stock"]
+    offers = loaded.usable.get(part_id, [])
+    return stock_rules.aggregate(offers).total if offers else None
 
 
 def _counted(loaded: Loaded, part_id: str) -> list[str]:
@@ -445,26 +457,24 @@ def _library_lines(
     return frozenset({line.key for line in lines if line.prism_id in known} | named)
 
 
-def _percents(loaded: Loaded, attrition_percent: float | None) -> dict[str, float]:
-    """Spares per part. `None` asks for spares by kind of part, taken from the footprint on the part's first line; a number is for every part."""
+def _percents(loaded: Loaded, spares: attrition.Spares) -> dict[str, float]:
+    """The percent of spares of each part. By package, the footprint on the part's first line tells."""
 
-    table = loaded.settings.spares.table()
-    return {
-        part_id: attrition.percent_for(loaded.by_key[loaded.first_line[part_id]].footprint, table) if attrition_percent is None else attrition_percent
-        for part_id in loaded.per_board
-    }
+    return {part_id: attrition.percent_for(spares, loaded.by_key[loaded.first_line[part_id]].footprint) for part_id in loaded.per_board}
 
 
 def _entries(
-    loaded: Loaded, build_quantity: int, attrition_percent: float | None, percents: Mapping[str, float], needs: Mapping[str, int],
+    loaded: Loaded, build_quantity: int, spares: attrition.Spares, percents: Mapping[str, float], needs: Mapping[str, int],
     assessed: Mapping[str, Mapping[str, Any]] | None,
 ) -> dict[str, dict[str, Any]]:
     """The result of each line for a build size. Without ``assessed`` (a cost curve asks only for prices and stock) a line has no assessment."""
 
     results: dict[str, dict[str, Any]] = {}
+    # A line no part matches has the flat percent; by package it has none.
+    unmatched = attrition.flat_percent(spares) or 0
     for line in loaded.lines:
         state, part_id, how = loaded.resolved[line.key]
-        entry: dict[str, Any] = {"state": state, "part_id": part_id, "manufacturer_match": how, "in_library": _in_library(loaded, line), "need": needed(line.quantity, build_quantity, percents.get(part_id, attrition_percent or 0) if part_id else (attrition_percent or 0))}
+        entry: dict[str, Any] = {"state": state, "part_id": part_id, "manufacturer_match": how, "in_library": _in_library(loaded, line), "need": needed(line.quantity, build_quantity, percents.get(part_id, unmatched) if part_id else unmatched)}
         stores = loaded.stores.get(line.key)
         entry["stores"] = stores
         if part_id:
@@ -472,12 +482,10 @@ def _entries(
             group = _counted(loaded, part_id)
             chosen = _pick(loaded, part_id, assessed)
             picked = loaded.summary[chosen]
-            if len(group) == 1:
-                offers_here, stock = loaded.offers.get(part_id, []), item["stock"]
-            else:
-                offers_here = [offer for other in group for offer in loaded.offers.get(other, [])]
-                stocks = [loaded.summary[other]["stock"] for other in group if loaded.summary[other]["stock"] is not None]
-                stock = sum(stocks) if stocks else None
+            offers_here = offers_of(loaded, part_id)
+            stocks = {other: _stock_of(loaded, other) for other in group}
+            read = [held for held in stocks.values() if held is not None]
+            stock = sum(read) if read else None
             part_need = needs[part_id]
             leader = loaded.first_line[part_id]
             # What the build can draw on: the distributors' stock and what the stores have available (Q1). Held and at-vendor stock
@@ -493,7 +501,7 @@ def _entries(
                 "status_from": chosen if chosen != part_id else None,
                 "alternates": [
                     {"part_id": other, "manufacturer": loaded.summary[other]["manufacturer"], "mpn": loaded.summary[other]["mpn"],
-                     "stock": loaded.summary[other]["stock"], "status": loaded.summary[other]["status"]}
+                     "stock": stocks[other], "status": loaded.summary[other]["status"]}
                     for other in group[1:]
                 ],
                 "stock": stock,
@@ -504,7 +512,7 @@ def _entries(
                 "usable": usable,
                 "short": usable is not None and usable < part_need,
                 # Only the first line of a part carries the purchase; the others say where it is.
-                "buy": _best_purchase(offers_here, part_need, loaded.rates, loaded.settings.pricing.base_currency, _preferred_for(part_id, loaded.preferred_of, loaded.settings)) if line.key == leader else None,
+                "buy": _best_purchase(offers_here, part_need, loaded.rates, loaded.settings.pricing.base_currency, preferred_of(loaded, part_id)) if line.key == leader else None,
                 "bought_with": None if line.key == leader else leader,
                 # The distributor a person prefers for this part, with what it holds, shown first in the drawer.
                 "preferred": _preferred_standing(offers_here, loaded.preferred_of.get(part_id)),
@@ -534,34 +542,34 @@ def _in_library(loaded: Loaded, line: BomLine) -> bool | None:
     return line.key in loaded.library
 
 
-def price(conn, loaded: Loaded, build_quantity: int, attrition_percent: float | None = 0) -> dict[str, Any]:
+def price(conn, loaded: Loaded, build_quantity: int, spares: attrition.Spares = attrition.NONE) -> dict[str, Any]:
     """The lookup for a build size, from what ``load`` read."""
 
-    percents = _percents(loaded, attrition_percent)
+    percents = _percents(loaded, spares)
     needs = {part_id: needed(count, build_quantity, percents[part_id]) for part_id, count in loaded.per_board.items()}
     assessed_needs = alternate_needs(needs, loaded.alternates)
     assessed = assessment.assess_summaries(conn, loaded.items, loaded.offers, assessed_needs, clock.now(), loaded.settings, loaded.extras)
-    results = _entries(loaded, build_quantity, attrition_percent, percents, needs, assessed)
+    results = _entries(loaded, build_quantity, spares, percents, needs, assessed)
     shown = {part_id: assessed[_pick(loaded, part_id, assessed)] for part_id in loaded.per_board}
     return {
         "build_quantity": build_quantity,
-        "attrition_percent": attrition_percent,
-        "attrition_by_part": percents if attrition_percent is None else None,
+        "attrition_percent": attrition.flat_percent(spares),
+        "attrition_by_part": percents if isinstance(spares, attrition.ByPackage) else None,
         "lines": results,
         "rollup": _rollup(loaded.lines, results, build_quantity, loaded.per_board, loaded.first_line, percents, loaded.rates, loaded.settings.pricing.base_currency)
         | _health_rollup(shown, needs),
     }
 
 
-def cost_curve(loaded: Loaded, sizes: Sequence[int], attrition_percent: float | None = 0) -> list[dict[str, Any]]:
+def cost_curve(loaded: Loaded, sizes: Sequence[int], spares: attrition.Spares = attrition.NONE) -> list[dict[str, Any]]:
     """What the BOM costs at each build size, from one load: the cost of a board, the money out and the parts the stock cannot cover. It
     assesses nothing, so it is the pricing alone."""
 
     curve = []
-    percents = _percents(loaded, attrition_percent)
+    percents = _percents(loaded, spares)
     for boards in sizes:
         needs = {part_id: needed(count, boards, percents[part_id]) for part_id, count in loaded.per_board.items()}
-        results = _entries(loaded, boards, attrition_percent, percents, needs, None)
+        results = _entries(loaded, boards, spares, percents, needs, None)
         rollup = _rollup(loaded.lines, results, boards, loaded.per_board, loaded.first_line, percents, loaded.rates, loaded.settings.pricing.base_currency)
         curve.append({
             "boards": boards, "cost_per_board": rollup["cost_per_board"], "cost_build": rollup["cost_build"], "currency": rollup["currency"],
@@ -574,11 +582,12 @@ def lookup(
     conn,
     lines: Sequence[BomLine],
     build_quantity: int,
-    attrition_percent: float | None = 0,
+    spares: attrition.Spares = attrition.NONE,
     identities: usage.Identities | None = None,
     in_library: Callable[[Iterable[tuple[str, str]]], set[tuple[str, str]]] | None = None,
+    bought_from: frozenset[str] | None = None,
 ) -> dict[str, Any]:
-    return price(conn, load(conn, lines, identities, in_library), build_quantity, attrition_percent)
+    return price(conn, load(conn, lines, identities, in_library, bought_from), build_quantity, spares)
 
 
 def _line_findings(

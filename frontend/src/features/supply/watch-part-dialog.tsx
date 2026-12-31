@@ -102,7 +102,7 @@ function WatchForm({ onClose, onWatched }: { onClose: () => void; onWatched: (wa
             value={form.threshold}
             onChange={(event) => update({ threshold: event.target.value })}
           />
-          {threshold === undefined ? <p className="text-xs text-destructive">A whole number, or leave it empty.</p> : null}
+          {threshold === undefined ? <p className="text-xs text-destructive">Whole number or empty</p> : null}
         </div>
       </div>
       <div className="flex items-center gap-2">

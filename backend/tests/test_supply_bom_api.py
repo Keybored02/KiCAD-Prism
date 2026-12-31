@@ -502,9 +502,8 @@ class BomLookupTests(unittest.TestCase):
     def listing_of(self, conn, sku: str) -> str:
         return conn.execute("SELECT id FROM supply_listings WHERE sku = %s", (sku,)).fetchone()["id"]
 
-    def test_the_preferred_distributor_prices_the_bom_only_when_the_option_is_on_and_it_holds_enough(self) -> None:
+    def test_the_preferred_distributor_prices_the_bom_when_it_holds_enough(self) -> None:
         from app.services.supply import preferences
-        from app.services.supply import settings as supply_settings
 
         part_id = self.part("Acme", "PREF")
         other = self.connectors.create(actor=SEED, provider="lcsc", display_name="Other", daily_budget=1000)["id"]
@@ -513,17 +512,12 @@ class BomLookupTests(unittest.TestCase):
         with self.store.connection() as conn:
             conn.execute("INSERT INTO supply_listings (id, connector_id, sku, part_id, raw_mpn, raw_manufacturer, match_state) VALUES (%s, %s, 'DEAR', %s, 'x', 'x', 'exact')", (listing, other, part_id))
             conn.execute("INSERT INTO supply_offers (listing_id, fetched_at, stock, moq, order_multiple, price_breaks, currency, product_url) VALUES (%s, %s, 500, 1, 1, '[[1, \"0.30\"]]'::jsonb, 'EUR', '')", (listing, NOW))
-            preferences.set_preferred(conn, part_id, other, SEED)
         line = [{"key": "p", "manufacturer": "Acme", "mpn": "PREF", "quantity": 1}]
-        self.assertEqual(self.lookup(line, build=10)["lines"]["p"]["buy"]["sku"], "CHEAP", "off by default: the cheapest")
+        self.assertEqual(self.lookup(line, build=10)["lines"]["p"]["buy"]["sku"], "CHEAP", "nobody prefers one: the cheapest")
         with self.store.connection() as conn:
-            supply_settings.save_form(conn, {"prefer_distributors": True}, SEED)
+            preferences.set_preferred(conn, part_id, other, SEED)
         self.assertEqual(self.lookup(line, build=10)["lines"]["p"]["buy"]["sku"], "DEAR", "the preferred one has enough stock")
         self.assertEqual(self.lookup(line, build=600)["lines"]["p"]["buy"]["sku"], "CHEAP", "not enough there for 600: the cheapest")
-        with self.store.connection() as conn:
-            preferences.clear(conn, part_id, SEED)
-            supply_settings.save_form(conn, {"prefer_distributors": True, "distributor_order": [other]}, SEED)
-        self.assertEqual(self.lookup(line, build=10)["lines"]["p"]["buy"]["sku"], "DEAR", "the workspace order applies without a part's own choice")
 
     def test_attrition_adds_spares_to_the_need_and_takes_them_off_what_can_be_built(self) -> None:
         part_id = self.part("Acme", "R1")
@@ -579,7 +573,7 @@ class BomLookupTests(unittest.TestCase):
         part_id = self.part("Acme", "BUILD-1", watch=True)
         self.offer(part_id, "B1", stock=5000)
         line = [{"key": "k", "manufacturer": "Acme", "mpn": "BUILD-1", "quantity": 2}]
-        usual = {"build_quantity": 10, "spares": "5"}
+        usual = {"build_quantity": 10, "spares": "5", "connector_ids": None}
         with mock.patch("app.api.supply_bom.get_project_for_role_or_404"), \
                 mock.patch("app.services.supply.project_supply.tracking.tracked_project", return_value=usual):
             found = self.call("/api/supply/bom/lookup", {"project_id": "prj_1", "lines": line}).json
@@ -587,7 +581,7 @@ class BomLookupTests(unittest.TestCase):
         self.assertEqual((found["build_quantity"], found["attrition_percent"]), (10, 5.0))
         self.assertEqual((asked["build_quantity"], asked["attrition_percent"]), (3, 0))
         alone = self.call("/api/supply/bom/lookup", {"lines": line}).json
-        self.assertEqual((alone["build_quantity"], alone["attrition_percent"]), (1, 0.0), "no project: one board, the workspace's spares")
+        self.assertEqual((alone["build_quantity"], alone["attrition_percent"]), (1, 0.0), "no project: one board, no spares")
 
     def test_requests_are_checked(self) -> None:
         for body in ({"lines": [], "build_quantity": 0}, {"lines": [{"key": "a", "quantity": 0}]},

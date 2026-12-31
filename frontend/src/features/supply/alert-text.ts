@@ -8,18 +8,18 @@ export function alertTitle(alert: SupplyAlert): string {
     case "out_of_stock":
       return "Out of stock";
     case "below_threshold":
-      return `${(detail.stock ?? 0).toLocaleString()} in stock, at or below the ${(detail.threshold ?? 0).toLocaleString()} you set`;
+      return `${(detail.stock ?? 0).toLocaleString()} in stock, threshold ${(detail.threshold ?? 0).toLocaleString()}`;
     case "lifecycle":
-      if (detail.dropped) return "Dropped by every distributor that lists it";
+      if (detail.dropped) return "Dropped by every distributor";
       return detail.lifecycle === "obsolete"
         ? "Marked obsolete"
         : `Now ${LIFECYCLE_LABEL[(detail.lifecycle ?? "unknown") as SupplyLifecycle].toLowerCase()}`;
     case "part_lost":
       return PROBLEM_LABEL[(detail.problem ?? "gone") as SupplyProblem];
     case "rupture_soon":
-      return `Could run out in about ${detail.days_to_zero ?? 0} days at the recent rate (${confidenceWord(detail.confidence ?? undefined)} confidence)`;
+      return `Could run out in ${detail.days_to_zero ?? 0} days (${confidenceWord(detail.confidence ?? undefined)} confidence)`;
     case "likely_out":
-      return `Likely out of stock everywhere within ${detail.weeks ?? 4} weeks (${Math.round((Number(detail.chance) || 0) * 100)}%)`;
+      return `Likely out everywhere within ${detail.weeks ?? 4} weeks (${Math.round((Number(detail.chance) || 0) * 100)}%)`;
     case "pcn":
       if (detail.new) {
         const more = detail.new > 1 ? ` (${detail.new} new notices)` : "";
@@ -27,11 +27,11 @@ export function alertTitle(alert: SupplyAlert): string {
       }
       return `${detail.kind_label ?? "Notice"}: ${detail.title ?? ""}${detail.last_time_buy ? `, last time buy ${detail.last_time_buy}` : ""}`;
     case "target_price_missed":
-      return `Price ${detail.price ?? "?"} ${detail.currency ?? ""} is over your target of ${detail.target ?? "?"}`.trim();
+      return `Price ${detail.price ?? "?"} ${detail.currency ?? ""} over your target ${detail.target ?? "?"}`.trim();
     case "assessment_worse":
-      return `Assessment went from ${detail.was ?? "?"} to ${detail.now ?? "?"}`;
+      return `Assessment ${detail.was ?? "?"} → ${detail.now ?? "?"}`;
     case "price_up":
-      return `Cheapest price up ${detail.change_percent ?? 0}% in ${detail.days ?? 0} days, from ${detail.was ?? "?"} to ${detail.now ?? "?"} ${detail.currency ?? ""}`.trim();
+      return `Cheapest price +${detail.change_percent ?? 0}% in ${detail.days ?? 0} days: ${detail.was ?? "?"} → ${detail.now ?? "?"} ${detail.currency ?? ""}`.trim();
   }
 }
 

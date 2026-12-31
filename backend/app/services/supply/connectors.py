@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Mapping, Sequence
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -29,8 +30,9 @@ from app.services.supply.errors import Refused
 
 _UPDATABLE = frozenset({
     "display_name", "currency", "enabled", "daily_budget", "interactive_reserve_pct", "retention_days", "keep_days", "keep_unused", "catalogue",
-    "storefront", "reset_time", "reset_tz", "reset_from_provider",
+    "storefront", "reset_time", "reset_tz", "reset_from_provider", "delivery_cost", "delivery_free_from",
 })
+MAX_DELIVERY = 100_000
 _MAX_REASON = 200
 
 
@@ -118,6 +120,24 @@ def _clean_keep(value: Any) -> int | None:
     if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 3650:
         raise ConnectorError("invalid_keep", "Keep history for 1 to 3650 days, or leave it empty to keep it.")
     return value
+
+
+def _clean_amount(value: Any) -> Decimal | None:
+    """An amount of money; None when there is none."""
+
+    if value is None:
+        return None
+    try:
+        amount = Decimal(value) if isinstance(value, str) else None
+    except InvalidOperation:
+        amount = None
+    if amount is None or not amount.is_finite() or not 0 <= amount <= MAX_DELIVERY:
+        raise ConnectorError("invalid_delivery", f"Delivery amounts are from 0 to {MAX_DELIVERY:,}.")
+    return amount
+
+
+def _money(amount: Decimal | None) -> str | None:
+    return None if amount is None else format(amount.normalize(), "f")
 
 
 def _clean_credentials(spec: ProviderSpec, given: Mapping[str, Any] | None) -> dict[str, str]:
@@ -284,6 +304,9 @@ class ConnectorService:
             if not isinstance(changes["keep_unused"], bool):
                 raise ConnectorError("invalid_field", "keep_unused must be true or false.")
             fields["keep_unused"] = changes["keep_unused"]
+        for name in ("delivery_cost", "delivery_free_from"):
+            if name in changes:
+                fields[name] = _clean_amount(changes[name])
         if "storefront" in changes:
             with self._store.connection() as conn:
                 spec = self._spec(_fetch(conn, connector_id)["provider"])
@@ -522,6 +545,8 @@ class ConnectorService:
             "retention_days": row["retention_days"],
             "keep_days": row["keep_days"],
             "keep_unused": bool(row["keep_unused"]),
+            "delivery_cost": _money(row["delivery_cost"]),
+            "delivery_free_from": _money(row["delivery_free_from"]),
             "limits_storage": bool(spec and spec.limits_storage),
             "catalogue": bool(row["catalogue"]),
             "catalogue_available": bool(spec and spec.catalogue_url),

@@ -164,11 +164,11 @@ function Tracked({ result }: { result: SupplyBomLineResult }) {
             <span className="block text-xs text-muted-foreground">
               {breakSaving(buy.saving, buy.quantity)}.
             </span>
-          ) : buy.waste ? <span className="block text-xs text-muted-foreground">{buy.waste.toLocaleString()} more than the build needs, worth {formatPrice(buy.waste_cost ?? "0", buy.currency)}, because of the smallest order.</span> : null}
+          ) : buy.waste ? <span className="block text-xs text-muted-foreground">{buy.waste.toLocaleString()} left over ({formatPrice(buy.waste_cost ?? "0", buy.currency)}): minimum order</span> : null}
           {buy.next_break ? (
             <span className="block text-xs text-muted-foreground">
-              At {buy.next_break.quantity.toLocaleString()} pieces the price is {formatPrice(buy.next_break.unit_price, buy.currency)} each:{" "}
-              buying that many costs {formatPrice(String(-Number(buy.next_break.extra)), buy.currency)} less in total, but there aren't that many in stock.
+              {buy.next_break.quantity.toLocaleString()} at {formatPrice(buy.next_break.unit_price, buy.currency)} would cost{" "}
+              {formatPrice(String(-Number(buy.next_break.extra)), buy.currency)} less, but stock is too low
             </span>
           ) : null}
         </p>

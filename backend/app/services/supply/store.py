@@ -7,7 +7,9 @@ from contextlib import contextmanager
 from typing import Iterator
 
 from app.services.postgres_database import database
-from app.services.supply.schema import add_catalogue_failure_state, add_saved_bom_checks, create_supply_tables
+from app.services.supply.schema import (
+    add_catalogue_failure_state, add_delivery_and_project_spares, add_saved_bom_checks, create_supply_tables,
+)
 
 CATALOG_SCHEMA = "catalog"
 
@@ -47,6 +49,7 @@ class SupplyStore:
                     # Later catalog ledger steps that only add to those tables, as the ledger runs them after them.
                     add_catalogue_failure_state(conn)
                     add_saved_bom_checks(conn)
+                    add_delivery_and_project_spares(conn)
                     conn.commit()
             self._initialized = True
 
