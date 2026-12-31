@@ -104,6 +104,7 @@ export function ManufacturingStep({
     onBuild: () => void;
     identityComplete?: boolean;
 }) {
+    const organizationPresets = new Set(bomPresets.organization);
     const activeVendors = new Set(manufacturing.vendors);
     const workflowsForm = useRef<HTMLFormElement>(null);
     const start = () => {
@@ -164,7 +165,7 @@ export function ManufacturingStep({
                         placeholder={workflows.bomFrom ? `Set by ${workflows.bomFrom}` : "KiCad BOM preset"}
                         disabled={!canMutate || Boolean(workflows.bomFrom) || bomPresets.options.length === 0}
                         options={bomPresets.options.map((name) => ({
-                            value: name, label: bomPresets.organization?.includes(name) ? `${name} (organization)` : name,
+                            value: name, label: organizationPresets.has(name) ? `${name} (organization)` : name,
                         }))}
                         onChange={onBomPreset}
                     />
