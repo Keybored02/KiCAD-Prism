@@ -28,9 +28,9 @@ from __future__ import annotations
 # (vendored) file, so the two halves of a package cannot claim different versions.
 # package_plugin.py reads it rather than taking one as an argument.
 #
-# RAISE IT WITH EVERY CHANGE to the plugin or the agent. A new version is what builds and
-# publishes the package, and what KiCad needs to see to offer the update. CI refuses a
-# change without one.
+# A CHANGE TO THE PLUGIN OR THE AGENT NEEDS A VERSION THAT IS NOT RELEASED YET. If this one
+# is, raise it: a new version is what publishes the package and what makes KiCad offer the
+# update. CI refuses the change otherwise. It has nothing to do with Prism's own version.
 VERSION = "0.5.20"
 
 # The oldest agent the plugin can work with: the last release that actually changed
