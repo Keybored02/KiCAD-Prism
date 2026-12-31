@@ -7434,6 +7434,7 @@ class SavedBomCheck(TypedDict, total=True):
     name: str
     rollup: SupplyBomRollup | None
     running: bool
+    statuses: dict[str, int]
 
 
 class SavedBomCheckDetail(TypedDict, total=True):

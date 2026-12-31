@@ -42108,6 +42108,14 @@
             "description": "The distributors are being asked now.",
             "title": "Running",
             "type": "boolean"
+          },
+          "statuses": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "How many lines have each status; a line nothing was found for is unknown.",
+            "title": "Statuses",
+            "type": "object"
           }
         },
         "required": [
@@ -42120,7 +42128,8 @@
           "created_at",
           "checked_at",
           "running",
-          "rollup"
+          "rollup",
+          "statuses"
         ],
         "title": "SavedBomCheck",
         "type": "object"
