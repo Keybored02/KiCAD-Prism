@@ -1,7 +1,11 @@
 import { memo, useMemo, useReducer, type KeyboardEvent, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import { Input } from "@/components/ui/input";
+import { TableHead, TableHeader } from "@/components/ui/table-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { STATUS_COLOUR, STATUS_HINT, STATUS_LABEL } from "./part-status";
@@ -130,19 +134,13 @@ export const PlacementPanel = memo(function PlacementPanel({ view, selected, onS
                     aria-label="Search parts"
                     className="h-7 w-64 text-xs"
                 />
-                <div className="flex" role="group" aria-label="Side">
+                <ViewSwitch accent label="Side">
                     {(["all", "top", "bottom"] as const).map((side) => (
-                        <Button
-                            key={side}
-                            size="xs"
-                            variant={filters.side === side ? "default" : "outline"}
-                            aria-pressed={filters.side === side}
-                            onClick={() => dispatch({ type: "side", value: side })}
-                        >
+                        <ViewSwitchItem key={side} active={filters.side === side} onClick={() => dispatch({ type: "side", value: side })}>
                             {side === "all" ? "Both sides" : side === "top" ? "Top" : "Bottom"}
-                        </Button>
+                        </ViewSwitchItem>
                     ))}
-                </div>
+                </ViewSwitch>
                 <span className="ml-auto text-xs text-muted-foreground">
                     {view.counts.placed} placed ({view.counts.top} top, {view.counts.bottom} bottom)
                 </span>
@@ -153,18 +151,17 @@ export const PlacementPanel = memo(function PlacementPanel({ view, selected, onS
             )}
             <div className="themed-scrollbar min-h-0 flex-1 overflow-auto rounded border">
                 <table className="w-full text-left text-xs">
-                    <thead className="sticky top-0 bg-background text-[10px] uppercase tracking-wider text-muted-foreground">
-                        <tr>
-                            {["Ref", "Value", "Package", "Side", "X", "Y", "Rot", "Check"].map((heading) => (
-                                <th
-                                    key={heading}
-                                    className={cn("px-3 py-1.5 font-semibold", ["X", "Y", "Rot"].includes(heading) && "text-right")}
-                                >
-                                    {heading}
-                                </th>
-                            ))}
-                        </tr>
-                    </thead>
+                    <TableHeader variant="sticky">
+                        {["Ref", "Value", "Package", "Side", "X", "Y", "Rot", "Check"].map((heading) => (
+                            <TableHead
+                                key={heading}
+                                numeric={["X", "Y", "Rot"].includes(heading)}
+                                className="px-3 py-1.5"
+                            >
+                                {heading}
+                            </TableHead>
+                        ))}
+                    </TableHeader>
                     <tbody>
                         {rows.slice(0, ROW_LIMIT).map((row) => {
                             const placed = isPlaced(row);
@@ -205,7 +202,7 @@ export const PlacementPanel = memo(function PlacementPanel({ view, selected, onS
                         })}
                     </tbody>
                 </table>
-                {rows.length === 0 && <p className="p-3 text-sm text-muted-foreground">No parts match.</p>}
+                {rows.length === 0 && <EmptyState icon={Search} title="No parts match" />}
                 {rows.length > ROW_LIMIT && (
                     <p className="border-t p-2 text-xs text-muted-foreground">
                         Showing {ROW_LIMIT} of {rows.length}. Search to narrow the list.

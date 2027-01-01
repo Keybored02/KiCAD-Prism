@@ -62,7 +62,7 @@ function Section({
         <section className="border-b last:border-b-0">
             <button
                 type="button"
-                className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
+                className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
                 onClick={() => setOpen((value) => !value)}
                 aria-expanded={open}
             >
@@ -270,7 +270,7 @@ export function ComparisonPropertyPanel({
                         {after}
                     </h2>
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-4 text-[10px] text-muted-foreground">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-4 text-xs text-muted-foreground">
                     <span>{CHANGE_KIND_LABEL[group.kind]}</span>
                     <span aria-hidden="true">·</span>
                     <span>{REVIEW_IMPACT_LABEL[impact]}</span>
@@ -286,12 +286,12 @@ export function ComparisonPropertyPanel({
                 {(dnpReferences.length > 0 || notInBomReferences.length > 0) && (
                     <div className="mt-2 flex flex-wrap gap-1.5 pl-4">
                         {dnpReferences.length > 0 && (
-                            <Badge variant="destructive" className="text-[10px]">
+                            <Badge variant="destructive" className="text-xs">
                                 {`DNP: ${dnpReferences.join(", ")}`}
                             </Badge>
                         )}
                         {notInBomReferences.length > 0 && (
-                            <Badge variant="outline" className="text-[10px]">
+                            <Badge variant="outline" className="text-xs">
                                 {`Not in BOM: ${notInBomReferences.join(", ")}`}
                             </Badge>
                         )}
@@ -302,7 +302,7 @@ export function ComparisonPropertyPanel({
                     footnote. It stays in the header where it cannot be
                     collapsed out of sight. */}
                 {evidence === "unresolved" && (
-                    <p className="mt-2 flex items-start gap-1.5 pl-4 text-[10px] text-warning">
+                    <p className="mt-2 flex items-start gap-1.5 pl-4 text-xs text-warning">
                         <AlertTriangle className="mt-px size-3 shrink-0" aria-hidden="true" />
                         No canvas target resolved — review the values below.
                     </p>
@@ -318,7 +318,7 @@ export function ComparisonPropertyPanel({
                                 return (
                                     <div key={references.join("|")}>
                                         {group.references.length > 1 && (
-                                            <p className="mb-1 font-mono text-[10px] font-semibold text-muted-foreground">
+                                            <p className="mb-1 font-mono text-xs font-semibold text-muted-foreground">
                                                 {references.join(", ")}
                                             </p>
                                         )}
@@ -399,13 +399,13 @@ export function ComparisonPropertyPanel({
                         )}
                     </dl>
                     {evidence === "structured" && (
-                        <p className="mt-2 text-[10px] text-muted-foreground">
+                        <p className="mt-2 text-xs text-muted-foreground">
                             Structured evidence only; this change has no standalone
                             KiCad object.
                         </p>
                     )}
                     {diagnosticsCount > 0 && (
-                        <p className="mt-1 text-[10px] text-muted-foreground">
+                        <p className="mt-1 text-xs text-muted-foreground">
                             {`${diagnosticsCount} unresolved native ${
                                 diagnosticsCount === 1 ? "item" : "items"
                             } in this document.`}

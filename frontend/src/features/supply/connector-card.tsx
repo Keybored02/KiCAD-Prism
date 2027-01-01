@@ -10,10 +10,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { type BudgetConnector, type SupplyConnector } from "@/types/supply";
+import { formatDateTime } from "@/lib/format-date";
 import { BudgetDetail } from "./budget-view";
 import { CallBudget, LibraryBar, OffersFile, providerNote, ReportedLimits } from "./connector-card-parts";
 import { ConnectorSignin } from "./connector-signin";
-import { formatDateTime } from "./supply-format";
 import { vendorColor } from "./vendor-colors";
 import { connectorState, errorCodeLabel, lastCallFailed, resting, slowedText } from "./connector-status";
 import { clockTime } from "./supply-format";
@@ -65,7 +65,7 @@ export function ConnectorCard({ connector, budget, isAdmin, onAction }: Connecto
         ? <CallBudget connector={connector} budget={budget} detail={budget ? <BudgetDetail item={budget} /> : undefined} />
         : <OffersFile connector={connector} />}
       {budget?.library && budget.library.total > 0 ? <LibraryBar library={budget.library} /> : null}
-      {providerNote(connector.provider, connector.catalogue) ? <p className="mt-2 text-[11px] text-muted-foreground">{providerNote(connector.provider, connector.catalogue)}</p> : null}
+      {providerNote(connector.provider, connector.catalogue) ? <p className="mt-2 text-xs text-muted-foreground">{providerNote(connector.provider, connector.catalogue)}</p> : null}
 
       <dl className="mt-3 grid gap-1.5 text-xs">
         {credentialNames.length > 0 ? (

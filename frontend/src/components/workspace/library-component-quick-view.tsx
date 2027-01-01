@@ -1,8 +1,6 @@
 import {
   ChevronRight,
-  CircleAlert,
   ExternalLink,
-  Loader2,
   Maximize2,
   PackageCheck,
   ShieldCheck,
@@ -12,7 +10,10 @@ import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { LoadError } from "@/components/ui/load-error";
+import { LoadingState } from "@/components/ui/loading-state";
 import { VALIDATION_LABELS, WORKFLOW_LABELS } from "@/lib/catalog-badges";
 import { cn } from "@/lib/utils";
 import type { CatalogComponent } from "@/types/catalog";
@@ -57,19 +58,15 @@ export function LibraryComponentQuickView({
       </div>
 
       {loading && !component ? (
-        <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading quick view…</div>
+        <LoadingState label="Loading quick view" className="flex-1" />
       ) : error ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-          <CircleAlert className="h-6 w-6 text-destructive" />
-          <div><p className="text-sm font-medium">Could not load component</p><p className="mt-1 text-xs text-muted-foreground">{error}</p></div>
-          <Button size="sm" variant="outline" onClick={onRetry}>Retry</Button>
-        </div>
+        <LoadError error={error} onRetry={onRetry} className="m-4 w-auto" />
       ) : component ? (
         <>
           <ScrollArea className="min-h-0 flex-1">
             <div className="space-y-5 p-4">
               <section aria-labelledby="quick-parametrics">
-                <h4 id="quick-parametrics" className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Metadata</h4>
+                <Heading as="h4" level="block" id="quick-parametrics" className="mb-1">Metadata</Heading>
                 <DefinitionRow label="Value" value={component.value} />
                 <DefinitionRow label="Category" value={component.category} />
                 <DefinitionRow label="Description" value={component.description} />
@@ -89,7 +86,7 @@ export function LibraryComponentQuickView({
               </section>
 
               <section aria-labelledby="quick-readiness" className="border-t pt-5">
-                <h4 id="quick-readiness" className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Lifecycle & readiness</h4>
+                <Heading as="h4" level="block" id="quick-readiness" className="mb-2">Lifecycle & readiness</Heading>
                 <div className="flex flex-wrap gap-2">
                   <Badge variant={component.workflow_stage === "released" ? "success" : "secondary"}><PackageCheck className="h-3 w-3" /> {WORKFLOW_LABELS[component.workflow_stage]}</Badge>
                   <Badge variant={component.validation.status === "failed" ? "destructive" : component.validation.status === "warning" ? "warning" : component.validation.status === "passed" ? "success" : "outline"}><ShieldCheck className="h-3 w-3" /> {VALIDATION_LABELS[component.validation.status]}</Badge>

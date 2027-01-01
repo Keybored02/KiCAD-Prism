@@ -3,11 +3,13 @@ import { Box, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { convertModels, listModels, modelPreviewUrl, saveModelAlignment } from "./catalog-client";
 import { pollUntil } from "@/lib/server-state";
+import { formatBytes } from "@/lib/file-utils";
 
 import { useComponentMates, type MatingPart } from "./library-component-mates";
 
@@ -198,7 +200,7 @@ export function ModelsPanel({ componentId, canMutate }: { componentId: string; c
     <section className="space-y-4 border p-4" aria-label="3D models">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="flex items-center gap-2 text-sm font-semibold" title="Converted from STEP for the system 3D view"><Box className="h-4 w-4" /> 3D models</h3>
+          <Heading level="group" className="flex items-center gap-2" title="Converted from STEP for the system 3D view"><Box className="h-4 w-4" /> 3D models</Heading>
         </div>
         {canMutate && pending && (
           <Button size="sm" variant="outline" disabled={converting} onClick={() => void convert()}>
@@ -211,7 +213,7 @@ export function ModelsPanel({ componentId, canMutate }: { componentId: string; c
           <p className="text-sm">
             <span className="font-medium">{model.name}</span>
             <span className="text-muted-foreground"> · {model.glb
-              ? `${size(model.glb.bounds)} mm · ${model.glb.materials} colours · ${(model.glb.sizeBytes / 1_000_000).toFixed(2)} MB GLB`
+              ? `${size(model.glb.bounds)} mm · ${model.glb.materials} colours · ${formatBytes(model.glb.sizeBytes)} GLB`
               : "not converted yet"}</span>
           </p>
           <AlignmentEditor componentId={componentId} model={model} partners={partners} canMutate={canMutate}

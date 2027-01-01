@@ -3,6 +3,7 @@ import { Loader2, Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Heading } from "@/components/ui/heading";
 import type { FillCandidate, FillDetails, FillSearchResult } from "@/types/supply";
 
 import { defaultChosen, fillChanges, searchSummary } from "./fill-model";
@@ -64,7 +65,7 @@ export function FillFromDistributor({
     <section aria-label="Fill from distributor" className="space-y-3 border border-border p-3 sm:col-span-2">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-medium">Fill from distributor</h3>
+          <Heading level="group">Fill from distributor</Heading>
         </div>
         <Button type="button" variant="outline" size="sm" disabled={!mpn || step.name === "working"} onClick={() => void search()}>
           {step.name === "working" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}

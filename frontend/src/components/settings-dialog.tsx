@@ -1,12 +1,14 @@
-import { useState, useEffect, useCallback, type ComponentType } from "react";
+import { Fragment, useState, useEffect, useCallback, type ComponentType } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Heading } from "@/components/ui/heading";
 import { Label } from "@/components/ui/label";
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { GitBranch, Copy, Shield, Plus, Trash2, KeyRound, Cpu, Link2, MoreHorizontal, Server, Webhook, Library, ListOrdered } from "lucide-react";
+import { GitBranch, Copy, Shield, Plus, Trash2, KeyRound, Cpu, Link2, MoreHorizontal, Server, Webhook, Library, ListOrdered, Palette, Users } from "lucide-react";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -15,6 +17,9 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
 import { CodeHostsSettings } from "@/features/code-hosts/code-hosts-settings";
 import { ConnectedAccounts } from "@/features/code-hosts/connected-accounts";
 import { KicadLibrariesSettings } from "@/features/kicad-libraries/kicad-libraries-settings";
@@ -24,6 +29,7 @@ import { User, UserRole } from "@/types/auth";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
 import { changeOwnPassword, fetchAuthConfig } from "@/lib/auth";
 import { ROLE_OPTIONS, canAdministerWorkspace, roleLabel } from "@/lib/roles";
+import { AppearanceSettings } from "@/components/appearance-settings";
 import { AgentTokensForUser, useAgentTokens, type AgentToken } from "@/components/agent-tokens";
 import { PrismIcon } from "@/components/prism-icon";
 import { PersonalAccessTokens } from "@/components/personal-access-tokens";
@@ -59,6 +65,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
         title: "Account",
         items: [
             { tab: "accounts", label: "Connected accounts", icon: Link2 },
+            { tab: "appearance", label: "Appearance", icon: Palette },
             { tab: "password", label: "Password", icon: KeyRound },
             { tab: "tokens", label: "Personal access tokens", icon: KeyRound },
             { tab: "mcp-clients", label: "Connected MCP clients", icon: Cpu },
@@ -100,18 +107,18 @@ export function SettingsDialog({ open, onOpenChange, user, initialTab }: Setting
             <DialogContent className="max-w-5xl w-[90vw] p-0 overflow-hidden flex h-[85vh] max-h-[720px]">
                 <DialogTitle className="sr-only">Settings</DialogTitle>
                 <DialogDescription className="sr-only">
-                    Manage your connected accounts and password, and the workspace's code hosts, Git access and roles.
+                    Manage your connected accounts, theme and password, and the workspace's code hosts, Git access and roles.
                 </DialogDescription>
                 <nav className="w-60 shrink-0 bg-muted/30 border-r p-4 flex flex-col gap-4" aria-label="Settings sections">
-                    <h2 className="px-2 text-lg font-semibold tracking-tight">Settings</h2>
+                    <Heading as="h2" level="section" className="px-2">Settings</Heading>
                     {NAV_GROUPS.map((group) => {
                         const items = group.items.filter((item) => !item.adminOnly || isAdmin);
                         if (!items.length) return null;
                         return (
                             <div key={group.title} className="flex flex-col gap-1">
-                                <p className="px-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                <Heading as="p" level="block" className="px-2">
                                     {group.title}
-                                </p>
+                                </Heading>
                                 {items.map((item) => (
                                     <Button
                                         key={item.tab}
@@ -137,6 +144,7 @@ export function SettingsDialog({ open, onOpenChange, user, initialTab }: Setting
                             onSetUpCodeHosts={isAdmin ? () => setActiveTab("code-hosts") : undefined}
                         />
                     )}
+                    {activeTab === "appearance" && <AppearanceSettings />}
                     {activeTab === "password" && <PasswordSettings />}
                     {activeTab === "tokens" && <PersonalAccessTokens />}
                     {activeTab === "mcp-clients" && <ConnectedMcpClients />}
@@ -200,7 +208,7 @@ function PasswordSettings() {
     return (
         <div className="space-y-4">
             <div>
-                <h3 className="text-lg font-medium">Password</h3>
+                <Heading level="section">Password</Heading>
                 <p className="text-sm text-muted-foreground">
                     Change the password for this account. Other signed-in sessions will end.
                 </p>
@@ -428,7 +436,7 @@ function GitSettings({ user }: { user: User | null }) {
     return (
         <div className="space-y-6">
             <div>
-                <h3 className="text-lg font-medium">Git Access</h3>
+                <Heading level="section">Git &amp; SSH</Heading>
                 <p className="text-sm text-muted-foreground">
                     How this workspace authenticates to your Git servers, and whether it works.
                 </p>
@@ -440,7 +448,7 @@ function GitSettings({ user }: { user: User | null }) {
             <div className="rounded-lg border bg-muted/30 p-4 text-sm space-y-2">
                 <p className="font-medium">Prism uses one key for the whole workspace.</p>
                 <p className="text-muted-foreground">
-                    Add it to a dedicated machine user — a service account with read access to
+                    Add it to a dedicated machine user: a service account with read access to
                     the repositories this workspace imports. That account's access is what Prism
                     can see.
                 </p>
@@ -467,7 +475,7 @@ function GitSettings({ user }: { user: User | null }) {
                         onClick={() => (sshKey ? setConfirmRegenerate(true) : void generateKey())}
                         disabled={generating}
                     >
-                        {generating ? "Generating..." : sshKey ? "Replace key" : "Generate key"}
+                        {generating ? "Generating…" : sshKey ? "Replace key" : "Generate key"}
                     </Button>
                 </div>
 
@@ -491,9 +499,7 @@ function GitSettings({ user }: { user: User | null }) {
                         </Button>
                     </div>
                 ) : (
-                    <div className="text-sm text-muted-foreground italic border border-dashed p-4 rounded-md text-center">
-                        No SSH key yet. Generate one, then register it with your Git host.
-                    </div>
+                    <EmptyState icon={KeyRound} title="No SSH key" className="rounded-md border border-dashed" />
                 )}
             </div>
 
@@ -508,9 +514,7 @@ function GitSettings({ user }: { user: User | null }) {
                 {loading ? (
                     <div className="h-16 bg-muted animate-pulse rounded-md" />
                 ) : (access?.repositories.length ?? 0) === 0 ? (
-                    <p className="text-sm text-muted-foreground italic">
-                        No repositories imported yet.
-                    </p>
+                    <EmptyState icon={GitBranch} title="No repositories" className="min-h-16" />
                 ) : (
                     <div className="divide-y rounded-md border">
                         {access?.repositories.map((repository) => {
@@ -603,11 +607,11 @@ function GitSettings({ user }: { user: User | null }) {
                 )}
 
                 {access?.tools && !access.tools["ssh-keyscan"] && (
-                    <p className="text-xs text-destructive">
+                    <Alert variant="destructive"><AlertDescription>
                         The Prism server has no openssh-client installed, so it cannot read
                         host keys or connect to SSH remotes. Install it in the backend image
                         and restart.
-                    </p>
+                    </AlertDescription></Alert>
                 )}
 
                 <div className="flex gap-2">
@@ -829,7 +833,7 @@ function AccessControlSettings({
     return (
         <div className="space-y-6">
             <div>
-                <h3 className="text-lg font-medium">Access control</h3>
+                <Heading level="section">Access control</Heading>
                 <p className="text-sm text-muted-foreground">Who can use this workspace, and with which role.</p>
             </div>
 
@@ -957,19 +961,17 @@ function RoleAssignmentsTable({
                     <col className="w-28" />
                     <col className="w-12" />
                 </colgroup>
-                <thead className="border-b bg-muted/30 text-left text-xs font-medium text-muted-foreground">
-                    <tr>
-                        <th scope="col" className="px-4 py-2 font-medium">User</th>
-                        <th scope="col" className="px-2 py-2 font-medium">Role</th>
-                        <th scope="col" className="px-2 py-2 font-medium">Source</th>
-                        <th scope="col" className="py-2"><span className="sr-only">Actions</span></th>
-                    </tr>
-                </thead>
+                <TableHeader variant="framed">
+                    <TableHead className="px-4 py-2">User</TableHead>
+                    <TableHead className="px-2 py-2">Role</TableHead>
+                    <TableHead className="px-2 py-2">Source</TableHead>
+                    <TableHead className="py-2"><span className="sr-only">Actions</span></TableHead>
+                </TableHeader>
                 <tbody className="divide-y">
                     {loading ? (
-                        <tr><td colSpan={4} className="px-4 py-3 text-muted-foreground">Loading…</td></tr>
+                        <tr><td colSpan={4}><LoadingState label="Loading" className="min-h-16" /></td></tr>
                     ) : assignments.length === 0 ? (
-                        <tr><td colSpan={4} className="px-4 py-3 text-muted-foreground">No one has a role yet.</td></tr>
+                        <tr><td colSpan={4}><EmptyState icon={Users} title="No one has a role yet" className="min-h-16" /></td></tr>
                     ) : (
                         assignments.map((assignment) => {
                             const isBootstrap = assignment.source === "bootstrap";
@@ -977,8 +979,8 @@ function RoleAssignmentsTable({
                             const tokens = agentTokens[emailKey] ?? [];
                             const tokensExpanded = expandedTokensEmail === emailKey;
                             return (
-                                <>
-                                    <tr key={assignment.email}>
+                                <Fragment key={assignment.email}>
+                                    <tr>
                                         <td className="px-4 py-2">
                                             <div className="flex min-w-0 items-center gap-2">
                                                 <span className="truncate" title={assignment.email}>{assignment.email}</span>
@@ -1048,17 +1050,17 @@ function RoleAssignmentsTable({
                                         </td>
                                     </tr>
                                     {tokensExpanded && (
-                                        <tr key={`${assignment.email}-tokens`}>
+                                        <tr>
                                             <td colSpan={4} className="bg-muted/20 px-4 py-3">
                                                 {agentTokensLoading ? (
-                                                    <p className="px-1 text-xs text-muted-foreground">Loading tokens…</p>
+                                                    <LoadingState label="Loading tokens" className="min-h-16" />
                                                 ) : (
                                                     <AgentTokensForUser tokens={tokens} onRevoke={onRevokeAgentToken} />
                                                 )}
                                             </td>
                                         </tr>
                                     )}
-                                </>
+                                </Fragment>
                             );
                         })
                     )}

@@ -75,7 +75,7 @@ export function CommentForm({
     return (
         <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
             <DialogContent
-                className="max-w-lg gap-0 p-0"
+                className="max-w-lg gap-0 overflow-visible p-0"
                 aria-describedby={undefined}
                 // The composer owns Escape: it closes its mention list first,
                 // and the form only when nothing else is open.

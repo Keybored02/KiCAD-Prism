@@ -12,7 +12,7 @@ import {
     Square,
     ToggleLeft,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import {
     Dialog,
     DialogContent,
@@ -21,6 +21,8 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
+import { Alert, AlertStrip, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { downloadCsv } from "@/lib/csv";
 import { cn } from "@/lib/utils";
 import { DifferencesPane } from "./differences-pane";
@@ -652,43 +654,30 @@ export function DesignComparisonWorkspace({
     // whichever shell is on screen. Rendering it inside the shell would put two
     // in the DOM under one accessible name, one of them hidden.
     const presentationSwitcher = (
-        <div
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-md border bg-background p-0.5"
-            role="group"
-            aria-label="Presentation mode"
-        >
-            <Button
-                variant={presentationMode === "composite" ? "secondary" : "ghost"}
-                size="sm"
-                className="h-7 text-xs"
+        <ViewSwitch label="Presentation mode">
+            <ViewSwitchItem
+                active={presentationMode === "composite"}
                 onClick={() => choosePresentationMode("composite")}
-                aria-pressed={presentationMode === "composite"}
             >
-                <Square className="mr-1.5 h-3.5 w-3.5" />
+                <Square />
                 Composite
-            </Button>
-            <Button
-                variant={presentationMode === "side-by-side" ? "secondary" : "ghost"}
-                size="sm"
-                className="h-7 text-xs"
+            </ViewSwitchItem>
+            <ViewSwitchItem
+                active={presentationMode === "side-by-side"}
                 onClick={() => choosePresentationMode("side-by-side")}
-                aria-pressed={presentationMode === "side-by-side"}
             >
-                <Columns2 className="mr-1.5 h-3.5 w-3.5" />
+                <Columns2 />
                 Side by side
-            </Button>
-            <Button
-                variant={presentationMode === "old-new" ? "secondary" : "ghost"}
-                size="sm"
-                className="h-7 text-xs"
+            </ViewSwitchItem>
+            <ViewSwitchItem
+                active={presentationMode === "old-new"}
                 onClick={() => choosePresentationMode("old-new")}
                 aria-label="Single revision presentation mode"
-                aria-pressed={presentationMode === "old-new"}
             >
-                <ToggleLeft className="mr-1.5 h-3.5 w-3.5" />
+                <ToggleLeft />
                 Old / New
-            </Button>
-        </div>
+            </ViewSwitchItem>
+        </ViewSwitch>
     );
 
     const renderDomainShell = (
@@ -763,7 +752,7 @@ export function DesignComparisonWorkspace({
                                 </span>
                             </span>
                             {branchTipLabel && (
-                                <span className="rounded-full bg-primary/10 px-2 py-1 text-[10px] text-primary">
+                                <span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">
                                     {branchTipLabel}
                                 </span>
                             )}
@@ -784,48 +773,37 @@ export function DesignComparisonWorkspace({
                             className="flex shrink-0 items-center gap-1 overflow-x-auto border-b bg-muted/20 px-2 py-1"
                             aria-label="Comparison domain"
                         >
-                            <div
-                                className="inline-flex items-center gap-0.5 rounded-md border bg-background p-0.5"
-                                role="group"
-                            >
+                            <ViewSwitch label="Domain">
                                 {tabs.map((tab) => {
                                     const Icon = tab.icon;
                                     return (
-                                        <Button
+                                        <ViewSwitchItem
                                             key={tab.id}
-                                            variant={activeTab === tab.id ? "secondary" : "ghost"}
-                                            size="sm"
+                                            active={activeTab === tab.id}
                                             onClick={() => chooseTab(tab.id)}
-                                            className="h-7 shrink-0 text-xs"
-                                            aria-pressed={activeTab === tab.id}
                                             disabled={tab.status !== "ready"}
                                         >
-                                            <Icon className="mr-2 h-3.5 w-3.5" />
+                                            <Icon />
                                             {tab.label}
-                                            {tab.status === "building" && (
-                                                <Loader2 className="ml-2 h-3 w-3 animate-spin" />
-                                            )}
+                                            {tab.status === "building" && <Loader2 className="animate-spin" />}
                                             {!!tab.badge && (
-                                                <span className="ml-2 rounded-full bg-muted px-1.5 text-[10px] text-muted-foreground">
+                                                <span className="rounded-full bg-muted px-1.5 text-[10px] text-muted-foreground">
                                                     {tab.badge}
                                                 </span>
                                             )}
-                                        </Button>
+                                        </ViewSwitchItem>
                                     );
                                 })}
-                            </div>
+                            </ViewSwitch>
                         </nav>
 
                         {error && (
-                            <div
-                                role="alert"
-                                className="flex shrink-0 items-center gap-2 border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-xs text-destructive"
-                            >
-                                <AlertCircle className="h-4 w-4 shrink-0" />
+                            <AlertStrip variant="destructive">
+                                <AlertCircle />
                                 <span>
                                     Schematic and BOM remain available, but the background comparison failed: {error}
                                 </span>
-                            </div>
+                            </AlertStrip>
                         )}
 
                         <div className="flex min-h-0 flex-1">
@@ -935,13 +913,13 @@ export function DesignComparisonWorkspace({
                                                     discussion={(
                                                         <>
                                                         {(commentConnection.error || !commentConnection.hasLoaded || commentConnection.status === "reconnecting") && (
-                                                            <div className="border-b px-3 py-2 text-xs text-muted-foreground" aria-live="polite">
+                                                            <AlertStrip variant={commentConnection.error ? "destructive" : "default"} role="status" className="px-3">
                                                                 {commentConnection.error
                                                                     ? `${commentConnection.error}${commentConnection.hasLoaded ? " Showing the last loaded comments." : ""}`
                                                                     : !commentConnection.hasLoaded
                                                                         ? "Loading comments…"
                                                                         : "Live comments reconnecting; updates may be delayed."}
-                                                            </div>
+                                                            </AlertStrip>
                                                         )}
                                                         <ComparisonDiscussionRail
                                                     projectId={projectId}
@@ -1003,11 +981,11 @@ export function DesignComparisonWorkspace({
                 ) : (
                     <div className="flex min-h-0 flex-1 items-center justify-center p-8">
                         {error ? (
-                            <div className="max-w-md text-center text-destructive">
-                                <AlertCircle className="mx-auto mb-4 h-10 w-10" />
-                                <h3 className="text-base font-semibold">Semantic comparison failed</h3>
-                                <p className="mt-2 text-sm">{error}</p>
-                            </div>
+                            <Alert variant="destructive" className="w-full max-w-xl">
+                                <AlertCircle />
+                                <AlertTitle>Comparison failed</AlertTitle>
+                                <AlertDescription className="break-words">{error}</AlertDescription>
+                            </Alert>
                         ) : (
                             <div className="flex flex-col items-center gap-4 text-center">
                                 <Loader2 className="h-9 w-9 animate-spin text-primary" />
@@ -1020,12 +998,7 @@ export function DesignComparisonWorkspace({
                                     </p>
                                 </div>
                                 {jobStatus?.percent != null && (
-                                    <div className="h-1.5 w-64 overflow-hidden rounded-full bg-muted">
-                                        <div
-                                            className="h-full bg-primary transition-[width]"
-                                            style={{ width: `${jobStatus.percent}%` }}
-                                        />
-                                    </div>
+                                    <ProgressBar value={jobStatus.percent} label="Comparison progress" className="w-64" />
                                 )}
                             </div>
                         )}

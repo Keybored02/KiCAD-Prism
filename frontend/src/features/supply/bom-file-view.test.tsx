@@ -65,7 +65,7 @@ describe("the BOM file view", () => {
     fireEvent.change(screen.getByLabelText(/BOM file/), { target: { files: [file] } });
     expect(await screen.findByText(/4 rows/)).toBeTruthy();
     expect(screen.getByText("bom.csv")).toBeTruthy();
-    expect((screen.getByLabelText("Manufacturer part number") as HTMLSelectElement).value).toBe("3");
+    expect(screen.getByLabelText("Manufacturer part number")).toHaveTextContent("MPN");
     fireEvent.change(screen.getByLabelText("Boards to build"), { target: { value: "5" } });
     fireEvent.click(screen.getByRole("button", { name: "Check 2 distinct parts" }));
     await waitFor(() => expect(mocked.lookupSupplyBom).toHaveBeenCalled());

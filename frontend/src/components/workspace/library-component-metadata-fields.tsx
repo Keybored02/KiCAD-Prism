@@ -2,6 +2,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { OptionSelect } from "@/components/ui/option-select";
 import { cn } from "@/lib/utils";
 import type { CatalogMetadataField } from "@/types/catalog";
 
@@ -48,20 +49,16 @@ export function MetadataFieldControl({
           />
         </div>
       ) : field.type === "enum" ? (
-        <select
+        <OptionSelect
           id={id}
-          aria-label={label}
-          className="border-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive h-9 w-full rounded-none border bg-transparent px-3 text-xs outline-none focus-visible:ring-1"
+          label={label}
+          className="w-full"
           value={value}
           required={required}
-          aria-invalid={Boolean(error)}
-          onChange={(event) => onChange(event.target.value)}
-        >
-          <option value="">—</option>
-          {field.enum_values.map((option) => (
-            <option key={option} value={option}>{option}</option>
-          ))}
-        </select>
+          invalid={Boolean(error)}
+          options={[{ value: "", label: "—" }, ...field.enum_values.map((option) => ({ value: option, label: option }))]}
+          onChange={onChange}
+        />
       ) : field.key === "description" ? (
         <Textarea
           id={id}

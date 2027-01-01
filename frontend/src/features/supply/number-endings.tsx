@@ -3,11 +3,14 @@ import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { OptionSelect } from "@/components/ui/option-select";
 import { CollapsibleSection } from "./collapsible-section";
 import { ReadFailed } from "./read-failed";
 import { addNumberEnding, listNumberEndings, removeNumberEnding } from "./supply-api";
 import { useConnectorSubmit } from "./use-connector-submit";
 import { useLoaded } from "./use-loaded";
+
+const KINDS = [{ value: "packaging", label: "Packaging" }, { value: "grade", label: "Grade" }];
 
 /** The endings makers put on a base number. A packaging ending (a reel, a tube) is the same part and counts; a grade (automotive) is another part and waits for a click. */
 export function NumberEndings({ readOnly = false }: { readOnly?: boolean }) {
@@ -44,10 +47,7 @@ export function NumberEndings({ readOnly = false }: { readOnly?: boolean }) {
         ))}
         {readOnly ? null : <form className="flex flex-wrap items-center gap-2 p-3" onSubmit={(event) => { event.preventDefault(); if (ending.trim()) add(); }}>
           <Input aria-label="Ending" className="h-8 max-w-40 text-xs" value={ending} onChange={(event) => setEnding(event.target.value)} placeholder="-TR" />
-          <select aria-label="Kind" className="h-8 border bg-background px-2 text-xs" value={kind} onChange={(event) => setKind(event.target.value as "packaging" | "grade")}>
-            <option value="packaging">Packaging</option>
-            <option value="grade">Grade</option>
-          </select>
+          <OptionSelect size="sm" label="Kind" value={kind} options={KINDS} onChange={(next) => setKind(next as "packaging" | "grade")} />
           <Button type="submit" size="sm" disabled={busy || !ending.trim()}>Add</Button>
         </form>}
         {error ? <p role="alert" className="px-3 pb-2 text-xs text-destructive">{error}</p> : null}

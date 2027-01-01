@@ -81,12 +81,12 @@ export function ProjectCard({
                         <Badge
                             variant="secondary"
                             title={parentRepo}
-                            className="min-w-0 max-w-full truncate border bg-background/80 text-[10px] backdrop-blur-sm"
+                            className="min-w-0 max-w-full truncate border bg-background/80 text-xs backdrop-blur-sm"
                         >
                             {highlightMatch(parentRepo, searchQuery)}
                         </Badge>
                     )}
-                    <Badge variant="secondary" className="shrink-0 border bg-background/80 text-[10px] backdrop-blur-sm">
+                    <Badge variant="secondary" className="shrink-0 border bg-background/80 text-xs backdrop-blur-sm">
                         Git
                     </Badge>
                     {actions ? (
@@ -117,7 +117,7 @@ export function ProjectCard({
             </CardContent>
 
             <CardFooter className={cn(
-                "flex items-center gap-2 border-t-0 text-[11px] text-muted-foreground",
+                "flex items-center gap-2 border-t-0 text-xs text-muted-foreground",
                 dense ? "p-3 pt-0" : "p-4 pt-0",
             )}>
                 <CalendarDays className="h-3.5 w-3.5 shrink-0" />

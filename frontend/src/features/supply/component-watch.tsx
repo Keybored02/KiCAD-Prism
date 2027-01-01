@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { OptionSelect } from "@/components/ui/option-select";
 import type { SupplyComponentWatch, WatchPackaging } from "@/types/supply";
 import { followComponent, getComponentFollow, stopFollowingComponent } from "./tracking-api";
 import { useLoaded } from "./use-loaded";
@@ -38,14 +39,7 @@ export function ComponentWatch({ componentId, canEdit, onChanged }: { componentI
         {watch ? "Main part watched" : "Main part not watched"}
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <select
-          aria-label="Count stock of"
-          className="h-8 border bg-background px-2 text-xs"
-          value={packagingNow}
-          onChange={(event) => setPackaging(event.target.value as WatchPackaging)}
-        >
-          {PACKAGINGS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-        </select>
+        <OptionSelect size="sm" label="Count stock of" value={packagingNow} options={PACKAGINGS} onChange={(next) => setPackaging(next as WatchPackaging)} />
         <Button size="sm" onClick={() => void act(() => followComponent(componentId, packagingNow))}>
           {watch ? "Update" : "Watch component"}
         </Button>

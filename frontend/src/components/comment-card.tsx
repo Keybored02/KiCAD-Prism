@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { CommentAuthorKindBadge } from "@/components/comment-author-kind-badge";
 import { CommentSeverityBadge } from "@/components/comment-severity-badge";
 import { TrackerIssueAction } from "@/features/tracker-integration/tracker-issue-action";
-import { formatCommentTimestamp } from "@/components/comment-date";
+import { formatDateTime } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import { commentClassLabel, type Comment } from "@/types/comments";
 import { ThreadMessage } from "@/features/rich-comments/thread-message";
@@ -96,7 +96,7 @@ export function CommentCard({
                         />
                     </div>
                     <div className="text-[10px] text-muted-foreground">
-                        {formatCommentTimestamp(comment.timestamp)}
+                        {formatDateTime(comment.timestamp)}
                         {comment.elementRef ? ` · ${comment.elementRef}` : ""}
                     </div>
                 </div>

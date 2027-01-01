@@ -83,7 +83,7 @@ export function ListingTable({
               <p className="mt-2 text-xs text-muted-foreground">Not read yet.</p>
             )}
             {listing.poll ? (
-              <p className="mt-2 text-[11px] text-muted-foreground">
+              <p className="mt-2 text-xs text-muted-foreground">
                 {tierLabel(listing.poll.tier)}.
                 {listing.poll.error_streak > 0 ? ` Last read failed: ${failureWords(listing.poll.last_error_code, listing.connector_name)}.` : ""}
               </p>

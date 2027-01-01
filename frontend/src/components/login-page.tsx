@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { LoadError } from "@/components/ui/load-error";
 import { FRONTEND_BUILD } from "@/lib/build-info";
 import { changeOwnPassword, consumeStashedLoginNext, loginWithPassword, stashLoginNext, startOidcLogin } from "@/lib/auth";
 import type { AuthConfig, User } from "@/types/auth";
@@ -290,9 +291,7 @@ export function LoginPage({
               )}
 
               {error && (
-                <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                  {error}
-                </div>
+                <LoadError error={error} />
               )}
 
               {devMode && !mustChange && (

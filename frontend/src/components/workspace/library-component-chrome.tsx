@@ -1,5 +1,3 @@
-import { Boxes, Loader2 } from "lucide-react";
-
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { LibraryPreviewViewport } from "./library-preview-viewport";
@@ -7,31 +5,11 @@ import { catalogPreviewUrl } from "./catalog-client";
 
 export const shortHash = (value: string, length = 10) => (value ? value.slice(0, length) : "—");
 
-// Constructing an Intl formatter is the expensive part; the runtime locale
-// cannot change mid-session, so build it once.
-const DATE_TIME_FORMAT = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
-export const formatDate = (value?: string) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : DATE_TIME_FORMAT.format(date);
-};
-
 export const humanize = (value: string) =>
   value
     .replace(/^field:/, "")
     .replace(/[._-]+/g, " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
-
-export const formatBytes = (value?: number) => {
-  if (!value) return "—";
-  if (value < 1024) return `${value} B`;
-  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
-  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
-};
 
 /** A label and its value; `detail` is the hover hint. */
 export function MetricCard({ label, value, detail }: { label: string; value: React.ReactNode; detail?: string }) {
@@ -91,18 +69,4 @@ export function PreviewImage({ previewId, label }: { previewId: string; label: s
       />
     </LibraryPreviewViewport>
   );
-}
-
-export function EmptyState({ icon: Icon, title }: { icon: typeof Boxes; title: string }) {
-  return (
-    <div className="flex min-h-24 items-center justify-center gap-2 text-sm text-muted-foreground">
-      <Icon className="size-4" aria-hidden />
-      {title}
-    </div>
-  );
-}
-
-/** A spinner; `label` is for assistive technology only. */
-export function LoadingState({ label }: { label: string }) {
-  return <div className="flex min-h-48 items-center justify-center text-muted-foreground" role="status" aria-label={label}><Loader2 className="h-4 w-4 animate-spin" /></div>;
 }

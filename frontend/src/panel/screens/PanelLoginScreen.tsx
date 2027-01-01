@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { LoadError } from "@/components/ui/load-error";
 import { startAgentSignIn, type AgentHandoff } from "@/lib/kicad-agent-signin";
 
 interface PanelLoginScreenProps {
@@ -67,7 +68,7 @@ export function PanelLoginScreen({
       <div className="w-full max-w-sm space-y-5">
         {/* Branding */}
         <div className="space-y-1 text-center">
-          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">
+          <p className="text-xs font-bold uppercase tracking-[0.22em] text-primary">
             KiCAD Prism
           </p>
           <h1 className="text-xl font-semibold tracking-tight">
@@ -98,7 +99,7 @@ export function PanelLoginScreen({
                  Continue is pressed. */
               <div className="space-y-3">
                 <div className="rounded border bg-muted/20 px-3 py-2.5">
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
                     Signing in as
                   </p>
                   <p className="mt-0.5 break-all text-xs font-medium">{handoff.email}</p>
@@ -142,11 +143,11 @@ export function PanelLoginScreen({
                       Authenticating…
                     </>
                   ) : (
-                    "Sign In"
+                    "Sign in"
                   )}
                 </Button>
 
-                <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span className="h-px flex-1 bg-border" />
                   <span>or</span>
                   <span className="h-px flex-1 bg-border" />
@@ -171,27 +172,23 @@ export function PanelLoginScreen({
             )}
 
             {agentError && (
-              <div className="rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-[11px] text-destructive">
-                {agentError}
-              </div>
+              <LoadError error={agentError} />
             )}
 
             {!sessionReady && !handoff && (
-              <div className="flex items-center justify-center gap-2 rounded border bg-muted/20 px-3 py-2 text-[11px] text-muted-foreground">
+              <div className="flex items-center justify-center gap-2 rounded border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
                 <Loader2 className="h-3 w-3 animate-spin" />
                 <span>Waiting for KiCad session…</span>
               </div>
             )}
 
             {error && (
-              <div className="rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-[11px] text-destructive">
-                {error}
-              </div>
+              <LoadError error={error} />
             )}
           </CardContent>
         </Card>
 
-        <p className="text-center text-[10px] text-muted-foreground">
+        <p className="text-center text-xs text-muted-foreground">
           Authentication is handled through KiCad's system browser.
         </p>
       </div>

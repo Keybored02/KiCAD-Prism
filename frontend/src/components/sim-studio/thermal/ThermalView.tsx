@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
-import { SEGMENT_GROUP, segmentItem } from "@/components/ui/studio-tabs";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import type { PrismSemanticViewerElement } from "@/types/prism-semantic-viewer";
 
 import { formatSpan } from "../dc-drop/phases-model";
@@ -107,11 +107,11 @@ function BoardResult({ projectId, outdated, commit, canMutate, visible, report, 
             <div className="flex min-w-0 flex-1 flex-col">
                 <RunBar title="Thermal" shown={run} outdated={outdated} busy={running || isBusy(row.run)} canRun={canMutate} onRun={() => void onRun(row.analysis.id)}>
                     {over && (
-                        <div className={SEGMENT_GROUP} role="group" aria-label="Temperatures">
+                        <ViewSwitch label="Temperatures">
                             {([["settled", "Settled"], ["time", "Over time"]] as const).map(([id, label]) => (
-                                <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)} className={segmentItem(mode === id)}>{label}</button>
+                                <ViewSwitchItem key={id} active={mode === id} onClick={() => setMode(id)}>{label}</ViewSwitchItem>
                             ))}
-                        </div>
+                        </ViewSwitch>
                     )}
                     <VerdictBadge verdict={whole.verdict} />
                     {whole.over > 0 && <span className="tabular-nums">{whole.over} over limit</span>}

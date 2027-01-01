@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -8,6 +9,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { OptionSelect } from "@/components/ui/option-select";
 
 import type { ProjectCommit, ReleaseSource } from "../types";
 
@@ -50,28 +52,25 @@ export function SourceStep({
         new Set(["default", ...(source?.variants ?? [])].filter(Boolean)),
     );
     const selectedVariant = variantOptions.includes(variant) ? variant : "default";
+    const pasted = /^[a-f0-9]{40}$/i.test(commitSha) && !commits.some((commit) => commit.full_hash === commitSha);
+    const commitOptions = [
+        ...commits.map((commit) => ({ value: commit.full_hash, label: `${commit.hash} · ${commit.message}` })),
+        ...(pasted ? [{ value: commitSha, label: `${commitSha.slice(0, 7)} · pasted SHA` }] : []),
+    ];
     const organizationPresets = new Set(source?.organization_bom_presets);
     return (
         <div className="space-y-5">
-            <h3 className="text-lg font-semibold">Source</h3>
+            <Heading level="section">Source</Heading>
             <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Revision" htmlFor="rs-source-commit">
-                    <select
+                    <OptionSelect
                         id="rs-source-commit"
+                        className="w-full font-mono"
                         value={commitSha}
                         disabled={commitsLoading || Boolean(busy)}
-                        onChange={(event) => onCommit(event.target.value)}
-                        className="flex h-9 w-full border border-input bg-background px-3 py-1.5 font-mono text-xs leading-none"
-                    >
-                        {commits.map((commit) => (
-                            <option key={commit.full_hash} value={commit.full_hash}>
-                                {commit.hash} · {commit.message}
-                            </option>
-                        ))}
-                        {!commits.some((commit) => commit.full_hash === commitSha) && /^[a-f0-9]{40}$/i.test(commitSha) && (
-                            <option value={commitSha}>{commitSha.slice(0, 7)} · pasted SHA</option>
-                        )}
-                    </select>
+                        options={commitOptions}
+                        onChange={onCommit}
+                    />
                 </Field>
                 <Field label="Or paste a full SHA" htmlFor="rs-source-sha">
                     <Input
@@ -84,19 +83,14 @@ export function SourceStep({
                     />
                 </Field>
                 <Field label="Variant" htmlFor="rs-source-variant">
-                    <select
+                    <OptionSelect
                         id="rs-source-variant"
+                        className="w-full"
                         value={selectedVariant}
                         disabled={Boolean(busy)}
-                        onChange={(event) => onVariant(event.target.value)}
-                        className="flex h-9 w-full border border-input bg-background px-3 py-1.5 text-sm leading-none"
-                    >
-                        {variantOptions.map((item) => (
-                            <option key={item} value={item}>
-                                {item === "default" ? "Default" : item}
-                            </option>
-                        ))}
-                    </select>
+                        options={variantOptions.map((item) => ({ value: item, label: item === "default" ? "Default" : item }))}
+                        onChange={onVariant}
+                    />
                 </Field>
                 <FileSelect label="Board" value={source?.board ?? ""} options={source?.boards ?? []} onChange={onBoard} disabled={Boolean(busy)} />
                 <FileSelect label="Schematic" value={source?.schematic ?? ""} options={source?.schematics ?? []} onChange={onSchematic} disabled={Boolean(busy)} />
@@ -138,19 +132,18 @@ function FileSelect({
     onChange: (value: string) => void;
     disabled?: boolean;
 }) {
+    const id = `rs-source-${label.toLowerCase()}`;
     return (
-        <Field label={label}>
-            <select
+        <Field label={label} htmlFor={id}>
+            <OptionSelect
+                id={id}
+                className="w-full font-mono"
+                placeholder="None found"
                 value={value}
                 disabled={disabled || options.length === 0}
-                onChange={(event) => onChange(event.target.value)}
-                className="flex h-9 w-full border border-input bg-background px-3 py-1.5 font-mono text-xs leading-none"
-            >
-                {options.length === 0 && <option value="">None found</option>}
-                {options.map((item) => (
-                    <option key={item} value={item}>{item}</option>
-                ))}
-            </select>
+                options={options.map((item) => ({ value: item, label: item }))}
+                onChange={onChange}
+            />
         </Field>
     );
 }

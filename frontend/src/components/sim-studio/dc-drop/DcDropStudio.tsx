@@ -16,6 +16,7 @@ import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { Tabs } from "@/components/ui/tabs";
 import type { DesignSearchHit } from "@/lib/design-search";
 import { cn } from "@/lib/utils";
+import { formatRecent } from "@/lib/format-date";
 import type { PrismSemanticIndex } from "@/types/prism-selection";
 import type { PrismSemanticViewerElement } from "@/types/prism-semantic-viewer";
 
@@ -647,10 +648,6 @@ function ChecksButton({ validated, preflighted, busy, disabled, onCheck, onSelec
     );
 }
 
-function shortDate(iso: string): string {
-    return new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-}
-
 function SetupSwitcher({ setups, current, canMutate, onPick, onNew }: {
     setups: SetupRecordSummary[] | null;
     current: { setup_id: string; setup: SimSetup; revision: number } | null;
@@ -683,7 +680,7 @@ function SetupSwitcher({ setups, current, canMutate, onPick, onNew }: {
                             <Check className={cn("size-3.5 shrink-0 text-primary", !currentItem && "invisible")} aria-hidden />
                             <div className="min-w-0 flex-1">
                                 <p className={cn("truncate text-xs", currentItem && "font-medium")}>{item.name}</p>
-                                <p className="text-[11px] tabular-nums text-muted-foreground">rev {item.revision} · {shortDate(item.updated_at)}</p>
+                                <p className="text-[11px] tabular-nums text-muted-foreground">rev {item.revision} · {formatRecent(item.updated_at)}</p>
                             </div>
                         </DropdownMenuItem>
                     );
@@ -758,8 +755,6 @@ function NewSetupDialog({ open, onOpenChange, onCreate }: {
     );
 }
 
-const runTime = (run: SimRun) => new Date(run.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-
 function RunSwitcher({ runs, current, onPick }: { runs: SimRun[]; current: SimRun | null; onPick: (runId: string) => void }) {
     if (!runs.length) return null;
     return (
@@ -767,7 +762,7 @@ function RunSwitcher({ runs, current, onPick }: { runs: SimRun[]; current: SimRu
             <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm" className="h-8 shrink-0 gap-1.5 px-2">
                     {current ? <RunStatus run={current} /> : null}
-                    <span className="text-xs">{current ? <>rev {current.setup_revision}<span className="hidden min-[1800px]:inline"> · {runTime(current)}</span></> : "Pick a run"}</span>
+                    <span className="text-xs">{current ? <>rev {current.setup_revision}<span className="hidden min-[1800px]:inline"> · {formatRecent(current.created_at)}</span></> : "Pick a run"}</span>
                     <ChevronDown className="size-3.5" aria-hidden />
                 </Button>
             </DropdownMenuTrigger>
@@ -776,7 +771,7 @@ function RunSwitcher({ runs, current, onPick }: { runs: SimRun[]; current: SimRu
                     <DropdownMenuItem key={run.run_id} disabled={run.status === "queued" || run.status === "running"} onSelect={() => onPick(run.run_id)}
                         className={cn("gap-2", run.run_id === current?.run_id && "bg-accent")}>
                         <RunStatus run={run} />
-                        <span className="text-xs">rev {run.setup_revision} · {runTime(run)}</span>
+                        <span className="text-xs">rev {run.setup_revision} · {formatRecent(run.created_at)}</span>
                         <span className="ml-auto text-[11px] text-muted-foreground">{run.status}</span>
                     </DropdownMenuItem>
                 ))}

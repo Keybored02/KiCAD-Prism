@@ -8,6 +8,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { cn } from "@/lib/utils";
 import {
   ROLE_AUTHORITIES,
@@ -53,29 +54,24 @@ export function RoleAuthorityPopover({ role }: RoleAuthorityPopoverProps) {
 
         <div className="min-h-0 flex-1 overflow-auto">
           <table aria-label="Role authority matrix" className="w-full min-w-[32rem] border-collapse text-left">
-            <thead>
-              <tr className="border-b bg-muted/40">
-                <th scope="col" className="w-[14rem] px-3 py-1.5 text-xs font-medium">
-                  Permission
-                </th>
-                {ROLE_OPTIONS.map((matrixRole) => {
-                  const current = matrixRole === role;
-                  return (
-                    <th
-                      key={matrixRole}
-                      scope="col"
-                      aria-label={`${roleLabel(matrixRole)}${current ? " (current)" : ""}`}
-                      className={cn(
-                        "min-w-[4.5rem] px-1.5 py-1.5 text-center text-[11px] font-medium leading-tight",
-                        current && "bg-primary/10 text-primary",
-                      )}
-                    >
-                      {roleLabel(matrixRole)}
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
+            <TableHeader variant="framed">
+              <TableHead className="w-[14rem] px-3 py-1.5">Permission</TableHead>
+              {ROLE_OPTIONS.map((matrixRole) => {
+                const current = matrixRole === role;
+                return (
+                  <TableHead
+                    key={matrixRole}
+                    aria-label={`${roleLabel(matrixRole)}${current ? " (current)" : ""}`}
+                    className={cn(
+                      "min-w-[4.5rem] px-1.5 py-1.5 text-center leading-tight",
+                      current && "bg-primary/10 text-primary",
+                    )}
+                  >
+                    {roleLabel(matrixRole)}
+                  </TableHead>
+                );
+              })}
+            </TableHeader>
             <tbody>
               {authorities.map((authority) => {
                 const showCategory = authority.category !== previousCategory;
@@ -84,7 +80,7 @@ export function RoleAuthorityPopover({ role }: RoleAuthorityPopoverProps) {
                   <tr key={authority.key} className="border-b last:border-b-0">
                     <th scope="row" className="px-3 py-1 align-middle font-normal">
                       {showCategory && (
-                        <span className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <span className="mb-0.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                           {authority.category}
                         </span>
                       )}

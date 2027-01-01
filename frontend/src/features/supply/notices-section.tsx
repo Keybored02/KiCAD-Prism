@@ -4,8 +4,11 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { headingVariants } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { OptionSelect } from "@/components/ui/option-select";
+import { cn } from "@/lib/utils";
 import type { SupplyNotice, SupplyNoticeKind } from "@/types/supply";
 import { addNotice, checkPartNotices, listPartNotices } from "./supply-api";
 import { useConnectorSubmit } from "./use-connector-submit";
@@ -61,7 +64,7 @@ export function NoticesSection({ part, canEdit }: NoticesSectionProps) {
 
   return (
     <details aria-label="Notices" className="group space-y-2">
-      <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <summary className={cn(headingVariants({ level: "block" }), "flex cursor-pointer list-none items-center gap-2")}>
         <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
         Product change notices
         {items.length > 0 ? <span className="font-normal normal-case tracking-normal">({items.length})</span> : null}
@@ -123,9 +126,7 @@ export function NoticesSection({ part, canEdit }: NoticesSectionProps) {
           </div>
           <div className="space-y-1">
             <Label htmlFor="notice-kind" className="text-xs">What it announces</Label>
-            <select id="notice-kind" className="h-9 w-full border bg-background px-2 text-sm" value={kind} onChange={(event) => setKind(event.target.value as SupplyNoticeKind)}>
-              {KIND_CHOICES.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
-            </select>
+            <OptionSelect id="notice-kind" className="w-full" value={kind} options={KIND_CHOICES} onChange={(next) => setKind(next as SupplyNoticeKind)} />
           </div>
           <div className="space-y-1">
             <Label htmlFor="notice-url" className="text-xs">Notice address (optional)</Label>

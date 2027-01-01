@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ExternalLink, Loader2, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ExternalLink, Loader2, ShieldCheck, TriangleAlert, Cable } from "lucide-react";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
+import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
 import { beginIdentityLink, listIdentities, listLinkableCodeHosts, TrackerApiError, unlinkIdentity } from "@/lib/trackers-client";
 import { cn } from "@/lib/utils";
+import { formatDate } from "@/lib/format-date";
 import type { LinkableCodeHost, UserIdentity } from "@/types/trackers";
 
 import { authorizedAppsUrl, CodeHostMark, profileUrl, providerName } from "./code-host-meta";
@@ -45,12 +49,6 @@ function describeRequestError(error: unknown, fallback: string): string {
         return error.message || fallback;
     }
     return error instanceof Error && error.message ? error.message : fallback;
-}
-
-function formatDay(value: string): string {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "";
-    return `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}`;
 }
 
 function hostName(host: LinkableCodeHost): string {
@@ -176,7 +174,7 @@ export function ConnectedAccounts({ signInEnabled, isAdmin, onSetUpCodeHosts }: 
 
     return (
         <div className="space-y-6">
-            <h3 className="text-lg font-medium">Connected accounts</h3>
+            <Heading level="section">Connected accounts</Heading>
 
             {!signInEnabled && (
                 <Alert variant="info">
@@ -202,22 +200,16 @@ export function ConnectedAccounts({ signInEnabled, isAdmin, onSetUpCodeHosts }: 
             )}
 
             {phase === "error" && (
-                <div className="flex items-center justify-between gap-3 rounded-lg border p-4 text-sm" role="alert">
-                    <span className="text-destructive">{loadError}</span>
-                    <Button variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
-                        <RefreshCw className="mr-1.5 size-4" aria-hidden="true" /> Retry
-                    </Button>
-                </div>
+                <LoadError error={loadError} onRetry={() => setReloadKey((key) => key + 1)} />
             )}
 
             {phase === "ready" && hosts.length === 0 && (
-                <div className="rounded-lg border border-dashed p-6 text-center text-sm">
-                    <p className="font-medium">Nothing to connect yet</p>
-                    {!isAdmin && <p className="mt-1 text-muted-foreground">An admin needs to add a code host.</p>}
+                <EmptyState icon={Cable} title="Nothing to connect yet" className="rounded-md border border-dashed">
+                    {!isAdmin && <p className="text-xs">An admin needs to add a code host.</p>}
                     {isAdmin && onSetUpCodeHosts && (
-                        <Button className="mt-4" size="sm" onClick={onSetUpCodeHosts}>Set up a code host</Button>
+                        <Button size="sm" onClick={onSetUpCodeHosts}>Set up a code host</Button>
                     )}
-                </div>
+                </EmptyState>
             )}
 
             {phase === "ready" && hosts.length > 0 && (
@@ -254,7 +246,7 @@ export function ConnectedAccounts({ signInEnabled, isAdmin, onSetUpCodeHosts }: 
                                                 ) : (
                                                     <span className="font-medium text-foreground">@{identity.forgeLogin}</span>
                                                 )}
-                                                {!expired && formatDay(identity.linkedAt) && ` · since ${formatDay(identity.linkedAt)}`}
+                                                {!expired && identity.linkedAt && ` · since ${formatDate(identity.linkedAt)}`}
                                             </>
                                         ) : "Not connected"}
                                     </p>

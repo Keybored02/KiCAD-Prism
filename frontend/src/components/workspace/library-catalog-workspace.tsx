@@ -21,7 +21,6 @@ import {
 } from "lucide-react";
 
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,6 +53,7 @@ import {
   WORKFLOW_LABELS,
 } from "@/lib/catalog-badges";
 import { PermissionHint } from "@/components/ui/permission-hint";
+import { LoadError } from "@/components/ui/load-error";
 import { canAdministerCatalog, canEditSupply, canOpenSupply, canWriteCatalog } from "@/lib/roles";
 import { useServerState } from "@/lib/server-state";
 import { cn } from "@/lib/utils";
@@ -68,6 +68,7 @@ import { LibraryCatalogFileCheck } from "./library-catalog-file-check";
 import { LibraryPager } from "./library-pager";
 import { LibraryComponentQuickView } from "./library-component-quick-view";
 import { useScrollBelowHead } from "@/lib/use-scroll-below-head";
+import { formatDate } from "@/lib/format-date";
 
 const PAGE_SIZE = 100;
 const CATALOG_ROW_HEIGHT = 64;
@@ -92,16 +93,6 @@ const VALIDATION_KEYS: CatalogValidationStatus[] = ["passed", "warning", "failed
 const enumParam = <T extends string>(value: string | null, allowed: T[], fallback: T): T =>
   value && allowed.includes(value as T) ? value as T : fallback;
 
-
-// Constructing an Intl formatter is the expensive part; the runtime locale
-// cannot change mid-session, so build it once.
-const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-
-const formatDate = (value?: string) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : DATE_FORMAT.format(date);
-};
 
 // Every column heading, sortable or not, is the same box so the header row lines up.
 const HEADING = "flex min-w-0 items-center text-xs font-medium text-muted-foreground";
@@ -396,11 +387,7 @@ export function LibraryCatalogWorkspace({
         <div className="flex min-w-0 flex-1 flex-col p-4">
 
         {error ? (
-          <Alert variant="destructive" className="max-w-xl self-center">
-            <CircleAlert />
-            <AlertTitle>Catalog not loaded</AlertTitle>
-            <AlertDescription className="flex items-center justify-between gap-3"><span className="truncate" title={error}>{error}</span><Button size="sm" variant="outline" onClick={refreshCatalog}><RefreshCw className="h-3.5 w-3.5" /> Retry</Button></AlertDescription>
-          </Alert>
+          <LoadError error={error} onRetry={refreshCatalog} />
         ) : loading && items.length === 0 ? (
           <div className="flex min-h-64 flex-1 items-center justify-center text-muted-foreground" aria-label="Loading"><Loader2 className="h-4 w-4 animate-spin" /></div>
         ) : items.length === 0 ? <CatalogEmpty filtered={isFiltered} onClear={clearFilters} /> : (

@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Download } from "lucide-react";
+import { Download, FileText } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
 
 import * as api from "./api";
 import { DOCUMENT_ORDER, shortDigest } from "./flow";
@@ -66,7 +68,7 @@ export function DocumentSheetPreview({
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
-            {error && <p className="shrink-0 text-sm text-destructive">{error}</p>}
+            {error && <LoadError error={error} className="shrink-0" />}
             <div className="relative min-h-0 flex-1 overflow-hidden border bg-preview-surface">
                 {url && (
                     // react-doctor-disable-next-line react-doctor/iframe-missing-sandbox - unsandboxed by design: Chromium never loads its PDF viewer in a sandboxed frame, and src is a digest-checked same-origin blob on the pdf-only branch
@@ -180,9 +182,9 @@ export function MemberViewer({
                     </Button>
                 </div>
             </div>
-            {failure && <p className="text-sm text-destructive">{failure}</p>}
+            {failure && <LoadError error={failure} />}
             {!failure && kind === "none" && (
-                <p className="text-sm text-muted-foreground">No preview</p>
+                <EmptyState icon={FileText} title="No preview" />
             )}
             {!failure && kind === "pdf" && objectUrl && (
                 // react-doctor-disable-next-line react-doctor/iframe-missing-sandbox - unsandboxed by design: Chromium never loads its PDF viewer in a sandboxed frame, and src is a digest-checked same-origin blob on the pdf-only branch

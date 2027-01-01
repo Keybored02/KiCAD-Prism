@@ -11,15 +11,22 @@ import {
     Power,
     PowerOff,
     Trash2,
+    History,
+    Webhook,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
+import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TableHead, TableHeader } from "@/components/ui/table-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
+import { formatTimestamp } from "@/lib/format-date";
 
 /** Every event kind a webhook may subscribe to; keep in step with event_log.EVENT_KINDS. */
 const EVENT_KINDS = [
@@ -83,12 +90,6 @@ interface WebhookFormValues {
     url: string;
     eventKinds: string[];
     projectIds: string[] | null;
-}
-
-function timeLabel(value: string | null): string {
-    if (!value) return "Never";
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
 /** Settings → Webhooks: outbound endpoints that receive the event log (ADR §3.10). */
@@ -265,7 +266,7 @@ export function WebhookSettings() {
     return (
         <div className="space-y-4">
             <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium">Webhooks</h3>
+                <Heading level="section">Webhooks</Heading>
                 <Button size="sm" onClick={() => setFormId("new")} disabled={formId === "new"}>
                     <Plus aria-hidden="true" />
                     Add webhook
@@ -505,24 +506,22 @@ function WebhookTable({
                     <col className="w-36" />
                     <col className="w-32" />
                 </colgroup>
-                <thead className="border-b bg-muted/30 text-left text-muted-foreground">
-                    <tr>
-                        <th scope="col" className="px-2 py-1.5 font-medium">URL</th>
-                        <th scope="col" className="px-2 py-1.5 font-medium">Events</th>
-                        <th scope="col" className="px-2 py-1.5 font-medium">Projects</th>
-                        <th scope="col" className="px-2 py-1.5 font-medium">Status</th>
-                        <th scope="col" className="px-2 py-1.5 font-medium">Last delivery</th>
-                        <th scope="col" className="px-2 py-1.5"><span className="sr-only">Actions</span></th>
-                    </tr>
-                </thead>
+                <TableHeader variant="framed">
+                    <TableHead className="px-2 py-1.5">URL</TableHead>
+                    <TableHead className="px-2 py-1.5">Events</TableHead>
+                    <TableHead className="px-2 py-1.5">Projects</TableHead>
+                    <TableHead className="px-2 py-1.5">Status</TableHead>
+                    <TableHead className="px-2 py-1.5">Last delivery</TableHead>
+                    <TableHead className="px-2 py-1.5"><span className="sr-only">Actions</span></TableHead>
+                </TableHeader>
                 <tbody className="divide-y">
                     {loading ? (
                         <tr>
-                            <td colSpan={6} className="px-2 py-2 text-muted-foreground">Loading…</td>
+                            <td colSpan={6}><LoadingState label="Loading" className="min-h-16" /></td>
                         </tr>
                     ) : webhooks.length === 0 ? (
                         <tr>
-                            <td colSpan={6} className="px-2 py-2 text-muted-foreground">No webhooks.</td>
+                            <td colSpan={6}><EmptyState icon={Webhook} title="No webhooks" className="min-h-16" /></td>
                         </tr>
                     ) : webhooks.map((webhook) => {
                         const result = testResults[webhook.id];
@@ -562,7 +561,7 @@ function WebhookTable({
                                                 className="min-w-0 flex-1 truncate text-muted-foreground"
                                                 title={webhook.lastDeliveryAt ?? undefined}
                                             >
-                                                {timeLabel(webhook.lastDeliveryAt)}
+                                                {formatTimestamp(webhook.lastDeliveryAt) || "Never"}
                                             </span>
                                             <Button
                                                 type="button"
@@ -682,27 +681,25 @@ function DeliveriesPanel({ rows, loading }: { rows: WebhookDelivery[]; loading: 
                     <col className="w-28" />
                     <col className="w-20" />
                 </colgroup>
-                <thead className="border-b bg-muted/30 text-left text-muted-foreground">
-                    <tr>
-                        <th scope="col" className="px-2 py-1 font-medium">Time</th>
-                        <th scope="col" className="px-2 py-1 font-medium">Event</th>
-                        <th scope="col" className="px-2 py-1 font-medium">Status</th>
-                        <th scope="col" className="px-2 py-1 font-medium">Duration</th>
-                    </tr>
-                </thead>
+                <TableHeader variant="framed">
+                    <TableHead className="px-2 py-1">Time</TableHead>
+                    <TableHead className="px-2 py-1">Event</TableHead>
+                    <TableHead className="px-2 py-1">Status</TableHead>
+                    <TableHead className="px-2 py-1">Duration</TableHead>
+                </TableHeader>
                 <tbody className="divide-y">
                     {loading ? (
                         <tr>
-                            <td colSpan={4} className="px-2 py-1.5 text-muted-foreground">Loading…</td>
+                            <td colSpan={4}><LoadingState label="Loading" className="min-h-16" /></td>
                         </tr>
                     ) : rows.length === 0 ? (
                         <tr>
-                            <td colSpan={4} className="px-2 py-1.5 text-muted-foreground">No deliveries.</td>
+                            <td colSpan={4}><EmptyState icon={History} title="No deliveries" className="min-h-16" /></td>
                         </tr>
                     ) : rows.map((row) => (
                         <tr key={row.id}>
                             <td className="px-2 py-1">
-                                <span className="block truncate" title={timeLabel(row.at)}>{timeLabel(row.at)}</span>
+                                <span className="block truncate" title={formatTimestamp(row.at)}>{formatTimestamp(row.at)}</span>
                             </td>
                             <td className="px-2 py-1">{row.eventId ?? "—"}</td>
                             <td className="px-2 py-1" title={row.error ?? undefined}>

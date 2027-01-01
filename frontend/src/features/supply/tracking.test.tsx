@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProjectTrackingPreview, SupplyConnector } from "@/types/supply";
+import { chooseOption, openSelect } from "@/test/select";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("./tracking-api", () => ({
@@ -113,7 +114,7 @@ describe("tracking a project", () => {
     );
     expect(screen.getByLabelText("Built at JLCPCB")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Lite"));
-    fireEvent.change(screen.getByRole("combobox", { name: "Packaging" }), { target: { value: "tape_reel" } });
+    await chooseOption("Packaging", "Full reel");
     fireEvent.click(await screen.findByRole("button", { name: "Track (104)" }));
     await waitFor(() => expect(tracking.trackProject).toHaveBeenCalledWith(
       "prj_1", { variants: ["", "Lite"], all_variants: false, packaging: "tape_reel", connector_ids: null, build_quantity: 100, spares: "" },
@@ -185,7 +186,8 @@ describe("tracking a project", () => {
     tracking.previewTrackProject.mockResolvedValue(preview());
     tracking.trackProject.mockResolvedValue(preview());
     await open();
-    fireEvent.change(await screen.findByLabelText("Spares"), { target: { value: "percent" } });
+    await screen.findByLabelText("Spares");
+    await chooseOption("Spares", "A percent of every part");
     fireEvent.change(screen.getByLabelText("Spare parts, percent"), { target: { value: "5" } });
     fireEvent.click(await screen.findByRole("button", { name: /^Track/ }));
     await waitFor(() => expect(tracking.trackProject).toHaveBeenCalledWith(
@@ -238,18 +240,19 @@ describe("a part's tracking", () => {
     const changed = vi.fn().mockResolvedValue(undefined);
     render(<TrackingControl partId="p1" canEdit onChanged={changed} />);
     expect(await screen.findByText(/Read weekly \(tier 2\), because of a watch from before tiers/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Tier"), { target: { value: "1" } });
+    await chooseOption("Tier", "Tier 1: daily");
     expect(await screen.findByLabelText("Daily call limit")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     await waitFor(() => expect(tracking.followPart).toHaveBeenCalledWith("p1", { tier: 1, rate: "weekly" }));
     await waitFor(() => expect(changed).toHaveBeenCalled());
   });
 
-  it("shows an untracked part as a disabled Not followed placeholder, with no choice that does nothing", async () => {
+  it("shows an untracked part with Not followed as the placeholder, with no choice that does nothing", async () => {
     tracking.getPartTracking.mockResolvedValue({ tier: null, waiting_at: [], watch: null });
     render(<TrackingControl partId="p1" canEdit onChanged={vi.fn()} />);
-    expect((await screen.findByRole("option", { name: "Not followed" }) as HTMLOptionElement).disabled).toBe(true);
-    expect(screen.queryByRole("option", { name: "Not tracked by choice" })).toBeNull();
+    expect(await screen.findByRole("combobox", { name: "Tier" })).toHaveTextContent("Not followed");
+    await openSelect("Tier");
+    expect(screen.queryByRole("option", { name: /not/i })).toBeNull();
   });
 
   it("only reads for someone who may not change it", async () => {

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ChevronRight, Plus, RefreshCw } from "lucide-react";
+import { ArrowLeft, ChevronRight, Plus, Cable } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ConnectorSettings } from "@/features/tracker-integration/connector-settings";
 import { getOAuthCallbackUrl, listConnectors, TrackerApiError } from "@/lib/trackers-client";
 import type { TrackerConnector } from "@/types/trackers";
@@ -115,7 +118,7 @@ export function CodeHostsSettings() {
         return (
             <div className="space-y-4">
                 {back}
-                <h3 className="text-lg font-medium">Add a code host</h3>
+                <Heading level="section">Add a code host</Heading>
                 <div className="grid gap-3">
                     {CODE_HOST_PROVIDERS.map((provider) => (
                         <button
@@ -155,9 +158,16 @@ export function CodeHostsSettings() {
 
     return (
         <div className="space-y-6">
-            <div>
-                <h3 className="text-lg font-medium">Code hosts</h3>
-                <p className="text-sm text-muted-foreground">Where issues are published and people link accounts.</p>
+            <div className="flex items-start justify-between gap-3">
+                <div>
+                    <Heading level="section">Code hosts</Heading>
+                    <p className="text-sm text-muted-foreground">Where issues are published and people link accounts.</p>
+                </div>
+                {phase === "ready" && connectors.length > 0 && (
+                    <Button size="sm" className="shrink-0" onClick={() => setView({ kind: "choose" })}>
+                        <Plus aria-hidden="true" /> Add code host
+                    </Button>
+                )}
             </div>
 
             {phase === "loading" && (
@@ -168,19 +178,13 @@ export function CodeHostsSettings() {
             )}
 
             {phase === "error" && (
-                <div className="flex items-center justify-between gap-3 rounded-lg border p-4 text-sm" role="alert">
-                    <span className="text-destructive">{loadError}</span>
-                    <Button variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
-                        <RefreshCw className="mr-1.5 size-4" aria-hidden="true" /> Retry
-                    </Button>
-                </div>
+                <LoadError error={loadError} onRetry={() => setReloadKey((key) => key + 1)} />
             )}
 
             {phase === "ready" && connectors.length === 0 && (
-                <div className="rounded-lg border border-dashed p-6 text-center text-sm">
-                    <p className="font-medium">No code hosts yet</p>
-                    <Button className="mt-4" size="sm" onClick={() => setView({ kind: "choose" })}>Add code host</Button>
-                </div>
+                <EmptyState icon={Cable} title="No code hosts yet" className="rounded-md border border-dashed">
+                    <Button size="sm" onClick={() => setView({ kind: "choose" })}>Add code host</Button>
+                </EmptyState>
             )}
 
             {phase === "ready" && connectors.length > 0 && (
@@ -220,12 +224,6 @@ export function CodeHostsSettings() {
                         );
                     })}
                 </ul>
-            )}
-
-            {phase === "ready" && connectors.length > 0 && (
-                <Button size="sm" variant="outline" onClick={() => setView({ kind: "choose" })}>
-                    <Plus className="mr-1.5 size-4" aria-hidden="true" /> Add code host
-                </Button>
             )}
         </div>
     );

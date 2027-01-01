@@ -6,8 +6,9 @@ import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { Options as SanitizeSchema } from "rehype-sanitize";
 import { Image as ImageIcon, Paperclip } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatBytes } from "@/lib/file-utils";
 import type { CommentAttachment, CommentContentFormat } from "@/types/comments";
-import { attachmentIdFromRef, attachmentUrl, formatBytes } from "./attachments";
+import { attachmentIdFromRef, attachmentUrl } from "./attachments";
 
 /**
  * What a review comment may render.

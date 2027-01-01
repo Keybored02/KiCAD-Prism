@@ -16,6 +16,7 @@ import {
     PcbLayerList,
     RailCheckbox,
     RailSectionSwitch,
+    SegmentedSwitch,
     RailSlider,
     ViewerSideRail,
 } from "./ecad-viewer-controls";
@@ -57,7 +58,7 @@ function BoardAppearance({
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="-mr-2 h-6 px-2 text-[11px]"
+                    className="-mr-2 h-6 px-2 text-xs"
                     disabled={APPEARANCE_PARTS.every(([part]) => appearance[part].value === null)}
                     onClick={() => viewer?.setBoardAppearance?.(null)}
                 >
@@ -132,25 +133,18 @@ export function Semantic3dControls({
             onVisibleWidthChange={onVisibleWidthChange}
         >
             <div className="shrink-0 space-y-2 border-b p-3">
-                <div className="grid grid-cols-2 gap-1">
-                    {([["3d", "3D"], ["layer", "2D"]] as const).map(([mode, label]) => (
-                        <Button
-                            key={mode}
-                            variant={viewState?.mode === mode ? "secondary" : "ghost"}
-                            size="sm"
-                            className="h-8 text-xs"
-                            aria-pressed={viewState?.mode === mode}
-                            onClick={() => viewer?.setViewMode?.(mode)}
-                        >
-                            {label}
-                        </Button>
-                    ))}
-                </div>
+                <SegmentedSwitch
+                    label="View"
+                    value={viewState?.mode ?? null}
+                    options={[["3d", "3D"], ["layer", "2D"]]}
+                    onChange={(mode) => viewer?.setViewMode?.(mode)}
+                    fill
+                />
                 <div className="grid grid-cols-2 gap-1">
                     <Button
                         variant="outline"
                         size="sm"
-                        className="h-7 text-[11px]"
+                        className="h-7 text-xs"
                         disabled={!viewState?.hasNet}
                         onClick={() => viewer?.showNetLayers?.()}
                         title="Show only the layers the selected net uses"
@@ -160,7 +154,7 @@ export function Semantic3dControls({
                     <Button
                         variant={viewState?.isolateNet ? "secondary" : "outline"}
                         size="sm"
-                        className="h-7 text-[11px]"
+                        className="h-7 text-xs"
                         disabled={!viewState?.hasNet}
                         aria-pressed={Boolean(viewState?.isolateNet)}
                         onClick={() => viewer?.setNetIsolation?.(!viewState?.isolateNet)}
@@ -172,6 +166,7 @@ export function Semantic3dControls({
             </div>
 
             <RailSectionSwitch
+                label="Panel"
                 value={section}
                 onChange={setSection}
                 options={[["layers", "Layers"], ["settings", "Settings"]]}

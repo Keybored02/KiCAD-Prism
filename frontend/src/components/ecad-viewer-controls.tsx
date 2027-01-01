@@ -23,6 +23,7 @@ import {
 
 import { MeasureModeToggle } from "@/components/pcb-measure";
 import { Button } from "@/components/ui/button";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -125,6 +126,7 @@ export function EcadViewerControls({
             {context === "PCB" && (
                 <>
                     <RailSectionSwitch
+                        label="Panel"
                         value={section}
                         onChange={setSection}
                         options={[["layers", "Layers"], ["objects", "Objects & filters"]]}
@@ -344,31 +346,19 @@ export function ViewerSideRail({
 }
 
 export function RailSectionSwitch<T extends string>({
+    label,
     value,
     onChange,
     options,
 }: {
+    label: string;
     value: T;
     onChange: (value: T) => void;
     options: readonly (readonly [T, string])[];
 }) {
     return (
-        <div
-            className="grid border-b p-2"
-            style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
-        >
-            {options.map(([option, label]) => (
-                <Button
-                    key={option}
-                    variant={value === option ? "secondary" : "ghost"}
-                    size="sm"
-                    className="h-8 text-xs"
-                    onClick={() => onChange(option)}
-                    aria-pressed={value === option}
-                >
-                    {label}
-                </Button>
-            ))}
+        <div className="border-b p-2">
+            <SegmentedSwitch label={label} value={value} options={options} onChange={onChange} fill />
         </div>
     );
 }
@@ -393,7 +383,7 @@ export function RailSlider({
         <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
                 <span>{label}</span>
-                <span className="font-mono text-[10px] text-muted-foreground">
+                <span className="font-mono text-xs text-muted-foreground">
                     {Math.round(value * 100)}%
                 </span>
             </div>
@@ -430,7 +420,7 @@ export function RailCheckbox({
 }
 
 export function ControlHeading({ children }: { children: ReactNode }) {
-    return <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{children}</h3>;
+    return <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{children}</h3>;
 }
 
 /**
@@ -501,32 +491,27 @@ export function PcbSideSwitch({
 }
 
 /** A few exclusive choices side by side; `value` null presses none. */
-function SegmentedSwitch<T extends string>({
+export function SegmentedSwitch<T extends string>({
     label,
     value,
     options,
     onChange,
+    fill,
 }: {
     label: string;
     value: T | null;
     options: readonly (readonly [T, string])[];
     onChange: (value: T) => void;
+    fill?: boolean;
 }) {
     return (
-        <div className="flex shrink-0 rounded-md border bg-background p-0.5" role="group" aria-label={label}>
+        <ViewSwitch label={label} fill={fill}>
             {options.map(([option, text]) => (
-                <Button
-                    key={option}
-                    variant={value === option ? "secondary" : "ghost"}
-                    size="sm"
-                    className="h-7 px-2.5 text-xs"
-                    aria-pressed={value === option}
-                    onClick={() => onChange(option)}
-                >
+                <ViewSwitchItem key={option} active={value === option} onClick={() => onChange(option)}>
                     {text}
-                </Button>
+                </ViewSwitchItem>
             ))}
-        </div>
+        </ViewSwitch>
     );
 }
 
@@ -568,7 +553,7 @@ export function PcbLayerList({
                         <div className="group/heading flex items-center gap-1 px-1 py-1">
                             <button
                                 type="button"
-                                className="flex min-w-0 flex-1 items-center gap-1 rounded-sm py-0.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
+                                className="flex min-w-0 flex-1 items-center gap-1 rounded-sm py-0.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
                                 onClick={() => toggleOpen(group.id)}
                                 aria-expanded={open}
                             >
@@ -617,7 +602,7 @@ export function PcbLayerList({
                                         {label}
                                     </span>
                                     {canonical && (
-                                        <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">
+                                        <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground">
                                             {canonical}
                                         </span>
                                     )}
@@ -745,10 +730,10 @@ export function SchematicPageTree({
                     >
                         <Undo2 className="mr-2 size-3.5 shrink-0" />
                         <span className="truncate">Parent sheet</span>
-                        <span className="ml-auto text-[10px] text-muted-foreground">⌥⌫</span>
+                        <span className="ml-auto text-xs text-muted-foreground">⌥⌫</span>
                     </Button>
                     <span
-                        className="shrink-0 text-[10px] tabular-nums text-muted-foreground"
+                        className="shrink-0 text-xs tabular-nums text-muted-foreground"
                         aria-live="polite"
                     >
                         {visiblePages.length}/{pages.length}
@@ -773,7 +758,7 @@ export function SchematicPageTree({
                             onClick={() => onNavigate?.(page)}
                             aria-current={page.active ? "page" : undefined}
                         >
-                            <span className="min-w-6 shrink-0 font-mono text-[10px] text-muted-foreground">
+                            <span className="min-w-6 shrink-0 font-mono text-xs text-muted-foreground">
                                 {page.page || "—"}
                             </span>
                             <span className="min-w-0 flex-1 truncate text-foreground">
@@ -787,7 +772,7 @@ export function SchematicPageTree({
                                 />
                             )}
                             {page.statusLabel && (
-                                <span className="shrink-0 rounded-sm border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                                <span className="shrink-0 rounded-sm border bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                                     {page.statusLabel}
                                 </span>
                             )}

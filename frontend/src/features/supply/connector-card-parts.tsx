@@ -2,10 +2,11 @@ import { ChevronRight, FileSpreadsheet } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import type { BudgetConnector, BudgetLibrary, BudgetNotices, SupplyConnector } from "@/types/supply";
+import { formatDateTime } from "@/lib/format-date";
 import { DayBar } from "./call-day-bar";
 import { budgetUsedPercent } from "./connector-status";
-import { formatDateTime } from "./supply-format";
 
 /** One line about how a provider is called, where it matters. */
 export function providerNote(provider: string, catalogue = false): string {
@@ -19,7 +20,7 @@ export function providerNote(provider: string, catalogue = false): string {
 export function NoticeBar({ notices }: { notices: BudgetNotices }) {
   const used = notices.limit > 0 ? Math.min(100, Math.round((notices.used / notices.limit) * 100)) : 0;
   const pace = notices.parts > 0
-    ? `${notices.parts.toLocaleString()} parts, ${notices.interval_days === 1 ? "daily" : notices.interval_days === 7 ? "weekly" : `every ${notices.interval_days} days`}, about ${notices.per_day.toLocaleString()} a day`
+    ? `${notices.parts.toLocaleString()} ${notices.parts === 1 ? "part" : "parts"}, ${notices.interval_days === 1 ? "daily" : notices.interval_days === 7 ? "weekly" : `every ${notices.interval_days} days`}, about ${notices.per_day.toLocaleString()} a day`
     : "No parts to read notices for";
   return (
     <div className="space-y-1 pt-2">
@@ -27,10 +28,8 @@ export function NoticeBar({ notices }: { notices: BudgetNotices }) {
         <span className="font-medium uppercase tracking-wider text-muted-foreground">Change notices today</span>
         <span className="tabular-nums">{notices.used.toLocaleString()} / {notices.limit.toLocaleString()}</span>
       </div>
-      <div role="progressbar" aria-label="Share of today's change notice calls spent" aria-valuemin={0} aria-valuemax={100} aria-valuenow={used} className="h-1.5 overflow-hidden bg-muted">
-        <div className={used >= 90 ? "h-full bg-destructive" : "h-full bg-primary"} style={{ width: `${used}%` }} />
-      </div>
-      <p className="text-[11px] text-muted-foreground">{pace}</p>
+      <ProgressBar value={used} label="Share of today's change notice calls spent" tone={used >= 90 ? "destructive" : "primary"} />
+      <p className="text-xs text-muted-foreground">{pace}</p>
     </div>
   );
 }
@@ -46,10 +45,8 @@ export function LibraryBar({ library }: { library: BudgetLibrary }) {
         <span className="font-medium uppercase tracking-wider text-muted-foreground">Library</span>
         <span className="tabular-nums">{done.toLocaleString()} / {library.total.toLocaleString()}</span>
       </div>
-      <div role="progressbar" aria-label="Share of the library searched here" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share} className="h-1.5 overflow-hidden bg-muted">
-        <div className="h-full bg-primary" style={{ width: `${share}%` }} />
-      </div>
-      <dl className="flex flex-wrap gap-x-3 text-[11px] tabular-nums text-muted-foreground">
+      <ProgressBar value={share} label="Share of the library searched here" />
+      <dl className="flex flex-wrap gap-x-3 text-xs tabular-nums text-muted-foreground">
         <div className="flex gap-1"><dt>Found</dt><dd className="text-foreground">{library.found.toLocaleString()}</dd></div>
         <div className="flex gap-1"><dt>Not carried</dt><dd className="text-foreground">{library.not_found.toLocaleString()}</dd></div>
         <div className="flex gap-1"><dt>Waiting</dt><dd className="text-foreground">{library.waiting.toLocaleString()}</dd></div>
@@ -78,16 +75,7 @@ export function CallBudget({ connector, budget, detail }: { connector: SupplyCon
       {budget ? (
         <DayBar item={budget} />
       ) : (
-        <div
-          role="progressbar"
-          aria-label="Share of today's call budget spent"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={used}
-          className="h-1.5 overflow-hidden bg-muted"
-        >
-          <div className={used >= 90 ? "h-full bg-destructive" : "h-full bg-primary"} style={{ width: `${used}%` }} />
-        </div>
+        <ProgressBar value={used} label="Share of today's call budget spent" tone={used >= 90 ? "destructive" : "primary"} />
       )}
       {detail && open ? <div className="pt-2">{detail}</div> : null}
     </div>

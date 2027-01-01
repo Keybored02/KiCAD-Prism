@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProjectSupply, ProjectSupplyPart } from "@/types/supply";
+import { chooseOption } from "@/test/select";
 
 vi.mock("./supply-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./supply-api")>()),
@@ -284,7 +285,8 @@ describe("the project Supply tab", () => {
   it("reads the variant picked", async () => {
     mocked.getProjectSupply.mockResolvedValue(supply({ variants: ["Lite"] }));
     renderTab();
-    fireEvent.change(await screen.findByLabelText("Design variant"), { target: { value: "Lite" } });
+    await screen.findByLabelText("Design variant");
+    await chooseOption("Design variant", "Lite");
     await waitFor(() => expect(mocked.getProjectSupply).toHaveBeenLastCalledWith("prj", "Lite", undefined, "", expect.anything()));
   });
 
@@ -297,7 +299,7 @@ describe("the project Supply tab", () => {
     renderTab();
     fireEvent.click(await screen.findByRole("button", { name: "Next" }));
     await waitFor(() => expect(mocked.getProjectParts).toHaveBeenLastCalledWith("prj", expect.objectContaining({ offset: 100 }), expect.anything()));
-    fireEvent.change(screen.getByLabelText("Design variant"), { target: { value: "Lite" } });
+    await chooseOption("Design variant", "Lite");
     await waitFor(() => expect(mocked.getProjectParts).toHaveBeenLastCalledWith("prj", expect.objectContaining({ variant: "Lite", offset: 0 }), expect.anything()));
   });
 

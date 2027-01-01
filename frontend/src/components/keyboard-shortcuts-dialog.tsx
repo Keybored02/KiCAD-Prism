@@ -5,6 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Heading } from "@/components/ui/heading";
 import { SHORTCUT_REFERENCE, shortcutKeys } from "@/lib/shortcuts";
 
 function KeyCap({ children }: { children: string }) {
@@ -14,7 +15,7 @@ function KeyCap({ children }: { children: string }) {
     return <span className="px-0.5 text-xs text-muted-foreground">{children}</span>;
   }
   return (
-    <kbd className="inline-flex h-5 min-w-[1.25rem] items-center justify-center border bg-muted px-1 font-sans text-[11px] font-medium text-foreground">
+    <kbd className="inline-flex h-5 min-w-[1.25rem] items-center justify-center border bg-muted px-1 font-sans text-xs font-medium text-foreground">
       {children}
     </kbd>
   );
@@ -40,8 +41,8 @@ export function KeyboardShortcutsDialog({
           {SHORTCUT_REFERENCE.map((group) => (
             <section key={group.title} className="space-y-2">
               <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</h3>
-                {group.hint ? <p className="text-[11px] text-muted-foreground/80">{group.hint}</p> : null}
+                <Heading level="block">{group.title}</Heading>
+                {group.hint ? <p className="text-xs text-muted-foreground">{group.hint}</p> : null}
               </div>
               <dl className="space-y-1.5">
                 {group.shortcuts.map((shortcut) => {

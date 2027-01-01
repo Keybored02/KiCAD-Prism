@@ -14,6 +14,7 @@ Write `None` when there is none.
 ## Validation
 
 - [ ] Relevant frontend checks
+- [ ] UI changes checked in the dark and the light theme, when there are any
 - [ ] Relevant backend checks
 - [ ] Relevant semantic-viewer checks
 - [ ] Compose configuration validation

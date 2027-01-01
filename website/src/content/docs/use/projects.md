@@ -13,7 +13,7 @@ Importing, syncing, moving and deleting projects, and editing project
 settings, need the designer or admin role. Viewers can open and browse every
 project they have access to.
 
-![The workspace in Gallery view: eight boards shown as cards with a rendered thumbnail, the Import Project button at the top right, and the Projects and Library Manager sections in the sidebar](../../../assets/screenshots/workspace.jpg)
+![The workspace in Gallery view: eight boards shown as cards with a rendered thumbnail, the Import project button at the top right, and the Projects and Library Manager sections in the sidebar](../../../assets/screenshots/workspace.jpg)
 
 ## Import a project
 
@@ -21,7 +21,7 @@ Prism reads projects from Git. You cannot upload files or edit a board in
 Prism: engineers keep working in their own clones and push to the remote as
 usual, and Prism follows the remote.
 
-1. In the workspace, select **Import Project**.
+1. In the workspace, select **Import project**.
 2. In **Repository**, enter the clone URL, either HTTPS
    (`https://github.com/org/repo.git`) or SSH (`git@host:org/repo.git`).
 3. Select **Analyze**. Prism queues a job that reads the repository and looks
@@ -171,7 +171,7 @@ the search box at the top searches projects by name, description and
 metadata.
 
 - **Create a folder.** Select the folder icon (**Create new folder**) next to
-  **Import Project**. The folder is created at the level you are viewing.
+  **Import project**. The folder is created at the level you are viewing.
 - **Rename or delete a folder.** Open the folder's **⋯** menu and choose
   **Rename** or **Delete Folder**. Deleting a folder also deletes the folders
   inside it and moves their projects to the workspace root.
@@ -181,7 +181,7 @@ metadata.
   panel: repository link, latest commit and tag, board size and thickness,
   file formats and dates. Double-click to open the project.
 - **Change the thumbnail.** In the properties panel, use **Upload image**,
-  **Use rendered board** or **Re-render**. **Regenerate Thumbnail** in the
+  **Use rendered board** or **Re-render**. **Regenerate thumbnail** in the
   card's **⋯** menu renders the board again.
 
 Delete and other destructive actions ask you to press and hold the button; a
@@ -205,16 +205,16 @@ description and the file paths.
 1. Open the project.
 2. Select **⋯ → Project Settings** in the project header.
 3. Change the fields you need:
-   - **Project Name** and **Project Description**, shown in the workspace and
+   - **Project name** and **Project description**, shown in the workspace and
      used by search.
    - **Workflows (JSON Array)**, the definitions behind the Workflows section.
    - **Schematic**, **PCB**, **Subsheets Folder**, **Design Outputs**,
      **Manufacturing Outputs**, **Documentation**, **Thumbnail**, **README**
      and **Jobset File**. Each field shows the path Prism resolved under
      **Resolved:**.
-4. Select **Save Configuration**.
+4. Select **Save**.
 
-**Auto-Detect** runs detection again and fills in what it finds, without
+**Detect paths** runs detection again and fills in what it finds, without
 saving. The badge under the title says whether the project uses
 **auto-detected** paths or **explicit** settings.
 
@@ -225,6 +225,14 @@ them; when both exist, the values saved in Project Settings win.
 The **Design data** block at the bottom of Project Settings shows the state of
 the design data Prism keeps for each revision. See
 [Design data](/KiCAD-Prism/use/design-data/).
+
+## Choose a theme
+
+**Settings → Appearance** has the theme of the interface: **Dark**, which is the
+default, **Light**, or **System**, which follows the browser or the operating
+system. The choice applies at once and to every open tab. It is kept in that
+browser, so another browser or computer starts in dark. The panel inside KiCad is
+always dark.
 
 ## Open a project in desktop KiCad
 

@@ -2,6 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
+import { Heading } from "@/components/ui/heading";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
+import { Cable } from "lucide-react";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format-date";
 
@@ -58,13 +62,13 @@ export function ConnectedMcpClients() {
 
     return (
         <div className="space-y-4">
-            <h3 className="text-lg font-medium">Connected MCP clients</h3>
+            <Heading level="section">Connected MCP clients</Heading>
 
             <div className="divide-y rounded-md border">
                 {loading ? (
-                    <p className="px-3 py-2 text-xs text-muted-foreground">Loading…</p>
+                    <LoadingState label="Loading clients" className="min-h-16" />
                 ) : clients.length === 0 ? (
-                    <p className="px-3 py-2 text-xs text-muted-foreground">No connected MCP clients.</p>
+                    <EmptyState icon={Cable} title="No connected clients" className="min-h-16" />
                 ) : (
                     clients.map((client) => (
                         <div key={client.id} className="flex items-center gap-3 px-3 py-2 text-xs">
@@ -87,9 +91,9 @@ export function ConnectedMcpClients() {
                             </span>
                             <span
                                 className="whitespace-nowrap text-muted-foreground"
-                                title={`Last used ${formatDate(client.last_used_at)}`}
+                                title={`Last used ${formatDate(client.last_used_at) || "never"}`}
                             >
-                                {formatDate(client.last_used_at)}
+                                {formatDate(client.last_used_at) || "never"}
                             </span>
                             <Button
                                 variant="outline"

@@ -228,7 +228,7 @@ describe("design comparison workspace", () => {
         // it as an Added row.
         expect(screen.getByRole("button", { name: "Added Added (0)" }))
             .toHaveTextContent("Added (0)");
-        expect(screen.getByText("No differences match these filters.")).toBeTruthy();
+        expect(screen.getByText("No differences match")).toBeTruthy();
     });
 
     it("highlights the shown mode and resets an override on the next listing", async () => {

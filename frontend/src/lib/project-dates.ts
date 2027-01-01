@@ -1,3 +1,5 @@
+import { formatDateTime } from "./format-date";
+
 interface ProjectTimestamps {
     last_modified: string;
     last_synced_at?: string | null;
@@ -8,9 +10,5 @@ interface ProjectTimestamps {
  * registration time for projects that have never been synced.
  */
 export function projectLastUpdated(project: ProjectTimestamps): string {
-    const value = project.last_synced_at || project.last_modified;
-    if (!value) return "";
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
-    return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+    return formatDateTime(project.last_synced_at || project.last_modified);
 }

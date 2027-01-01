@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import type { CheckProgress } from "@/types/supply";
 import { getCheck, startCheck } from "./tracking-api";
 import { ReadFailed } from "./read-failed";
@@ -74,19 +75,17 @@ export function CheckOnceButton({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>{running ? "Checking Parts" : finished ? "Check Finished" : "Check Once"}</DialogTitle>
+            <DialogTitle>{running ? "Checking parts" : finished ? "Check finished" : "Check once"}</DialogTitle>
           </DialogHeader>
           {progress ? (
             <div className="space-y-3">
-              <div className="h-2 w-full overflow-hidden bg-secondary" role="progressbar" aria-label="Parts read" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share}>
-                <div className="h-full bg-primary transition-[width] duration-300" style={{ width: `${share}%` }} />
-              </div>
+              <ProgressBar value={share} label="Parts read" />
               <div className="flex flex-wrap gap-2 text-xs">
                 <span className="bg-secondary px-2 py-0.5 tabular-nums">{progress.done} of {progress.total} parts read</span>
                 {progress.failed > 0 ? <span className="bg-warning/15 px-2 py-0.5 text-warning">{progress.failed} failed</span> : null}
                 {skipped > 0 ? <span className="bg-secondary px-2 py-0.5">{skipped} to settle first</span> : null}
               </div>
-              {read.status === "error" ? <ReadFailed error={read.error} onRetry={read.retry} className="px-0" /> : null}
+              {read.status === "error" ? <ReadFailed error={read.error} onRetry={read.retry} className="mx-0" /> : null}
               <p className="text-xs text-muted-foreground">{running ? "Reading" : "Done"}</p>
             </div>
           ) : (

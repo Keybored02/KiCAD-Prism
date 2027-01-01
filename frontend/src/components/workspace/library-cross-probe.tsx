@@ -227,7 +227,7 @@ export function LibraryProbeBadge() {
     : `${active.source === "pin" ? "Pin" : "Pad"} ${active.number}`;
   return (
     <span
-      className="inline-flex items-center border bg-background/90 px-2 py-1 text-[10px] font-medium text-foreground shadow-sm"
+      className="inline-flex items-center border bg-background/90 px-2 py-1 text-xs font-medium text-foreground shadow-sm"
       aria-live="polite"
     >
       {label}

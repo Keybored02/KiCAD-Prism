@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import type { User } from "@/types/auth";
 import type { FolderTreeItem, Project } from "@/types/project";
 import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { useWorkspaceData, workspaceSessionKey } from "@/hooks/use-workspace-data";
 import { useWorkspaceSearch } from "@/hooks/use-workspace-search";
@@ -15,6 +16,7 @@ import { registerPaletteCommands, type PaletteCommand } from "@/lib/command-regi
 import { fetchApi, readApiError } from "@/lib/api";
 import { isAbortError, throwIfJobFailed, type PrismJobStatus } from "@/lib/jobs";
 import { useJobWatcher } from "@/hooks/use-job-watcher";
+import { LibraryPager } from "./workspace/library-pager";
 import { WorkspaceSectionHeading } from "./workspace/workspace-section-heading";
 import { WorkspaceBreadcrumbs } from "./workspace/workspace-breadcrumbs";
 import { WorkspaceGalleryView } from "./workspace/workspace-gallery-view";
@@ -248,10 +250,6 @@ export function Workspace({ searchQuery, user }: WorkspaceProps) {
   const selectedVisibleProjects = listProjects.filter((project) => bulkSelectedProjectIds.has(project.id));
   const allVisibleProjectsSelected =
     listProjects.length > 0 && selectedVisibleProjects.length === listProjects.length;
-  const pageLabel =
-    allListProjects.length === 0
-      ? "0 projects"
-      : `${pageStart + 1}-${Math.min(pageStart + WORKSPACE_PAGE_SIZE, allListProjects.length)} / ${allListProjects.length}`;
 
   const toggleProjectSelection = (projectId: string, selected: boolean) => {
     setBulkSelectedProjectIds((current) => {
@@ -464,7 +462,7 @@ export function Workspace({ searchQuery, user }: WorkspaceProps) {
 
     setIsRegeneratingThumbnails(true);
     const count = projectsToRegenerate.length;
-    const toastId = toast.loading(`Rendering thumbnails for ${count} projects...`);
+    const toastId = toast.loading(`Rendering thumbnails for ${count} projects…`);
     try {
       const response = await fetchApi("/api/projects/thumbnails/regenerate", {
         method: "POST",
@@ -529,7 +527,7 @@ export function Workspace({ searchQuery, user }: WorkspaceProps) {
       return;
     }
 
-    const toastId = toast.loading("Restoring the rendered board image...");
+    const toastId = toast.loading("Restoring the rendered board image…");
     try {
       const response = await fetchApi(`/api/projects/${project.id}/thumbnail`, {
         method: "DELETE",
@@ -557,7 +555,7 @@ export function Workspace({ searchQuery, user }: WorkspaceProps) {
   };
 
   if (error) {
-    return <div className="flex h-64 items-center justify-center rounded-xl border text-destructive">{error}</div>;
+    return <div className="p-4"><LoadError error={error} onRetry={() => void refresh()} /></div>;
   }
 
 
@@ -568,7 +566,7 @@ export function Workspace({ searchQuery, user }: WorkspaceProps) {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-7 px-2 text-[11px]"
+
                               onClick={toggleVisibleProjectSelection}
                             >
                               {allVisibleProjectsSelected ? "Clear selection" : `Select visible (${listProjects.length})`}
@@ -578,7 +576,7 @@ export function Workspace({ searchQuery, user }: WorkspaceProps) {
                             <>
                               <Button
                                 size="sm"
-                                className="h-7 px-2 text-[11px]"
+
                                 onClick={() => setProjectsToMove(selectedVisibleProjects)}
                               >
                                 <FolderInput className="mr-1.5 h-3.5 w-3.5" />
@@ -587,7 +585,7 @@ export function Workspace({ searchQuery, user }: WorkspaceProps) {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-7 px-2 text-[11px]"
+
                                 disabled={isRegeneratingThumbnails}
                                 onClick={() => void handleRegenerateThumbnails(selectedVisibleProjects)}
                               >
@@ -598,33 +596,17 @@ export function Workspace({ searchQuery, user }: WorkspaceProps) {
                           )}
                         </>
 {totalPages > 1 && (
-<>
-<span className="text-[11px] text-muted-foreground">{pageLabel}</span>
-<div className="flex items-center gap-1.5">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 px-2 text-[11px]"
-                            disabled={currentPage <= 1}
-                            onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-                          >
-                            Previous
-                          </Button>
-                          <span className="px-1 text-[11px] text-muted-foreground">
-                            Page {currentPage} of {totalPages}
-                          </span>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 px-2 text-[11px]"
-                            disabled={currentPage >= totalPages}
-                            onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
-                          >
-                            Next
-                          </Button>
-                        </div>
-</>
-)}
+        <LibraryPager
+          label="Project pages"
+          className="border-t-0 bg-transparent p-0"
+          page={currentPage}
+          pages={totalPages}
+          first={pageStart + 1}
+          last={Math.min(pageStart + WORKSPACE_PAGE_SIZE, allListProjects.length)}
+          total={allListProjects.length}
+          onPage={setCurrentPage}
+        />
+      )}
     </>
   );
 
@@ -805,10 +787,10 @@ export function Workspace({ searchQuery, user }: WorkspaceProps) {
       {isCreateFolderOpen && (
         <Suspense fallback={null}>
           <FolderNameDialog
-            title="Create Folder"
+            title="Create folder"
             description="Create a folder in the current workspace level."
             submitLabel="Create"
-            submittingLabel="Creating..."
+            submittingLabel="Creating…"
             isSubmitting={isCreatingFolder}
             onClose={() => setIsCreateFolderOpen(false)}
             onSubmit={handleCreateFolder}
@@ -818,11 +800,11 @@ export function Workspace({ searchQuery, user }: WorkspaceProps) {
       {folderToRename && (
         <Suspense fallback={null}>
           <FolderNameDialog
-            title="Rename Folder"
+            title="Rename folder"
             description="Update folder name."
             initialName={folderToRename.name}
             submitLabel="Save"
-            submittingLabel="Saving..."
+            submittingLabel="Saving…"
             isSubmitting={isRenamingFolder}
             onClose={() => setFolderToRename(null)}
             onSubmit={(name) => handleRenameFolder(folderToRename.id, name)}
@@ -832,7 +814,7 @@ export function Workspace({ searchQuery, user }: WorkspaceProps) {
       {folderToDelete && (
         <Suspense fallback={null}>
           <HoldToDeleteDialog
-            title="Delete Folder"
+            title="Delete folder"
             description={
               <>
                 Delete <strong>{folderToDelete.name}</strong> and nested folders. Projects in those folders will be moved to workspace root.
@@ -859,7 +841,7 @@ export function Workspace({ searchQuery, user }: WorkspaceProps) {
       {projectToDelete && (
         <Suspense fallback={null}>
           <HoldToDeleteDialog
-            title="Delete Project"
+            title="Delete project"
             description={
               <>
                 Are you sure you want to delete <strong>{getProjectDisplayName(projectToDelete)}</strong>? This action

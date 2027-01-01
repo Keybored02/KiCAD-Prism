@@ -1525,7 +1525,7 @@ export const ComparisonPresentationShell = memo(function ComparisonPresentationS
                 >
                     <div className="relative flex min-h-0 min-w-0 flex-col">
                         {presentationMode === "side-by-side" && (
-                            <div className="shrink-0 border-b bg-muted/10 px-2 py-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                            <div className="shrink-0 border-b bg-muted/10 px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                                 Base
                             </div>
                         )}
@@ -1564,7 +1564,7 @@ export const ComparisonPresentationShell = memo(function ComparisonPresentationS
                                     : "hidden",
                             )}
                         >
-                            <div className="shrink-0 border-b bg-muted/10 px-2 py-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                            <div className="shrink-0 border-b bg-muted/10 px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                                 Compare
                             </div>
                             <div className="relative min-h-0 flex-1">
@@ -1604,7 +1604,7 @@ export const ComparisonPresentationShell = memo(function ComparisonPresentationS
                 {showBanner && bannerMessage && (
                     <div
                         className={cn(
-                            "absolute inset-x-3 bottom-3 flex items-start gap-2 rounded border bg-background/95 p-3 text-xs shadow-sm",
+                            "absolute inset-x-3 bottom-3 flex items-start gap-2 rounded-md border bg-background/95 p-3 text-xs shadow-sm",
                             activeError
                                 ? "border-destructive/30 text-destructive"
                                 : "border-warning/30 text-warning",

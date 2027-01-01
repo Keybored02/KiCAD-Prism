@@ -123,7 +123,7 @@ describe("panel detail loading", () => {
     vi.mocked(getComponent).mockRejectedValue(new PanelApiError(401, "Unauthorized"));
     renderDetail({ onAuthRequired });
     await waitFor(() => expect(onAuthRequired).toHaveBeenCalledTimes(1));
-    expect(screen.queryByText("Couldn't load this part")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Could not load this part/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Place" })).not.toBeInTheDocument();
   });
 
@@ -132,7 +132,6 @@ describe("panel detail loading", () => {
     vi.mocked(getComponent).mockRejectedValue(new PanelApiError(404, "Missing"));
     renderDetail({ onBack });
     expect(await screen.findByText("Part not found")).toBeInTheDocument();
-    expect(screen.getByText("Missing")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
@@ -142,7 +141,7 @@ describe("panel detail loading", () => {
       .mockRejectedValueOnce(new PanelApiError(0, "Network error: failed"))
       .mockResolvedValueOnce(placeable);
     renderDetail();
-    expect(await screen.findByText("Couldn't load this part")).toBeInTheDocument();
+    expect(await screen.findByText(/Could not load this part/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Retry/ }));
     expect(await screen.findByRole("button", { name: "Place" })).toBeEnabled();
     expect(getComponent).toHaveBeenCalledTimes(2);

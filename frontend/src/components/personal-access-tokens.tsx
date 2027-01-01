@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { Copy } from "lucide-react";
+import { Copy, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
+import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format-date";
 
@@ -119,7 +122,7 @@ export function PersonalAccessTokens() {
 
     return (
         <div className="space-y-4">
-            <h3 className="text-lg font-medium">Personal access tokens</h3>
+            <Heading level="section">Personal access tokens</Heading>
 
             <form
                 className="space-y-3 rounded-lg border p-4"
@@ -189,9 +192,9 @@ export function PersonalAccessTokens() {
 
             <div className="divide-y rounded-md border">
                 {loading ? (
-                    <p className="px-3 py-2 text-xs text-muted-foreground">Loading…</p>
+                    <LoadingState label="Loading tokens" className="min-h-16" />
                 ) : tokens.length === 0 ? (
-                    <p className="px-3 py-2 text-xs text-muted-foreground">No personal access tokens.</p>
+                    <EmptyState icon={KeyRound} title="No tokens" className="min-h-16" />
                 ) : (
                     tokens.map((token) => (
                         <div key={token.id} className="flex items-center gap-3 px-3 py-2 text-xs">
@@ -208,13 +211,13 @@ export function PersonalAccessTokens() {
                                 {token.scopes.join(" ")}
                             </span>
                             <span className="whitespace-nowrap text-muted-foreground" title="Expires">
-                                {formatDate(token.expires_at)}
+                                {formatDate(token.expires_at) || "never"}
                             </span>
                             <span
                                 className="whitespace-nowrap text-muted-foreground"
-                                title={`Last used ${formatDate(token.last_used_at)}`}
+                                title={`Last used ${formatDate(token.last_used_at) || "never"}`}
                             >
-                                {formatDate(token.last_used_at)}
+                                {formatDate(token.last_used_at) || "never"}
                             </span>
                             <Button
                                 variant="outline"

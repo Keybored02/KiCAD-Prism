@@ -34,12 +34,9 @@ export function SeveralListings({ canDecide, user = null }: { canDecide: boolean
   return (
     <CollapsibleSection id="review-several" title="Several listings at a distributor" count={items.length} startOpen={false}>
       <div className="space-y-2 p-2">
-        <button
-          type="button" aria-pressed={onlyOpen} onClick={() => setOnlyOpen(!onlyOpen)}
-          className={`border px-2 py-0.5 text-xs ${onlyOpen ? "border-primary bg-primary/5 font-medium" : "hover:bg-muted/30"}`}
-        >
+        <Button type="button" size="sm" variant={onlyOpen ? "default" : "outline"} aria-pressed={onlyOpen} onClick={() => setOnlyOpen(!onlyOpen)}>
           No pick yet ({open})
-        </button>
+        </Button>
         <ul className="divide-y">
           {shown.map((item) => (
             <li key={`${item.part_id}:${item.connector_id}`} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">

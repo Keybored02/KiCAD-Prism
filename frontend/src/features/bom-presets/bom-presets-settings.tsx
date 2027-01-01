@@ -1,10 +1,13 @@
 import { useCallback, useState } from "react";
-import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
+import { ListOrdered, ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
+import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
     BOM_PRESETS_KEY,
     createBomPreset,
@@ -71,7 +74,7 @@ export function BomPresetsSettings() {
                 <Button variant="ghost" size="sm" className="self-start" onClick={() => setView({ kind: "list" })}>
                     <ArrowLeft className="mr-1 h-4 w-4" /> BOM presets
                 </Button>
-                <h3 className="text-lg font-semibold">{view.kind === "edit" ? `Edit ${view.preset.name}` : "Add a BOM preset"}</h3>
+                <Heading level="section">{view.kind === "edit" ? `Edit ${view.preset.name}` : "Add a BOM preset"}</Heading>
                 <BomPresetForm
                     preset={view.kind === "edit" ? view.preset : undefined}
                     busy={busy}
@@ -84,23 +87,23 @@ export function BomPresetsSettings() {
 
     return (
         <section className="flex flex-col gap-4">
-            <div className="flex flex-col items-start gap-3">
+            <div className="flex items-start justify-between gap-3">
                 <div>
-                    <h3 className="text-lg font-semibold">BOM presets</h3>
+                    <Heading level="section">BOM presets</Heading>
                     <p className="text-sm text-muted-foreground max-w-xl">
                         BOM layouts for every project. Release Studio lists them first and picks the first one unless a project chose
                         another. A release keeps the layout it was built with, even if the preset changes later.
                     </p>
                 </div>
-                <Button size="sm" onClick={() => setView({ kind: "add" })}>
+                <Button size="sm" className="shrink-0" onClick={() => setView({ kind: "add" })}>
                     <Plus className="mr-1 h-4 w-4" /> Add preset
                 </Button>
             </div>
 
-            {read.error && !presets && <p className="text-sm text-destructive" role="alert">{read.error.message}</p>}
+            {read.error && !presets && <LoadError error={read.error.message} onRetry={() => void read.refresh()} />}
             {!presets && !read.error && <Skeleton className="h-24 w-full" />}
             {presets && presets.length === 0 && (
-                <p className="text-sm text-muted-foreground">No BOM presets yet. Releases use the presets saved in each project.</p>
+                <EmptyState icon={ListOrdered} title="No BOM presets yet" className="rounded-md border border-dashed" />
             )}
             {presets && presets.length > 0 && (
                 <ul className="flex flex-col gap-3">

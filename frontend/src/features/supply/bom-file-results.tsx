@@ -1,3 +1,4 @@
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import type { SupplyBomLookup } from "@/types/supply";
 import type { FileLine } from "./bom-file-model";
 import { untrackedLabel } from "./bom-supply";
@@ -9,15 +10,13 @@ export function BomFileResults({ lines, lookup }: { lines: readonly FileLine[]; 
   return (
     <div className="themed-scrollbar overflow-x-auto border">
       <table className="w-full text-sm">
-        <thead className="bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
-          <tr>
-            <th className="p-2">Part</th>
-            <th className="p-2 text-right">Per board</th>
-            <th className="p-2">Status</th>
-            <th className="p-2 text-right">Stock / need</th>
-            <th className="p-2 text-right">Extended</th>
-          </tr>
-        </thead>
+        <TableHeader variant="framed">
+          <TableHead className="p-2">Part</TableHead>
+          <TableHead numeric className="p-2">Per board</TableHead>
+          <TableHead className="p-2">Status</TableHead>
+          <TableHead numeric className="p-2">Stock / need</TableHead>
+          <TableHead numeric className="p-2">Extended</TableHead>
+        </TableHeader>
         <tbody>
           {lines.map((line) => {
             const result = lookup.lines[line.key];

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { canEditSupply, canFollowSupply, canReviewSupply } from "@/lib/roles";
 import type { User } from "@/types/auth";
@@ -38,7 +39,7 @@ export default function SourcingPanel({ componentId, manufacturer, mpn, user }: 
       <LocalStockSection componentId={componentId} />
       {hasPart ? (
         <section className="space-y-2" aria-label="Distributors">
-          <h3 className="text-sm font-semibold">Distributors</h3>
+          <Heading level="group">Distributors</Heading>
           <Lookup componentId={componentId} manufacturer={manufacturer.trim()} mpn={mpn.trim()} user={user} />
         </section>
       ) : (

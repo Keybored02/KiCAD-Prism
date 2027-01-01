@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 
+import { Heading } from "@/components/ui/heading";
+
 import { useSupplyPart, useSupplyPartFor } from "./use-supply-parts";
 
 interface BomWhereUsedProps {
@@ -25,7 +27,7 @@ function Found({ manufacturer, mpn, knownProjectIds }: BomWhereUsedProps) {
   if (others.length === 0) return null;
   return (
     <section aria-label="In project BOMs" className="space-y-2 border p-4">
-      <h3 className="text-sm font-medium">Also in project BOMs ({others.length})</h3>
+      <Heading level="group">Also in project BOMs ({others.length})</Heading>
       <ul className="space-y-1 text-sm">
         {others.map((use) => (
           <li key={use.project_id} className="flex items-baseline justify-between gap-3">

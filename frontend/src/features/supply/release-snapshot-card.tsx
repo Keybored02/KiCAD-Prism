@@ -1,9 +1,10 @@
 import { useCallback } from "react";
 
 import type { ReleaseSnapshot } from "@/types/supply";
+import { formatDateTime } from "@/lib/format-date";
 import { getReleaseSnapshot, getReleaseSnapshotState, releaseComplianceCsvUrl, type ReleaseSnapshotState } from "./release-check-api";
 import { StatusDot } from "./status-dot";
-import { formatDateTime, STATUS_LABEL } from "./supply-format";
+import { STATUS_LABEL } from "./supply-format";
 import { isRunning, useLoaded } from "./use-loaded";
 
 /** How often a queued snapshot is asked about while the card is open. */

@@ -117,7 +117,7 @@ The bundle starts five containers: `kicad-prism-postgres`,
 
 ## Import your first project
 
-1. In the workspace, select **Import Project**.
+1. In the workspace, select **Import project**.
 2. Paste the repository's HTTPS or SSH clone URL into **Repository** and
    select **Analyze**.
 3. Wait while Prism clones the repository and looks for KiCad projects.

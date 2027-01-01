@@ -4,6 +4,7 @@ import { Loader2, Search } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { LoadError } from "@/components/ui/load-error";
 import { cn } from "@/lib/utils";
 import { useCommittedRef } from "@/hooks/use-committed-ref";
 
@@ -190,7 +191,7 @@ export function AsyncSearchPicker<T>({
           className="max-h-64 overflow-y-auto"
         >
           {error ? (
-            <p className="px-3 py-4 text-center text-xs text-destructive">{error}</p>
+            <LoadError error={error} className="m-2 w-auto" />
           ) : !loading && items.length === 0 ? (
             <p className="px-3 py-4 text-center text-xs text-muted-foreground">{emptyMessage}</p>
           ) : (

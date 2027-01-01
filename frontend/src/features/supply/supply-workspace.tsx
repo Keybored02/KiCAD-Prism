@@ -2,8 +2,10 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Boxes, FolderKanban, LayoutDashboard, LineChart, ListChecks, Plug, ShieldAlert, type LucideIcon } from "lucide-react";
 
+import { Heading } from "@/components/ui/heading";
 import { StudioTabsList, StudioTabsTrigger } from "@/components/ui/studio-tabs";
 import { Tabs } from "@/components/ui/tabs";
+import { LoadingState } from "@/components/ui/loading-state";
 import { canOpenSupply } from "@/lib/roles";
 import type { User } from "@/types/auth";
 import { getLibraryComponentOf } from "./supply-api";
@@ -19,10 +21,10 @@ const ReviewPage = lazy(() => import("./review-page").then((module) => ({ defaul
 const SourcesView = lazy(() => import("./sources-view").then((module) => ({ default: module.SourcesView })));
 
 const VIEWS: ReadonlyArray<{ id: SupplyTab; label: string; title: string; icon: LucideIcon }> = [
-  { id: "dashboard", label: "Dashboard", title: "Supply Dashboard", icon: LayoutDashboard },
+  { id: "dashboard", label: "Dashboard", title: "Dashboard", icon: LayoutDashboard },
   { id: "tracking", label: "Tracking", title: "Tracking", icon: Boxes },
   { id: "projects", label: "Projects", title: "Projects", icon: FolderKanban },
-  { id: "insights", label: "Insights", title: "Supply Insights", icon: LineChart },
+  { id: "insights", label: "Insights", title: "Insights", icon: LineChart },
   { id: "review", label: "Review", title: "Review", icon: ListChecks },
   { id: "sources", label: "Sources", title: "Sources", icon: Plug },
 ];
@@ -104,14 +106,14 @@ export function SupplyWorkspace({ user }: { user: User | null }) {
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-3">
         <div className="flex items-center gap-2">
           <current.icon className="h-5 w-5 text-primary" />
-          <h2 className="text-lg font-semibold">{current.title}</h2>
+          <Heading as="h2" level="section">{current.title}</Heading>
         </div>
         <div className="flex items-center gap-2">
           <OutOfDateChip />
           <div ref={setHeaderSlot} className="flex items-center gap-2" />
         </div>
       </header>
-      <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading…</div>}>
+      <Suspense fallback={<LoadingState label="Loading" className="h-full" />}>
         <div className="min-h-0 flex-1 overflow-hidden">
           {/* Only the shown tab is mounted; a return to a tab starts from what the store kept and reads again behind it. */}
           <div key={view} className="h-full">

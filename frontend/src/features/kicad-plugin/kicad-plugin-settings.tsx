@@ -1,3 +1,5 @@
+import { Heading } from "@/components/ui/heading";
+import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CopyField } from "@/features/tracker-integration/copy-field";
 import { fetchJson } from "@/lib/api";
@@ -18,13 +20,13 @@ export function KiCadPluginSettings() {
     return (
         <section className="flex flex-col gap-4">
             <div>
-                <h3 className="text-lg font-semibold">KiCad Agent</h3>
+                <Heading level="section">KiCad Agent</Heading>
                 <p className="max-w-xl text-sm text-muted-foreground">
                     See your uncommitted changes, commit, push and open the project in Prism, from inside KiCad.
                 </p>
             </div>
 
-            {read.error && !plugin && <p className="text-sm text-destructive" role="alert">{read.error.message}</p>}
+            {read.error && !plugin && <LoadError error={read.error.message} onRetry={() => void read.refresh()} />}
             {!plugin && !read.error && <Skeleton className="h-24 w-full" />}
             {plugin?.repository_url && (
                 <>

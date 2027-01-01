@@ -135,7 +135,7 @@ describe("DesignSearchField", () => {
         const field = screen.getByRole("combobox", { name: "Find component or net" });
         fireEvent.focus(field);
         fireEvent.change(field, { target: { value: "R12" } });
-        expect(screen.getByText("Loading design index…")).toBeTruthy();
+        expect(screen.getByRole("status", { name: "Loading design index" })).toBeTruthy();
         expect(screen.queryByRole("option")).toBeNull();
     });
 });

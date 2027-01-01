@@ -1,7 +1,8 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { ViewSwitch, ViewSwitchItem } from "@/components/ui/view-switch";
+import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { cn } from "@/lib/utils";
 import type { SupplyMarket, SupplyMarketScope } from "@/types/supply";
 import { ChartCard } from "./chart-card";
@@ -69,27 +70,25 @@ export function MarketSection({ market, trends = {}, onOpenGroup }: { market: Su
         <MarketHistory column={column} />
       </ChartCard>
       <div className="space-y-2">
-        <div role="group" aria-label="Group by" className="flex gap-1">
-          <Button size="sm" variant={kind === "manufacturer" ? "secondary" : "ghost"} aria-pressed={kind === "manufacturer"} onClick={() => setKind("manufacturer")}>Makers</Button>
-          <Button size="sm" variant={kind === "category" ? "secondary" : "ghost"} aria-pressed={kind === "category"} onClick={() => setKind("category")}>Categories</Button>
-        </div>
+        <ViewSwitch label="Group by">
+          <ViewSwitchItem active={kind === "manufacturer"} onClick={() => setKind("manufacturer")}>Makers</ViewSwitchItem>
+          <ViewSwitchItem active={kind === "category"} onClick={() => setKind("category")}>Categories</ViewSwitchItem>
+        </ViewSwitch>
         {groups.length === 0 ? null : (
           <div className="themed-scrollbar overflow-x-auto border">
             <table className="w-full text-sm">
-              <thead className="bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
-                <tr>
-                  <th className="p-2">{kind === "manufacturer" ? "Maker" : "Category"}</th>
-                  <th className="p-2 text-right"><button type="button" onClick={() => setSortBy("sample")} aria-label="Sort by parts">Parts</button></th>
-                  {columns.map((item) => <th key={item.key} className="p-2"><button type="button" className="uppercase" onClick={() => setSortBy(item.key)} aria-label={`Sort by ${item.label}`}>{item.label}</button></th>)}
-                </tr>
-              </thead>
+              <TableHeader variant="framed">
+                <TableHead className="p-2">{kind === "manufacturer" ? "Maker" : "Category"}</TableHead>
+                <TableHead numeric className="p-2"><button type="button" onClick={() => setSortBy("sample")} aria-label="Sort by parts">Parts</button></TableHead>
+                {columns.map((item) => <TableHead key={item.key} numeric className="p-2"><button type="button" onClick={() => setSortBy(item.key)} aria-label={`Sort by ${item.label}`}>{item.label}</button></TableHead>)}
+              </TableHeader>
               <tbody>
                 {groups.map((scope) => (
                   <tr key={`${scope.kind}:${scope.scope}`} className="border-t">
                     <th scope="row" className="p-2 text-left font-medium"><button type="button" className="hover:underline" onClick={() => onOpenGroup(scope.scope)}>{scope.scope}</button></th>
                     <td className="p-2 text-right tabular-nums">{scope.sample}</td>
                     {columns.map((item) => (
-                      <td key={item.key} className={cn("p-2 tabular-nums", tint(item, scope.metrics[item.key]?.value))}>
+                      <td key={item.key} className={cn("p-2 text-right tabular-nums", tint(item, scope.metrics[item.key]?.value))}>
                         {marketFigure(item, scope.metrics[item.key])}<Arrow column={item} scope={scope} />
                       </td>
                     ))}

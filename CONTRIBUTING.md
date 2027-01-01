@@ -65,7 +65,9 @@ before adding or updating a package.
 ### Frontend
 
 Screens follow [Interface style](website/src/content/docs/contribute/ui-style.md):
-components, tokens, states and interface text.
+components, tokens, states and interface text. Every screen has to work in the
+dark theme, which is the default, and in the light one: see
+[Dark and light](website/src/content/docs/contribute/ui-style.md#dark-and-light).
 
 ```bash
 cd frontend

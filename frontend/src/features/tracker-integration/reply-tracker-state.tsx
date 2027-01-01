@@ -21,7 +21,7 @@ export function ReplyTrackerState({ reply, provider, onShare }: {
 
     if (reply.origin !== "remote" && !unsynced) return null;
     return (
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             {reply.origin === "remote" && (
                 link ? (
                     <a href={link} target="_blank" rel="noopener noreferrer"
@@ -36,7 +36,7 @@ export function ReplyTrackerState({ reply, provider, onShare }: {
             )}
             {unsynced && <span>Not shared to the {forge} issue</span>}
             {canShare && (
-                <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-[10px]" disabled={busy}
+                <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-xs" disabled={busy}
                     onClick={() => {
                         setBusy(true);
                         void onShare!(reply.id!).finally(() => setBusy(false));

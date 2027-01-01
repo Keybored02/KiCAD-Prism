@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { ArrowLeft, Plus } from "lucide-react";
+import { Library, ArrowLeft, Plus } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
     checkLibraryNow,
     createLibrary,
@@ -92,7 +95,7 @@ export function KicadLibrariesSettings() {
                 <Button variant="ghost" size="sm" className="self-start" onClick={back}>
                     <ArrowLeft className="mr-1 h-4 w-4" /> KiCad libraries
                 </Button>
-                <h3 className="text-lg font-semibold">{view.kind === "edit" ? `Edit ${view.library.name}` : "Add a library"}</h3>
+                <Heading level="section">{view.kind === "edit" ? `Edit ${view.library.name}` : "Add a library"}</Heading>
                 <LibraryForm
                     library={view.kind === "edit" ? view.library : undefined}
                     preset={view.kind === "add" ? view.preset : undefined}
@@ -112,10 +115,9 @@ export function KicadLibrariesSettings() {
 
     return (
         <section className="flex flex-col gap-4">
-            {/* The dialog's close icon sits in the top right, so the action goes below the text. */}
-            <div className="flex flex-col items-start gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h3 className="text-lg font-semibold">KiCad libraries</h3>
+                    <Heading level="section">KiCad libraries</Heading>
                     <p className="text-sm text-muted-foreground max-w-xl">Add project dependencies and libraries.</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -130,13 +132,11 @@ export function KicadLibrariesSettings() {
                 </div>
             </div>
 
-            {error && !list && <p className="text-sm text-destructive" role="alert">{error}</p>}
+            {error && !list && <LoadError error={error} onRetry={() => void reload()} />}
             {!list && !error && <Skeleton className="h-24 w-full" />}
             {list && <UnboundVariables usage={list.usage} onAdd={(variable) => setView({ kind: "add", preset: { variables: variable } })} />}
             {list && list.libraries.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                    No libraries yet. Boards that use a library Prism does not have render without those models.
-                </p>
+                <EmptyState icon={Library} title="No libraries yet" className="rounded-md border border-dashed" />
             )}
             {list && list.libraries.length > 0 && (
                 <ul className="flex flex-col gap-3">

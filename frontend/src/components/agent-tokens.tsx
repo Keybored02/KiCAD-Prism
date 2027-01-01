@@ -1,8 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, useConfirmTarget } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
+import { formatDateTime } from "@/lib/format-date";
 
 /**
  * Agent tokens: the tokens a KiCad desktop agent holds to act on Prism as a
@@ -22,18 +25,6 @@ export interface AgentToken {
     created_at: string | null;
     expires_at: number;
     last_used_at: string | null;
-}
-
-function formatIso(value: string | null): string {
-    if (!value) return "never";
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? "unknown" : date.toLocaleString();
-}
-
-function formatEpoch(seconds: number): string {
-    if (!seconds) return "unknown";
-    const date = new Date(seconds * 1000);
-    return Number.isNaN(date.getTime()) ? "unknown" : date.toLocaleString();
 }
 
 /**
@@ -108,9 +99,7 @@ export function AgentTokensForUser({
 
     if (tokens.length === 0) {
         return (
-            <p className="text-xs text-muted-foreground italic px-3 py-2">
-                No agent tokens. This user signs in from the KiCad agent to create one.
-            </p>
+            <EmptyState icon={KeyRound} title="No agent tokens" className="min-h-16" />
         );
     }
 
@@ -124,8 +113,8 @@ export function AgentTokensForUser({
                             {token.scopes.join(", ")}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                            Last used {formatIso(token.last_used_at)} · Expires{" "}
-                            {formatEpoch(token.expires_at)}
+                            Last used {formatDateTime(token.last_used_at) || "never"} · Expires{" "}
+                            {formatDateTime(token.expires_at ? new Date(token.expires_at * 1000) : null) || "unknown"}
                         </p>
                     </div>
                     <Button

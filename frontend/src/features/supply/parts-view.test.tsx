@@ -7,6 +7,7 @@ import type { User, UserRole } from "@/types/auth";
 import { partForecastFixture } from "./forecast-test-fixtures";
 import { connectorFixture, insightFixture, partDetailFixture, partRowFixture, priceFixture } from "./supply-test-fixtures";
 import { forgetServerState } from "@/lib/server-state";
+import { chooseOption } from "@/test/select";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -436,7 +437,7 @@ describe("watching", () => {
     renderView();
     await screen.findByRole("button", { name: "LM358D" });
     fireEvent.click(screen.getAllByRole("button", { name: "Track a part" })[0]);
-    const submit = await screen.findByRole("button", { name: "Watch part" });
+    const submit = await screen.findByRole("button", { name: "Track part" });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Manufacturer (optional)"), { target: { value: " Acme " } });
     fireEvent.change(screen.getByLabelText("Part number"), { target: { value: " X1 " } });
@@ -454,7 +455,7 @@ describe("watching", () => {
     fireEvent.change(screen.getByLabelText("Part number"), { target: { value: "X1" } });
     fireEvent.change(screen.getByLabelText("Warn when stock is at or below"), { target: { value: "1.5" } });
     expect(screen.getByText("A whole number, or leave it empty.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Watch part" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Track part" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("keeps the dialog open and shows the server's reason", async () => {
@@ -463,7 +464,7 @@ describe("watching", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: "Track a part" }))[0]);
     fireEvent.change(await screen.findByLabelText("Manufacturer (optional)"), { target: { value: "Acme" } });
     fireEvent.change(screen.getByLabelText("Part number"), { target: { value: "X1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Watch part" }));
+    fireEvent.click(screen.getByRole("button", { name: "Track part" }));
     expect(await screen.findByText(/At most 25 parts/)).toBeTruthy();
     expect(screen.getByLabelText("Part number")).toBeTruthy();
   });
@@ -509,7 +510,8 @@ describe("the watch settings", () => {
     tracking.followPart.mockResolvedValue({ connectors: [], tier: null, watch: { part_id: "p1", manufacturer: "T", mpn: "L", tier: 2, rate: "weekly", threshold: 500, pinned: false, owner: "o", packaging: "cut_tape" } } as never);
     renderView("designer", "/?part=p1");
     await openWatch();
-    fireEvent.change(await screen.findByLabelText("Count stock of"), { target: { value: "cut_tape" } });
+    await screen.findByLabelText("Count stock of");
+    await chooseOption("Count stock of", "Cut tape only (prototypes)");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(tracking.followPart).toHaveBeenCalledWith("p1", { threshold: 500, pinned: false, packaging: "cut_tape" }));
   });

@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { OptionSelect } from "@/components/ui/option-select";
 import { CollapsibleSection } from "./collapsible-section";
 import { ReadFailed } from "./read-failed";
 import { addMakerSpelling, listMakerSpellings, removeMakerSpelling } from "./supply-api";
@@ -46,10 +47,10 @@ export function MakerSpellings({ readOnly = false }: { readOnly?: boolean }) {
         </ul>
         {readOnly ? null : <form className="flex flex-wrap items-center gap-2 border-t p-3" onSubmit={(event) => { event.preventDefault(); if (spelling.trim()) add(); }}>
           <Input aria-label="Spelling" className="h-8 max-w-48 text-xs" value={spelling} onChange={(event) => setSpelling(event.target.value)} placeholder="A spelling" />
-          <select aria-label="Of the maker" className="h-8 border bg-background px-2 text-xs" value={group} onChange={(event) => setGroup(event.target.value)}>
-            <option value="">A new maker</option>
-            {groups.map((item) => <option key={item.group_key} value={item.group_key}>{item.name}</option>)}
-          </select>
+          <OptionSelect
+            size="sm" label="Of the maker" value={group} onChange={setGroup}
+            options={[{ value: "", label: "A new maker" }, ...groups.map((item) => ({ value: item.group_key, label: item.name }))]}
+          />
           <Button type="submit" size="sm" disabled={busy || !spelling.trim()}>Add</Button>
         </form>}
         {error ? <p role="alert" className="px-3 pb-2 text-xs text-destructive">{error}</p> : null}

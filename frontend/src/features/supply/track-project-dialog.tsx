@@ -17,7 +17,7 @@ import { useTrackProject } from "./use-track-project";
 
 type Step = "choose" | "lines" | "tracking";
 
-const TITLE: Record<Step, string> = { choose: "Track Project", lines: "Settle Lines", tracking: "Checking Distributors" };
+const TITLE: Record<Step, string> = { choose: "Track project", lines: "Settle lines", tracking: "Checking distributors" };
 
 /** The lines the preview could not place: several makers share their number. */
 function waitingLines(preview: ProjectTrackingPreview | null): TrackLine[] {
@@ -76,7 +76,7 @@ function TrackProjectDialog({ projectId, onClose, onChanged }: { projectId: stri
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{state?.tracked && step === "choose" ? "Tracking Project" : title}</DialogTitle>
+          <DialogTitle>{state?.tracked && step === "choose" ? "Tracking project" : title}</DialogTitle>
         </DialogHeader>
         {track.error ? <Alert variant="destructive"><AlertDescription>{track.error}</AlertDescription></Alert> : null}
 

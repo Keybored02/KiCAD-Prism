@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Heading } from "@/components/ui/heading";
 import { cn } from "@/lib/utils";
 import type { TrackingPreview } from "@/types/supply";
 import { previewTrackComponents, type TrackChoice } from "./catalog-supply-api";
@@ -40,7 +41,7 @@ export function TrackPicksDialog({
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Track {components.length} {components.length === 1 ? "Part" : "Parts"}</DialogTitle>
+          <DialogTitle>Track {components.length} {components.length === 1 ? "part" : "parts"}</DialogTitle>
         </DialogHeader>
         <div className="grid grid-cols-3 gap-2" role="group" aria-label="Tier">
           {CHOICES.map((item) => (
@@ -55,15 +56,15 @@ export function TrackPicksDialog({
         {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
         {preview ? (
           <section aria-label="Cost" className="space-y-1">
-            <h3 className="text-xs font-medium text-muted-foreground">Daily call limit</h3>
+            <Heading level="block">Daily call limit</Heading>
             <TrackCostBars connectors={preview.connectors} />
           </section>
         ) : null}
-        {preview?.fits_nowhere ? <p className="text-sm text-destructive">Nothing fits at any distributor.</p> : null}
-        <div className="flex justify-end gap-2">
+        {preview?.fits_nowhere ? <Alert variant="destructive"><AlertDescription>Nothing fits at any distributor</AlertDescription></Alert> : null}
+        <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button disabled={busy || preview?.fits_nowhere === true} onClick={() => onTrack(choice)}>Track ({components.length})</Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

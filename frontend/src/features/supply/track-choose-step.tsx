@@ -1,5 +1,8 @@
 import { Checkbox } from "@/components/ui/checkbox";
+import { Heading } from "@/components/ui/heading";
 import { Label } from "@/components/ui/label";
+import { OptionSelect } from "@/components/ui/option-select";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { SupplyConnector, TrackingPreview } from "@/types/supply";
 import { WholeInput } from "./settings-group";
 import { TrackCostBars } from "./track-cost-bars";
@@ -53,7 +56,7 @@ export function TrackChooseStep(props: ChooseProps) {
     <div className="space-y-4">
       {designs.length > 1 ? (
         <section aria-label="Designs" className="space-y-1">
-          <h3 className="text-xs font-medium text-muted-foreground">Designs</h3>
+          <Heading level="block">Designs</Heading>
           <div className="divide-y border">
             {designs.map((name) => (
               <Row key={name || "base"} id={`var-${name || "base"}`} label={name || "Base design"} checked={allDesigns || followed.has(name)} disabled={allDesigns} onChange={(on) => props.onDesign(name, on)} />
@@ -64,7 +67,7 @@ export function TrackChooseStep(props: ChooseProps) {
       ) : null}
 
       <section aria-label="Bought from" className="space-y-1">
-        <h3 className="text-xs font-medium text-muted-foreground">Bought from</h3>
+        <Heading level="block">Bought from</Heading>
         <div className="divide-y border">
           {regular.map((item) => <Row key={item.id} id={`con-${item.id}`} label={item.display_name} checked={bought.has(item.id)} onChange={(on) => props.onConnector(item.id, on)} />)}
           {assembly.map((item) => <Row key={item.id} id={`con-${item.id}`} label={`Built at ${item.display_name}`} checked={bought.has(item.id)} onChange={(on) => props.onConnector(item.id, on)} note="assembly" />)}
@@ -73,12 +76,11 @@ export function TrackChooseStep(props: ChooseProps) {
 
       <section aria-label="Packaging" className="space-y-1">
         <Label htmlFor="track-packaging" className="text-xs font-medium text-muted-foreground">Packaging</Label>
-        <select
-          id="track-packaging" value={packaging} onChange={(event) => props.onPackaging(event.target.value as ProjectPackaging)}
-          className="h-9 w-full border bg-background px-3 text-sm"
-        >
-          {PACKAGING.map((option) => <option key={option.id} value={option.id} title={option.hint}>{option.label}</option>)}
-        </select>
+        <OptionSelect
+          id="track-packaging" className="w-full" value={packaging}
+          options={PACKAGING.map((option) => ({ value: option.id, label: option.label, title: option.hint }))}
+          onChange={(next) => props.onPackaging(next as ProjectPackaging)}
+        />
         <p className="text-xs text-muted-foreground">{PACKAGING.find((option) => option.id === packaging)?.hint}. Where a distributor does not offer it, the nearest is followed.</p>
       </section>
 
@@ -91,9 +93,9 @@ export function TrackChooseStep(props: ChooseProps) {
 
       {preview ? (
         <section aria-label="Cost" className="space-y-1">
-          <h3 className="text-xs font-medium text-muted-foreground">Daily call limit</h3>
+          <Heading level="block">Daily call limit</Heading>
           <TrackCostBars connectors={preview.connectors} onRaise={props.onRaise} />
-          {preview.fits_nowhere ? <p className="text-sm text-destructive">Nothing fits at any distributor.</p> : null}
+          {preview.fits_nowhere ? <Alert variant="destructive"><AlertDescription>Nothing fits at any distributor</AlertDescription></Alert> : null}
         </section>
       ) : null}
     </div>
