@@ -2,6 +2,7 @@ import { ApiHttpError, fetchChecked, fetchDesignJson, fetchJson } from "@/lib/ap
 
 import { asUsed } from "./after-run";
 import { freeName } from "./names";
+import { sentRevision, type RunOn } from "./run-on";
 import type {
     LastRun, RunChoices, Workflow, WorkflowDefinition, WorkflowFile, WorkflowList, WorkflowSettings, WorkflowTrial, WorkflowVersion,
 } from "./types";
@@ -16,13 +17,15 @@ export const listWorkflows = (projectId: string, signal?: AbortSignal) =>
 export const listLastRuns = (projectId: string, signal?: AbortSignal) =>
     fetchJson<LastRun[]>(`${project(projectId)}/workflow-runs`, { signal }, "Could not load the last runs");
 
-export async function listVariants(projectId: string, signal?: AbortSignal): Promise<string[]> {
-    const { data } = await fetchDesignJson<{ variants: { name: string }[] }>(`${project(projectId)}/variants`, { signal });
+export async function listVariants(projectId: string, commit?: string, signal?: AbortSignal): Promise<string[]> {
+    const { data } = await fetchDesignJson<{ variants: { name: string }[] }>(
+        `${project(projectId)}/variants${commit ? `?commit=${encodeURIComponent(commit)}` : ""}`, { signal },
+    );
     return data.variants.map((variant) => variant.name);
 }
 
-export async function runWorkflow(projectId: string, workflow: string, choices?: RunChoices): Promise<string> {
-    const body = JSON.stringify({ type: workflow, ...choices });
+export async function runWorkflow(projectId: string, workflow: string, on: RunOn, choices?: RunChoices): Promise<string> {
+    const body = JSON.stringify({ type: workflow, ...sentRevision(on), ...choices });
     const { job_id: job } = await fetchJson<{ job_id: string }>(
         `${project(projectId)}/workflows`, { method: "POST", body }, "Failed to start workflow",
     );

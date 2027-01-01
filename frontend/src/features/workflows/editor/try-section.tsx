@@ -1,33 +1,32 @@
 import { useState } from "react";
 import { Play } from "lucide-react";
 
-import { listProjectCommits } from "@/components/release-studio/api";
 import { Button } from "@/components/ui/button";
 import { OptionSelect } from "@/components/ui/option-select";
-import { useServerState } from "@/lib/server-state";
-
 import { CheckField } from "../option-fields";
 import { RunChoicesFields, useRunChoices } from "../run-choices";
+import { CommitSelect, readAt, type RunOn } from "../run-on";
 import type { OptionValue, WorkflowDefinition, WorkflowTrial } from "../types";
 import { Field } from "./field";
 import { Section } from "./section";
 
-const LATEST = "HEAD";
-
 /** Runs the workflow as it is in the editor, on one commit. Nothing is committed. */
-export function TrySection({ projectId, definition, startWith, busy, onTry }: {
+export function TrySection({ projectId, on, definition, startWith, busy, onTry }: {
     projectId: string;
+    /** What the Workflows page runs on, to start from. */
+    on: RunOn;
     definition: WorkflowDefinition;
     /** The project's own option values. */
     startWith: Record<string, OptionValue>;
     busy: boolean;
     onTry: (trial: Omit<WorkflowTrial, "definition">) => void;
 }) {
-    const [commit, setCommit] = useState(LATEST);
+    const [picked, setPicked] = useState<string | null | undefined>(undefined);
     const [until, setUntil] = useState("");
     const [twice, setTwice] = useState(false);
     const chosen = useRunChoices(definition, startWith);
-    const commits = useServerState(["project", projectId, "workflow-commits"], () => listProjectCommits(projectId));
+    // Until someone picks one here, it is the page's.
+    const chosenOn = picked === undefined ? on : { ...on, commit: picked };
     const { steps } = definition;
     // The step may have been renamed or removed since it was chosen.
     const last = steps.some((step) => step.id === until) ? until : "";
@@ -37,23 +36,12 @@ export function TrySection({ projectId, definition, startWith, busy, onTry }: {
             <form
                 aria-label="Try"
                 className="grid gap-4"
-                onSubmit={(event) => { event.preventDefault(); onTry({ ...chosen.choices, commit, until: last, twice }); }}
+                onSubmit={(event) => { event.preventDefault(); onTry({ ...chosen.choices, commit: readAt(chosenOn) ?? "HEAD", until: last, twice }); }}
             >
                 <Field label="Commit">
-                    {({ id }) => (
-                        <OptionSelect
-                            id={id}
-                            className="w-full"
-                            value={commit}
-                            options={[
-                                { value: LATEST, label: "Latest" },
-                                ...(commits.data ?? []).slice(0, 100).map((item) => ({ value: item.full_hash, label: `${item.hash} ${item.message}` })),
-                            ]}
-                            onChange={setCommit}
-                        />
-                    )}
+                    {({ id }) => <CommitSelect projectId={projectId} id={id} className="w-full" on={chosenOn} onChange={setPicked} />}
                 </Field>
-                <RunChoicesFields projectId={projectId} definition={definition} chosen={chosen} />
+                <RunChoicesFields projectId={projectId} commit={readAt(chosenOn)} definition={definition} chosen={chosen} />
                 {steps.length > 1 && (
                     <Field label="Stop after">
                         {({ id }) => (

@@ -60,6 +60,7 @@ def start(
     turned_off: Sequence[str] = (),
     after_run: str = "download",
     trial: bool = False,
+    branch: str = "",
     commit: str = "HEAD",
     until: str = "",
     twice: bool = False,
@@ -72,10 +73,7 @@ def start(
     if until and until not in {step.id for step in definition.steps}:
         raise Invalid(f"The workflow has no step {until}")
     check_turned_off(definition, turned_off)
-    try:
-        commit = project_revision.resolve_commit(project_revision.locate(project), commit)
-    except (project_revision.RevisionNotFound, project_revision.ProjectNotInRepository) as error:
-        raise NotFound("Commit not found") from error
+    commit = _commit_id(project, commit)
     payload = {
         "project_id": project["id"],
         "project_file_rel": str(project.get("project_file_rel") or ""),
@@ -88,6 +86,7 @@ def start(
         "turned_off": sorted(turned_off),
         "after_run": after_run,
         "trial": trial,
+        "branch": branch,
         "commit": commit,
         "until": until,
         "twice": twice,
@@ -98,16 +97,45 @@ def start(
     return str(WORKFLOW_RUN.enqueue(payload, subject=subject, artifact_key=key, requested_by=by)["job_id"])
 
 
+def _commit_id(project: Mapping[str, Any], ref: str) -> str:
+    try:
+        return project_revision.resolve_commit(project_revision.locate(project), ref)
+    except (project_revision.RevisionNotFound, project_revision.ProjectNotInRepository) as error:
+        raise NotFound("Commit not found") from error
+
+
+def _branch(project: Mapping[str, Any], wanted: str) -> tuple[str, str]:
+    """A branch, or the checkout's when none is named, and its latest commit."""
+
+    head = _commit_id(project, "HEAD")
+    repo = project_revision.locate(project).repo_root
+    current = output_folder.checked_out(repo)
+    if wanted in ("", current):
+        return current, head
+    ref = output_folder.branch_ref(repo, wanted)
+    if not ref:
+        raise NotFound(f"The project has no branch {wanted}")
+    return wanted, _commit_id(project, ref)
+
+
 def start_saved(
     project: Mapping[str, Any],
     workflow: str,
     *,
     options: Mapping[str, OptionValue],
     after_run: str | None,
+    branch: str = "",
+    commit: str = "",
     **request: Any,
 ) -> str:
-    """Queue a saved workflow with the project's own settings under what this request chooses."""
+    """Queue a saved workflow with the project's own settings under what this request chooses.
 
+    It runs on the latest commit of ``branch``, or of the checkout's without one. The files of an older
+    ``commit`` are out of date on the branch, so they are committed only when someone asks.
+    """
+
+    branch, latest = _branch(project, branch)
+    commit = _commit_id(project, commit) if commit else latest
     view = store.get(project, workflow)
     settings = view["settings"]
     return start(
@@ -116,7 +144,9 @@ def start_saved(
         workflow=workflow,
         version=view["version"],
         options={**settings["options"], **options},
-        after_run=after_run or settings["after_run"],
+        after_run=after_run or (settings["after_run"] if commit == latest else "download"),
+        branch=branch,
+        commit=commit,
         **request,
     )
 
@@ -283,6 +313,7 @@ def _result(
         "workflow": payload["workflow"],
         "name": definition.name,
         "version": payload["version"],
+        "branch": payload.get("branch", ""),
         "commit": payload["commit"],
         "trial": payload["trial"],
         "save_to": definition.save_to,
@@ -335,6 +366,7 @@ def commit_workflow_job(context: JobContext) -> JobResult:
             details["save_to"],
             Path(archive),
             f"Generated {details['name']} outputs from {details['commit'][:7]} by {payload['author']}",
+            branch=details.get("branch", ""),
         )
     except output_folder.CannotSave as error:
         raise PermanentJobError(str(error), code="cannot-save") from error

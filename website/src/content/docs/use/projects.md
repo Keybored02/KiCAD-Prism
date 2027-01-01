@@ -208,8 +208,8 @@ The project sidebar has these sections. In **Visualizers** it shrinks to a
 column of icons to leave room for the design; rest the pointer on it to open
 it over the page, or select the button at its foot to keep it open there.
 
-**Workflows**, **Release Studio** and **Supply** don't follow the branch or commit
-you selected. There, the banner says which revision the section uses.
+**Release Studio** and **Supply** don't follow the branch or commit you selected.
+There, the banner says which revision the section uses.
 
 | Section | What it holds |
 | --- | --- |
@@ -302,17 +302,22 @@ that has, or once had, a `.kicad_pro` file, or a schematic or layout elsewhere.
 Designers and administrators run workflows. Everyone who sees the project can
 read their logs and download their files.
 
-1. Open **Workflows** and select a card.
-2. If the workflow has options, optional steps or steps that run per variant,
+1. Choose the branch in the page's header, and open **Workflows**. Above the cards,
+   choose another commit if you don't want the latest.
+2. Select a card. If the workflow has options, optional steps or steps that run per variant,
    choose them and select **Run**.
 3. Follow the steps under the cards. Select a step to read its log.
 
-When every step succeeds, the files are committed to the project's folder and
-pushed to the remote, and the **Assets Portal** lists them. If the push fails, a
+When every step succeeds, the files are committed to the project's folder on the
+branch you chose and pushed to the remote, and the **Assets Portal** lists them. If the push fails, a
 message says so. When a step fails,
 nothing is committed: **Download** and **Commit** act on the files the other
 steps made. The files of a run are kept for seven days; **⋯ → Last run** shows
 it again.
+
+The latest commit is the one Prism has: select **Sync** first to have what was just
+pushed. The files of an older commit aren't committed by themselves, since the branch
+has changed since. Select **Commit** if you want them there anyway.
 
 **Design Outputs**, **Manufacturing Outputs** and **3D Renders** come with Prism
 and run the project's KiCad jobset. Until someone changes one of them, it shows

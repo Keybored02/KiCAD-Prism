@@ -9787,6 +9787,8 @@ class WorkflowQueued(TypedDict, total=True):
 class WorkflowRequest(TypedDict, total=False):
     after_run: str | None
     author: str | None
+    branch: str
+    commit: str
     force: bool
     options: dict[str, bool | int | float | str]
     turned_off: list[str]

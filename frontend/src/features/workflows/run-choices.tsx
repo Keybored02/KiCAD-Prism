@@ -47,8 +47,10 @@ export function runChoices(definition: WorkflowDefinition, choosing: Choosing, o
 }
 
 /** The options, the variants and the steps to leave out. */
-export function RunChoicesFields({ projectId, definition, chosen, variants: known }: {
+export function RunChoicesFields({ projectId, commit, definition, chosen, variants: known }: {
     projectId: string;
+    /** Where the variants are read. Without it, the latest commit of the checkout. */
+    commit?: string;
     definition: WorkflowDefinition;
     chosen: Chosen;
     /** The names to choose from, if already read. */
@@ -71,7 +73,7 @@ export function RunChoicesFields({ projectId, definition, chosen, variants: know
                     ))}
                 </Choices>
             )}
-            {byVariant && <Variants projectId={projectId} known={known} chosen={variants} onChange={setVariants} />}
+            {byVariant && <Variants projectId={projectId} commit={commit} known={known} chosen={variants} onChange={setVariants} />}
         </>
     );
 }
@@ -92,14 +94,15 @@ function Choices({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** The variants to run for. */
-function Variants({ projectId, known, chosen, onChange }: {
+function Variants({ projectId, commit, known, chosen, onChange }: {
     projectId: string;
+    commit?: string;
     known?: readonly string[];
     chosen: ReadonlySet<string>;
     onChange: (names: ReadonlySet<string>) => void;
 }) {
     const { data, error, loading, refresh } = useServerState(
-        known ? null : ["project", projectId, "workflow-variants"], (signal) => listVariants(projectId, signal),
+        known ? null : ["project", projectId, "workflow-variants", commit ?? ""], (signal) => listVariants(projectId, commit, signal),
     );
     return (
         <>

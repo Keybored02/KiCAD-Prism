@@ -29,7 +29,7 @@ function open(edited: Workflow | null, definition: WorkflowDefinition = edited?.
     const all = listOf(edited ? [edited] : [], list);
     render(
         <WorkflowEditor
-            projectId="p1" list={all} editing={{ workflow: edited, definition, fresh: !edited }} canChoose={canChoose} onSaved={onSaved} onClose={onClose}
+            projectId="p1" on={{ branch: null, commit: null }} list={all} editing={{ workflow: edited, definition, fresh: !edited }} canChoose={canChoose} onSaved={onSaved} onClose={onClose}
         />,
     );
 }

@@ -356,7 +356,11 @@ class WorkflowRequest(RunRequest):
     type: str = Field(description="design, manufacturing, render, or the id of another of the project's workflows")
     author: Optional[str] = None  # named in the commit of the outputs; the caller when left out
     force: bool = False
-    after_run: Optional[Literal["commit", "download"]] = Field(None, description="The project's choice when left out")
+    after_run: Optional[Literal["commit", "download"]] = Field(
+        None, description="When left out, the project's choice, or download for a commit that isn't the latest"
+    )
+    branch: str = Field("", max_length=250, description="Where it runs and its files go. Empty is the checkout's")
+    commit: str = Field("", max_length=200, description="Empty is the latest of the branch")
 
 
 @router.post(
@@ -370,7 +374,7 @@ async def trigger_workflow(
     request: WorkflowRequest,
     user: AuthenticatedUser = Depends(require_viewer),
 ):
-    """Queue a workflow on the head of the project's branch. Its files are committed, or kept for seven days."""
+    """Queue a workflow on the latest commit of a branch, or on another one. Its files are committed, or kept for seven days."""
 
     author = " ".join((request.author or "").split())[:100]
     if author in ("", "anonymous"):
@@ -378,7 +382,8 @@ async def trigger_workflow(
 
     def queue() -> str:
         project = authorized_project(user, project_id, "design")
-        if request.after_run != "download" and workflow_jobs.runs_as_before(project, request.type):
+        elsewhere = request.branch or request.commit
+        if not elsewhere and request.after_run != "download" and workflow_jobs.runs_as_before(project, request.type):
             return project_service.start_workflow_job(
                 project_id, request.type, user.email, author=author, force=request.force
             )
@@ -389,6 +394,8 @@ async def trigger_workflow(
             variants=request.variants,
             turned_off=request.turned_off,
             after_run=request.after_run,
+            branch=request.branch,
+            commit=request.commit,
             by=user.email,
             author=author,
         )
