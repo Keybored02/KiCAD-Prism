@@ -484,6 +484,15 @@ class GitHubIssueAdapterLabelTests(unittest.TestCase):
             _Raw(status, content=json.dumps(payload or {}).encode(), url=url)
         )
 
+    def test_open_issue_pages_leave_pull_requests_out(self) -> None:
+        listed = {"number": 5, "id": 9005, "title": "Fix TVS diode", "state": "open", "created_at": "2026-09-20T15:00:00Z"}
+        self._enqueue("GET", f"{GITHUB_COM_API}/repos/acme/openswitch/issues", 200, [
+            listed, {**listed, "number": 6, "id": 9006, "pull_request": {"url": "x"}},
+        ])
+        (issue,), following = self.issues.open_issue_pages(self.dest)(None)
+        self.assertEqual((issue.number, issue.createdAt), (5, "2026-09-20T15:00:00Z"))
+        self.assertIsNone(following)
+
     def test_update_issue_preserves_non_prism_remote_labels(self) -> None:
         repo = f"{GITHUB_COM_API}/repos/acme/openswitch"
         existing = {

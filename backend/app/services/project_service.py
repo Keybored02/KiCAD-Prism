@@ -52,6 +52,8 @@ class Project(BaseModel):
     parent_repo_path: Optional[str] = None  # Path to parent repo for Type-2
     folder_id: Optional[str] = None  # Optional folder assignment for workspace organization
     portfolio: Optional[Dict[str, Any]] = None  # Portfolio scene/detail metadata
+    # False when an admin turned ERC and DRC off for the project.
+    design_checks_enabled: bool = True
 
 
 # PROJECTS_ROOT is where imported projects are stored.
@@ -146,6 +148,7 @@ def _workspace_row_to_project(row: dict) -> Project:
         project_file=row.get("project_file_rel") or None,
         import_branch=row.get("import_branch"),
         path_settings=row.get("path_settings"),
+        design_checks_enabled=project_settings_service.design_checks_enabled(row.get("path_settings")),
         parent_repo=row.get("parent_repo"),
         repo_url=row.get("repo_url"),
         import_type=row.get("import_type"),

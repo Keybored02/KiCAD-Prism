@@ -113,8 +113,9 @@ const { JOB } = vi.hoisted(() => {
 });
 
 vi.mock("./use-design-compare-job", () => ({ useDesignCompareJob: () => JOB }));
+const { THREADS } = vi.hoisted(() => ({ THREADS: { list: [] as unknown[] } }));
 vi.mock("./use-comparison-comments", () => ({
-    useComparisonComments: () => [[], vi.fn(), { status: "live", error: null, hasLoaded: true }],
+    useComparisonComments: () => [THREADS.list, vi.fn(), { status: "live", error: null, hasLoaded: true }],
 }));
 // The shell hosts a custom element jsdom cannot instantiate, and has its own
 // suite. What is under test here is the workspace around it.
@@ -215,6 +216,44 @@ describe("design comparison workspace", () => {
         // "PCB" plus a number.
         const pcbTab = (await screen.findAllByRole("button", { name: /pcb/i }))[0];
         expect(pcbTab).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("opens the thread a link names on its tab, with the change it is about", async () => {
+        const thread = (id: string, content: string) => ({
+            id, author: "Ada", timestamp: "2026-12-26T10:00:00Z", status: "OPEN", context: "PCB", scope: "comparison",
+            comparisonDomain: "PCB", semanticItemId: "group::item:p1", location: { x: 0, y: 0, layer: "" }, content,
+            contentFormat: "plain", replies: [], commentClass: "question", severity: "major", mentions: [],
+        });
+        THREADS.list = [thread("other", "Another thread"), thread("asked", "Why did this move?")];
+        let search = "";
+        const Search = () => {
+            search = useLocation().search;
+            return null;
+        };
+        routerRenders = 0;
+        render(
+            <MemoryRouter initialEntries={["/?section=history&base=b&compare=c&view=semantic&diff=sch&comment=asked"]}>
+                <SettleGuard cap={25} />
+                <Search />
+                <DesignComparisonWorkspace projectId="p1" base="b" head="c" branchTipSha={null} canComment onClose={vi.fn()} />
+            </MemoryRouter>,
+        );
+        await waitFor(() => expect(new URLSearchParams(search).get("item")).toBe("p1"));
+        expect(new URLSearchParams(search).get("diff")).toBe("pcb");
+        expect(new URLSearchParams(search).get("comment")).toBe("asked");
+        const row = (name: string) => screen.queryByRole("button", { name });
+        // The open thread is no longer a row: it shows the whole discussion.
+        expect(screen.getByText("Why did this move?")).toBeInTheDocument();
+        expect(row("Why did this move?")).toBeNull();
+
+        // Clicking another thread of the discussion goes to it.
+        fireEvent.click(row("Another thread")!);
+        await waitFor(() => expect(row("Another thread")).toBeNull());
+        expect(new URLSearchParams(search).get("comment")).not.toBe("asked");
+        fireEvent.click(row("Why did this move?")!);
+        await waitFor(() => expect(new URLSearchParams(search).get("item")).toBe("p1"));
+        expect(new URLSearchParams(search).get("comment")).toBe("asked");
+        THREADS.list = [];
     });
 
     it("filters authored decisions without reclassifying their parser events", async () => {

@@ -80,23 +80,84 @@ Select **Comments** in the toolbar to open the comments panel.
   per browser.
 - **Snips** shows every pasted image in the review as one gallery. Click an
   image to open its thread.
-- Click a thread to jump to its place in the design.
+- Each thread is a short row: its first lines, its severity with the icon of
+  its class, the object, the author and the number of replies. A row also says
+  when its object is missing or its issue is out of step.
+- Click a thread to open it and jump to its place in the design. One thread is
+  open at a time. Click its author to close it.
 
 ![The Comments panel with a thread open: its class and severity, a formatted message, reactions, and the Reply, Delete and Resolve actions](../../../assets/screenshots/comments-panel.jpg)
 
-In a thread:
+In an open thread:
 
-- **Reply** opens the reply box.
+- **Reply** opens the reply box. If you open another thread, the text you were
+  writing is still there when you come back.
+- The circle resolves the thread. On a resolved thread it is a green check,
+  which reopens it.
 - The smiley icon adds a reaction.
-- The quote icon (**Quote in reply**) quotes the message into your reply.
-- The pencil (**Edit message**) edits your own message. An edited message
-  shows **(edited)**.
-- **Resolve** closes the thread; **Resolved** reopens it.
-- **Delete** removes the thread and its replies. This cannot be undone.
+- **+2 on SCH** or **+1 on PCB**: the open threads about the same component
+  in the other view. Select it to open the first. A thread on a pin or a pad
+  counts for its component. Threads on nets, areas and free points do not show
+  it.
+- A long thread shows its last three replies. The arrow above them, with the
+  number of earlier replies, shows the others.
+- The **⋯** menu has the rest:
+  - **Quote in reply** quotes the message into your reply.
+  - **Edit message** edits your own message. An edited message shows
+    **(edited)**.
+  - **Delete comment** removes the thread and its replies. This cannot be
+    undone.
+- To quote, edit or delete a reply, move the pointer over it.
+
+The menu lists only what you can do in the project. The discussion in Design
+Comparison works the same way.
 
 Comments update live for everyone who has the project open. If the
 connection drops, the panel says **Live comments reconnecting; updates may be
 delayed.** and keeps refreshing in the background until it reconnects.
+
+## Go through every thread
+
+**Review**, in the project's sidebar, lists the threads of the whole project:
+those on the schematic and the board, and those on comparisons. The most recent
+is first. It opens on the threads that are still open.
+
+- **All**, **Open** and **Resolved** choose the status. The menus beside them
+  narrow the list by where the thread is, its class, its severity and its
+  author.
+- **Where** shows the view and the object, and the page the thread opens on:
+  **Visualizers**, or **Comparison** with its two revisions, by tag when they
+  have one.
+- **Issue** appears when the project publishes threads as issues. The number
+  opens the issue. A red icon beside it means that the last sync failed: point
+  at it for the reason. **Issue deleted**, **Issue moved** or **No access**
+  below it also mean that the two are out of step; **Not synced** in the menu
+  lists only those.
+- Issues written directly on GitHub, GitLab or Forgejo are in the list only if
+  an administrator turned on **Show repository issues in Review**. They show
+  their title, author, assignees and labels, and **Any source** tells them from
+  the threads. Only open ones are listed. Prism does not change them: selecting
+  one opens it on its host.
+- The filters are part of the page's address, so you can share a filtered list.
+- The download icon saves the filtered list, with every page of it, as Markdown
+  with its images in a ZIP file. It is for a reader outside Prism, such as in a
+  change order or an email to the manufacturer.
+
+Select a thread to open it where it was written, with its place in the design
+and the thread highlighted in its panel. Reply or resolve there. In the toolbar,
+the arrows on the two sides of the counter, such as **2 of 6**, open the threads
+before and after it in the list, in the same order and with the same filters. A
+thread that you resolve keeps its place until you go back.
+
+You can also click another thread in the panel to go to it. **Review** in the
+sidebar, or closing the comparison, goes back to the list.
+
+A thread opens on the page it was written on. One written in the Visualizers
+is about the design; one written in Design Comparison is about what changed
+between two revisions, and has no place outside that comparison.
+
+A thread on a comparison opens that comparison. The first time, Prism has to
+prepare it, which can take a while on a large design.
 
 ## When the design has moved on
 
@@ -115,8 +176,8 @@ at. When you view a later revision:
   attachments conflict** after a merge, and **Not pinned to a commit**, for
   comments from before Prism recorded the commit.
 
-Each thread has a **Creation revision** link that opens the design as it was
-when the comment was written. To point a thread at the right object on the
+**Creation revision**, in the **⋯** menu of a thread, opens the design as it
+was when the comment was written. To point a thread at the right object on the
 current revision, select the object and then **Reattach to selected object**.
 Reattaching applies from that commit onwards; the thread's original position
 is kept.
@@ -128,14 +189,15 @@ it to see the commits. A sheet that was renamed is still the same sheet.
 ## Publish a thread as an issue
 
 If your administrator has connected GitHub, GitLab or Forgejo, a project can
-publish comment threads as issues in a repository. The project's rules are under
-**⋯ → Issue Tracker** in the project header: which
-repository, which severities publish automatically (for example **Minor and
-above**), whether tasks always publish, and **Who can publish**.
+publish comment threads as issues in a repository. The project's rules are in
+**Review**, under **Issue settings**: which repository, which severities
+publish automatically (for example **Minor and above**), whether tasks always
+publish, and **Who can publish**.
 
-To publish a thread yourself, select **Create … issue** on the thread (the
-button names the tracker). Once linked, the thread shows **Open … issue** and
-the issue's sync state.
+To publish a thread yourself, select **Create … issue** in its **⋯** menu (the
+entry names the tracker). Once linked, the thread shows the issue's number,
+which opens it, and says when the two are out of step. **Retry issue sync** is
+in the same menu.
 
 - Replies, edits and resolving are mirrored to the issue, and replies made on
   the issue appear in the thread marked **on github**, **on gitlab** or
@@ -158,7 +220,7 @@ Connecting a tracker is an administrator task; see
 ## Comments on a comparison
 
 Design Comparison has its own discussion panel, tied to the two revisions
-being compared. See
+being compared. Its threads are in **Review** too. See
 [Compare two revisions](/KiCAD-Prism/use/design-comparison/#discuss-a-change).
 
 ## Export comments

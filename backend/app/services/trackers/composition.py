@@ -32,6 +32,7 @@ from app.services.trackers.connector_runtime import (
     install_connector_runtime,
     resolve_destination_context,
 )
+from app.services.trackers.repository_issues import note_pending_changes, refresh_list
 from app.services.trackers.scheduler import mount_hints_applier
 from app.services.trackers.sweeper import sweep_destination_links
 
@@ -150,6 +151,7 @@ class TrackerRuntime:
         bundle = self.connectors.bundle_for_connector(conn, connector_id)
         if bundle is None:
             return 0
+        note_pending_changes(conn, connector_id=connector_id, container_id=remote_container_id)
         results = apply_destination_hints(
             conn,
             connector_id=connector_id,
@@ -190,6 +192,7 @@ class TrackerRuntime:
                 connector_id=connector_id,
                 remote_container_id=remote_container_id,
             )
+        issues_kept = refresh_list(conn, bundle.destination(ctx), bundle.issue)
         message = "Poll complete" if outcome.complete else "Poll interrupted"
         return JobResult(
             message=message,
@@ -198,6 +201,7 @@ class TrackerRuntime:
                 "hintsDeduplicated": outcome.hints_deduplicated,
                 "hintsApplied": applied,
                 "pagesFetched": outcome.pages_fetched,
+                "repositoryIssuesKept": issues_kept,
                 "complete": outcome.complete,
                 "error": outcome.error,
             },
@@ -218,7 +222,8 @@ class TrackerRuntime:
         bundle = self.connectors.bundle_for_connector(conn, connector_id)
         if bundle is None or not ctx.container_path:
             return JobResult(message="Provider unavailable; sweep skipped", details={"skipped": "provider-unavailable"})
-        bundle.destination(ctx)
+        # A poll does not tell of an issue that was deleted or moved.
+        refresh_list(conn, bundle.destination(ctx), bundle.issue, due_only=False)
         outcome = sweep_destination_links(
             conn,
             connector_id=connector_id,

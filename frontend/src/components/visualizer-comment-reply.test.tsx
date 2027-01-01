@@ -152,29 +152,33 @@ describe("visualizer comment replies", () => {
             </MemoryRouter>,
         );
 
-        fireEvent.click(screen.getByRole("button", { name: /^reply$/i }));
-        const input = screen.getByLabelText("Reply") as HTMLTextAreaElement;
+        fireEvent.click(screen.getByRole("button", { name: "Check trace clearance" }));
+        markSeenMock.mockClear();
+        fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+        const input = screen.getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement;
         fireEvent.change(input, { target: { value: "Panel draft text" } });
 
         const sendButton = screen.getByRole("button", { name: "Send reply" });
         fireEvent.click(sendButton);
 
         await waitFor(() => expect(onReply).toHaveBeenCalledWith("c1", "Panel draft text"));
-        await waitFor(() => expect((screen.getByLabelText("Reply") as HTMLTextAreaElement).disabled).toBe(false));
-        expect((screen.getByLabelText("Reply") as HTMLTextAreaElement).value).toBe("Panel draft text");
+        await waitFor(() => expect((screen.getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement).disabled).toBe(false));
+        expect((screen.getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement).value).toBe("Panel draft text");
         expect(markSeenMock).not.toHaveBeenCalled();
 
         fireEvent.click(sendButton);
-        await waitFor(() => expect(screen.queryByLabelText("Reply")).toBeNull());
+        await waitFor(() => expect(screen.queryByRole("textbox", { name: "Reply" })).toBeNull());
         expect(markSeenMock).toHaveBeenCalledTimes(1);
     });
 
-    it("says how often the sheet changed since a comment, with a link to its history", () => {
-        render(
+    it("says how often the sheet changed since the open comment, with a link to its history", () => {
+        const comments = ["c1", "c2", "c3"].map((id) => ({ ...sampleComment(), id }));
+        const panel = (highlightedId: string) => (
             <MemoryRouter initialEntries={["/project/p1?section=visualizers&commit=abc"]}>
                 <CommentPanel
                     projectId="p1"
-                    comments={[sampleComment(), { ...sampleComment(), id: "c2", author: "Bo" }, { ...sampleComment(), id: "c3", author: "Cy" }]}
+                    comments={comments}
+                    highlightedId={highlightedId}
                     changedSince={[
                         { comment_id: "c1", path: "hw/main.kicad_pcb", changes: 3 },
                         { comment_id: "c2", path: "hw/main.kicad_pcb", changes: 1 },
@@ -187,11 +191,15 @@ describe("visualizer comment replies", () => {
                     canModify
                     embedded
                 />
-            </MemoryRouter>,
+            </MemoryRouter>
         );
-        const links = screen.getAllByRole("link", { name: /since this comment/ });
-        expect(links.map((link) => link.textContent)).toEqual(["3 changes since this comment", "1 change since this comment"]);
-        const query = new URLSearchParams(links[0].getAttribute("href")!.split("?")[1]);
+        const view = render(panel("c1"));
+        const link = screen.getByRole("link", { name: "3 changes since this comment" });
+        const query = new URLSearchParams(link.getAttribute("href")!.split("?")[1]);
         expect(Object.fromEntries(query)).toEqual({ section: "history", show: "files", commit: "abc", file: "hw/main.kicad_pcb" });
+        view.rerender(panel("c2"));
+        expect(screen.getByRole("link", { name: "1 change since this comment" })).toBeInTheDocument();
+        view.rerender(panel("c3"));
+        expect(screen.queryByRole("link", { name: /since this comment/ })).toBeNull();
     });
 });

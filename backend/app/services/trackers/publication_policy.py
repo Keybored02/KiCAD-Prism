@@ -18,6 +18,7 @@ from uuid import uuid4
 from app.core.config import Settings, settings as default_settings
 from app.core import errors
 from app.core.roles import Role, normalize_role, role_meets_minimum
+from app.services.trackers import repository_issues
 from app.services.trackers.connector_service import ConnectorNotFound, ConnectorService, connector_host
 from app.services.trackers.providers import host_kit, is_issue_connector
 from app.services.trackers.store import TrackerStore
@@ -167,6 +168,12 @@ class PublicationPolicyService:
                 raise ProjectTrackerNotFound(project_id)
             return self._public_settings(conn, row)
 
+    def repository_issues(self, project_id: str, **schemas: str) -> dict:
+        """The repository's issues that the project shows in Review."""
+
+        with self.connection() as conn:
+            return repository_issues.issues_for_project(conn, project_id, **schemas)
+
     def project_repo_path(self, repo_url: str | None, connector_id: str) -> str | None:
         with self.connection() as conn:
             return project_repo_path(conn, repo_url, connector_id)
@@ -229,7 +236,9 @@ class PublicationPolicyService:
         auto_task_class: bool | None = None,
         promote_min_role: str | None = None,
         labels: Mapping[str, str] | None = None,
+        review_issues: Mapping[str, Any] | None = None,
     ) -> dict:
+        review = repository_issues.normalize_option(review_issues) if review_issues is not None else None
         # Resolve destination visibility before the write transaction so forge
         # I/O is not held under a DB lock (R3-M10).
         with self.connection() as conn:
@@ -318,6 +327,12 @@ class PublicationPolicyService:
                         project_id,
                     ),
                 )
+            if review is None and (destination_changed or live_changed):
+                # It was turned on for the issues of another repository.
+                review = ("off", "")
+            if review is not None:
+                repository_issues.set_option(conn, project_id, *review)
+            repository_issues.reconcile_lists(conn)
             store.audit(
                 action="project_tracker.update",
                 actor_user_id=actor_user_id,
@@ -326,6 +341,7 @@ class PublicationPolicyService:
                 detail={
                     "destinationGeneration": generation,
                     "destinationChanged": destination_changed or live_changed,
+                    **({"reviewIssues": review[0]} if review is not None else {}),
                 },
             )
             conn.commit()
@@ -371,6 +387,7 @@ class PublicationPolicyService:
                     project_id,
                 ),
             )
+            repository_issues.reconcile_lists(conn)
             store.audit(
                 action="project_tracker.acknowledge",
                 actor_user_id=actor_user_id,
@@ -485,6 +502,10 @@ class PublicationPolicyService:
             "autoMinSeverity": str(row.get("auto_min_severity") or DEFAULT_AUTO_MIN_SEVERITY),
             "autoTaskClass": bool(row.get("auto_task_class", True)),
             "promoteMinRole": str(row.get("promote_min_role") or DEFAULT_PROMOTE_MIN_ROLE),
+            "reviewIssues": {
+                "mode": str(row.get("review_issues") or "off"),
+                "label": str(row.get("review_issues_label") or "") or None,
+            },
             "labels": {
                 "base": labels.get("base", DEFAULT_LABELS["base"]),
                 "severityPrefix": labels.get("severityPrefix", DEFAULT_LABELS["severityPrefix"]),

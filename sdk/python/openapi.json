@@ -6332,6 +6332,41 @@
         "title": "ChecksOut",
         "type": "object"
       },
+      "ChecksRulesOut": {
+        "properties": {
+          "commit": {
+            "title": "Commit",
+            "type": "string"
+          },
+          "drc": {
+            "$ref": "#/components/schemas/DrcRulesOut"
+          },
+          "erc": {
+            "$ref": "#/components/schemas/ErcRulesOut"
+          }
+        },
+        "required": [
+          "commit",
+          "erc",
+          "drc"
+        ],
+        "title": "ChecksRulesOut",
+        "type": "object"
+      },
+      "ChecksSettings": {
+        "properties": {
+          "enabled": {
+            "description": "Whether ERC and DRC run for the project.",
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "ChecksSettings",
+        "type": "object"
+      },
       "ChecksStartOut": {
         "properties": {
           "cached": {
@@ -14402,6 +14437,80 @@
         "title": "DraftSummary",
         "type": "object"
       },
+      "DrcRulesOut": {
+        "properties": {
+          "constraints": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "description": "Board constraints by KiCad's names: mm, a count, or on and off.",
+            "title": "Constraints",
+            "type": "object"
+          },
+          "customFile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customfile"
+          },
+          "customRules": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The text of the `.kicad_dru` file.",
+            "title": "Customrules"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "netClasses": {
+            "items": {
+              "$ref": "#/components/schemas/NetClassOut"
+            },
+            "title": "Netclasses",
+            "type": "array"
+          },
+          "severities": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Severities",
+            "type": "object"
+          }
+        },
+        "required": [
+          "severities",
+          "constraints",
+          "netClasses"
+        ],
+        "title": "DrcRulesOut",
+        "type": "object"
+      },
       "DrillSummary": {
         "additionalProperties": true,
         "properties": {
@@ -14768,6 +14877,43 @@
           "source"
         ],
         "title": "EndingReason",
+        "type": "object"
+      },
+      "ErcRulesOut": {
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project file these come from, from the top of the repository.",
+            "title": "File"
+          },
+          "pinConflicts": {
+            "items": {
+              "$ref": "#/components/schemas/PinConflictOut"
+            },
+            "title": "Pinconflicts",
+            "type": "array"
+          },
+          "severities": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Per rule: `error`, `warning` or `ignore`.",
+            "title": "Severities",
+            "type": "object"
+          }
+        },
+        "required": [
+          "severities",
+          "pinConflicts"
+        ],
+        "title": "ErcRulesOut",
         "type": "object"
       },
       "EventAndWebhookHealth": {
@@ -17005,6 +17151,173 @@
           "token_hint"
         ],
         "title": "ForgeSummary",
+        "type": "object"
+      },
+      "FoundComment": {
+        "description": "The thread that has the words, in its text or in a reply.",
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "baseCommit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basecommit"
+          },
+          "compareCommit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparecommit"
+          },
+          "comparisonDomain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparisondomain"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "contentFormat": {
+            "default": "plain",
+            "enum": [
+              "plain",
+              "md"
+            ],
+            "title": "Contentformat",
+            "type": "string"
+          },
+          "context": {
+            "title": "Context",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "author",
+          "timestamp",
+          "content",
+          "status",
+          "context"
+        ],
+        "title": "FoundComment",
+        "type": "object"
+      },
+      "FoundCommit": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "earlier_project_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earlier Project File"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hash",
+          "author",
+          "date",
+          "message",
+          "earlier_project_file"
+        ],
+        "title": "FoundCommit",
+        "type": "object"
+      },
+      "FoundFile": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "earlier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earlier Name"
+          },
+          "outside_design": {
+            "title": "Outside Design",
+            "type": "boolean"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "earlier_name",
+          "available",
+          "outside_design"
+        ],
+        "title": "FoundFile",
         "type": "object"
       },
       "FreeNow": {
@@ -29051,6 +29364,86 @@
         "title": "NeededFor",
         "type": "object"
       },
+      "NetClassOut": {
+        "properties": {
+          "clearance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Every size is in mm.",
+            "title": "Clearance"
+          },
+          "diff_pair_gap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff Pair Gap"
+          },
+          "diff_pair_width": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff Pair Width"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "track_width": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Width"
+          },
+          "via_diameter": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Via Diameter"
+          },
+          "via_drill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Via Drill"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "NetClassOut",
+        "type": "object"
+      },
       "NewBomCheck": {
         "additionalProperties": false,
         "properties": {
@@ -31670,6 +32063,32 @@
         "title": "PinCommentRequest",
         "type": "object"
       },
+      "PinConflictOut": {
+        "properties": {
+          "pins": {
+            "description": "The two pin types that meet.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Pins",
+            "type": "array"
+          },
+          "severity": {
+            "enum": [
+              "warning",
+              "error"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pins",
+          "severity"
+        ],
+        "title": "PinConflictOut",
+        "type": "object"
+      },
       "PinRequest": {
         "additionalProperties": false,
         "properties": {
@@ -32767,6 +33186,11 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "design_checks_enabled": {
+            "default": true,
+            "title": "Design Checks Enabled",
+            "type": "boolean"
           },
           "display_name": {
             "anyOf": [
@@ -35251,6 +35675,60 @@
           "formats"
         ],
         "title": "ProjectSavedWith",
+        "type": "object"
+      },
+      "ProjectSearch": {
+        "properties": {
+          "comments": {
+            "items": {
+              "$ref": "#/components/schemas/FoundComment"
+            },
+            "title": "Comments",
+            "type": "array"
+          },
+          "commits": {
+            "items": {
+              "$ref": "#/components/schemas/FoundCommit"
+            },
+            "title": "Commits",
+            "type": "array"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FoundFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "project_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project File"
+          },
+          "resolved_commit": {
+            "title": "Resolved Commit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resolved_commit",
+          "folder",
+          "project_file",
+          "files",
+          "commits",
+          "comments"
+        ],
+        "title": "ProjectSearch",
         "type": "object"
       },
       "ProjectSearchHit": {
@@ -38426,6 +38904,138 @@
         "title": "RepositoryFolder",
         "type": "object"
       },
+      "RepositoryIssue": {
+        "properties": {
+          "assignees": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assignees",
+            "type": "array"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "createdAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Createdat"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "url",
+          "title",
+          "labels",
+          "assignees",
+          "author",
+          "createdAt"
+        ],
+        "title": "RepositoryIssue",
+        "type": "object"
+      },
+      "RepositoryIssues": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/RepositoryIssue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "mode": {
+            "enum": [
+              "off",
+              "all",
+              "label"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "readAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Readat"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "provider",
+          "issues",
+          "readAt",
+          "truncated",
+          "error"
+        ],
+        "title": "RepositoryIssues",
+        "type": "object"
+      },
       "RepositoryModel": {
         "properties": {
           "name": {
@@ -39090,6 +39700,29 @@
         "title": "ReuseAssetRequest",
         "type": "object"
       },
+      "ReviewAuthor": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "count"
+        ],
+        "title": "ReviewAuthor",
+        "type": "object"
+      },
       "ReviewCounts": {
         "additionalProperties": true,
         "properties": {
@@ -39252,6 +39885,87 @@
           "changeIds"
         ],
         "title": "ReviewGroupOut",
+        "type": "object"
+      },
+      "ReviewIssuesBody": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "mode": {
+            "enum": [
+              "off",
+              "all",
+              "label"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "ReviewIssuesBody",
+        "type": "object"
+      },
+      "ReviewThreads": {
+        "properties": {
+          "authors": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewAuthor"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "cursor": {
+            "title": "Cursor",
+            "type": "integer"
+          },
+          "issues": {
+            "title": "Issues",
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          },
+          "threads": {
+            "items": {
+              "$ref": "#/components/schemas/CommentView"
+            },
+            "title": "Threads",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "threads",
+          "total",
+          "authors",
+          "issues",
+          "cursor"
+        ],
+        "title": "ReviewThreads",
         "type": "object"
       },
       "RevisionComparison": {
@@ -50971,6 +51685,16 @@
               }
             ],
             "title": "Promoteminrole"
+          },
+          "reviewIssues": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewIssuesBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -52206,6 +52930,18 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "uuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item in the design file: a pad, a track, a pin.",
+            "title": "Uuid"
           },
           "x": {
             "anyOf": [
@@ -63865,6 +64601,24 @@
               "description": "A folder, from the top of the repository",
               "title": "Folder"
             }
+          },
+          {
+            "description": "Return the page with this commit (a full hash), whatever the offset",
+            "in": "query",
+            "name": "containing",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Return the page with this commit (a full hash), whatever the offset",
+              "title": "Containing"
+            }
           }
         ],
         "responses": {
@@ -65133,6 +65887,25 @@
             }
           },
           {
+            "description": "One violation, e.g. `drc:12`.",
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One violation, e.g. `drc:12`.",
+              "title": "Id"
+            }
+          },
+          {
             "description": "`unconnected` and `parity` are DRC's own lists.",
             "in": "query",
             "name": "kind",
@@ -65337,6 +66110,118 @@
           }
         },
         "summary": "Start ERC and DRC of a revision, or answer from the stored checks",
+        "tags": [
+          "design-checks"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/design/checks/rules": {
+      "get": {
+        "operationId": "get_design_check_rules",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A full commit sha, branch or tag; omitted reads HEAD.",
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A full commit sha, branch or tag; omitted reads HEAD.",
+              "title": "Revision"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecksRulesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The ERC and DRC rules of a revision, as the project's files give them",
+        "tags": [
+          "design-checks"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/design/checks/settings": {
+      "put": {
+        "operationId": "update_design_checks_settings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChecksSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecksSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Turn ERC and DRC on or off for a project",
         "tags": [
           "design-checks"
         ]
@@ -69997,6 +70882,345 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/review-threads": {
+      "get": {
+        "description": "Threads on the design and on every comparison, with their replies. `commentClass`,\n`severity` and `author` can be repeated to accept more than one value.",
+        "operationId": "list_review_threads",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "enum": [
+                "open",
+                "resolved",
+                "all"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only threads on the design (canvas), or only those on a comparison",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "canvas",
+                    "comparison"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only threads on the design (canvas), or only those on a comparison",
+              "title": "Scope"
+            }
+          },
+          {
+            "in": "query",
+            "name": "commentClass",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "enum": [
+                  "general",
+                  "observation",
+                  "question",
+                  "task"
+                ],
+                "type": "string"
+              },
+              "title": "Commentclass",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "enum": [
+                  "info",
+                  "minor",
+                  "major",
+                  "critical"
+                ],
+                "type": "string"
+              },
+              "title": "Severity",
+              "type": "array"
+            }
+          },
+          {
+            "description": "The `key` of one of the `authors`",
+            "in": "query",
+            "name": "author",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The `key` of one of the `authors`",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 50,
+              "title": "Author",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Only threads with an issue, without one, or whose issue is not synced",
+            "in": "query",
+            "name": "issue",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "linked",
+                    "none",
+                    "failed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only threads with an issue, without one, or whose issue is not synced",
+              "title": "Issue"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewThreads"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List a project's review threads",
+        "tags": [
+          "comments"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/review-threads/report": {
+      "get": {
+        "description": "Every thread that the review list has under the same filters, for a reader outside Prism.",
+        "operationId": "get_review_report",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "enum": [
+                "open",
+                "resolved",
+                "all"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only threads on the design (canvas), or only those on a comparison",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "canvas",
+                    "comparison"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only threads on the design (canvas), or only those on a comparison",
+              "title": "Scope"
+            }
+          },
+          {
+            "in": "query",
+            "name": "commentClass",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "enum": [
+                  "general",
+                  "observation",
+                  "question",
+                  "task"
+                ],
+                "type": "string"
+              },
+              "title": "Commentclass",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "enum": [
+                  "info",
+                  "minor",
+                  "major",
+                  "critical"
+                ],
+                "type": "string"
+              },
+              "title": "Severity",
+              "type": "array"
+            }
+          },
+          {
+            "description": "The `key` of one of the `authors`",
+            "in": "query",
+            "name": "author",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The `key` of one of the `authors`",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 50,
+              "title": "Author",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Only threads with an issue, without one, or whose issue is not synced",
+            "in": "query",
+            "name": "issue",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "linked",
+                    "none",
+                    "failed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only threads with an issue, without one, or whose issue is not synced",
+              "title": "Issue"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "The threads as Markdown plus their attachments, zipped"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download a project's review threads",
+        "tags": [
+          "comments"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/schematic": {
       "get": {
         "operationId": "get_project_schematic",
@@ -70246,6 +71470,111 @@
           }
         },
         "summary": "The schematics below the root, optionally with their text",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/search": {
+      "get": {
+        "description": "A result has every word: a file in its path or in a name it had before, a\ncommit in its message, author or hash, a comment in its thread.",
+        "operationId": "search_project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Words to find, in any order. At least two characters",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "Words to find, in any order. At least two characters",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Where to look for files. The checkout's HEAD by default",
+            "in": "query",
+            "name": "commit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where to look for files. The checkout's HEAD by default",
+              "title": "Commit"
+            }
+          },
+          {
+            "description": "The branch whose commits to search. The checkout's by default",
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The branch whose commits to search. The checkout's by default",
+              "title": "Ref"
+            }
+          },
+          {
+            "description": "The most results of each kind",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 8,
+              "description": "The most results of each kind",
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSearch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search the files, commits and comments of a project",
         "tags": [
           "projects"
         ]
@@ -72777,6 +74106,49 @@
         "summary": "Project Tracker Health",
         "tags": [
           "tracker-sync"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/tracker/issues": {
+      "get": {
+        "description": "The repository's open issues that this project shows in Review. Answered from Prism's own copy.",
+        "operationId": "list_repository_issues",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryIssues"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Repository Issues",
+        "tags": [
+          "project-trackers"
         ]
       }
     },

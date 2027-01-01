@@ -17,6 +17,22 @@ an empty successful comment list. Comparison snapshots use
 `GET /api/projects/{id}/comparison-comments?base=…&compare=…` and the same
 project cursor.
 
+`GET /api/projects/{id}/review-threads` returns the threads of both, newest
+first and only the open ones by default, with the same `cursor`. It takes
+`status`, `scope`, `commentClass`, `severity`, `author` and `issue`. A page
+starts after the last thread of the one before, so resolving threads while
+reading the list hides none. `issues` in the answer says whether the project
+publishes threads as issues, or has some that were.
+
+`GET /api/projects/{id}/review-threads/report` takes the same filters and
+answers a ZIP: every thread under them in `discussion.md`, and their
+attachments beside it.
+
+In the browser, `?section=review&review=<filters>` is that list, with the same
+filter names in one encoded value. `?comment=<id>` on the Visualizers opens a
+thread on the design, and next to `base` and `compare` one on a comparison. A
+project link with `comment` and no `section` opens the Visualizers.
+
 `GET /api/projects/{id}/comments/changes?after=<cursor>` returns ordered
 metadata-only changes, the last delivered cursor, and `hasMore`. The WebSocket
 `/api/projects/{id}/comments/live?after=<cursor>` replays the same changes as

@@ -10,6 +10,7 @@ was listed (project, revision, filter). Sent to a different listing, or altered,
 it is refused with ``400 invalid-cursor`` rather than read from the wrong place.
 Pages are read from the listing as it is now: a list that changes between two
 pages can shift by the number of rows added or removed in between.
+:func:`encode_position` makes a cursor that does not shift.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+from datetime import datetime
 from typing import Any, Optional, Sequence
 
 from app.core.errors import BadRequest
@@ -31,11 +33,36 @@ def encode_cursor(scope: str, offset: int) -> str:
     return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
 
 
-def decode_cursor(cursor: str, scope: str) -> int:
+def _decode(cursor: str) -> list[Any]:
     try:
         padded = cursor + "=" * (-len(cursor) % 4)
-        found_scope, offset = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
+        scope, *position = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
     except (binascii.Error, ValueError, TypeError, UnicodeError):
+        raise BadRequest("The cursor is not valid", code="invalid-cursor") from None
+    return [scope, *position]
+
+
+def encode_position(scope: str, timestamp: datetime, row_id: str) -> str:
+    """A cursor that continues after one row, for a list whose rows come and go while it is read."""
+
+    raw = json.dumps([scope, timestamp.isoformat(), row_id], separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def decode_position(cursor: str, scope: str) -> tuple[datetime, str]:
+    match _decode(cursor):
+        case [found_scope, str(timestamp), str(row_id)] if found_scope == scope:
+            try:
+                return datetime.fromisoformat(timestamp), row_id
+            except ValueError:
+                pass
+    raise BadRequest("The cursor is not for this listing", code="invalid-cursor")
+
+
+def decode_cursor(cursor: str, scope: str) -> int:
+    try:
+        found_scope, offset = _decode(cursor)
+    except ValueError:
         raise BadRequest("The cursor is not valid", code="invalid-cursor") from None
     if (
         found_scope != scope
@@ -90,4 +117,4 @@ def page_comments(
     return listing
 
 
-__all__ = ["DEFAULT_LIMIT", "MAX_LIMIT", "decode_cursor", "encode_cursor", "page_comments", "page_key", "paged"]
+__all__ = ["DEFAULT_LIMIT", "MAX_LIMIT", "decode_cursor", "decode_position", "encode_cursor", "encode_position", "page_comments", "page_key", "paged"]

@@ -74,12 +74,12 @@ it("stops the download when it is closed", () => {
 
 it("is in the project menu only for roles that may download", async () => {
     const menu = (canDownload: boolean) => (
-        <ProjectActionsMenu projectId="p" commit={COMMIT} canDownload={canDownload} canManage={false} isAdmin={false} />
+        <ProjectActionsMenu projectId="p" commit={COMMIT} revision={null} canDownload={canDownload} canManage={false} checks={{ projectId: "p", commit: COMMIT, enabled: true, isAdmin: false, onEnabledChange: () => undefined }} />
     );
     const view = render(menu(false));
     const trigger = screen.getByRole("button", { name: "Project actions" });
     fireEvent.keyDown(trigger, { key: "Enter" });
-    expect(await screen.findByRole("menuitem", { name: "Issue Tracker" })).toBeTruthy();
+    expect(await screen.findByRole("menuitem", { name: "Open in KiCad" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "Download Project" })).toBeNull();
     view.rerender(menu(true));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Download Project" }));

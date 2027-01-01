@@ -39,16 +39,17 @@ from app.services.comments_store_codec import (  # noqa: F401  (constants re-exp
     import_comments_payload,
 )
 from app.services.comments_store_media import CommentsStoreMediaMixin
+from app.services.comments_store_review import CommentsStoreReviewMixin
 from app.services.comments_store_writes import CommentsStoreWritesMixin
 from app.services.postgres_database import database
 from app.services.trackers.projections import attach_tracker_projection, attach_tracker_projections
 from app.services.trackers.promotion import load_policy_row
 
 
-class CommentsStoreService(CommentsStoreWritesMixin, CommentsStoreMediaMixin):
+class CommentsStoreService(CommentsStoreWritesMixin, CommentsStoreMediaMixin, CommentsStoreReviewMixin):
     """PostgreSQL-backed comments service: reads, import/export and project lifecycle here;
     root and reply writes in ``comments_store_writes``; attachments and history in
-    ``comments_store_media``."""
+    ``comments_store_media``; the review list in ``comments_store_review``."""
 
     # Tests point a subclass at a disposable schema; production is "comments".
     schema = "comments"
@@ -184,6 +185,29 @@ class CommentsStoreService(CommentsStoreWritesMixin, CommentsStoreMediaMixin):
 
         return payload
 
+    def _rows_to_threads(self, conn, project_id: str, rows: List[Dict], *, trackers: bool = False) -> List[Dict]:
+        """Root rows as the API shows them, with replies, attachments and reactions."""
+        if not rows:
+            return []
+        replies_by_comment: Dict[str, List[Dict]] = {}
+        reply_rows = conn.execute(
+            f"""
+            SELECT {_REPLY_COLUMNS}
+            FROM comment_replies
+            WHERE project_id = %s AND comment_id = ANY(%s) AND deleted_at IS NULL
+            ORDER BY timestamp ASC, id ASC
+            """,
+            (project_id, [row["id"] for row in rows]),
+        ).fetchall()
+        for reply in reply_rows:
+            replies_by_comment.setdefault(reply["comment_id"], []).append(_row_to_reply_dict(reply))
+        comments = [_row_to_comment_dict(row, replies_by_comment.get(row["id"], [])) for row in rows]
+        if trackers:
+            attach_tracker_projections(conn, project_id, comments, workspace_schema=self.workspace_schema)
+        comment_attachments.decorate(conn, project_id, comments)
+        comment_social.decorate(conn, project_id, comments)
+        return comments
+
     _MAX_INT64 = (1 << 63) - 1
 
     def _build_snapshot_page(
@@ -230,30 +254,7 @@ class CommentsStoreService(CommentsStoreWritesMixin, CommentsStoreMediaMixin):
             comment_rows = comment_rows[:limit]
             has_more = True
 
-        comment_ids = [row["id"] for row in comment_rows]
-        replies_by_comment: Dict[str, List[Dict]] = {}
-        if comment_ids:
-            reply_rows = conn.execute(
-                f"""
-                SELECT {_REPLY_COLUMNS}
-                FROM comment_replies
-                WHERE project_id = %s AND comment_id = ANY(%s) AND deleted_at IS NULL
-                ORDER BY timestamp ASC, id ASC
-                """,
-                (project_id, comment_ids),
-            ).fetchall()
-
-            for row in reply_rows:
-                replies_by_comment.setdefault(row["comment_id"], []).append(_row_to_reply_dict(row))
-
-        comments: List[Dict] = [
-            _row_to_comment_dict(row, replies_by_comment.get(row["id"], []))
-            for row in comment_rows
-        ]
-        if comments:
-            attach_tracker_projections(conn, project_id, comments, workspace_schema=self.workspace_schema)
-            comment_attachments.decorate(conn, project_id, comments)
-            comment_social.decorate(conn, project_id, comments)
+        comments = self._rows_to_threads(conn, project_id, comment_rows, trackers=True)
 
         return (
             {
@@ -359,26 +360,7 @@ class CommentsStoreService(CommentsStoreWritesMixin, CommentsStoreMediaMixin):
                     params.append(comparison_domain)
                 query += " ORDER BY timestamp ASC, id ASC"
                 rows = conn.execute(query, tuple(params)).fetchall()
-                comment_ids = [row["id"] for row in rows]
-                replies_by_comment: Dict[str, List[Dict]] = {}
-                if comment_ids:
-                    reply_rows = conn.execute(
-                        f"""
-                        SELECT {_REPLY_COLUMNS}
-                        FROM comment_replies
-                        WHERE project_id = %s AND comment_id = ANY(%s) AND deleted_at IS NULL
-                        ORDER BY timestamp ASC, id ASC
-                        """,
-                        (project_id, comment_ids),
-                    ).fetchall()
-                    for reply in reply_rows:
-                        replies_by_comment.setdefault(reply["comment_id"], []).append(_row_to_reply_dict(reply))
-                comments = [
-                    _row_to_comment_dict(row, replies_by_comment.get(row["id"], []))
-                    for row in rows
-                ]
-                comment_attachments.decorate(conn, project_id, comments)
-                comment_social.decorate(conn, project_id, comments)
+                comments = self._rows_to_threads(conn, project_id, rows)
                 return {
                     "meta": dict(COMMENTS_META),
                     "cursor": cursor,

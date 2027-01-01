@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState } from "react";
-import { ExternalLink, FolderGit2, Link2, MoreHorizontal, Settings, Download } from "lucide-react";
+import { ExternalLink, FolderGit2, MoreHorizontal, Settings, Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -10,32 +10,30 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useRepositoryFolder } from "@/lib/repository-folder";
 
+import type { CheckSettingsProps } from "@/components/design-checks/check-settings";
+
 const PathConfigDialog = lazy(() =>
     import("@/components/path-config-dialog").then((module) => ({ default: module.PathConfigDialog }))
 );
 const DownloadProjectDialog = lazy(() =>
     import("./download-project-dialog").then((module) => ({ default: module.DownloadProjectDialog }))
 );
-const TrackerSettingsDialog = lazy(() =>
-    import("@/features/tracker-integration/tracker-settings-dialog")
-        .then((module) => ({ default: module.TrackerSettingsDialog }))
-);
-
 /**
  * The header's less frequent project actions behind one button: open in
- * KiCad or on the Git server, download, the issue tracker and project settings,
+ * KiCad or on the Git server, download and project settings,
  * with the dialogs they open. `revision` is the commit or branch the page shows.
  */
-export function ProjectActionsMenu({ projectId, revision, commit, canDownload, canManage, isAdmin }: {
+export function ProjectActionsMenu({ projectId, revision, commit, canDownload, canManage, checks }: {
     projectId: string;
     revision: string | null;
     /** The commit the page shows. */
     commit: string | null;
     canDownload: boolean;
     canManage: boolean;
-    isAdmin: boolean;
+    /** ERC and DRC of the project, for its settings. */
+    checks: CheckSettingsProps;
 }) {
-    const [dialog, setDialog] = useState<"download" | "settings" | "tracker" | null>(null);
+    const [dialog, setDialog] = useState<"download" | "settings" | null>(null);
     const repository = useRepositoryFolder(projectId, revision);
     const close = (open: boolean) => { if (!open) setDialog(null); };
 
@@ -70,10 +68,6 @@ export function ProjectActionsMenu({ projectId, revision, commit, canDownload, c
                             Download Project
                         </DropdownMenuItem>
                     ) : null}
-                    <DropdownMenuItem onSelect={() => setDialog("tracker")}>
-                        <Link2 />
-                        Issue Tracker
-                    </DropdownMenuItem>
                     {canManage ? (
                         <DropdownMenuItem onSelect={() => setDialog("settings")}>
                             <Settings />
@@ -90,12 +84,7 @@ export function ProjectActionsMenu({ projectId, revision, commit, canDownload, c
             ) : null}
             {dialog === "settings" ? (
                 <Suspense fallback={null}>
-                    <PathConfigDialog projectId={projectId} open onOpenChange={close} />
-                </Suspense>
-            ) : null}
-            {dialog === "tracker" ? (
-                <Suspense fallback={null}>
-                    <TrackerSettingsDialog projectId={projectId} isAdmin={isAdmin} open onOpenChange={close} />
+                    <PathConfigDialog projectId={projectId} checks={checks} open onOpenChange={close} />
                 </Suspense>
             ) : null}
         </>

@@ -32,7 +32,7 @@ observations in the workpack's `EVIDENCE.md` at `4b91d214` still hold.
 
 ---
 
-## 2. Decisions D1–D9
+## 2. Decisions D1–D10
 
 ### D1 — State changes: preflight, write, postflight; no atomic CAS
 
@@ -370,6 +370,30 @@ Frozen in [dto-examples.json](dto-examples.json). Summary:
 **Fixtures.** F7 `pagination_*`, `duplicate_delivery`, `shared_repo_two_projects`;
 F4 `two_projects_same_repo`.
 
+### D10 — Repository issues in Review
+
+- **Off by default.** `ProjectTrackerSettings.reviewIssues` is
+  `{mode: off|all|label, label}`. Only an admin changes it. Leaving it out of a
+  `PUT` keeps it; changing the destination turns it off unless the same request
+  sets it.
+- **Prism reads with its own account.** In a private repository a project member
+  can see issues that they cannot open on the host. Whoever turns the option on
+  must be told first. Confidential GitLab issues are never read.
+- **One list per destination.** `repository_issue_lists` holds one row per
+  `(connector_id, remote_container_id)` that at least one project asks for, and
+  `repository_issues` its open issues: number, title, URL, labels, assignees,
+  author and dates, never the body. Both go as soon as no project asks for them.
+- **Replaced whole.** The list is read when the option changes, after a hint
+  about an issue, and at each sweep. A read replaces the last list, so closed,
+  moved, deleted and unlabelled issues need no rule of their own. At most 1000
+  issues are kept, the newest, and a longer list is marked `truncated`.
+- **A failed read keeps the last list** and is retried with the poll's backoff.
+- **Listed from the copy.** `GET /api/projects/{id}/tracker/issues` (viewer)
+  never calls the host. It leaves out the issues that the project's own threads
+  are linked to, so nothing is listed twice.
+- **Read only.** Nothing here writes to the host, and an issue never becomes a
+  thread.
+
 ---
 
 ## 3. Operation ordering and state machines
@@ -409,6 +433,7 @@ outbound ops (loop prevention at the write boundary, not only by hashing).
 | --- | --- | --- |
 | `comments` | `comments` (+ identity/anchor columns), `comment_replies` (+ identity/revision), `comment_revisions`, `tracked_threads`, `tracked_replies`, `sync_ops`, `remote_hints`, `sync_checkpoints` | TR-01 (identity/revisions), TR-12 (links), TR-13 (store), **comments ledger v4** (`sync_ops_inbox_and_delete_cascade`) creates `sync_ops` / inbox / checkpoints at deploy time |
 | `workspace` | `tracker_connectors`, `user_identities`, `project_trackers`, `destination_acks`, `tracker_audit` | TR-12 (v23); connector FK `ON DELETE CASCADE` is workspace v24 |
+| `workspace` | `repository_issue_lists`, `repository_issues`, `project_trackers.review_issues*` | workspace v151 (D10) |
 
 Comments-schema changes stay in `comments_store_service.initialize()`'s
 additive, advisory-locked pattern. Workspace tables use the versioned registry
@@ -446,6 +471,7 @@ Provider error bodies are never stored verbatim; the sanitized `message` is
 | Outbox drain | on wake-up; poll every 30 s | per-worker claim with 60 s lease, renewed |
 | Update poll per `(connector, container)` | 15 min while a webhook was received in the last 30 min; else 3 min | window overlaps by 5 min; results deduped by object id + `updated_at` |
 | Verification sweep per link | every 6 h; every 1 h while the link has pending ops or activity in the last 24 h | issue **and** all replies, complete pagination, conditional GETs |
+| Repository issue list per `(connector, container)` | with the next scheduler pass after a change, and with the sweep | only while a project asks for it (D10) |
 | Recovery scans | D2 schedule | |
 | Visibility refresh | with the sweep, ≤ 1 h stale before a write | |
 | Staleness | link `stale` after 24 h without a successful fetch; connector `degraded` after 3 consecutive poll failures | shown in health |
@@ -529,3 +555,4 @@ matches `expect`. A skipped PostgreSQL or provider suite is an unmet gate.
 | 1.1 | 2026-09-20 | Freeze `TrackerConnector` (`bot:{id,login}`), `ConnectorTestResult`, admin connector route table, comments ledger v4 owning sync/inbox tables (review H3). |
 | 1.3 | 2026-09-21 | Additive: `ProjectTrackerSettings.projectRepoPath` (`owner/name` of the project's own GitHub remote, `null` otherwise) so the destination picker can offer it as the default; `GET /api/admin/trackers/connectors/{id}/repositories` lists the installation's reachable repositories (`TrackerRepository`: `id`, `fullName`, `private`, `archived`, `htmlUrl`). A `pending:<owner/repo>` destination is resolved to its numeric id by path on save (TR-46). |
 | 1.2 | 2026-09-21 | Additive: `TrackerConnector.webhookUrl` (server-derived from `PUBLIC_BASE_URL`, `null` when unset) so admins copy the forge-facing `/api/trackers/webhooks/{provider}/{connectorId}` URL rather than a browser-origin guess (TR-46). |
+| 1.4 | 2026-12-28 | Additive: D10, `ProjectTrackerSettings.reviewIssues` and `RemoteIssue.createdAt`. |

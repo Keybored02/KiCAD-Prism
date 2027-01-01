@@ -213,9 +213,10 @@ you selected. There, the banner says which revision the section uses.
 
 | Section | What it holds |
 | --- | --- |
-| **Overview** | The project's README, and the KiCad version that saved the PCB and the schematic at the selected revision, or their file format when the file is older than the KiCad Prism runs. Also the latest release published from Prism, up to that revision |
+| **Overview** | The project's README, and the KiCad version that saved the PCB and the schematic at the selected revision, or their file format when the file is older than the KiCad Prism runs. Also the latest release published from Prism, up to that revision, and the [ERC and DRC](#erc-and-drc) counts of that revision |
 | **History** | Releases (tags) and commits, with the files each commit changed, every file of the project at a revision, and the entry point to [Design Comparison](/KiCAD-Prism/use/design-comparison/) |
 | **Visualizers** | Schematic, PCB, 3D, BOM, Stackup and Assembly Assistant; see [View a design](/KiCAD-Prism/use/viewing-designs/) |
+| **Review** | Every comment thread of the project, on the design and on comparisons; see [Review with comments](/KiCAD-Prism/use/comments/#go-through-every-thread) |
 | **Workflows** | The **Design Outputs**, **Manufacturing Outputs** and **3D Renders** jobs, run from the project's KiCad jobset, with their live log. They run on Prism's checkout, then commit the generated files and push them. If the push fails, a warning says so |
 | **Release Studio** | Builds and sign-off of a release; see [Release Studio](/KiCAD-Prism/use/release-studio/) |
 | **Assets Portal** | Files the workflow jobs produced and committed 3D models. Select the name of a PDF, an image or an HTML page to open it in a new tab, or of a Markdown file or a 3D model to see it in the page |
@@ -233,6 +234,33 @@ you selected. There, the banner says which revision the section uses.
 ![The Assets Portal: Design Outputs and Manufacturing Outputs listed with their files, sizes and download actions](../../../assets/screenshots/assets-portal.jpg)
 
 ![The Documentation page: the Markdown documents found in the project's documentation folder, each with a size, preview and download action](../../../assets/screenshots/documentation.jpg)
+
+### ERC and DRC
+
+**Overview** shows how many errors and warnings KiCad's checks find in the
+revision on screen. If they have not run on it, select **Run ERC and DRC**. The
+results are kept, so the next person sees them without a run. A release build of
+the same commit, schematic and board already has them.
+
+Select **ERC** or **DRC** to see the violations, grouped by rule. Use
+**Errors**, **Warnings** and **Excluded** to choose which ones are listed.
+Violations excluded in KiCad are hidden until you ask for them. DRC includes
+unconnected items and differences between the board and the schematic.
+
+Selecting a violation opens it in **Visualizers**: an arrow points at the
+problem, the items involved are drawn in colour, and the rest of the design is
+dimmed. The **Checks** list beside the design stays at that violation, so you
+can go from one to the next. It has the ERC beside the schematic, and the DRC
+beside the PCB and the 3D view.
+
+The checks use the rules of the project: the severities and constraints in its
+`.kicad_pro` file and the custom rules in its `.kicad_dru` file, both as they
+are in that revision. Designers and admins can read those rules in **Project
+Settings**, under **ERC and DRC**. To change them, edit the project in KiCad.
+
+An admin can turn ERC and DRC off for a project in the same place. They are then
+hidden in **Overview** and **Visualizers**, and cannot be run through the API or
+MCP. **Release Studio** still runs its own checks for a build.
 
 A workflow job commits what it changed in the project's folder, including the
 generated files, and pushes the commit to the remote. The **Assets Portal**

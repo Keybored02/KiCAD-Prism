@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
 
 export interface PaletteCommand {
   id: string;
@@ -9,7 +9,7 @@ export interface PaletteCommand {
   keywords?: string;
   /** Right-aligned hint, e.g. a folder name or a shortcut. */
   detail?: string;
-  icon?: LucideIcon;
+  icon?: ComponentType<{ className?: string }>;
   /** A second place to open the same thing, run with Ctrl or Command and Enter. */
   alt?: { label: string; run: () => void };
 }

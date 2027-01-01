@@ -22,6 +22,8 @@ interface ReactionBarProps {
     replyId?: string;
     reactions?: CommentReaction[];
     canReact: boolean;
+    /** Only the reactions given, or only the button that adds one, where the two are apart. */
+    only?: "given" | "add";
 }
 
 function reactedBy(reaction: CommentReaction): string {
@@ -30,7 +32,7 @@ function reactedBy(reaction: CommentReaction): string {
 }
 
 /** Existing reactions as toggle chips, plus a picker to add one. */
-export function ReactionBar({ projectId, commentId, replyId, reactions = [], canReact }: ReactionBarProps) {
+export function ReactionBar({ projectId, commentId, replyId, reactions = [], canReact, only }: ReactionBarProps) {
     const applyThread = useApplyThread();
     const [busy, setBusy] = useState(false);
     const [pickerOpen, setPickerOpen] = useState(false);
@@ -54,10 +56,11 @@ export function ReactionBar({ projectId, commentId, replyId, reactions = [], can
         }
     };
 
-    if (!reactions.length && !canReact) return null;
+    const canAdd = canReact && only !== "given";
+    if (!canAdd && (!reactions.length || only === "add")) return null;
     return (
         <div className="flex flex-wrap items-center gap-1">
-            {reactions.map((reaction) => (
+            {only !== "add" && reactions.map((reaction) => (
                 <button
                     key={reaction.reaction}
                     type="button"
@@ -76,7 +79,7 @@ export function ReactionBar({ projectId, commentId, replyId, reactions = [], can
                     {reaction.count}
                 </button>
             ))}
-            {canReact && (
+            {canAdd && (
                 <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
                     <PopoverTrigger asChild>
                         <button

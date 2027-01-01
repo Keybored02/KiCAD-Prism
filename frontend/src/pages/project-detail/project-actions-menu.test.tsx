@@ -14,7 +14,7 @@ const answer = (body: object) => {
 };
 
 const openMenu = (revision: string | null = null) => {
-    render(<ProjectActionsMenu projectId="p1" revision={revision} canManage={false} isAdmin={false} />);
+    render(<ProjectActionsMenu projectId="p1" revision={revision} commit={null} canDownload={false} canManage={false} checks={{ projectId: "p1", commit: null, enabled: true, isAdmin: false, onEnabledChange: () => undefined }} />);
     fireEvent.keyDown(screen.getByRole("button", { name: "Project actions" }), { key: "Enter" });
 };
 
@@ -47,6 +47,6 @@ describe("ProjectActionsMenu", () => {
         openMenu();
 
         await vi.waitFor(() => expect(read).toHaveBeenCalled());
-        expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Open in KiCad", "Issue Tracker"]);
+        expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Open in KiCad"]);
     });
 });

@@ -15,6 +15,7 @@ describe("view state URL", () => {
             page: "Subsheets/power.kicad_sch",
             bbox: [1.5, -2, 30, 40],
             insets: true,
+            check: "drc:12",
         };
 
         expect(parse(buildViewStateParams(state).toString())).toEqual(state);

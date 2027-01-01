@@ -1,5 +1,6 @@
 import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { OverviewChecks } from "@/components/design-checks/overview-checks";
 import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,6 +27,8 @@ import { canAdministerWorkspace, canCommentOnProjects, canDownloadProjects, canM
 import { projectLastUpdated } from "@/lib/project-dates";
 import { getDisplayName } from "@/lib/project-display-name";
 import { HelpMenu } from "@/features/bug-report/help-menu";
+import { ReviewRunProvider } from "@/features/review/review-run";
+import { ReviewSection } from "@/features/review/review-section";
 import { LibraryUsageButton } from "@/features/library-usage/library-usage-button";
 import { LatestRelease } from "@/components/latest-release";
 import { canOpenSupply } from "@/lib/roles";
@@ -40,6 +43,7 @@ import { RevisionBanner } from "./project-detail/revision-banner";
 import { documentationLinkPath, projectFileUrl, readmeLinkUrl } from "@/components/documentation-links";
 import { opensInDialog } from "@/components/history-file-open";
 import { FileDialog } from "@/components/file-dialog";
+import { PaletteProject } from "./project-detail/palette-project";
 
 const WorkflowsPanel = lazy(() =>
     import("./project-detail/workflows-panel").then((module) => ({ default: module.WorkflowsPanel }))
@@ -82,6 +86,8 @@ interface Project {
     folder_id?: string | null;
     last_modified: string;
     last_synced_at?: string | null;
+    /** False when an admin turned ERC and DRC off for the project. */
+    design_checks_enabled?: boolean;
 }
 
 interface CommitDistanceResponse {
@@ -101,7 +107,9 @@ interface ProjectBranchesResponse {
 const NO_BRANCHES: ProjectBranch[] = [];
 
 function sectionFromSearchParams(searchParams: URLSearchParams): ProjectSection {
-    return projectSection(searchParams.get("section")).id;
+    const section = searchParams.get("section");
+    // A link to a comment on the design names no section.
+    return !section && searchParams.get("comment") ? "visualizers" : projectSection(section).id;
 }
 
 // react-doctor-disable-next-line no-giant-component - page aggregating tabs, builds, and branch state for one project
@@ -219,6 +227,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
         setActiveSection(section);
         const next = new URLSearchParams(searchParams);
         next.set("section", section);
+        next.delete("comment");
         setSearchParams(next);
     };
 
@@ -505,12 +514,28 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                         commit={activeCommit}
                         canDownload={canDownloadProjects(user?.role)}
                         canManage={canMutateProject}
-                        isAdmin={canAdministerWorkspace(user?.role)}
+                        checks={{
+                            projectId,
+                            commit: activeCommit,
+                            enabled: project?.design_checks_enabled !== false,
+                            isAdmin: canAdministerWorkspace(user?.role),
+                            onEnabledChange: (enabled) => setProject((current) => current && { ...current, design_checks_enabled: enabled }),
+                        }}
                     />
                 )}
 
                 <HelpMenu />
             </header>
+
+            <PaletteProject
+                projectId={projectId}
+                commit={viewerCommit}
+                branch={activeBranchRef}
+                sections={navItems}
+                active={activeSection}
+                search={searchParams}
+                onSection={handleSectionChange}
+            />
 
             {(currentCommit || selectedBranch) && (
                 <RevisionBanner
@@ -534,6 +559,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                 />
 
                 <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
+                    <ReviewRunProvider key={projectId} projectId={project.id} listOpen={activeSection === "review"}>
                     {visitedSections.has("overview") && (
                         <ProjectSectionPanel
                             key={`${projectId}:overview`}
@@ -545,6 +571,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                         <span>Last updated: {projectLastUpdated(project)}</span>
                                         {projectId && <KicadVersions projectId={projectId} commit={activeCommit} />}
                                         {projectId && <LatestRelease projectId={projectId} commit={activeCommit} />}
+                                        {projectId && project.design_checks_enabled !== false && <OverviewChecks key={activeCommit} projectId={projectId} commit={activeCommit} />}
                                     </div>
                                     {readme ? (
                                         <Suspense fallback={<LoadingState label="Loading README" />}>
@@ -651,6 +678,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                             user={user}
                                             commit={viewerCommit}
                                             supplyAtHead={!currentCommit}
+                                            designChecks={project?.design_checks_enabled !== false}
                                             active={!comparisonVisible && activeSection === "visualizers"}
                                         />
                                     </Suspense>
@@ -714,6 +742,18 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                         </ProjectSectionPanel>
                     )}
 
+                    {visitedSections.has("review") && projectId && (
+                        <ProjectSectionPanel
+                            key={`${projectId}:review`}
+                            active={activeSection === "review"}
+                            fill
+                        >
+                            <ErrorBoundary label="the review" resetKeys={[projectId]}>
+                                <ReviewSection projectId={projectId} isAdmin={canAdministerWorkspace(user?.role)} />
+                            </ErrorBoundary>
+                        </ProjectSectionPanel>
+                    )}
+
                     {visitedSections.has("workflows") && (
                         <ProjectSectionPanel
                             key={`${projectId}:workflows`}
@@ -731,6 +771,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                             </ErrorBoundary>
                         </ProjectSectionPanel>
                     )}
+                    </ReviewRunProvider>
                 </main>
             </div>
         </div>

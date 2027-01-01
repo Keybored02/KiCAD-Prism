@@ -924,6 +924,11 @@
     "path": "/api/v1/projects/{project_id}/design-bundles",
     "typed": true
   },
+  "get_design_check_rules": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/design/checks/rules",
+    "typed": true
+  },
   "get_design_checks": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/design/checks",
@@ -1307,6 +1312,11 @@
   "get_review_queue": {
     "method": "GET",
     "path": "/api/v1/supply/review",
+    "typed": true
+  },
+  "get_review_report": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/review-threads/report",
     "typed": true
   },
   "get_route_latency": {
@@ -1744,9 +1754,19 @@
     "path": "/api/v1/ops/requests",
     "typed": true
   },
+  "list_repository_issues": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/tracker/issues",
+    "typed": true
+  },
   "list_repository_models": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/repository-models",
+    "typed": true
+  },
+  "list_review_threads": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/review-threads",
     "typed": true
   },
   "list_run_children": {
@@ -2544,6 +2564,11 @@
     "path": "/api/v1/search/parts",
     "typed": true
   },
+  "search_project": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/search",
+    "typed": true
+  },
   "search_projects": {
     "method": "GET",
     "path": "/api/v1/projects/search",
@@ -2802,6 +2827,11 @@
   "update_connector": {
     "method": "PATCH",
     "path": "/api/v1/admin/trackers/connectors/{connector_id}",
+    "typed": true
+  },
+  "update_design_checks_settings": {
+    "method": "PUT",
+    "path": "/api/v1/projects/{project_id}/design/checks/settings",
     "typed": true
   },
   "update_folder": {

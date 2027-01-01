@@ -45,7 +45,13 @@ def _numbers(value: Any) -> float | None:
 def _item(item: Mapping[str, Any]) -> dict[str, Any]:
     position = item.get("pos") if isinstance(item.get("pos"), Mapping) else None
     x, y = (_numbers(position.get("x")), _numbers(position.get("y"))) if position else (None, None)
-    return {"description": str(item.get("description") or ""), "x": x, "y": y}
+    uuid = item.get("uuid")
+    return {
+        "description": str(item.get("description") or ""),
+        "uuid": uuid if isinstance(uuid, str) and uuid else None,
+        "x": x,
+        "y": y,
+    }
 
 
 def _severity(violation: Mapping[str, Any]) -> str:
@@ -154,6 +160,7 @@ def _severity_rank(severity: str) -> tuple[int, str]:
 def select(
     violations: Iterable[Mapping[str, Any]],
     *,
+    violation_id: str | None = None,
     kind: str | None = None,
     severity: str | None = None,
     rule: str | None = None,
@@ -167,6 +174,8 @@ def select(
     net_key = (net or "").strip().casefold()
     chosen: list[dict[str, Any]] = []
     for violation in violations:
+        if violation_id and violation["id"] != violation_id:
+            continue
         if kind and violation["kind"] != kind:
             continue
         if severity and violation["severity"] != severity:

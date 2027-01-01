@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
     AlertCircle,
     Cpu,
@@ -27,6 +28,9 @@ import { downloadCsv } from "@/lib/csv";
 import { cn } from "@/lib/utils";
 import { DifferencesPane } from "./differences-pane";
 import { useDesignCompareJob } from "./use-design-compare-job";
+import type { Comment } from "@/types/comments";
+import { ReviewStepper } from "@/features/review/review-stepper";
+import { comparisonThreadSelection } from "@/features/review/review-url";
 import { useComparisonComments } from "./use-comparison-comments";
 import { useComparisonUrlState } from "./use-comparison-url-state";
 import { ComparisonPresentationShell } from "./comparison-presentation-shell";
@@ -138,6 +142,7 @@ export function DesignComparisonWorkspace({
         setActiveTab,
         setPresentationOverride,
         setSelection: setReviewSelection,
+        openThread,
         setShowSecondary,
         setVisibleLayers,
     } = useComparisonUrlState({ base, compare: head });
@@ -175,6 +180,9 @@ export function DesignComparisonWorkspace({
     const setComparisonRightRailTab = useCallback((tab: "layers" | null) => {
         setRightRailFor(tab ? { tab, forTab: activeTab } : null);
     }, [activeTab]);
+    // The thread a link or the review list opened.
+    const [searchParams] = useSearchParams();
+    const requestedCommentId = searchParams.get("comment");
     const [previewStore] = useState(createComparisonPreviewStore);
     const semanticFocusRef = useRef<SemanticFocus | null>(null);
 
@@ -545,6 +553,21 @@ export function DesignComparisonWorkspace({
         setReviewSelection,
     ]);
 
+    const handleOpenThread = useCallback((thread: Comment) => openThread(thread.id, {
+        activeTab: (thread.comparisonDomain ?? thread.context) === "PCB" ? "pcb" : "sch",
+        selection: comparisonThreadSelection(thread.semanticItemId),
+    }), [openThread]);
+    // Its tab and its change are selected once both the thread and the comparison are here. After the effect above,
+    // which would clear the selection in the same pass.
+    const openedCommentId = useRef<string | null>(null);
+    const requestedComment = requestedCommentId
+        ? comments.find((comment) => comment.id === requestedCommentId) ?? null : null;
+    useEffect(() => {
+        if (!result || !requestedComment || openedCommentId.current === requestedComment.id) return;
+        openedCommentId.current = requestedComment.id;
+        handleOpenThread(requestedComment);
+    }, [handleOpenThread, requestedComment, result]);
+
     const handleToggleImpact = useCallback((impact: ReviewImpact) => {
         setImpactsFor((current) => {
             const baseValues = current?.tab === activeTab
@@ -735,6 +758,7 @@ export function DesignComparisonWorkspace({
             >
                 <DialogHeader className="shrink-0 border-b px-4 py-3 pr-12">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                        <ReviewStepper />
                         <DialogTitle>Design comparison</DialogTitle>
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                             {/* Label outside the chip, SHA inside it, so the tag
@@ -930,6 +954,8 @@ export function DesignComparisonWorkspace({
                                                     domain={domain === "pcb" ? "PCB" : "SCH"}
                                                     anchor={discussionAnchor}
                                                     comments={comments}
+                                                    highlightedId={requestedCommentId}
+                                                    onOpenThread={handleOpenThread}
                                                     canComment={canComment}
                                                     onCommentsChange={setComments}
                                                     onClose={() => undefined}

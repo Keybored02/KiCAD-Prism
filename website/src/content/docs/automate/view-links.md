@@ -21,10 +21,11 @@ Then add any of these parameters:
 | --- | --- |
 | `tab=sch`, `tab=pcb` or `tab=3d` | the schematic, PCB or 3D viewer |
 | `commit=<sha>` | that commit instead of the latest one |
-| `sel=R1,U3` | those components selected (references or element uuids), the first one in view |
+| `sel=R1,U3` | those components or nets selected (references, net names or element uuids), the first one in view |
 | `nets=GND,VBUS` | those board nets highlighted |
 | `page=/Power/` | that schematic sheet |
 | `bbox=10,20,30,15` | that board region in view: x, y, width and height in mm |
+| `check=drc:12` | that ERC or DRC violation marked in the design and selected in **Checks**. Its number belongs to one run, so link it with a `commit` |
 | `insets=1` | the inset panes open |
 
 For example, this opens the PCB at one commit with U3 selected and the ground net highlighted:

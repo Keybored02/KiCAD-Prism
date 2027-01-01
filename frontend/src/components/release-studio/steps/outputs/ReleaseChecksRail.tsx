@@ -11,6 +11,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
+import { OpenCommentsCheck } from "@/features/review/open-comments";
 import { cn } from "@/lib/utils";
 
 import { UnpinnedModelsAck, useModelAcknowledgement } from "../../UnpinnedModels";
@@ -25,7 +26,7 @@ const COLLAPSE_BELOW = 1280;
 
 /**
  * Everything a reviewer decides about a finished build, beside its outputs:
- * the electrical checks and unpinned models, Designer and QA sign-off, and
+ * the electrical checks, open comments and unpinned models, Designer and QA sign-off, and
  * the manufacturer pack. It used to stack under the preview and squeeze it.
  */
 export function ReleaseChecksRail({
@@ -33,6 +34,7 @@ export function ReleaseChecksRail({
     detail,
     profiles,
     busy,
+    active,
     onContinue,
     onRun,
     onRefresh,
@@ -41,6 +43,8 @@ export function ReleaseChecksRail({
     detail: BuildDetail;
     profiles: VendorProfile[];
     busy: string;
+    /** Release Studio is the section on screen. */
+    active: boolean;
     onContinue: () => void;
     onRun: RunFn;
     onRefresh?: () => Promise<unknown> | void;
@@ -87,7 +91,7 @@ export function ReleaseChecksRail({
                     <PanelRightClose className="h-4 w-4" />
                 </Button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="themed-scrollbar min-h-0 flex-1 overflow-y-auto">
                 <RailSection icon={ShieldAlert} title="Checks">
                     {detail.evidence.map((item) => (
                         <div key={item.kind} className="flex h-7 items-center gap-2 text-sm">
@@ -98,10 +102,12 @@ export function ReleaseChecksRail({
                                 <Badge variant="secondary">0 errors</Badge>
                             )}
                             {(item.counts.warning ?? 0) > 0 && (
-                                <Badge variant="warning" title={`${item.counts.warning} warnings`}>{item.counts.warning}</Badge>
+                                <Badge variant="warning" className="border-transparent" title={`${item.counts.warning} warnings`}>{item.counts.warning}</Badge>
                             )}
                         </div>
                     ))}
+                    {/* Today's threads say nothing about a release that is already out. */}
+                    {!published && <OpenCommentsCheck projectId={projectId} watch={active} />}
                     {unpinned.length > 0 && (
                         <div className="pt-1">
                             {!published && canApprove ? (
@@ -115,7 +121,7 @@ export function ReleaseChecksRail({
                             ) : (
                                 <div className="flex h-7 items-center gap-2 text-sm">
                                     <span className="flex-1 truncate">Unpinned 3D models</span>
-                                    <Badge variant="warning">{unpinned.length}</Badge>
+                                    <Badge variant="warning" className="border-transparent">{unpinned.length}</Badge>
                                 </div>
                             )}
                         </div>

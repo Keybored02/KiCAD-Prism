@@ -101,6 +101,14 @@ export function searchDesignEntities(
     return [...components, ...nets];
 }
 
+/** The component with this reference, or else the net with this name. */
+export function designHitByName(index: PrismSemanticIndex | null, name: string): DesignSearchHit | null {
+    const component = index?.components.find((entry) => entry.reference === name);
+    if (component) return componentHit(component, 1, null);
+    const net = index?.nets.find((entry) => entry.name === name);
+    return net ? netHit(net, 1) : null;
+}
+
 export function selectionFromDesignSearchHit(
     hit: DesignSearchHit,
     sourceContext: PrismSelectionContext,

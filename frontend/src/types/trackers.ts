@@ -155,6 +155,13 @@ export interface DestinationAcknowledgement {
     valid: boolean;
 }
 
+/** Which open issues of the repository Review lists. */
+export interface ReviewIssuesOption {
+    mode: "off" | "all" | "label";
+    /** The label they need, for the mode "label". */
+    label: string | null;
+}
+
 export interface ProjectTrackerSettings {
     projectId: string;
     connectorId: string;
@@ -173,6 +180,7 @@ export interface ProjectTrackerSettings {
         classPrefix: string;
         boardPrefix: string;
     };
+    reviewIssues?: ReviewIssuesOption;
 }
 
 export interface UserIdentity {
@@ -246,6 +254,7 @@ export interface UpdateProjectTrackerRequest {
     autoTaskClass?: boolean;
     promoteMinRole?: string;
     labels?: ProjectTrackerSettings["labels"];
+    reviewIssues?: ReviewIssuesOption;
 }
 
 export interface OAuthBeginResponse {

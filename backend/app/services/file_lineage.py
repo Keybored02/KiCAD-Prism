@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Literal, NamedTuple, Optional
 
-from app.services.design_bundle.revision_key import git
+from app.services.design_bundle.revision_key import RevisionKeyError, git
 from app.services.git_read_cache_service import git_read_cache
 
 #: ``renamed``: Git paired the two files. ``kicad5``: the KiCad 5 name of the
@@ -128,6 +128,56 @@ def renamed_files(repo: Path, old: str, new: str) -> dict[str, str]:
 
 def _git(repo: Path, *args: str) -> str:
     return git(repo, "-c", "core.quotepath=off", *args).decode("utf-8", "surrogateescape")
+
+
+def former_names(repo: Path, repository_key: str, commit: str) -> dict[str, list[str]]:
+    """The names that each file of ``commit`` had before, newest first, for all files at once.
+
+    For a search: only what Git pairs in one pass over the history. ``file_lineage`` answers fully, for one file.
+    """
+
+    parameters = {"version": _VERSION}
+    cached = git_read_cache.unwrap(git_read_cache.get("former_names", repository_key, commit, parameters))
+    if isinstance(cached, dict):
+        return cached
+    names = read_former_names(repo, commit)
+    git_read_cache.put("former_names", repository_key, commit, parameters, names)
+    return names
+
+
+def read_former_names(repo: Path, commit: str) -> dict[str, list[str]]:
+    """``former_names`` without the cache."""
+
+    def renames(similarity: str) -> str:
+        return git(
+            repo, "log", "--topo-order", "--no-merges", f"-M{similarity}", f"-l{RENAME_LIMIT}", "--diff-filter=R",
+            "--name-status", "-z", "--format=", commit, "--", fetch_missing=False,
+        ).decode("utf-8", "replace")
+
+    try:
+        output = renames("50%")
+    except RevisionKeyError:
+        # A partial clone lacks the content to compare. Files moved as they were need none.
+        output = renames("100%")
+    #: What each name of the past may be called at ``commit``, as of the rename being read.
+    now: dict[str, list[str]] = {}
+    former: dict[str, list[str]] = {}
+    fields = iter(output.split("\0"))
+    for status in fields:
+        if not status.strip():
+            continue
+        old, new = next(fields), next(fields)
+        names = now.get(new)
+        if names is None:
+            stem, suffix = posixpath.splitext(new)
+            # The file of a KiCad 5 project goes on under the KiCad 6 name, which is not a rename for Git.
+            migrated = [stem + name6 for name6, name5 in _KICAD5_SUFFIX.items() if name5 == suffix]
+            names = [new, *(later for name in migrated for later in now.get(name, [name]))]
+        now[old] = names
+        for name in names:
+            if name != old and old not in former.setdefault(name, []):
+                former[name].append(old)
+    return former
 
 
 class _Walk:
@@ -371,4 +421,7 @@ class _Moves:
         )
 
 
-__all__ = ["FileLineage", "FileLink", "Reason", "earlier_names", "file_lineage", "read_file_lineage"]
+__all__ = [
+    "FileLineage", "FileLink", "Reason", "earlier_names", "file_lineage", "former_names", "read_file_lineage",
+    "read_former_names",
+]

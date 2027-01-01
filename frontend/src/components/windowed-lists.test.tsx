@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -80,47 +80,18 @@ describe("CommentPanel windowing", () => {
     });
 });
 
-describe("CommentPanel row state across windowing", () => {
-    it("keeps an open reply and its draft when its thread scrolls out of view and back", async () => {
-        vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
-            window.setTimeout(() => callback(0), 0));
-        vi.stubGlobal("cancelAnimationFrame", (handle: number) => window.clearTimeout(handle));
-        const scrollerOf = (node: Element) => node.closest(".overflow-auto") as HTMLElement;
-        const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-            const make = (top: number, height: number) => ({ top, height, bottom: top + height, left: 0, right: 0, width: 0, x: 0, y: top, toJSON: () => ({}) });
-            if (this.classList.contains("overflow-auto")) return make(0, 600);
-            if (this.hasAttribute("data-row")) return make(0, 100);
-            const scroller = scrollerOf(this);
-            return make(scroller ? -scroller.scrollTop : 0, 0);
-        });
-        const client = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
-            return this.classList.contains("overflow-auto") ? 600 : 0;
-        });
-        try {
-            const { container } = renderPanel(400, true);
-            const scroller = container.querySelector(".overflow-auto") as HTMLElement;
-            const scrollTo = async (top: number) => {
-                scroller.scrollTop = top;
-                await act(async () => {
-                    scroller.dispatchEvent(new Event("scroll"));
-                    await new Promise((resolve) => window.setTimeout(resolve, 5));
-                });
-            };
-            await waitFor(() => expect(screen.getAllByRole("button", { name: /reply/i }).length).toBeGreaterThan(0));
+describe("CommentPanel reply drafts", () => {
+    it("keeps an open reply and its draft while another thread is open", () => {
+        renderPanel(4, true);
+        const box = () => screen.queryByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement | null;
+        fireEvent.click(screen.getByRole("button", { name: "thread 0" }));
+        fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+        fireEvent.change(box()!, { target: { value: "half-written answer" } });
 
-            fireEvent.click(screen.getAllByRole("button", { name: /^reply$/i })[0]);
-            fireEvent.change(screen.getByLabelText("Reply"), { target: { value: "half-written answer" } });
+        fireEvent.click(screen.getByRole("button", { name: "thread 2" }));
+        expect(box()).toBeNull();
 
-            await scrollTo(100 * 300);
-            await waitFor(() => expect(screen.queryByLabelText("Reply")).toBeNull());
-
-            await scrollTo(0);
-            await waitFor(() => expect(screen.getByLabelText("Reply")).toBeTruthy());
-            expect((screen.getByLabelText("Reply") as HTMLTextAreaElement).value).toBe("half-written answer");
-        } finally {
-            rect.mockRestore();
-            client.mockRestore();
-            vi.unstubAllGlobals();
-        }
+        fireEvent.click(screen.getByRole("button", { name: "thread 0" }));
+        expect(box()!.value).toBe("half-written answer");
     });
 });

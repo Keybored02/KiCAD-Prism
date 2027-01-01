@@ -1,8 +1,11 @@
 import { Badge, badgeVariants } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { CommentClassIcon } from "@/components/comment-class-icon";
 import {
     COMMENT_SEVERITIES,
+    commentClassLabel,
     commentSeverityLabel,
+    type CommentClass,
     type CommentSeverity,
 } from "@/types/comments";
 import type { VariantProps } from "class-variance-authority";
@@ -25,15 +28,19 @@ export function commentSeverityBadgeVariant(severity: CommentSeverity): BadgeVar
 
 interface CommentSeverityBadgeProps {
     severity: CommentSeverity;
+    /** Shown as an icon before the severity, so one badge says both. */
+    commentClass?: CommentClass;
     className?: string;
 }
 
-export function CommentSeverityBadge({ severity, className }: CommentSeverityBadgeProps) {
+export function CommentSeverityBadge({ severity, commentClass, className }: CommentSeverityBadgeProps) {
     return (
         <Badge
             variant={commentSeverityBadgeVariant(severity)}
-            className={cn("h-5 text-[10px]", className)}
+            className={cn("border-transparent", className)}
+            title={commentClass && `${commentClassLabel(commentClass)}, ${commentSeverityLabel(severity)}`}
         >
+            {commentClass && <CommentClassIcon value={commentClass} labelled />}
             {commentSeverityLabel(severity)}
         </Badge>
     );
@@ -64,7 +71,7 @@ export function CommentSeverityPicker({
                         onClick={() => onChange(severity)}
                         className={cn(
                             badgeVariants({ variant: commentSeverityBadgeVariant(severity) }),
-                            "h-7 cursor-pointer px-2.5 text-xs transition-shadow",
+                            "h-7 cursor-pointer border-transparent px-2.5 text-xs transition-shadow",
                             selected
                                 ? "ring-2 ring-ring ring-offset-1 ring-offset-background"
                                 : "opacity-70 hover:opacity-100",

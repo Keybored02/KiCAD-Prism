@@ -1105,6 +1105,16 @@ class ChecksOut(TypedDict, total=False):
     violations: list[ViolationOut]
 
 
+class ChecksRulesOut(TypedDict, total=True):
+    commit: str
+    drc: DrcRulesOut
+    erc: ErcRulesOut
+
+
+class ChecksSettings(TypedDict, total=True):
+    enabled: bool
+
+
 class ChecksStartOut(TypedDict, total=False):
     cached: bool
     checksId: str
@@ -2592,6 +2602,15 @@ class DraftSummary(TypedDict, total=True):
     with_gaps: int
 
 
+class DrcRulesOut(TypedDict, total=False):
+    constraints: dict[str, bool | float]
+    customFile: str | None
+    customRules: str | None
+    file: str | None
+    netClasses: list[NetClassOut]
+    severities: dict[str, str]
+
+
 class DrillSummary(TypedDict, total=True):
     holes: int
     slots: int
@@ -2659,6 +2678,12 @@ class EndingReason(TypedDict, total=True):
     kind: str
     source: str
     text: str
+
+
+class ErcRulesOut(TypedDict, total=False):
+    file: str | None
+    pinConflicts: list[PinConflictOut]
+    severities: dict[str, str]
 
 
 class EventAndWebhookHealth(TypedDict, total=False):
@@ -3108,6 +3133,36 @@ class ForgeSummary(TypedDict, total=True):
     owner_repo: str
     token_configured: bool
     token_hint: str
+
+
+class FoundComment(TypedDict, total=False):
+    """The thread that has the words, in its text or in a reply."""
+    author: str
+    baseCommit: str | None
+    compareCommit: str | None
+    comparisonDomain: str | None
+    content: str
+    contentFormat: str
+    context: str
+    id: str
+    scope: str | None
+    status: str
+    timestamp: str
+
+
+class FoundCommit(TypedDict, total=True):
+    author: str
+    date: str
+    earlier_project_file: str | None
+    hash: str
+    message: str
+
+
+class FoundFile(TypedDict, total=True):
+    available: bool
+    earlier_name: str | None
+    outside_design: bool
+    path: str
 
 
 class FreeNow(TypedDict, total=True):
@@ -5090,6 +5145,16 @@ class NeededFor(TypedDict, total=True):
     question: str
 
 
+class NetClassOut(TypedDict, total=False):
+    clearance: float | None
+    diff_pair_gap: float | None
+    diff_pair_width: float | None
+    name: str
+    track_width: float | None
+    via_diameter: float | None
+    via_drill: float | None
+
+
 class NewBomCheck(TypedDict, total=False):
     build_quantity: int
     file_name: str
@@ -5548,6 +5613,11 @@ class PinCommentRequest(TypedDict, total=True):
     commit: str
 
 
+class PinConflictOut(TypedDict, total=True):
+    pins: list[str]
+    severity: str
+
+
 class PinRequest(TypedDict, total=False):
     add_number: bool
 
@@ -5785,6 +5855,7 @@ class ProfileStack(TypedDict, total=True):
 
 class Project(TypedDict, total=False):
     description: str
+    design_checks_enabled: bool
     display_name: str | None
     folder_id: str | None
     id: str
@@ -6207,6 +6278,15 @@ class ProjectReleasesOnForge(TypedDict, total=True):
 class ProjectSavedWith(TypedDict, total=True):
     formats: list[int]
     versions: list[str]
+
+
+class ProjectSearch(TypedDict, total=True):
+    comments: list[FoundComment]
+    commits: list[FoundCommit]
+    files: list[FoundFile]
+    folder: str
+    project_file: str | None
+    resolved_commit: str
 
 
 class ProjectSearchHit(TypedDict, total=True):
@@ -6767,6 +6847,25 @@ class RepositoryFolder(TypedDict, total=False):
     url: str | None
 
 
+class RepositoryIssue(TypedDict, total=True):
+    assignees: list[str]
+    author: str
+    createdAt: str | None
+    labels: list[str]
+    number: int | None
+    title: str
+    url: str
+
+
+class RepositoryIssues(TypedDict, total=True):
+    error: str | None
+    issues: list[RepositoryIssue]
+    mode: str
+    provider: str | None
+    readAt: str | None
+    truncated: bool
+
+
 class RepositoryModel(TypedDict, total=True):
     name: str
     path: str
@@ -6886,6 +6985,12 @@ class ReuseAssetRequest(TypedDict, total=False):
     counterpart_asset_id: str
 
 
+class ReviewAuthor(TypedDict, total=True):
+    count: int
+    key: str
+    name: str
+
+
 class ReviewCounts(TypedDict, total=True):
     near: int
     unresolved: int
@@ -6919,6 +7024,20 @@ class ReviewGroupOut(TypedDict, total=False):
     section: str
     summary: str
     title: str
+
+
+class ReviewIssuesBody(TypedDict, total=False):
+    label: str | None
+    mode: str
+
+
+class ReviewThreads(TypedDict, total=False):
+    authors: list[ReviewAuthor]
+    cursor: int
+    issues: bool
+    nextCursor: str | None
+    threads: list[CommentView]
+    total: int
 
 
 class RevisionComparison(TypedDict, total=True):
@@ -8873,6 +8992,7 @@ class UpdateProjectTrackerRequest(TypedDict, total=False):
     destination: DestinationBody
     labels: LabelsBody | None
     promoteMinRole: str | None
+    reviewIssues: ReviewIssuesBody | None
 
 
 class UpdateReplyRequest(TypedDict, total=False):
@@ -9103,6 +9223,7 @@ class ViewerSupportFiles(TypedDict, total=True):
 
 class ViolationItemOut(TypedDict, total=False):
     description: str
+    uuid: str | None
     x: float | None
     y: float | None
 
@@ -10873,13 +10994,22 @@ class GeneratedClient:
             path_params={"project_id": project_id},
         )
 
-    def get_design_checks(self, project_id: str, *, revision: str | None = None, kind: str | None = None, severity: str | None = None, rule: str | None = None, reference: str | None = None, net: str | None = None, limit: int = 50, cursor: str | None = None) -> ChecksOut:
+    def get_design_check_rules(self, project_id: str, *, revision: str | None = None) -> ChecksRulesOut:
+        """The ERC and DRC rules of a revision, as the project's files give them"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/design/checks/rules",
+            path_params={"project_id": project_id},
+            query={"revision": revision},
+        )
+
+    def get_design_checks(self, project_id: str, *, revision: str | None = None, id: str | None = None, kind: str | None = None, severity: str | None = None, rule: str | None = None, reference: str | None = None, net: str | None = None, limit: int = 50, cursor: str | None = None) -> ChecksOut:
         """ERC and DRC violations of a revision: counts, and the violations filtered and paged"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/design/checks",
             path_params={"project_id": project_id},
-            query={"revision": revision, "kind": kind, "severity": severity, "rule": rule, "reference": reference, "net": net, "limit": limit, "cursor": cursor},
+            query={"revision": revision, "id": id, "kind": kind, "severity": severity, "rule": rule, "reference": reference, "net": net, "limit": limit, "cursor": cursor},
         )
 
     def get_design_component(self, project_id: str, ref: str, *, revision: str | None = None, id: str | None = None) -> DesignComponentOut:
@@ -11278,13 +11408,13 @@ class GeneratedClient:
             query={"ref": ref},
         )
 
-    def get_project_commits(self, project_id: str, *, limit: int = 50, offset: int = 0, ref: str | None = None, include_total: bool = True, folder: str | None = None) -> ProjectCommits:
+    def get_project_commits(self, project_id: str, *, limit: int = 50, offset: int = 0, ref: str | None = None, include_total: bool = True, folder: str | None = None, containing: str | None = None) -> ProjectCommits:
         """Paginated commit history of the project"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/commits",
             path_params={"project_id": project_id},
-            query={"limit": limit, "offset": offset, "ref": ref, "include_total": include_total, "folder": folder},
+            query={"limit": limit, "offset": offset, "ref": ref, "include_total": include_total, "folder": folder, "containing": containing},
         )
 
     def get_project_config(self, project_id: str) -> ProjectPathConfig:
@@ -11526,6 +11656,15 @@ class GeneratedClient:
         return self._request(
             "GET",
             "/api/v1/supply/review",
+        )
+
+    def get_review_report(self, project_id: str, *, status: str = 'open', scope: str | None = None, commentClass: list[str] = [], severity: list[str] = [], author: list[str] = [], issue: str | None = None) -> Any:
+        """Download a project's review threads"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/review-threads/report",
+            path_params={"project_id": project_id},
+            query={"status": status, "scope": scope, "commentClass": commentClass, "severity": severity, "author": author, "issue": issue},
         )
 
     def get_route_latency(self, *, window_minutes: int = 60, route_prefix: str | None = None, limit: int = 50) -> RouteLatencyOut:
@@ -12224,6 +12363,14 @@ class GeneratedClient:
             query={"limit": limit, "min_duration_ms": min_duration_ms, "status_min": status_min, "route_prefix": route_prefix},
         )
 
+    def list_repository_issues(self, project_id: str) -> RepositoryIssues:
+        """List Repository Issues"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/tracker/issues",
+            path_params={"project_id": project_id},
+        )
+
     def list_repository_models(self, project_id: str, *, commit: str | None = None) -> RepositoryModels:
         """List the 3D models committed in the project's repository"""
         return self._request(
@@ -12231,6 +12378,15 @@ class GeneratedClient:
             "/api/v1/projects/{project_id}/repository-models",
             path_params={"project_id": project_id},
             query={"commit": commit},
+        )
+
+    def list_review_threads(self, project_id: str, *, limit: int = 50, cursor: str | None = None, status: str = 'open', scope: str | None = None, commentClass: list[str] = [], severity: list[str] = [], author: list[str] = [], issue: str | None = None) -> ReviewThreads:
+        """List a project's review threads"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/review-threads",
+            path_params={"project_id": project_id},
+            query={"limit": limit, "cursor": cursor, "status": status, "scope": scope, "commentClass": commentClass, "severity": severity, "author": author, "issue": issue},
         )
 
     def list_run_children(self, project_id: str, run_id: str) -> list[dict[str, Any]]:
@@ -13522,6 +13678,15 @@ class GeneratedClient:
             query={"q": q, "limit": limit},
         )
 
+    def search_project(self, project_id: str, *, q: str, commit: str | None = None, ref: str | None = None, limit: int = 8) -> ProjectSearch:
+        """Search the files, commits and comments of a project"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/search",
+            path_params={"project_id": project_id},
+            query={"q": q, "commit": commit, "ref": ref, "limit": limit},
+        )
+
     def search_projects(self, *, q: str = '', limit: int = 100) -> ProjectSearchResults:
         """Search projects by name, description or repository"""
         return self._request(
@@ -13952,6 +14117,15 @@ class GeneratedClient:
             "PATCH",
             "/api/v1/admin/trackers/connectors/{connector_id}",
             path_params={"connector_id": connector_id},
+            body=body,
+        )
+
+    def update_design_checks_settings(self, project_id: str, *, body: dict[str, Any] | None = None) -> ChecksSettings:
+        """Turn ERC and DRC on or off for a project"""
+        return self._request(
+            "PUT",
+            "/api/v1/projects/{project_id}/design/checks/settings",
+            path_params={"project_id": project_id},
             body=body,
         )
 

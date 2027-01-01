@@ -159,6 +159,12 @@ Outbound webhooks also need the root key; see
 - A public or newly public destination pauses publishing until an
   administrator clicks **Allow public issues**. Changing the destination asks
   again.
+- **Show repository issues in Review**, in a project's **Issue settings**, is
+  off by default. When it is on, Prism keeps a copy of the repository's open
+  issues, or of those with a label if several boards share the repository. It
+  reads them with its own account, so with a private repository the members of
+  the project see issues that they may not be able to open on the code host.
+  Confidential GitLab issues are left out. Turning it off deletes the copy.
 - Issue bodies escape the comment text and leave email addresses out of the
   attribution. Text people write themselves is published as written.
 - Attachments travel with published threads. GitLab receives each file through

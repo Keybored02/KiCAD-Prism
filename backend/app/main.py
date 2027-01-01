@@ -37,6 +37,7 @@ from app.api.project_model_diagnostics import router as project_model_diagnostic
 from app.api.project_semantic_index import router as project_semantic_index_router
 from app.api.project_viewer_3d import router as project_viewer_3d_router
 from app.api.project_files import router as project_files_router
+from app.api.project_search import router as project_search_router
 from app.api.project_properties import router as project_properties_router
 from app.api.project_viewer_sources import router as project_viewer_sources_router
 from app.api.repository_models import router as repository_models_router
@@ -50,6 +51,7 @@ from app.api.project_import_followups import router as project_import_followups_
 from app.api.design_bundles import router as design_bundles_router
 from app.api.comments import router as comments_router
 from app.api.comments_anchored import router as comments_anchored_router
+from app.api.review_threads import router as review_threads_router
 from app.api.comment_attachment_links import router as comment_attachment_links_router
 from app.api.project_package import router as project_package_router
 from app.api.project_reports import router as project_reports_router
@@ -438,6 +440,7 @@ app.include_router(project_bom_router, prefix="/api/projects", tags=["projects"]
 app.include_router(project_semantic_index_router, prefix="/api/projects", tags=["projects"])
 app.include_router(project_viewer_3d_router, prefix="/api/projects", tags=["projects"])
 app.include_router(project_files_router, prefix="/api/projects", tags=["projects"])
+app.include_router(project_search_router, prefix="/api/projects", tags=["projects"])
 app.include_router(project_properties_router, prefix="/api/projects", tags=["projects"])
 app.include_router(project_viewer_sources_router, prefix="/api/projects", tags=["projects"])
 app.include_router(repository_models_router, prefix="/api/projects", tags=["projects"])
@@ -447,6 +450,7 @@ app.include_router(
 )
 app.include_router(comments_router, prefix="/api/projects", tags=["comments"])
 app.include_router(comments_anchored_router, prefix="/api/projects", tags=["comments"])
+app.include_router(review_threads_router, prefix="/api/projects", tags=["comments"])
 app.include_router(comment_live_router, prefix="/api/projects", tags=["comments-live"])
 app.include_router(project_variants_router, prefix="/api/projects", tags=["variants"])
 app.include_router(project_design_query_router, prefix="/api/projects", tags=["design-query"])

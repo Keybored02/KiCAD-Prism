@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState, useCallback, useRef, useMemo, useReducer } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Cpu, MessageSquare, CircuitBoard, FileText, Package } from "lucide-react";
+import { CircuitBoard, FileText, Package } from "lucide-react";
 import { AlertStrip } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -17,6 +17,11 @@ import { sameLayerColors, selectLayerColors } from "./layer-colors";
 import { EcadViewerPair, useEcadViewer, type EcadSource, type EcadViewer, type EcadViewerState } from "@/lib/ecad-viewer";
 import { MeasureReadout } from "./pcb-measure";
 import { EcadViewerControls } from "./ecad-viewer-controls";
+import type { Violation } from "./design-checks/check-data";
+import { ChecksPanel } from "./design-checks/checks-panel";
+import { useShownViolation } from "./design-checks/use-shown-violation";
+import { drawnOn, showViolation, violationTab } from "./design-checks/violation-view";
+import { ReviewStepper } from "@/features/review/review-stepper";
 import { VisualizerToolbar } from "./visualizer-toolbar";
 import type { DesignFileHistory } from "./file-history";
 import { visualizerFile } from "./history-file-open";
@@ -53,7 +58,7 @@ import {
 } from "@/lib/net-highlights";
 import { schematicNetClasses } from "@/lib/schematic-netclasses";
 import { NetHighlightBar } from "./net-highlight-bar";
-import { selectionFromDesignSearchHit, type DesignSearchHit } from "@/lib/design-search";
+import { designHitByName, selectionFromDesignSearchHit, type DesignSearchHit } from "@/lib/design-search";
 import {
     commentIdFromOverlayHit,
     commentCurrentLocation,
@@ -72,6 +77,7 @@ import { DesignVariantSelector } from "./design-variants/variant-selector";
 import { ExportSchematics } from "./export-schematics";
 import {
     VIEWER_TABS,
+    checkKindOf,
     commentModeAvailable,
     consumeElementEscape,
     elementModes,
@@ -110,6 +116,8 @@ interface VisualizerProps {
     active?: boolean;
     /** False when a commit was checked out from History; the BOM then shows no supply. */
     supplyAtHead?: boolean;
+    /** False when the project has ERC and DRC off. */
+    designChecks?: boolean;
 }
 
 function selectionContextForTab(tab: VisualizerTab): PrismSelectionContext {
@@ -220,7 +228,7 @@ function designDataReadFailure(error: unknown, fallback: string): DesignDataRead
 }
 
 // react-doctor-disable-next-line no-giant-component - viewer event orchestration and the comment system share the viewer refs
-export function Visualizer({ projectId, user, commit, active: viewerActive = true, supplyAtHead = true }: VisualizerProps) {
+export function Visualizer({ projectId, user, commit, active: viewerActive = true, supplyAtHead = true, designChecks = true }: VisualizerProps) {
     // Open on the tab a caller asked for (e.g. clicking a changed .kicad_pcb in
     // the history file list), read once on mount; defaults to the schematic.
     const [searchParams, setSearchParams] = useSearchParams();
@@ -231,7 +239,7 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
     const pcbViewerKey = buildViewerKey("pcb", projectId, commit);
     // Tab, comment mode, the comment draft, the selected comment and the right
     // rail, and the rules between them (viewer-modes.ts).
-    const [modes, dispatchMode] = useReducer(viewerModesReducer, searchParams.get("tab"), initialViewerModes);
+    const [modes, dispatchMode] = useReducer(viewerModesReducer, searchParams, initialViewerModes);
     const activeTab = modes.tab;
     const setActiveTab = useCallback((tab: VisualizerTab) => dispatchMode({ type: "tab", tab }), []);
     // A navigation to another `tab` (window.prism.open, a link, Back) opens it.
@@ -282,7 +290,19 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
     const [semanticIndexPending, setSemanticIndexPending] = useState(false);
     const [semanticIndexError, setSemanticIndexError] = useState<string | null>(null);
     const [semanticIndexRetryToken, setSemanticIndexRetryToken] = useState(0);
-    const rightRailTab = modes.rightRail;
+    const checkKind = designChecks ? checkKindOf(activeTab) : null;
+    // The checks stay open behind a tab that has none, and come back with the next that has.
+    const rightRailTab = modes.rightRail === "checks" && !checkKind ? null : modes.rightRail;
+    const { violation, loading: violationLoading } = useShownViolation({
+        enabled: designChecks, projectId, commit: commit ?? null, rail: modes.rightRail, dispatch: dispatchMode, viewers,
+    });
+    // The reader may open again the violation that the URL already names: its
+    // tab comes back, and it is framed again.
+    const [violationsShown, setViolationsShown] = useState(0);
+    const openViolation = useCallback((opened: Violation) => {
+        setActiveTab(violationTab(opened));
+        setViolationsShown((count) => count + 1);
+    }, [setActiveTab]);
     const [schematicLeftInset, setSchematicLeftInset] = useState(0);
     const [pcbLeftInset, setPcbLeftInset] = useState(0);
     const [rightRailInset, setRightRailInset] = useState(0);
@@ -360,16 +380,6 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
         clearGlobalSelection();
         clearHighlightedNets();
     }, [clearGlobalSelection, clearHighlightedNets]);
-    // `window.prism.getState` reads the live viewer through this: the elements
-    // for their own net/inset API, and the visualizer's selection for the part
-    // the element API cannot report.
-    useEffect(() => registerProjectViewerState(() => ({
-        tab: activeTab,
-        selection: globalSelection,
-        highlightedNets,
-        sch: viewers.sch.element,
-        pcb: viewers.pcb.element,
-    })), [activeTab, globalSelection, highlightedNets, pcb.element, sch.element, viewers]);
     // The index supplies the catalog and overlays atomically; there is no
     // independent catalog fetch or revision-reconciliation state.
     const requestedVariant = requestedVariantFromSearchParams(searchParams);
@@ -1016,10 +1026,23 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
         );
     }, [activeSchematicPage, activeTab, crossProbeGlobal, semanticIndex, viewers]);
 
+    // `window.prism.getState` and the command palette reach the live viewer through this: the elements
+    // for their own net/inset API, and the visualizer's selection for the part
+    // the element API cannot report.
+    useEffect(() => registerProjectViewerState(() => ({
+        tab: activeTab,
+        selection: globalSelection,
+        highlightedNets,
+        sch: viewers.sch.element,
+        pcb: viewers.pcb.element,
+        pick: handleDesignSearchPick,
+        openTab: setActiveTab,
+    })), [activeTab, globalSelection, handleDesignSearchPick, highlightedNets, pcb.element, sch.element, setActiveTab, viewers]);
+
     // Apply the URL's view state once the active view has loaded its document,
     // and again whenever the URL changes. Parts and nets also wait for the
     // semantic index; a sheet or a region does not, so it opens without it. A
-    // reference in `sel` selects the way a design-search pick does, so the
+    // name in `sel` selects the way a design-search pick does, so the
     // selection panel, the other views and window.prism all see it; uuids,
     // the sheet, insets and the framed region go to the element directly,
     // with bbox last so it wins the camera.
@@ -1030,13 +1053,12 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
     useEffect(() => {
         const namesDesign = Boolean(requestedViewState.sel?.length || requestedViewState.nets?.length);
         if (!viewerActive || (!semanticIndex && namesDesign)) return;
-        const components = semanticIndex?.components ?? [];
         const view = activeTab === "sch" ? "sch" : activeTab === "pcb" ? "pcb" : null;
         if (!view) return;
         const viewerKey = view === "sch" ? schematicViewerKey : pcbViewerKey;
         const loaded = (view === "sch" ? sch.readyRevision : pcb.readyRevision) === viewerKey;
         const element = viewers.get(view).element;
-        if (!loaded || !element) return;
+        if (!loaded || !element || violationLoading) return;
         const viewStateParams = buildViewStateParams(requestedViewState).toString();
         const expectedSchematicSources = schematicContent
             ? 1 + (viewerSupportFiles?.length ?? 0) + subsheets.length
@@ -1049,32 +1071,25 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
             && viewStateParams
             && (!subsheetsSettled || sch.pendingAppend || sch.loadedSourceCount < expectedSchematicSources)
         ) return;
-        const signature = `${view}|${viewerKey}|${viewStateParams}`;
+        const signature = `${view}|${viewerKey}|${viewStateParams}|${violationsShown}`;
         if (appliedViewState.current === signature) return;
         appliedViewState.current = signature;
 
         const selected = requestedViewState.sel ?? [];
-        const firstComponent = selected
-            .map((reference) => components.find((entry) => entry.reference === reference))
-            .find((component) => component !== undefined);
+        const named = selected.map((name) => designHitByName(semanticIndex, name));
+        const firstNamed = named.find((hit) => hit !== null);
         const direct = {
             ...requestedViewState,
             // A sheet path belongs to the schematic; the board ignores it.
             page: view === "sch" ? requestedViewState.page : undefined,
-            sel: selected.filter((item) => !components.some((entry) => entry.reference === item)),
+            sel: selected.filter((_, index) => named[index] === null),
         };
         void (async () => {
-            if (firstComponent) {
-                handleDesignSearchPick({
-                    kind: "component",
-                    id: firstComponent.reference,
-                    title: firstComponent.reference,
-                    subtitle: "",
-                    score: 0,
-                    component: firstComponent,
-                });
-            }
+            if (firstNamed) handleDesignSearchPick(firstNamed);
             await applyViewState(element, direct);
+            if (!violation) return;
+            viewers.get(view === "sch" ? "pcb" : "sch").element?.clearIssue?.();
+            if (drawnOn(violation) === view) await showViolation(element, violation);
         })();
         if (requestedViewState.nets?.length) {
             setHighlightedNets(requestedViewState.nets.map((netName) => ({ netName })));
@@ -1082,7 +1097,7 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
     }, [activeTab, handleDesignSearchPick, pcb.readyRevision, pcbViewerKey, requestedViewState, sch.generation,
         sch.loadedSourceCount, sch.pendingAppend, sch.readyRevision, schematicContent, schematicViewerKey,
         semanticIndex, setHighlightedNets, subsheets.length, subsheetsSettled, viewerActive,
-        viewerSupportFiles?.length, viewers]);
+        viewerSupportFiles?.length, viewers, violation, violationLoading, violationsShown]);
 
     // The active CAD view, or null on non-CAD tabs (3D, stackup, ...).
     const activeViewContext: "SCH" | "PCB" | null =
@@ -1269,6 +1284,37 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
         focusPendingComment(commentMarkerResolutions, activeTab, activeSchematicPage);
     }, [activeSchematicPage, activeTab, commentMarkerResolutions, focusPendingComment, setActiveTab, viewers]);
 
+    // The thread a link or the review list asked for (`?comment=`), opened once its comment is here.
+    // One on a comparison (`base`) is opened there.
+    const requestedCommentId = searchParams.has("base") ? null : searchParams.get("comment");
+    const openedCommentId = useRef<string | null>(null);
+    useEffect(() => {
+        if (!viewerActive || !commentsLoaded || openedCommentId.current === requestedCommentId) return;
+        openedCommentId.current = requestedCommentId;
+        if (!requestedCommentId) return;
+        const comment = comments.find((entry) => entry.id === requestedCommentId);
+        if (!comment) {
+            toast.message("This comment was deleted.");
+            return;
+        }
+        // react-doctor-disable-next-line no-adjust-state-on-prop-change - the URL asks once for a thread that arrives later
+        dispatchMode({ type: "rail", tab: "comments" });
+        handleCommentClick(comment);
+    }, [comments, commentsLoaded, handleCommentClick, requestedCommentId, viewerActive]);
+    // While a requested thread is open, another one picked in the panel takes its place, so the review list follows.
+    const openPanelComment = useCallback((comment: Comment) => {
+        handleCommentClick(comment);
+        if (!requestedCommentId || comment.id === requestedCommentId) return;
+        openedCommentId.current = comment.id;
+        setSearchParams((params) => {
+            const next = new URLSearchParams(params);
+            next.set("comment", comment.id);
+            return next;
+        }, { replace: true });
+    }, [handleCommentClick, requestedCommentId, setSearchParams]);
+
+    const closePanelComment = useCallback(() => dispatchMode({ type: "select-comment", id: null }), []);
+
     const selectedComment = useMemo(
         () => comments.find((entry) => entry.id === selectedCommentId) ?? null,
         [comments, selectedCommentId],
@@ -1381,6 +1427,7 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                 activeTab={activeTab}
                 onTab={setActiveTab}
                 onTabIntent={handleTabIntent}
+                leading={<ReviewStepper />}
                 trailing={activeTab !== "assembly" ? (
                     <>
                         <DesignVariantSelector
@@ -1403,8 +1450,9 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                 shownFile={shownFile}
                 commentMode={commentModeAvailable(activeTab, canModifyComments) ? commentMode : null}
                 onToggleCommentMode={() => dispatchMode({ type: "toggle-comment-mode" })}
-                commentsOpen={rightRailTab === "comments"}
-                onToggleComments={() => dispatchMode({ type: "toggle-rail", tab: "comments" })}
+                rail={rightRailTab}
+                checks={checkKind}
+                onToggleRail={(tab) => dispatchMode({ type: "toggle-rail", tab })}
                 commentCount={comments.length}
             />
 
@@ -1598,23 +1646,6 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
 
                     <ViewerOverlayRail
                         activeTab={rightRailTab}
-                        tabs={[
-                            {
-                                id: "selection",
-                                label: "Selection",
-                                icon: <Cpu className="mr-1.5 size-3.5" />,
-                            },
-                            {
-                                id: "comments",
-                                label: "Comments",
-                                icon: <MessageSquare className="mr-1.5 size-3.5" />,
-                                badge: comments.length > 0
-                                    ? <span className="rounded-full bg-muted px-1.5 text-[10px]">{comments.length}</span>
-                                    : null,
-                            },
-                        ]}
-                        onTabChange={(tab) => dispatchMode({ type: "rail", tab })}
-                        onClose={() => dispatchMode({ type: "rail", tab: null })}
                         onVisibleWidthChange={setRightRailInset}
                         ariaLabel="Viewer details"
                         resizable={
@@ -1623,7 +1654,9 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                                 : undefined
                         }
                     >
-                        {rightRailTab === "comments" ? (
+                        {rightRailTab === "checks" && checkKind ? (
+                            <ChecksPanel projectId={projectId} commit={commit ?? null} kind={checkKind} selected={violation} onShow={openViolation} />
+                        ) : rightRailTab === "comments" ? (
                             <div className="flex h-full min-h-0 flex-col">
                             {(commentsError || !commentsLoaded || commentConnectionStatus === "reconnecting") && (
                                 <AlertStrip variant={commentsError ? "destructive" : "default"} role="status" className="px-3">
@@ -1644,7 +1677,8 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                                 onResolve={(commentId, resolved) => void commentActions.resolve(commentId, resolved)}
                                 onReply={commentActions.reply}
                                 onDelete={commentActions.remove}
-                                onCommentClick={handleCommentClick}
+                                onCommentClick={openPanelComment}
+                                onThreadClose={closePanelComment}
                                 canModify={canModifyComments}
                                 highlightedId={selectedCommentId}
                                 anchorStatuses={commentMarkerResolutions}
@@ -1707,7 +1741,8 @@ export function Visualizer({ projectId, user, commit, active: viewerActive = tru
                 </Suspense>
             )}
 
-            {selectedComment && (
+            {/* With the comments panel open, a thread is read there, not twice. */}
+            {selectedComment && rightRailTab !== "comments" && (
                 <ThreadUpdateContext.Provider value={commentActions.applyThread}>
                 <Suspense fallback={null}>
                     <CommentCard

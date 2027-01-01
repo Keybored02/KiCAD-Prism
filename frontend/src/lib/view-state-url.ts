@@ -15,7 +15,7 @@ export interface ViewState {
     section?: string;
     tab?: string;
     commit?: string;
-    /** Component references or element uuids; the first is the focused one. */
+    /** Component references, net names or element uuids; the first is the focused one. */
     sel?: string[];
     /** Board net names. */
     nets?: string[];
@@ -24,6 +24,8 @@ export interface ViewState {
     /** Board millimetres: x, y, width, height. */
     bbox?: ViewStateBBox;
     insets?: boolean;
+    /** An ERC or DRC violation of the revision, by its id in the report. */
+    check?: string;
 }
 
 export const VIEW_STATE_KEYS = [
@@ -35,6 +37,7 @@ export const VIEW_STATE_KEYS = [
     "page",
     "bbox",
     "insets",
+    "check",
 ] as const;
 
 type ViewStateKey = (typeof VIEW_STATE_KEYS)[number];
@@ -86,6 +89,8 @@ export function parseViewState(searchParams: URLSearchParams): ViewState {
     const bbox = parseBBox(searchParams.get("bbox"));
     if (bbox) state.bbox = bbox;
     if (searchParams.get("insets") === "1") state.insets = true;
+    const check = textParam(searchParams, "check");
+    if (check) state.check = check;
     return state;
 }
 
@@ -103,5 +108,6 @@ export function buildViewStateParams(state: ViewState): URLSearchParams {
     if (state.page) params.set("page", state.page);
     if (state.bbox) params.set("bbox", state.bbox.join(","));
     if (state.insets) params.set("insets", "1");
+    if (state.check) params.set("check", state.check);
     return params;
 }
