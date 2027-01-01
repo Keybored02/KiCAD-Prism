@@ -8,6 +8,7 @@ import type { SupplyBomLineResult } from "@/types/supply";
 import { BomForecastLine } from "./bom-forecast-line";
 import { BomLineComments } from "./bom-line-comments";
 import { untrackedLabel, type BomLineDetail } from "./bom-supply";
+import { breakSaving } from "./price-text";
 import { StatusDot } from "./status-dot";
 import { formatLeadTime, formatPrice, formatStock, LIFECYCLE_LABEL, STATUS_LABEL } from "./supply-format";
 import { VendorName } from "./vendor-name";
@@ -122,7 +123,7 @@ function Tracked({ result }: { result: SupplyBomLineResult }) {
         {result.watched ? null : <Badge variant="outline">Not watched</Badge>}
       </div>
       <dl className="flex flex-wrap gap-x-4 gap-y-0.5 tabular-nums">
-        <div className="flex gap-1.5"><dt className="text-muted-foreground">Distributors</dt><dd>{result.stock === null || result.stock === undefined ? "Not read" : formatStock(result.stock)}</dd></div>
+        <div className="flex gap-1.5"><dt className="text-muted-foreground">Distributors</dt><dd>{result.not_kept ? "Not kept" : result.stock === null || result.stock === undefined ? "Not read" : formatStock(result.stock)}</dd></div>
         <div className="flex gap-1.5"><dt className="text-muted-foreground">Stores</dt><dd><StoresCell stores={result.stores} /></dd></div>
         <div className="flex gap-1.5"><dt className="text-muted-foreground">Need</dt><dd className={result.short ? "text-destructive" : undefined}>{need}</dd></div>
       </dl>
@@ -159,13 +160,15 @@ function Tracked({ result }: { result: SupplyBomLineResult }) {
           ) : buy.sku}
           {" "}at {formatPrice(buy.unit_price, buy.currency)}: {formatPrice(buy.extended, buy.currency)}.
           {buy.covers ? "" : " No offer holds enough stock."}
-          {buy.waste ? <span className="block text-xs text-muted-foreground">{buy.waste.toLocaleString()} more than the build needs, worth {formatPrice(buy.waste_cost ?? "0", buy.currency)}, because of the smallest order.</span> : null}
+          {buy.saving ? (
+            <span className="block text-xs text-muted-foreground">
+              {breakSaving(buy.saving, buy.quantity)}.
+            </span>
+          ) : buy.waste ? <span className="block text-xs text-muted-foreground">{buy.waste.toLocaleString()} left over ({formatPrice(buy.waste_cost ?? "0", buy.currency)}): minimum order</span> : null}
           {buy.next_break ? (
             <span className="block text-xs text-muted-foreground">
-              At {buy.next_break.quantity.toLocaleString()} pieces the price is {formatPrice(buy.next_break.unit_price, buy.currency)} each:{" "}
-              {Number(buy.next_break.extra) < 0
-                ? `buying that many costs ${formatPrice(String(-Number(buy.next_break.extra)), buy.currency)} less in total.`
-                : `buying that many costs ${formatPrice(buy.next_break.extra, buy.currency)} more in total.`}
+              {buy.next_break.quantity.toLocaleString()} at {formatPrice(buy.next_break.unit_price, buy.currency)} would cost{" "}
+              {formatPrice(String(-Number(buy.next_break.extra)), buy.currency)} less, but stock is too low
             </span>
           ) : null}
         </p>

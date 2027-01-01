@@ -2,7 +2,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { Bell, Calculator, Database, Link2, RefreshCw, ShieldCheck, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Heading } from "@/components/ui/heading";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/types/auth";
@@ -106,9 +106,8 @@ function Body({ user }: { user: User | null }) {
 export function SettingsDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange: (open: boolean) => void; user: User | null }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[85vh] max-h-[720px] w-[90vw] max-w-5xl overflow-hidden p-0">
+      <DialogContent aria-describedby={undefined} className="flex h-[85vh] max-h-[720px] w-[90vw] max-w-5xl overflow-hidden p-0">
         <DialogTitle className="sr-only">Supply settings</DialogTitle>
-        <DialogDescription className="sr-only">What supply costing, health checks, alerts, reading, matching and reference data use.</DialogDescription>
         {open ? <Body user={user} /> : null}
       </DialogContent>
     </Dialog>

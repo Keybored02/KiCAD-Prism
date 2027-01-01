@@ -27,7 +27,7 @@ const PAGE = 100;
 export function ProjectPartsList({ projectId, variant, boards, currency, selectedId, onOpen, onAddToLibrary }: {
   projectId: string;
   variant: string;
-  /** The build the lines are priced for; undefined is the project's usual build. */
+  /** The build the lines are priced for; undefined is the project's own. */
   boards: number | undefined;
   currency: string;
   selectedId: string | null;
@@ -85,7 +85,7 @@ export function ProjectPartsList({ projectId, variant, boards, currency, selecte
       ) : null}
       {loaded.data ? (
         items.length === 0 && unmatched.length === 0 ? (
-          <p className="border border-dashed p-6 text-center text-sm text-muted-foreground">{narrowed ? "No part matches" : "No part of this BOM is known to Prism yet"}</p>
+          <p className="border border-dashed p-6 text-center text-sm text-muted-foreground">{narrowed ? "No part matches" : "No known part in this BOM"}</p>
         ) : (
           // The filters stay where they are and the list scrolls under them, as on the Parts tab; its column names stay at its top.
           <div className="themed-scrollbar max-h-[calc(100vh-12rem)] min-h-64 overflow-auto">

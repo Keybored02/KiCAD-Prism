@@ -6,7 +6,7 @@ from typing import Literal, Optional, Union
 
 from pydantic import Field
 
-from app.api.supply_bom_models import SupplyBomAlternate, SupplyBomComment, SupplyBomRollup
+from app.api.supply_bom_models import BreakSaving, SupplyBomAlternate, SupplyBomComment, SupplyBomRollup
 from app.api.supply_models import StoresState, SupplyModel, SupplyStatus
 from app.api.supply_parts_models import SupplyLifecycle, SupplyPartRow, SupplyPartsPage
 from app.api.supply_settings_models import AssessmentSeverity
@@ -35,11 +35,12 @@ class ProjectSupplyPart(SupplyModel):
     unit_price: Optional[str] = Field(description="In the offer's currency, unit_currency.")
     unit_currency: Optional[str]
     unit_price_in_total: Optional[str] = Field(description="The unit price in the total's currency; null when it cannot be converted.")
-    buy_quantity: Optional[int] = Field(description="Pieces the line's purchase buys: the need rounded to the offer's minimum and multiple.")
+    buy_quantity: Optional[int] = Field(description="Pieces the line's purchase buys: the need rounded to the offer's minimum and multiple, or a higher price break that costs less.")
     test_data: bool
     notes: int
     need: Optional[int] = Field(description="Pieces the build needs, spares included.")
     line_cost: Optional[str] = Field(description="What the line costs for the build, in the total's currency; null when bought with another line or not priced.")
+    saving: Optional[BreakSaving] = Field(description="When the line's purchase is at a higher price break: what it saves over the best offer for the need alone.")
     alerts: int = Field(description="Open alerts on the part.")
     prism_id: str = Field(description="The catalog component the symbol places; empty when none.")
     in_library: Optional[bool]
@@ -118,7 +119,7 @@ class ProjectSupply(SupplyModel):
     build_quantity: Optional[int] = Field(default=None, description="The boards the page is worked out for.")
     usual_build: Optional[int] = Field(default=None, description="The tracked project's usual build; null when it is not tracked.")
     attrition_percent: Optional[float] = Field(default=None, description="The spares, in percent; null is by kind of part.")
-    usual_spares: Optional[str] = Field(default=None, description="The tracked project's own spares: auto or a percent.")
+    spares: Optional[str] = Field(default=None, description='The spares it is worked out with: a percent, "auto" or "auto:2:0".')
     rollup: Optional[SupplyBomRollup] = None
     parts: Optional[list[ProjectSupplyPart]] = None
     cost_curve: Optional[list[ProjectCostPoint]] = Field(default=None, description="The cost at 1 to 10,000 boards and the chosen size.")
@@ -127,6 +128,67 @@ class ProjectSupply(SupplyModel):
     cost_history_left_out: Optional[list[CostDay]] = Field(default=None, description="The days left out because one price was read wrong.")
     releases: list[ProjectSupplyRelease]
     notes: list[SupplyBomComment]
+
+
+class PlanDistributor(SupplyModel):
+    connector_id: str
+    connector_name: str
+    provider: str
+    parts: int = Field(description="How many of the parts it is the one to buy from.")
+    goods: str
+    delivery: Optional[str] = Field(description="Null when no delivery cost is set for it, so the total leaves it out.")
+    to_free_delivery: Optional[str] = Field(description="How much more the parts would have to cost for delivery to be free.")
+
+
+class PlanLine(SupplyModel):
+    key: str = Field(description="The BOM line. A part on several lines is under the first one.")
+    part_id: str = Field(description="The part bought: the line's own, or an approved alternate.")
+    connector_id: str
+    sku: str
+    packaging: str
+    need: int = Field(description="Pieces the build needs, spares included.")
+    quantity: int = Field(description="Pieces to order: more than the need for a minimum order, a multiple or a price break that costs less.")
+    unit_price: str = Field(description="In the distributor's currency, currency.")
+    currency: str
+    cost: str = Field(description="In the plans' currency.")
+
+
+class PurchasePlan(SupplyModel):
+    """Which distributor to buy each part from, and what that costs. Amounts are in the plans' currency, without VAT and duties."""
+
+    total: str
+    goods: str
+    delivery: str
+    distributors: list[PlanDistributor]
+    lines: list[PlanLine]
+    extra_pieces: int = Field(description="Pieces beyond the need, over all lines.")
+    extra_cost: str = Field(description="What those pieces cost. It is part of the total.")
+    oldest_read: Optional[str] = Field(description="When the oldest of the plan's prices was read.")
+    test_data: bool
+
+
+class PlanLineLeftOut(SupplyModel):
+    key: str
+    manufacturer: str
+    mpn: str
+    reason: Literal["not_tracked", "no_price", "no_stock", "not_compared"] = Field(
+        description="no_stock: no distributor has enough for the whole order. not_compared: only distributors in left_out have it.")
+
+
+class ProjectPurchasePlans(SupplyModel):
+    """What buying a build costs, and cheaper ways to buy it: null when there are none."""
+
+    variant: str
+    build_quantity: int
+    spares: str = Field(description='The spares it is worked out with: a percent, "auto" or "auto:2:0".')
+    currency: str
+    rates_day: Optional[str]
+    current: Optional[PurchasePlan] = Field(description="Each part at its cheapest offer, as the costing buys it. Null when nothing can be bought.")
+    cheapest: Optional[PurchasePlan] = Field(description="The parts and their delivery cost the least. Null unless it costs less than current.")
+    fewer_deliveries: Optional[PurchasePlan] = Field(description="The fewest distributors that still cost less than current.")
+    not_bought: list[PlanLineLeftOut] = Field(description="Lines no plan can buy.")
+    without_rate: list[str] = Field(description="Currencies with no exchange rate. Offers in them are not looked at.")
+    left_out: list[str] = Field(description="Connector ids the plans do not look at, because there are too many distributors.")
 
 
 class ProjectChip(SupplyModel):

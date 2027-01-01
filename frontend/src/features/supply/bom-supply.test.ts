@@ -3,8 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { SemanticComponent } from "@/types/prism-selection";
 import type { SupplyBomLineResult } from "@/types/supply";
 import { buildLines, identityOf, isSupplyColumn, lcscOf, lineInput, lineKey, rowSupply, untrackedLabel } from "./bom-supply";
-import { rollupSentences } from "./bom-rollup-text";
-import { bomLineFixture, bomRollupFixture } from "./supply-test-fixtures";
+import { bomLineFixture } from "./supply-test-fixtures";
 
 function part(reference: string, fields: Record<string, string | number | boolean | null> = {}): SemanticComponent {
   return { componentUid: `cmp:${reference}`, reference, fields };
@@ -124,61 +123,3 @@ describe("a row's supply", () => {
     expect(untrackedLabel(result({ state: "ambiguous" }))).toBe("Several parts match");
   });
 });
-
-describe("the rollup in words", () => {
-  const rollup = bomRollupFixture({
-    lines: 10, tracked: 8, not_tracked: 2, watched: 6, at_risk: 1, short: 2, priced: 7, lines_priced: 7, parts: 8, currency: "EUR",
-    cost_build: "24.00", cost_per_board: "2.4000", can_build: 15, limited_by: "k", without_stock_data: 0, unchecked: 2, health: 7.5, health_status: "ok", health_assessed: 1, health_parts: 1,
-  });
-  const lines = [{ key: "k", manufacturer: "Acme", mpn: "B-1", quantity: 2, references: ["U1"] }];
-  const text = (sentences: ReturnType<typeof rollupSentences>) => sentences.map((sentence) => sentence.text);
-
-  it("says the stock is enough, what it costs, and what needs a look", () => {
-    const sentences = rollupSentences(rollup, 10, lines);
-    expect(text(sentences)).toEqual([
-      "Unconfirmed: 10 of 10, 2 unchecked",
-      expect.stringMatching(/24\.00.* to buy for 10 boards \(.*2\.40.* a board in use\), covers 7 of 10 lines/),
-      "1 at risk",
-      "Health 7.5 of 10",
-      "2 short for this build",
-      "2 not tracked",
-    ]);
-    expect(sentences.map((sentence) => sentence.tone)).toEqual(["warn", "warn", "bad", "plain", "bad", "warn"]);
-    const complete = rollupSentences({ ...rollup, lines_priced: 10, not_tracked: 0, unchecked: 0 }, 10, lines);
-    expect(complete[0].text).toBe("Stock covers 10 boards");
-    expect(complete[1].text).not.toContain("covers");
-    expect(complete[1].tone).toBe("plain");
-  });
-
-  it("says what a converted total was made of", () => {
-    const converted = rollupSentences({ ...rollup, converted: true, rates_day: "2026-03-02", original_costs: { EUR: "20.00", USD: "9.00" } }, 10, lines);
-    expect(converted[1].text).toContain("converted at the rates of 2026-03-02 (from 20.00 EUR and 9.00 USD), list prices without VAT or shipping");
-    const single = rollupSentences({ ...rollup, converted: true, rates_day: "2026-03-02", original_costs: { USD: "9.00" } }, 10, lines);
-    expect(single[1].text).not.toContain("(from");
-  });
-
-  it("names the part that limits the build when stock falls short", () => {
-    expect(text(rollupSentences({ ...rollup, can_build: 4 }, 10, lines))[0]).toBe("Can build 4 of 10, limited by B-1");
-    expect(rollupSentences({ ...rollup, can_build: 4 }, 10, lines)[0].tone).toBe("bad");
-  });
-
-  it("leaves health out when nothing has data, and calls a weak one bad", () => {
-    expect(text(rollupSentences({ ...rollup, health: null }, 10, lines))).not.toContain("Health");
-    const partial = rollupSentences({ ...rollup, health_assessed: 1, health_parts: 41 }, 10, lines).find((sentence) => sentence.text.startsWith("Health"));
-    expect([partial?.text, partial?.tone]).toEqual(["Health 7.5 of 10, 1 of 41 assessed", "warn"]);
-    const weak = rollupSentences({ ...rollup, health: 3.2, health_status: "error" }, 10, lines).find((sentence) => sentence.text.startsWith("Health"));
-    expect(weak).toMatchObject({ text: "Health 3.2 of 10", tone: "bad" });
-  });
-
-  it("says when there is nothing to go on", () => {
-    expect(text(rollupSentences({ ...rollup, can_build: null, tracked: 0, priced: 0, cost_build: null, currency: null, at_risk: 0, short: 0, not_tracked: 0, health: null }, 1, lines)))
-      .toEqual(["No parts tracked yet"]);
-    expect(text(rollupSentences({ ...rollup, can_build: null, at_risk: 0, short: 0, not_tracked: 0 }, 1, lines))[0]).toBe("No stock data yet");
-  });
-
-  it("refuses to total prices in two currencies", () => {
-    const mixed = rollupSentences({ ...rollup, cost_build: null, currency: null, at_risk: 0, short: 0, not_tracked: 0 }, 10, lines);
-    expect(text(mixed)).toContain("Prices are in more than one currency and the exchange rates are missing, so no total");
-  });
-});
-

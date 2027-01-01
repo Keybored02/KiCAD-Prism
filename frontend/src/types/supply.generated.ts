@@ -108,47 +108,32 @@ export interface AssessmentCheck {
   label: string;
 }
 
-/** The workspace's assessment, pricing, alerts and spares settings, as one form. */
+/** The workspace's assessment, pricing and alerts settings, as one form. */
 export interface AssessmentSettings {
   alert_likely_out_percent: number;
   /** The price rise, and the chance of running out within four weeks, that raise an alert when a part has no rule of its own. */
   alert_price_rise_percent: number;
   /** Prices in other currencies are converted to this one. */
   base_currency: string;
-  /** Connector ids, the most preferred first. */
-  distributor_order: string[];
   /** A last date to buy this many days away or less makes a last time buy an error; past it, fatal. */
   last_buy_error_days: number;
   /** A read is late when it is this many hours past when the part's schedule wanted it. */
   late_hours: number;
   lead_time_days: number;
-  /** Price the BOM at a preferred distributor with enough stock, else the cheapest. */
-  prefer_distributors: boolean;
   /** Lists and price history price at this quantity, unless a part has its own. */
   price_quantity: number;
   severity: Record<string, "ok" | "warning" | "error" | "fatal">;
-  /** Spares a costing orders: one percent for every part ("flat"), or by kind of part ("package"). */
-  spares_mode: "flat" | "package";
-  spares_others: number;
-  spares_percent: number;
-  spares_small_passives: number;
 }
 
 export interface AssessmentSettingsBody {
   alert_likely_out_percent?: number;
   alert_price_rise_percent?: number;
   base_currency?: string;
-  distributor_order?: string[];
   last_buy_error_days?: number;
   late_hours?: number;
   lead_time_days: number;
-  prefer_distributors?: boolean;
   price_quantity?: number;
   severity: Record<string, string>;
-  spares_mode?: string;
-  spares_others?: number;
-  spares_percent?: number;
-  spares_small_passives?: number;
 }
 
 export interface AssessmentSettingsView {
@@ -175,6 +160,36 @@ export interface BackInStock {
   quote_days: number | null;
   ratio: number | null;
   state: ForecastModelState;
+}
+
+/** One thing that differs from the reading before. */
+export interface BomCheckChange {
+  after: string;
+  before: string;
+  currency?: string | null;
+  what: "found" | "status" | "lifecycle" | "short" | "covered" | "price" | "lead_time";
+}
+
+export interface BomCheckReading {
+  checked_at: string;
+  checked_by_name: string;
+  id: string;
+  /** False while the distributors are being asked. */
+  settled: boolean;
+}
+
+export interface BomCheckReadingDetail {
+  /** By line key; only the lines that changed. */
+  changes: Record<string, BomCheckChange[]>;
+  checked_at: string;
+  checked_by_name: string;
+  /** When the reading it is compared with was taken; null for the first. */
+  compared_to: string | null;
+  id: string;
+  lookup: SupplyBomLookup;
+  progress: CheckProgress | null;
+  /** False while the distributors are being asked. */
+  settled: boolean;
 }
 
 export interface BomRead {
@@ -207,6 +222,13 @@ export interface BomWatched {
   lcsc_linked: number;
   skipped: BomSkippedLine[];
   watched: number;
+}
+
+export interface BreakSaving {
+  amount: string;
+  currency: string;
+  /** Pieces the build needs, fewer than the order. */
+  needed: number;
 }
 
 export interface BudgetCall {
@@ -290,6 +312,8 @@ export interface BudgetShare {
 
 export interface BuildIn {
   build_quantity: number;
+  /** A percent, "auto" (by package) or "auto:2:0" (small passives and other parts). Null keeps them. */
+  spares?: string | null;
 }
 
 export interface BuyState {
@@ -1184,6 +1208,22 @@ export interface NativePrice {
   price: string;
 }
 
+export interface NewBomCheck {
+  build_quantity: number;
+  file_name?: string;
+  lines: NewBomCheckLine[];
+  name: string;
+}
+
+export interface NewBomCheckLine {
+  key: string;
+  lcsc?: string;
+  manufacturer?: string;
+  mpn?: string;
+  quantity?: number;
+  references?: string[];
+}
+
 export interface NewCheck {
   kind: "bom" | "component";
   lines: CheckLine[];
@@ -1201,7 +1241,7 @@ export interface NewWorkItem {
 }
 
 export interface NextBreak {
-  /** What buying that many costs in total against the order; negative is cheaper. */
+  /** What buying that many costs in total against the order. Always negative: a break that costs more is left out. */
   extra: string;
   quantity: number;
   unit_price: string;
@@ -1446,13 +1486,6 @@ export interface PartLookup {
   part_id: string | null;
 }
 
-export interface PartName {
-  first_seen: string | null;
-  id: string;
-  manufacturer: string;
-  mpn: string;
-}
-
 /** Picks made on this part, and the distributors where it still waits for one. */
 export interface PartPackaging {
   needs_pick: PackagingNeedsPick[];
@@ -1520,6 +1553,46 @@ export interface PickIn {
 
 export interface PicksMade {
   picked: number;
+}
+
+export interface PlanDistributor {
+  connector_id: string;
+  connector_name: string;
+  /** Null when no delivery cost is set for it, so the total leaves it out. */
+  delivery: string | null;
+  goods: string;
+  /** How many of the parts it is the one to buy from. */
+  parts: number;
+  provider: string;
+  /** How much more the parts would have to cost for delivery to be free. */
+  to_free_delivery: string | null;
+}
+
+export interface PlanLine {
+  connector_id: string;
+  /** In the plans' currency. */
+  cost: string;
+  currency: string;
+  /** The BOM line. A part on several lines is under the first one. */
+  key: string;
+  /** Pieces the build needs, spares included. */
+  need: number;
+  packaging: string;
+  /** The part bought: the line's own, or an approved alternate. */
+  part_id: string;
+  /** Pieces to order: more than the need for a minimum order, a multiple or a price break that costs less. */
+  quantity: number;
+  sku: string;
+  /** In the distributor's currency, currency. */
+  unit_price: string;
+}
+
+export interface PlanLineLeftOut {
+  key: string;
+  manufacturer: string;
+  mpn: string;
+  /** no_stock: no distributor has enough for the whole order. not_compared: only distributors in left_out have it. */
+  reason: "not_tracked" | "no_price" | "no_stock" | "not_compared";
 }
 
 /** The distributor a person prefers for a part, and what it holds. */
@@ -1652,7 +1725,7 @@ export interface ProjectIn {
   connector_ids?: string[] | null;
   /** The packaging the project prefers: decides which listing is followed. */
   packaging?: "cut_tape" | "custom_reel" | "tape_reel" | "tube_tray" | "smallest";
-  /** What the cost is worked out with: "" the workspace setting, "auto" by package, or a percent. Null keeps it. */
+  /** A percent, "auto" (by package) or "auto:2:0" (small passives and other parts). Null keeps them. */
   spares?: string | null;
   /** The designs to follow: '' is the base design, the rest are named variants. */
   variants?: string[];
@@ -1750,6 +1823,28 @@ export interface ProjectPartsPage {
   unmatched: ProjectSupplyPart[];
 }
 
+/** What buying a build costs, and cheaper ways to buy it: null when there are none. */
+export interface ProjectPurchasePlans {
+  build_quantity: number;
+  /** The parts and their delivery cost the least. Null unless it costs less than current. */
+  cheapest: PurchasePlan | null;
+  currency: string;
+  /** Each part at its cheapest offer, as the costing buys it. Null when nothing can be bought. */
+  current: PurchasePlan | null;
+  /** The fewest distributors that still cost less than current. */
+  fewer_deliveries: PurchasePlan | null;
+  /** Connector ids the plans do not look at, because there are too many distributors. */
+  left_out: string[];
+  /** Lines no plan can buy. */
+  not_bought: PlanLineLeftOut[];
+  rates_day: string | null;
+  /** The spares it is worked out with: a percent, "auto" or "auto:2:0". */
+  spares: string;
+  variant: string;
+  /** Currencies with no exchange rate. Offers in them are not looked at. */
+  without_rate: string[];
+}
+
 /** How a project stands in supply, from its stored BOM. Without parts, only ``available``, ``has_usage``, the variants, releases and notes. */
 export interface ProjectSupply {
   /** The spares, in percent; null is by kind of part. */
@@ -1772,10 +1867,10 @@ export interface ProjectSupply {
   parts?: ProjectSupplyPart[] | null;
   releases: ProjectSupplyRelease[];
   rollup?: SupplyBomRollup | null;
+  /** The spares it is worked out with: a percent, "auto" or "auto:2:0". */
+  spares?: string | null;
   /** The tracked project's usual build; null when it is not tracked. */
   usual_build?: number | null;
-  /** The tracked project's own spares: auto or a percent. */
-  usual_spares?: string | null;
   variant: string;
   variants: string[];
 }
@@ -1785,7 +1880,7 @@ export interface ProjectSupplyPart {
   /** Open alerts on the part. */
   alerts: number;
   alternates: SupplyBomAlternate[];
-  /** Pieces the line's purchase buys: the need rounded to the offer's minimum and multiple. */
+  /** Pieces the line's purchase buys: the need rounded to the offer's minimum and multiple, or a higher price break that costs less. */
   buy_quantity: number | null;
   in_library: boolean | null;
   key: string;
@@ -1802,6 +1897,8 @@ export interface ProjectSupplyPart {
   prism_id: string;
   quantity: number;
   references: string;
+  /** When the line's purchase is at a higher price break: what it saves over the best offer for the need alone. */
+  saving: BreakSaving | null;
   short: boolean;
   state: "no_mpn" | "unknown" | "ambiguous" | "tracked";
   status: "ok" | "warning" | "error" | "fatal" | "unknown" | null;
@@ -1908,6 +2005,22 @@ export interface ProposedWaiver {
   proposed_by: string;
   reason: string;
   scope: string;
+}
+
+/** Which distributor to buy each part from, and what that costs. Amounts are in the plans' currency, without VAT and duties. */
+export interface PurchasePlan {
+  delivery: string;
+  distributors: PlanDistributor[];
+  /** What those pieces cost. It is part of the total. */
+  extra_cost: string;
+  /** Pieces beyond the need, over all lines. */
+  extra_pieces: number;
+  goods: string;
+  lines: PlanLine[];
+  /** When the oldest of the plan's prices was read. */
+  oldest_read: string | null;
+  test_data: boolean;
+  total: string;
 }
 
 export interface PushLevelsRequest {
@@ -2231,6 +2344,47 @@ export interface Runway {
   steady: number;
 }
 
+/** A saved check in the list, with the totals of its last finished reading. */
+export interface SavedBomCheck {
+  build_quantity: number;
+  checked_at: string | null;
+  created_at: string;
+  created_by_name: string;
+  file_name: string;
+  id: string;
+  line_count: number;
+  name: string;
+  rollup: SupplyBomRollup | null;
+  /** The distributors are being asked now. */
+  running: boolean;
+  /** How many lines have each status; a line nothing was found for is unknown. */
+  statuses: Record<string, number>;
+}
+
+export interface SavedBomCheckDetail {
+  build_quantity: number;
+  can_delete: boolean;
+  created_at: string;
+  created_by_name: string;
+  file_name: string;
+  id: string;
+  line_count: number;
+  lines: SavedBomLine[];
+  name: string;
+  reading: BomCheckReadingDetail;
+  /** Newest first. */
+  readings: BomCheckReading[];
+}
+
+export interface SavedBomLine {
+  key: string;
+  lcsc: string;
+  manufacturer: string;
+  mpn: string;
+  quantity: number;
+  references: string[];
+}
+
 export interface ScatterMissing {
   no_lead_time: number;
   no_rate: number;
@@ -2298,7 +2452,6 @@ export interface SettingsRanges {
   late_hours: [number, number];
   lead_time_days: [number, number];
   price_quantity: [number, number];
-  spares: [number, number];
 }
 
 export interface SettleUndone {
@@ -2472,17 +2625,20 @@ export interface SupplyBomBuy {
   extended: string;
   /** The extended price in the workspace's currency, when it can be told. */
   in_base: string | null;
+  /** A higher price break that would cost less in total, but isn't in stock. */
   next_break: NextBreak | null;
   /** The part bought: the line's own, or the approved alternate whose offer won. */
   part_id: string | null;
   product_url: string;
   provider: string;
-  /** What must be ordered: the need rounded up to the minimum order and multiples. */
+  /** What to order: the need rounded up to the minimum order and multiples, or a higher price break that costs less. */
   quantity: number;
+  /** When a higher price break is bought: what it saves over the best offer for the need alone. */
+  saving: BreakSaving | null;
   sku: string;
   test_data: boolean;
   unit_price: string;
-  /** Pieces bought beyond the need, because of the smallest order and its multiples. */
+  /** Pieces bought beyond the need, because of the smallest order, its multiples or a cheaper price break. */
   waste: number;
   waste_cost: string;
 }
@@ -2513,6 +2669,8 @@ export interface SupplyBomLineResult {
   /** How the manufacturer matched: missing and unmatched mean the part number alone found it; lcsc the symbol's LCSC number. */
   manufacturer_match: "exact" | "missing" | "unmatched" | "lcsc" | null;
   need: number;
+  /** In a saved check: the stock and prices are gone, because the distributor's terms limit storage. */
+  not_kept?: boolean | null;
   part_id: string | null;
   /** What the whole part needs when it is on several lines. */
   part_need?: number | null;
@@ -2663,6 +2821,10 @@ export interface SupplyConnector {
   csv_import: SupplyCsvImport | null;
   currency: string;
   daily_budget: number;
+  /** What one order costs to deliver, in currency (the workspace's when empty); null when not set. */
+  delivery_cost: string | null;
+  /** Delivery is free when the parts cost at least this; null when it never is. */
+  delivery_free_from: string | null;
   display_name: string;
   enabled: boolean;
   id: string;
@@ -3070,7 +3232,7 @@ export interface SupplyPartDetail {
   outlook: SupplyOutlook;
   packaging: PartPackaging;
   parameters: SupplyParameter[];
-  part: PartName;
+  part: SupplyPartName;
   /** The distributor a person prefers for this part: shown first. */
   preferred_connector_id: string | null;
   price: PartPrice;
@@ -3103,6 +3265,13 @@ export interface SupplyPartGroup {
 export interface SupplyPartGroups {
   items: SupplyPartGroup[];
   total: number;
+}
+
+export interface SupplyPartName {
+  first_seen: string | null;
+  id: string;
+  manufacturer: string;
+  mpn: string;
 }
 
 export interface SupplyPartRow {
@@ -3532,6 +3701,8 @@ export interface UpdateSupplyConnectorInput {
   catalogue?: boolean | null;
   currency?: string | null;
   daily_budget?: number | null;
+  delivery_cost?: string | null;
+  delivery_free_from?: string | null;
   display_name?: string | null;
   enabled?: boolean | null;
   interactive_reserve_pct?: number | null;
@@ -3562,6 +3733,7 @@ export interface UsageRefreshed {
 export interface UsualBuild {
   build_quantity: number;
   project_id: string;
+  spares: string;
 }
 
 export interface Wait {

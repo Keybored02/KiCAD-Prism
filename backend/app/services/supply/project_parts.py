@@ -34,6 +34,7 @@ def by_part(lines: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         kept["notes"] += line["notes"]
         kept["references"] = " ".join(text for text in (kept["references"], line["references"]) if text)
         kept["line_cost"] = kept["line_cost"] if kept["line_cost"] is not None else line["line_cost"]
+        kept["saving"] = kept.get("saving") or line.get("saving")
         kept["short"] = kept["short"] or line["short"]
     return merged
 
@@ -81,7 +82,7 @@ def _figure(line: dict[str, Any] | None, column: str) -> float | None:
 
 
 def page(
-    conn, project_id: str, *, variant: str = "", build_quantity: int | None = None, attrition_percent: float | None | str = project_supply.DEFAULT,
+    conn, project_id: str, *, variant: str = "", build_quantity: int | None = None, spares: project_supply.Asked = project_supply.DEFAULT,
     chip: str = "", query: str = "", only: str = "", vendor: str = "", sort: str = "", offset: int = 0, limit: int = 100, role: str | None = None,
 ) -> dict[str, Any]:
     """One page of the project's parts, as ``parts_view.list_parts`` lists them, each with its ``line``; ``chips`` count parts (a part on
@@ -90,7 +91,7 @@ def page(
 
     if chip and chip not in CHIPS:
         raise ValueError("That filter is not one Prism knows.")
-    lines = project_supply.project_lines(conn, project_id, variant, build_quantity, attrition_percent)
+    lines = project_supply.project_lines(conn, project_id, variant, build_quantity, spares)
     limiting = limiting_keys(lines)
     chips = []
     for key in CHIPS:

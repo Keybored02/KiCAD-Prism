@@ -86,6 +86,8 @@ class SupplyConnector(SupplyModel):
     retention_days: Optional[int] = Field(description="Days raw samples are kept before they are rolled into daily rows; null is the default (60).")
     keep_days: Optional[int] = Field(description="Days any history is kept, daily rows included; null keeps it for good.")
     keep_unused: bool = Field(description="The administrator holds the distributor's written leave to keep them.")
+    delivery_cost: Optional[str] = Field(description="What one order costs to deliver, in currency (the workspace's when empty); null when not set.")
+    delivery_free_from: Optional[str] = Field(description="Delivery is free when the parts cost at least this; null when it never is.")
     limits_storage: bool = Field(description="The distributor's terms limit storage: prices of parts not in use are kept only for a day after a read.")
     catalogue: bool = Field(description="Offers come from the provider's published catalogue (jlcparts) instead of an uploaded file.")
     catalogue_available: bool

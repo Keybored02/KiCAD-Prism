@@ -67,10 +67,9 @@ function serve(lines: ProjectSupplyPart[]) {
   });
 }
 
-/** The boards are set from the pencil on the Build tile. */
 async function boardsTo(count: number) {
-  fireEvent.click(await screen.findByRole("button", { name: "Change the number of boards" }));
-  const field = await screen.findByLabelText("Boards to cost");
+  if (!screen.queryByLabelText("Boards")) fireEvent.click(await screen.findByRole("button", { name: "Change the number of boards" }));
+  const field = await screen.findByLabelText("Boards");
   fireEvent.change(field, { target: { value: String(count) } });
   fireEvent.blur(field);
 }
@@ -119,7 +118,7 @@ describe("the project Supply tab", () => {
     renderTab();
     const history = await screen.findByRole("region", { name: "Cost over time" });
     expect(within(history).getByText(new RegExp(`up .*1\\.5.* since ${formatDay("2026-09-01")} · 2 of 3 lines priced`))).toBeTruthy();
-    expect(screen.getByText(/3\.20.* left over from minimum orders/)).toBeTruthy();
+    expect(screen.getByText(/3\.20.* left over/)).toBeTruthy();
   });
 
   it("shows what the build costs at other sizes and where the money goes, and a bar opens the part", async () => {
@@ -172,8 +171,8 @@ describe("the project Supply tab", () => {
   it("sends the boards to the costing, and the file follows them", async () => {
     renderTab();
     await boardsTo(250);
-    await waitFor(() => expect(mocked.getProjectSupply).toHaveBeenLastCalledWith("prj", "", 250, "", expect.anything()));
-    expect((await screen.findByRole("link", { name: "Download the costing for 250 boards as a zip" })).getAttribute("href")).toBe("/api/supply/projects/prj/costing.zip?build_quantity=250");
+    await waitFor(() => expect(mocked.getProjectSupply).toHaveBeenLastCalledWith("prj", "", 250, expect.anything()));
+    expect((await screen.findByRole("link", { name: "Costing" })).getAttribute("href")).toBe("/api/supply/projects/prj/costing.zip?build_quantity=250&spares=0");
   });
 
   it("answers whether the boards can be built and what stops it, and a chip filters the parts", async () => {
@@ -204,16 +203,30 @@ describe("the project Supply tab", () => {
     expect(screen.getByText("100 of 100 boards · 1 unchecked")).toBeTruthy();
   });
 
-  it("opens at the project's usual build and offers to keep another size as the usual one", async () => {
-    mocked.getProjectSupply.mockResolvedValue(supply({ build_quantity: 50, usual_build: 50 }));
-    vi.mocked(keepUsualBuild).mockResolvedValue({ project_id: "prj", build_quantity: 200 });
+  it("opens at the project's own boards and spares, tries other boards, and saves them only when asked", async () => {
+    mocked.getProjectSupply.mockImplementation(async (_project, _variant, boards) => supply({ build_quantity: boards ?? 50, spares: "5", attrition_percent: 5, usual_build: 50 }));
+    vi.mocked(keepUsualBuild).mockResolvedValue({ project_id: "prj", build_quantity: 200, spares: "5" });
     renderTab();
     expect(await screen.findByText(/of 50 boards/)).toBeTruthy();
-    expect(mocked.getProjectSupply).toHaveBeenCalledWith("prj", "", undefined, "", expect.anything());
-    expect(screen.queryByRole("button", { name: /as the usual build/ })).toBeNull();
+    expect(within(screen.getByLabelText("Headline")).getByText(/5% spares/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Costing" }).getAttribute("href")).toContain("build_quantity=50&spares=5");
+    fireEvent.click(screen.getByRole("button", { name: "Change the number of boards" }));
+    expect(screen.queryByRole("button", { name: "Save for this project" })).toBeNull();
     await boardsTo(200);
-    fireEvent.click(await screen.findByRole("button", { name: "Keep 200 as the usual build" }));
+    await waitFor(() => expect(mocked.getProjectSupply).toHaveBeenLastCalledWith("prj", "", 200, expect.anything()));
+    await waitFor(() => expect(mocked.getProjectParts).toHaveBeenLastCalledWith("prj", expect.objectContaining({ boards: 200 }), expect.anything()));
+    fireEvent.click(await screen.findByRole("button", { name: "Save for this project" }));
     await waitFor(() => expect(keepUsualBuild).toHaveBeenCalledWith("prj", 200));
+  });
+
+  it("has nothing to save for a project nobody tracks, and puts back what is not a number", async () => {
+    mocked.getProjectSupply.mockResolvedValue(supply({ usual_build: null }));
+    renderTab();
+    await boardsTo(0);
+    expect((screen.getByLabelText("Boards") as HTMLInputElement).value).toBe("100");
+    await boardsTo(20);
+    await screen.findByText(/of 20 boards/);
+    expect(screen.queryByRole("button", { name: "Save for this project" })).toBeNull();
   });
 
   it("shows how much of the build the stock covers, line by line, instead of a forecast tile", async () => {
@@ -235,6 +248,15 @@ describe("the project Supply tab", () => {
     expect(within(table).getByText(/20 × €0\.93/)).toBeTruthy();
   });
 
+  it("says what a line bought at a higher price break saves", async () => {
+    const parts = (supply().parts ?? []).map((part) => (part.key === "k2" ? { ...part, unit_price: "0.70", buy_quantity: 10, line_cost: "7.00", saving: { needed: 8, amount: "0.2", currency: "EUR" } } : part));
+    mocked.getProjectSupply.mockResolvedValue(supply({ parts }));
+    serve(parts);
+    renderTab();
+    const table = await screen.findByRole("region", { name: "Parts" });
+    expect(await within(table).findByText(/^10 instead of 8, saves €0\.20/)).toBeTruthy();
+  });
+
   it("counts a line without a part number as not covered, and lists it under Unchecked", async () => {
     const noMpn = projectLineFixture({ key: "none:796638-2|TB", manufacturer: "", mpn: "", quantity: 1, references: "J2", part_id: null, state: "no_mpn", status: null, stock: null, lifecycle: null, short: false, unit_price: null, notes: 0, need: 1 });
     const base = supply();
@@ -249,14 +271,6 @@ describe("the project Supply tab", () => {
     expect(await within(parts).findByText("No MPN")).toBeTruthy();
     await waitFor(() => expect(within(parts).queryByText("GOOD-1")).toBeNull());
     expect(screen.queryByText("In 8 weeks")).toBeNull();
-  });
-
-  it("leaves the spares to the project's tracking settings, and says which the cost has", async () => {
-    mocked.getProjectSupply.mockResolvedValue(supply({ attrition_percent: 10 }));
-    renderTab();
-    expect(await screen.findByText(/10% spares/)).toBeTruthy();
-    expect(screen.queryByLabelText("Spare parts, percent")).toBeNull();
-    expect(mocked.getProjectSupply).toHaveBeenLastCalledWith("prj", "", undefined, "", expect.anything());
   });
 
   it("says when the BOM has not been read, offers to read it now, and still offers tracking", async () => {
@@ -287,7 +301,7 @@ describe("the project Supply tab", () => {
     renderTab();
     await screen.findByLabelText("Design variant");
     await chooseOption("Design variant", "Lite");
-    await waitFor(() => expect(mocked.getProjectSupply).toHaveBeenLastCalledWith("prj", "Lite", undefined, "", expect.anything()));
+    await waitFor(() => expect(mocked.getProjectSupply).toHaveBeenLastCalledWith("prj", "Lite", undefined, expect.anything()));
   });
 
   it("starts the parts list again at the first page when the variant changes", async () => {

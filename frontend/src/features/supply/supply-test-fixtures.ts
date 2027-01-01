@@ -15,6 +15,8 @@ export function connectorFixture(overrides: Partial<SupplyConnector> = {}): Supp
     enabled: true,
     paused_reason: "",
     daily_budget: 1000,
+    delivery_cost: null,
+    delivery_free_from: null,
     retention_days: null,
     keep_days: null,
     limits_storage: false,
@@ -242,7 +244,7 @@ export function bomLineFixture(overrides: Partial<SupplyBomLineResult> = {}): Su
 export function bomBuyFixture(overrides: Partial<SupplyBomBuy> = {}): SupplyBomBuy {
   return {
     quantity: 1, unit_price: "1", currency: "EUR", extended: "1", in_base: "1", covers: true, connector_name: "Mouser", provider: "mouser",
-    test_data: false, sku: "SKU-1", product_url: "", waste: 0, waste_cost: "0", next_break: null, part_id: "p1", ...overrides,
+    test_data: false, sku: "SKU-1", product_url: "", waste: 0, waste_cost: "0", saving: null, next_break: null, part_id: "p1", ...overrides,
   };
 }
 
@@ -258,7 +260,7 @@ export function projectLineFixture(overrides: Partial<ProjectSupplyPart> = {}): 
   return {
     key: "k1", manufacturer: "Acme", mpn: "MPN-1", quantity: 1, references: "R1", part_id: "p1", state: "tracked", status: "ok", stock: 0,
     lifecycle: "active", short: false, unit_price: null, unit_currency: null, unit_price_in_total: null, buy_quantity: null, test_data: false,
-    notes: 0, need: 1, line_cost: null, alerts: 0, prism_id: "", in_library: true, alternates: [], status_from: null, stores: null, ...overrides,
+    notes: 0, need: 1, line_cost: null, saving: null, alerts: 0, prism_id: "", in_library: true, alternates: [], status_from: null, stores: null, ...overrides,
   };
 }
 

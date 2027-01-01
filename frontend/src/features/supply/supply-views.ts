@@ -11,7 +11,7 @@ export const SOURCES_PLACE = "/?section=supply&supplyView=sources";
 
 export interface SupplyPlace {
   tab: SupplyTab;
-  /** The BOM file tool, opened from Parts. */
+  /** The BOM file page, opened from Tracking. */
   tool: "bom-file" | null;
 }
 

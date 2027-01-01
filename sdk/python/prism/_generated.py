@@ -201,38 +201,26 @@ class AssessmentCheck(TypedDict, total=True):
 
 
 class AssessmentSettings(TypedDict, total=True):
-    """The workspace's assessment, pricing, alerts and spares settings, as one form."""
+    """The workspace's assessment, pricing and alerts settings, as one form."""
     alert_likely_out_percent: int
     alert_price_rise_percent: int
     base_currency: str
-    distributor_order: list[str]
     last_buy_error_days: int
     late_hours: int
     lead_time_days: int
-    prefer_distributors: bool
     price_quantity: int
     severity: dict[str, str]
-    spares_mode: str
-    spares_others: float
-    spares_percent: float
-    spares_small_passives: float
 
 
 class AssessmentSettingsBody(TypedDict, total=False):
     alert_likely_out_percent: int
     alert_price_rise_percent: int
     base_currency: str
-    distributor_order: list[str]
     last_buy_error_days: int
     late_hours: int
     lead_time_days: int
-    prefer_distributors: bool
     price_quantity: int
     severity: dict[str, str]
-    spares_mode: str
-    spares_others: float
-    spares_percent: float
-    spares_small_passives: float
 
 
 class AssessmentSettingsView(TypedDict, total=True):
@@ -427,6 +415,32 @@ class Body_upload_project_thumbnail(TypedDict, total=True):
     file: str
 
 
+class BomCheckChange(TypedDict, total=False):
+    """One thing that differs from the reading before."""
+    after: str
+    before: str
+    currency: str | None
+    what: str
+
+
+class BomCheckReading(TypedDict, total=True):
+    checked_at: str
+    checked_by_name: str
+    id: str
+    settled: bool
+
+
+class BomCheckReadingDetail(TypedDict, total=True):
+    changes: dict[str, list[BomCheckChange]]
+    checked_at: str
+    checked_by_name: str
+    compared_to: str | None
+    id: str
+    lookup: SupplyBomLookup
+    progress: CheckProgress | None
+    settled: bool
+
+
 class BomLineOut(TypedDict, total=True):
     fields: dict[str, str]
     key: str
@@ -488,6 +502,12 @@ class BomWatched(TypedDict, total=True):
     lcsc_linked: int
     skipped: list[BomSkippedLine]
     watched: int
+
+
+class BreakSaving(TypedDict, total=True):
+    amount: str
+    currency: str
+    needed: int
 
 
 class BudgetCall(TypedDict, total=False):
@@ -577,8 +597,9 @@ class BuildDetail(TypedDict, total=True):
     vendor_readiness: list[VendorReadiness]
 
 
-class BuildIn(TypedDict, total=True):
+class BuildIn(TypedDict, total=False):
     build_quantity: int
+    spares: str | None
 
 
 class BuildLogStep(TypedDict, total=True):
@@ -3365,6 +3386,10 @@ class Items_PackagingSeveral_(TypedDict, total=True):
     items: list[PackagingSeveral]
 
 
+class Items_SavedBomCheck_(TypedDict, total=True):
+    items: list[SavedBomCheck]
+
+
 class Items_SupplyAlert_(TypedDict, total=True):
     items: list[SupplyAlert]
 
@@ -4992,6 +5017,22 @@ class NeededFor(TypedDict, total=True):
     question: str
 
 
+class NewBomCheck(TypedDict, total=False):
+    build_quantity: int
+    file_name: str
+    lines: list[NewBomCheckLine]
+    name: str
+
+
+class NewBomCheckLine(TypedDict, total=False):
+    key: str
+    lcsc: str
+    manufacturer: str
+    mpn: str
+    quantity: int
+    references: list[str]
+
+
 class NewCheck(TypedDict, total=False):
     kind: str
     lines: list[CheckLine]
@@ -5287,6 +5328,14 @@ class PartManifest(TypedDict, total=True):
     symbol_name: str
 
 
+class PartName(TypedDict, total=False):
+    count: int
+    package: str | None
+    part_number: str | None
+    rail: str | None
+    value: str | None
+
+
 class PartPackaging(TypedDict, total=True):
     """Picks made on this part, and the distributors where it still waits for one."""
     needs_pick: list[PackagingNeedsPick]
@@ -5460,6 +5509,36 @@ class PlacementPart(TypedDict, total=True):
     value: str
     x: float
     y: float
+
+
+class PlanDistributor(TypedDict, total=True):
+    connector_id: str
+    connector_name: str
+    delivery: str | None
+    goods: str
+    parts: int
+    provider: str
+    to_free_delivery: str | None
+
+
+class PlanLine(TypedDict, total=True):
+    connector_id: str
+    cost: str
+    currency: str
+    key: str
+    need: int
+    packaging: str
+    part_id: str
+    quantity: int
+    sku: str
+    unit_price: str
+
+
+class PlanLineLeftOut(TypedDict, total=True):
+    key: str
+    manufacturer: str
+    mpn: str
+    reason: str
 
 
 class PoolAndWorkers(TypedDict, total=True):
@@ -5925,6 +6004,21 @@ class ProjectPropertiesTitleBlock(TypedDict, total=False):
     title: str
 
 
+class ProjectPurchasePlans(TypedDict, total=True):
+    """What buying a build costs, and cheaper ways to buy it: null when there are none."""
+    build_quantity: int
+    cheapest: PurchasePlan | None
+    currency: str
+    current: PurchasePlan | None
+    fewer_deliveries: PurchasePlan | None
+    left_out: list[str]
+    not_bought: list[PlanLineLeftOut]
+    rates_day: str | None
+    spares: str
+    variant: str
+    without_rate: list[str]
+
+
 class ProjectRelease(TypedDict, total=False):
     commit_hash: str
     date: str
@@ -5978,8 +6072,8 @@ class ProjectSupply(TypedDict, total=False):
     parts: list[ProjectSupplyPart] | None
     releases: list[ProjectSupplyRelease]
     rollup: SupplyBomRollup | None
+    spares: str | None
     usual_build: int | None
-    usual_spares: str | None
     variant: str
     variants: list[str]
 
@@ -6001,6 +6095,7 @@ class ProjectSupplyPart(TypedDict, total=True):
     prism_id: str
     quantity: int
     references: str
+    saving: BreakSaving | None
     short: bool
     state: str
     status: str | None
@@ -6139,6 +6234,19 @@ class PublishResult(TypedDict, total=True):
     filename: str
     publish: PublishRecord
     release: ForgeRelease
+
+
+class PurchasePlan(TypedDict, total=True):
+    """Which distributor to buy each part from, and what that costs. Amounts are in the plans' currency, without VAT and duties."""
+    delivery: str
+    distributors: list[PlanDistributor]
+    extra_cost: str
+    extra_pieces: int
+    goods: str
+    lines: list[PlanLine]
+    oldest_read: str | None
+    test_data: bool
+    total: str
 
 
 class PushCommentsView(TypedDict, total=True):
@@ -6819,6 +6927,44 @@ class SaveImportDraftsRequest(TypedDict, total=False):
     drafts: dict[str, dict[str, Any]]
 
 
+class SavedBomCheck(TypedDict, total=True):
+    """A saved check in the list, with the totals of its last finished reading."""
+    build_quantity: int
+    checked_at: str | None
+    created_at: str
+    created_by_name: str
+    file_name: str
+    id: str
+    line_count: int
+    name: str
+    rollup: SupplyBomRollup | None
+    running: bool
+    statuses: dict[str, int]
+
+
+class SavedBomCheckDetail(TypedDict, total=True):
+    build_quantity: int
+    can_delete: bool
+    created_at: str
+    created_by_name: str
+    file_name: str
+    id: str
+    line_count: int
+    lines: list[SavedBomLine]
+    name: str
+    reading: BomCheckReadingDetail
+    readings: list[BomCheckReading]
+
+
+class SavedBomLine(TypedDict, total=True):
+    key: str
+    lcsc: str
+    manufacturer: str
+    mpn: str
+    quantity: int
+    references: list[str]
+
+
 class SavedImportDrafts(TypedDict, total=True):
     saved: int
 
@@ -6985,7 +7131,6 @@ class SettingsRanges(TypedDict, total=True):
     late_hours: list[Any]
     lead_time_days: list[Any]
     price_quantity: list[Any]
-    spares: list[Any]
 
 
 class SettleUndone(TypedDict, total=True):
@@ -7011,7 +7156,7 @@ class SetupReadiness(TypedDict, total=False):
     etag: str
     missing: list[MissingFact]
     overloads: list[Overload]
-    parts: dict[str, app__sim_studio__readiness__PartName]
+    parts: dict[str, PartName]
     prepare: list[PatchOperation]
     questions: list[Question]
     revision: int
@@ -7376,6 +7521,7 @@ class SupplyBomBuy(TypedDict, total=True):
     product_url: str
     provider: str
     quantity: int
+    saving: BreakSaving | None
     sku: str
     test_data: bool
     unit_price: str
@@ -7406,6 +7552,7 @@ class SupplyBomLineResult(TypedDict, total=False):
     lifecycle: str | None
     manufacturer_match: str | None
     need: int
+    not_kept: bool | None
     part_id: str | None
     part_need: int | None
     preferred: PreferredStanding | None
@@ -7532,6 +7679,8 @@ class SupplyConnector(TypedDict, total=False):
     csv_import: SupplyCsvImport | None
     currency: str
     daily_budget: int
+    delivery_cost: str | None
+    delivery_free_from: str | None
     display_name: str
     enabled: bool
     id: str
@@ -7884,7 +8033,7 @@ class SupplyPartDetail(TypedDict, total=True):
     outlook: SupplyOutlook
     packaging: PartPackaging
     parameters: list[SupplyParameter]
-    part: app__api__supply_parts_models__PartName
+    part: SupplyPartName
     preferred_connector_id: str | None
     price: PartPrice
     problem: str | None
@@ -7912,6 +8061,13 @@ class SupplyPartGroups(TypedDict, total=True):
     """The matching parts grouped by the projects that use them, tracked projects first."""
     items: list[SupplyPartGroup]
     total: int
+
+
+class SupplyPartName(TypedDict, total=True):
+    first_seen: str | None
+    id: str
+    manufacturer: str
+    mpn: str
 
 
 class SupplyPartRow(TypedDict, total=False):
@@ -8538,6 +8694,8 @@ class UpdateSupplyConnectorInput(TypedDict, total=False):
     catalogue: bool | None
     currency: str | None
     daily_budget: int | None
+    delivery_cost: str | None
+    delivery_free_from: str | None
     display_name: str | None
     enabled: bool | None
     interactive_reserve_pct: int | None
@@ -8604,6 +8762,7 @@ class UserSession(TypedDict, total=False):
 class UsualBuild(TypedDict, total=True):
     build_quantity: int
     project_id: str
+    spares: str
 
 
 class ValidationAsset(TypedDict, total=True):
@@ -8985,21 +9144,6 @@ class app__api__fabrication_view_models__PlacementView(TypedDict, total=True):
     warnings: list[str]
 
 
-class app__api__supply_parts_models__PartName(TypedDict, total=True):
-    first_seen: str | None
-    id: str
-    manufacturer: str
-    mpn: str
-
-
-class app__sim_studio__readiness__PartName(TypedDict, total=False):
-    count: int
-    package: str | None
-    part_number: str | None
-    rail: str | None
-    value: str | None
-
-
 class GeneratedClient:
     """One method per operation in the /api/v1 OpenAPI document."""
 
@@ -9308,6 +9452,14 @@ class GeneratedClient:
             body=body,
         )
 
+    def check_again(self, check_id: str) -> SavedBomCheckDetail:
+        """Check Again"""
+        return self._request(
+            "POST",
+            "/api/v1/supply/bom/checks/{check_id}/again",
+            path_params={"check_id": check_id},
+        )
+
     def check_catalog_draft(self, *, body: dict[str, Any] | None = None) -> DraftCheckResult:
         """Check a draft symbol or footprint"""
         return self._request(
@@ -9505,13 +9657,13 @@ class GeneratedClient:
             query={"revisionId": revisionId},
         )
 
-    def costing_zip(self, project_id: str, *, variant: str = '', build_quantity: int = 1) -> Any:
+    def costing_zip(self, project_id: str, *, variant: str = '', build_quantity: int = 1, spares: str = '') -> Any:
         """Costing Zip"""
         return self._request(
             "GET",
             "/api/v1/supply/projects/{project_id}/costing.zip",
             path_params={"project_id": project_id},
-            query={"variant": variant, "build_quantity": build_quantity},
+            query={"variant": variant, "build_quantity": build_quantity, "spares": spares},
         )
 
     def count_unmatched_parts(self, source_id: str) -> UnmatchedCounts:
@@ -10077,6 +10229,15 @@ class GeneratedClient:
         return self._request(
             "GET",
             "/api/v1/ops/event-health",
+        )
+
+    def export_check(self, check_id: str, *, format: str = 'xlsx', reading: str | None = None) -> Any:
+        """Export Check"""
+        return self._request(
+            "GET",
+            "/api/v1/supply/bom/checks/{check_id}/export",
+            path_params={"check_id": check_id},
+            query={"format": format, "reading": reading},
         )
 
     def export_import_proposals_csv(self, session_id: str) -> Any:
@@ -11451,6 +11612,13 @@ class GeneratedClient:
             "/api/v1/remote-provider/categories",
         )
 
+    def list_checks(self) -> Items_SavedBomCheck_:
+        """List Checks"""
+        return self._request(
+            "GET",
+            "/api/v1/supply/bom/checks",
+        )
+
     def list_comments(self, project_id: str) -> Items_SupplyBomComment_:
         """List Comments"""
         return self._request(
@@ -11931,6 +12099,15 @@ class GeneratedClient:
             body=body,
         )
 
+    def open_check(self, check_id: str, *, reading: str | None = None) -> SavedBomCheckDetail:
+        """Open Check"""
+        return self._request(
+            "GET",
+            "/api/v1/supply/bom/checks/{check_id}",
+            path_params={"check_id": check_id},
+            query={"reading": reading},
+        )
+
     def ops_cancel_job(self, job_id: str) -> JobCancelOut:
         """Ask an ops-selected job to cancel"""
         return self._request(
@@ -12267,6 +12444,24 @@ class GeneratedClient:
             "/api/v1/projects/{project_id}/release-studio/builds/{build_id}/publish",
             path_params={"project_id": project_id, "build_id": build_id},
             body=body,
+        )
+
+    def purchase_plan_zip(self, project_id: str, plan: str, *, variant: str = '', build_quantity: int | None = None, spares: str = '') -> Any:
+        """Purchase Plan Zip"""
+        return self._request(
+            "GET",
+            "/api/v1/supply/projects/{project_id}/purchase-plans/{plan}.zip",
+            path_params={"project_id": project_id, "plan": plan},
+            query={"variant": variant, "build_quantity": build_quantity, "spares": spares},
+        )
+
+    def purchase_plans(self, project_id: str, *, variant: str = '', build_quantity: int | None = None, spares: str = '') -> ProjectPurchasePlans:
+        """Purchase Plans"""
+        return self._request(
+            "GET",
+            "/api/v1/supply/projects/{project_id}/purchase-plans",
+            path_params={"project_id": project_id},
+            query={"variant": variant, "build_quantity": build_quantity, "spares": spares},
         )
 
     def push_comments(self, project_id: str) -> PushCommentsView:
@@ -12630,6 +12825,14 @@ class GeneratedClient:
             path_params={"project_id": project_id, "build_id": build_id},
         )
 
+    def remove(self, check_id: str) -> None:
+        """Remove"""
+        return self._request(
+            "DELETE",
+            "/api/v1/supply/bom/checks/{check_id}",
+            path_params={"check_id": check_id},
+        )
+
     def remove_alternate(self, component_id: str, part_id: str) -> None:
         """Remove Alternate"""
         return self._request(
@@ -12869,6 +13072,14 @@ class GeneratedClient:
         return self._request(
             "POST",
             "/api/v1/catalog/artifacts/maintenance",
+        )
+
+    def save(self, *, body: dict[str, Any] | None = None) -> SavedBomCheckDetail:
+        """Save"""
+        return self._request(
+            "POST",
+            "/api/v1/supply/bom/checks",
+            body=body,
         )
 
     def save_import_proposal_drafts(self, session_id: str, *, body: dict[str, Any] | None = None) -> SavedImportDrafts:

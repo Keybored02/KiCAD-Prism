@@ -34,12 +34,12 @@ export function RunwaySection({ page, panels, onOpen }: { page: SupplyInsightsPa
       {panels.scatter ? (
         <ChartCard
           title="Stock left against lead time"
-          answer={short.length === 0 ? "No part runs out before an order could arrive" : `${short.length} ${short.length === 1 ? "part runs" : "parts run"} out before an order could arrive`}
+          answer={short.length === 0 ? "No part runs out before a new order arrives" : `${short.length} ${short.length === 1 ? "part runs" : "parts run"} out before a new order arrives`}
         >
           <Suspense fallback={<Skeleton className="h-64 w-full" />}><RunwayScatter points={page.scatter} onOpen={onOpen} /></Suspense>
           {missing.no_rate + missing.no_lead_time > 0 ? (
             <p className="mt-1 text-xs text-muted-foreground">
-              Not drawn: {missing.no_rate} without a falling rate yet{missing.no_lead_time ? `, ${missing.no_lead_time} without a quoted lead time` : ""}.
+              Not drawn: {missing.no_rate} not falling{missing.no_lead_time ? `, ${missing.no_lead_time} without a lead time` : ""}
             </p>
           ) : null}
         </ChartCard>

@@ -43,7 +43,7 @@ export function CatalogSupplyBar({ filter, onFilter, rows, standing, role, onCha
     try {
       const { watched, skipped } = await watchCatalogComponents(toWatch, choice);
       const done = watched === 1 ? "Tracking 1 part" : `Tracking ${watched} parts`;
-      if (skipped > 0) toast.warning(done, { description: `${skipped} left out: Prism does not know their manufacturer yet. Admin or QA can add it in Review.` });
+      if (skipped > 0) toast.warning(done, { description: `${skipped} left out: unknown manufacturer. Add it in Review.` });
       else toast.success(done);
       setChoosing(false);
       onClearPicks();

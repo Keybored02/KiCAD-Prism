@@ -12,8 +12,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Mapping, Sequence, cast
 
-from app.services.supply import attention, bom_comments, clock, bom_lookup, cost_history, freshness, tracking, usage
-from app.services.supply import settings as supply_settings
+from app.services.supply import attention, attrition, bom_comments, clock, bom_lookup, cost_history, freshness, tracking, usage
 
 _WORST_FIRST = {"fatal": 0, "error": 1, "warning": 2, "unknown": 3, "ok": 4}
 MAX_RELEASES = 20
@@ -27,26 +26,15 @@ _GOOD = ("ok", "warning", None)
 _BAD = ("error", "fatal")
 
 
-# "Spares as the workspace has them set", until the request names its own.
+# The project's own spares, until the request names others.
 DEFAULT = "default"
+Asked = attrition.Spares | str  # the spares, or ``DEFAULT``
 
 
-def attrition_of(spares: str) -> float | None | str:
-    """The spares a request asks for: "auto" is by package (None), a number is that percent for every part, empty is the workspace's
-    setting (``DEFAULT``)."""
+def attrition_of(spares: str) -> Asked:
+    """The spares a request asks for (``attrition.parse``); empty is the project's own (``DEFAULT``)."""
 
-    text = (spares or "").strip().lower()
-    if text == "auto":
-        return None
-    if not text:
-        return DEFAULT
-    try:
-        percent = float(text)
-    except ValueError as exc:
-        raise ValueError("Spares are \"auto\" or a percent from 0 to 100.") from exc
-    if not 0 <= percent <= 100:
-        raise ValueError("Spares are \"auto\" or a percent from 0 to 100.")
-    return percent
+    return attrition.parse(spares) if (spares or "").strip() else DEFAULT
 
 
 def bom_line(row: dict[str, Any]) -> bom_lookup.BomLine:
@@ -59,16 +47,17 @@ def bom_line(row: dict[str, Any]) -> bom_lookup.BomLine:
 
 
 def _parts_with_ids(
-    conn, rows: list[dict[str, Any]], build_quantity: int, notes: dict[str, int], attrition_percent: float | None = 0, *, curve: bool = True,
+    conn, rows: list[dict[str, Any]], build_quantity: int, notes: dict[str, int], spares: attrition.Spares = attrition.NONE,
+    bought_from: frozenset[str] | None = None, *, curve: bool = True,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], list[dict[str, Any]], list[str]]:
     """The BOM lines as the page and the MCP tool read them, the rollup, the cost curve (empty without ``curve``), and referenced part
     ids."""
 
     lines = [bom_line(row) for row in rows]
     # What is read does not depend on the build size: it is read once, and priced for the chosen size and for the curve.
-    loaded = bom_lookup.load(conn, lines, **bom_lookup.library_readers(conn))
-    result = bom_lookup.price(conn, loaded, build_quantity, attrition_percent)
-    costs = bom_lookup.cost_curve(loaded, sorted({*CURVE_SIZES, build_quantity}), attrition_percent) if curve else []
+    loaded = bom_lookup.load(conn, lines, bought_from=bought_from, **bom_lookup.library_readers(conn))
+    result = bom_lookup.price(conn, loaded, build_quantity, spares)
+    costs = bom_lookup.cost_curve(loaded, sorted({*CURVE_SIZES, build_quantity}), spares) if curve else []
     part_ids = sorted({entry["part_id"] for entry in result["lines"].values() if entry.get("part_id")})
     alerts = attention.open_counts(conn, clock.now(), attention.PART, part_ids) if part_ids else {}
     converted = bool(result["rollup"]["converted"])
@@ -86,6 +75,7 @@ def _parts_with_ids(
             "unit_price_in_total": _unit_in_total(buy) if converted else buy.get("unit_price"), "buy_quantity": buy.get("quantity"), "test_data": bool(buy.get("test_data")), "notes": notes.get(row["key"], 0), "need": entry.get("need"),
             # The line's cost for the build, in the total's currency; none for a line bought with another line or not priced.
             "line_cost": None if entry.get("bought_with") or not buy else (buy.get("in_base") if converted else buy.get("extended")),
+            "saving": buy.get("saving"),
             "alerts": alerts.get(part_id, 0),
             "prism_id": row.get("prism_id") or "", "in_library": entry.get("in_library"),
             "alternates": entry.get("alternates") or [], "status_from": entry.get("status_from"),
@@ -97,11 +87,11 @@ def _parts_with_ids(
 
 
 def _parts(
-    conn, rows: list[dict[str, Any]], build_quantity: int, notes: dict[str, int], attrition_percent: float | None = 0,
+    conn, rows: list[dict[str, Any]], build_quantity: int, notes: dict[str, int], spares: attrition.Spares = attrition.NONE,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], list[dict[str, Any]]]:
     """The BOM lines as the page and the MCP tool read them, the rollup for the build, and the cost curve."""
 
-    parts, rollup, curve, _part_ids = _parts_with_ids(conn, rows, build_quantity, notes, attrition_percent)
+    parts, rollup, curve, _part_ids = _parts_with_ids(conn, rows, build_quantity, notes, spares)
     return parts, rollup, curve
 
 
@@ -207,11 +197,10 @@ def _where_the_money_goes(parts: list[dict[str, Any]], converted: bool) -> dict[
     }
 
 
-def usual_attrition(conn, tracked: dict[str, Any] | None) -> float | None:
-    """The spares a project is costed with when nothing asks for others: its own when it is tracked and has them, else the workspace's."""
+def usual_attrition(tracked: Mapping[str, Any] | None) -> attrition.Spares:
+    """The spares a project is costed with when nothing asks for others: its own. An untracked project has none."""
 
-    chosen = attrition_of((tracked or {}).get("spares") or "")
-    return supply_settings.load(conn).spares.default_attrition() if chosen == DEFAULT else chosen
+    return attrition.parse((tracked or {}).get("spares") or "")
 
 
 # A kept rollup older than this is worked out again even with no mark: "read is late" and other findings move with the clock.
@@ -344,9 +333,9 @@ def usual_rollup(
     part_ids: list[str] = []
     rollup: dict[str, Any] | None = None
     if rows:
-        loaded = bom_lookup.load(conn, [bom_line(row) for row in rows], **bom_lookup.library_readers(conn))
+        loaded = bom_lookup.load(conn, [bom_line(row) for row in rows], bought_from=tracking.bought_from(conn, project), **bom_lookup.library_readers(conn))
         # As it comes back from being kept (numbers as JSON gives them), so a kept and a fresh rollup read the same.
-        rollup = json.loads(json.dumps(bom_lookup.price(conn, loaded, int(project["build_quantity"]), usual_attrition(conn, project))["rollup"], default=str))
+        rollup = json.loads(json.dumps(bom_lookup.price(conn, loaded, int(project["build_quantity"]), usual_attrition(project))["rollup"], default=str))
         part_ids = [*loaded.per_board, *(other for others in loaded.alternates.values() for other in others)]
     _keep_rollup(conn, project_id, variant, seen, rollup, part_ids)
     return rollup
@@ -387,13 +376,13 @@ def refresh_rollups(conn) -> int:
 
 
 def build_of(
-    conn, project_id: str, build_quantity: int | None, attrition_percent: float | None | str, fallback_build: int = 100,
-) -> tuple[dict[str, Any] | None, int, float | None]:
-    """The tracked project, and the build and spares a page prices for: as asked, else the project's usual ones, else
-    ``fallback_build`` boards with the workspace's spares. An empty ``project_id`` is no project."""
+    conn, project_id: str, build_quantity: int | None, asked: Asked, fallback_build: int = 100,
+) -> tuple[dict[str, Any] | None, int, attrition.Spares]:
+    """The tracked project, and the build and spares a page prices for: as asked, else the project's own, else
+    ``fallback_build`` boards without spares. An empty ``project_id`` is no project."""
 
     tracked = tracking.tracked_project(conn, project_id) if project_id else None
-    spares = usual_attrition(conn, tracked) if attrition_percent == DEFAULT else cast(float | None, attrition_percent)
+    spares = usual_attrition(tracked) if asked == DEFAULT else cast(attrition.Spares, asked)
     if build_quantity is None:
         build_quantity = (int(tracked["build_quantity"]) if tracked else None) or fallback_build
     return tracked, build_quantity, spares
@@ -407,31 +396,31 @@ def _notes_by_line(notes: list[dict[str, Any]]) -> dict[str, int]:
 
 
 def project_lines(
-    conn, project_id: str, variant: str = "", build_quantity: int | None = None, attrition_percent: float | None | str = DEFAULT,
+    conn, project_id: str, variant: str = "", build_quantity: int | None = None, asked: Asked = DEFAULT,
 ) -> list[dict[str, Any]]:
     """The project's BOM lines priced for a build, as the overview's ``parts`` has them; empty when the BOM has not been read."""
 
-    tracked, build_quantity, attrition_percent = build_of(conn, project_id, build_quantity, attrition_percent)
+    tracked, build_quantity, spares = build_of(conn, project_id, build_quantity, asked)
     rows = usage.project_rows(conn, project_id, variant)
     if not rows:
         return []
     notes_by_line = _notes_by_line(bom_comments.for_project(conn, project_id))
     # The usual build's lines are kept with the overview: a page, a sort or a chip reads them instead of pricing the BOM again.
-    if _is_usual(conn, tracked, build_quantity, attrition_percent):
-        kept = _kept_overview(conn, project_id, variant, build_quantity, attrition_percent)
+    if _is_usual(tracked, build_quantity, spares):
+        kept = _kept_overview(conn, project_id, variant, build_quantity, spares)
         if kept is not None:
             return _overlay_live_part_fields(conn, kept["overview"]["parts"], notes_by_line)
-    return _parts_with_ids(conn, rows, build_quantity, notes_by_line, attrition_percent, curve=False)[0]
+    return _parts_with_ids(conn, rows, build_quantity, notes_by_line, spares, tracking.bought_from(conn, tracked), curve=False)[0]
 
 
-def _is_usual(conn, tracked: dict[str, Any] | None, build_quantity: int, attrition_percent: float | None) -> bool:
-    """Whether this is the tracked project's usual build and spares: the one build whose overview is kept."""
+def _is_usual(tracked: dict[str, Any] | None, build_quantity: int, spares: attrition.Spares) -> bool:
+    """Whether these are the tracked project's own build and spares: the one build whose overview is kept."""
 
-    return tracked is not None and build_quantity == int(tracked["build_quantity"]) and attrition_percent == usual_attrition(conn, tracked)
+    return tracked is not None and build_quantity == int(tracked["build_quantity"]) and spares == usual_attrition(tracked)
 
 
 def _kept_overview(
-    conn, project_id: str, variant: str, build_quantity: int, attrition_percent: float | None, *, allow_stale: bool = True,
+    conn, project_id: str, variant: str, build_quantity: int, spares: attrition.Spares, *, allow_stale: bool = True,
 ) -> dict[str, Any] | None:
     """The kept overview of the usual build, when it can be served: ``overview`` and ``rollup`` from the kept row, ``refresh`` when
     it is stale but still served (only a broadcast or part mark made it stale, and a background refresh will work it out again)."""
@@ -443,7 +432,7 @@ def _kept_overview(
     if not (
         isinstance(cached, dict)
         and cached.get("build_quantity") == build_quantity
-        and cached.get("attrition_percent") == attrition_percent
+        and cached.get("spares") == attrition.to_text(spares)
         and isinstance(cached.get("parts"), list)
         and isinstance(cached.get("cost_curve"), list)
         and isinstance(entry["data"].get("rollup"), dict)
@@ -472,16 +461,15 @@ def overview(
     project_id: str,
     variant: str = "",
     build_quantity: int | None = None,
-    attrition_percent: float | None | str = DEFAULT,
+    asked: Asked = DEFAULT,
     *,
     allow_stale: bool = True,
 ) -> dict[str, Any]:
-    """``build_quantity`` None is the tracked project's usual build, else 100; ``attrition_percent`` ``DEFAULT`` is the project's own
-    spares when it is tracked and has them, else the workspace's."""
+    """``build_quantity`` None is the tracked project's usual build, else 100; ``asked`` ``DEFAULT`` is the project's own spares."""
 
-    tracked, build_quantity, attrition_percent = build_of(conn, project_id, build_quantity, attrition_percent)
+    tracked, build_quantity, spares = build_of(conn, project_id, build_quantity, asked)
     usual = int(tracked["build_quantity"]) if tracked else None
-    is_usual = _is_usual(conn, tracked, build_quantity, attrition_percent)
+    is_usual = _is_usual(tracked, build_quantity, spares)
     # Capture the freshness snapshot BEFORE reading BOM rows so any concurrent
     # BOM write that commits while we read invalidates the cached overview.
     seen = freshness.seen(conn)[0] if is_usual else ""
@@ -502,7 +490,7 @@ def overview(
     money: dict[str, Any] | None = None
 
     if is_usual:
-        kept = _kept_overview(conn, project_id, variant, build_quantity, attrition_percent, allow_stale=allow_stale)
+        kept = _kept_overview(conn, project_id, variant, build_quantity, spares, allow_stale=allow_stale)
         if kept is not None:
             parts = _overlay_live_part_fields(conn, kept["overview"]["parts"], notes_by_line)
             rollup = kept["rollup"]
@@ -513,14 +501,14 @@ def overview(
 
     if parts is None or rollup is None or curve is None:
         parts, rollup, curve, rollup_part_ids = _parts_with_ids(
-            conn, rows, build_quantity, notes_by_line, attrition_percent
+            conn, rows, build_quantity, notes_by_line, spares, tracking.bought_from(conn, tracked)
         )
         money = _where_the_money_goes(parts, bool(rollup.get("converted")))
         if is_usual:
             normalized_rollup = json.loads(json.dumps(rollup, default=str))
             overview_cache = {
                 "build_quantity": build_quantity,
-                "attrition_percent": attrition_percent,
+                "spares": attrition.to_text(spares),
                 "parts": parts,
                 "cost_curve": curve,
                 "money": money,
@@ -538,44 +526,44 @@ def overview(
     history, left_out = _cost_history(conn, project_id, variant)
     status_now = {part["part_id"]: part["status"] for part in parts if part["part_id"]}
     return {
-        "available": True, "has_usage": has_usage, "variant": variant, "build_quantity": build_quantity, "usual_build": usual, "attrition_percent": attrition_percent, "usual_spares": (tracked or {}).get("spares"),
+        "available": True, "has_usage": has_usage, "variant": variant, "build_quantity": build_quantity, "usual_build": usual, "attrition_percent": attrition.flat_percent(spares),
+        "spares": attrition.to_text(spares),
         "variants": usage.project_variants(conn, project_id), "rollup": rollup,
         "parts": parts, "cost_curve": curve, "money": money, "cost_history": history, "cost_history_left_out": left_out, "releases": _releases(conn, project_id, status_now, build_quantity), "notes": notes,
     }
 
 
 COST_HEADER = (
-    "Manufacturer", "Part number", "References", "Per board", "For the build", "Status", "In stock", "Lead time (days)",
+    "Manufacturer", "Part number", "References", "Per board", "For the build", "To buy", "Status", "In stock", "Lead time (days)",
     "Distributor", "Distributor part number", "Unit price", "Currency", "Cost for the build",
 )
 NO_VENDOR = "No distributor"
 
 
-def _costed(conn, project_id: str, variant: str, build_quantity: int, attrition_percent: float | None | str) -> tuple[list[dict[str, Any]], dict[str, Any]] | None:
+def _costed(conn, project_id: str, variant: str, build_quantity: int, asked: Asked) -> tuple[list[dict[str, Any]], dict[str, Any]] | None:
     """The stored BOM rows and what pricing them for a build says. None when the BOM has not been read."""
 
-    if attrition_percent == DEFAULT:
-        attrition_percent = usual_attrition(conn, tracking.tracked_project(conn, project_id))
+    tracked, build_quantity, spares = build_of(conn, project_id, build_quantity, asked)
     rows = usage.project_rows(conn, project_id, variant)
     if not rows:
         return None
     lines = [bom_line(row) for row in rows]
-    return rows, bom_lookup.lookup(conn, lines, build_quantity, attrition_percent, **bom_lookup.library_readers(conn))
+    return rows, bom_lookup.lookup(conn, lines, build_quantity, spares, bought_from=tracking.bought_from(conn, tracked), **bom_lookup.library_readers(conn))
 
 
-def _cost_line(row: dict[str, Any], entry: dict[str, Any]) -> list[Any]:
+def cost_line(row: dict[str, Any], entry: dict[str, Any]) -> list[Any]:
     from app.services.supply.csv_cells import safe_cell
 
     buy = entry.get("buy") or {}
     return [
-        safe_cell(row["manufacturer"]), safe_cell(row["mpn"]), safe_cell(row["references"]), row["quantity"], entry["need"],
+        safe_cell(row["manufacturer"]), safe_cell(row["mpn"]), safe_cell(row["references"]), row["quantity"], entry["need"], buy.get("quantity", ""),
         entry.get("status") or "not tracked", "" if entry.get("stock") is None else entry["stock"], entry.get("lead_time_days") or "",
         safe_cell(buy.get("connector_name", "")), safe_cell(buy.get("sku", "")), buy.get("unit_price", ""), buy.get("currency", ""),
         buy.get("extended", "") if not entry.get("bought_with") else "with another line",
     ]
 
 
-def _csv_text(rows: list[list[Any]], footer: list[list[Any]] | None = None) -> str:
+def csv_text(rows: list[list[Any]], footer: list[list[Any]] | None = None) -> str:
     import csv
     import io
 
@@ -596,16 +584,16 @@ def _whole_csv(rows: list[dict[str, Any]], result: dict[str, Any]) -> str:
     rollup = result["rollup"]
     footer: list[list[Any]] = []
     if rollup["cost_build"] is not None:
-        blank = [""] * 10
+        blank = [""] * (len(COST_HEADER) - 3)
         footer = [
             ["Total", *blank, rollup["currency"], rollup["cost_build"]],
             ["Per board", *blank, rollup["currency"], rollup["cost_per_board"]],
             ["Prices are list prices without VAT or shipping." + (" Converted at the rates of %s." % rollup["rates_day"] if rollup["converted"] else "")],
         ]
-    return _csv_text([_cost_line(row, result["lines"][row["key"]]) for row in rows], footer)
+    return csv_text([cost_line(row, result["lines"][row["key"]]) for row in rows], footer)
 
 
-def _vendor_csvs(rows: list[dict[str, Any]], result: dict[str, Any]) -> dict[str, str]:
+def vendor_csvs(rows: list[dict[str, Any]], result: dict[str, Any]) -> dict[str, str]:
     """The same costing split by the distributor each line is priced at, one CSV a distributor, each with what it adds up to. A line
     bought with another line goes with that line; lines with no price are together under ``NO_VENDOR``."""
 
@@ -621,17 +609,17 @@ def _vendor_csvs(rows: list[dict[str, Any]], result: dict[str, Any]) -> dict[str
             buy = entry.get("buy")
             if buy and not entry.get("bought_with"):
                 totals[buy["currency"]] = totals.get(buy["currency"], Decimal(0)) + Decimal(buy["extended"])
-        blank = [""] * 10
+        blank = [""] * (len(COST_HEADER) - 3)
         footer = [["Total", *blank, currency, format(total.normalize(), "f")] for currency, total in sorted(totals.items())]
-        files[vendor] = _csv_text([_cost_line(row, entry) for row, entry in pairs], footer)
+        files[vendor] = csv_text([cost_line(row, entry) for row, entry in pairs], footer)
     return files
 
 
-def _file_name(text: str) -> str:
+def file_name(text: str) -> str:
     return "".join(ch if ch.isalnum() or ch in "-_ ." else "_" for ch in text).strip(" .")[:60] or "file"
 
 
-def costing_zip(conn, project_id: str, variant: str = "", build_quantity: int = 1, attrition_percent: float | None | str = DEFAULT) -> bytes | None:
+def costing_zip(conn, project_id: str, variant: str = "", build_quantity: int = 1, asked: Asked = DEFAULT) -> bytes | None:
     """The project's costing as one zip: the whole costing, the costing by distributor, the draft RoHS and REACH declaration and the trade
     classification, each a CSV. None when the BOM has not been read."""
 
@@ -640,15 +628,15 @@ def costing_zip(conn, project_id: str, variant: str = "", build_quantity: int = 
 
     from app.services.supply import compliance_draft, trade
 
-    costed = _costed(conn, project_id, variant, build_quantity, attrition_percent)
+    costed = _costed(conn, project_id, variant, build_quantity, asked)
     if costed is None:
         return None
     rows, result = costed
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("costing.csv", _whole_csv(rows, result))
-        for vendor, text in _vendor_csvs(rows, result).items():
-            archive.writestr(f"costing-by-distributor/{_file_name(vendor)}.csv", text)
+        for vendor, text in vendor_csvs(rows, result).items():
+            archive.writestr(f"costing-by-distributor/{file_name(vendor)}.csv", text)
         archive.writestr("compliance.csv", compliance_draft.to_csv(compliance_draft.build(conn, rows)))
         archive.writestr("trade-classification.csv", trade.to_csv(trade.build(conn, rows)))
     return out.getvalue()

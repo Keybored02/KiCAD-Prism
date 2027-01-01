@@ -133,13 +133,12 @@ reads **Unconfirmed**.
 
 ### Spares
 
-Spares are added to what a build needs, rounded up to whole parts. In
-**Supply settings → Costing → Spares** an administrator chooses either **Same
-for every part** (default 0%) or **By part type**: **Small passives (01005 to
-0603)** default to 2% and **Other parts** to 0%. A part is a small passive when
-its footprint name starts like a resistor, capacitor, inductor, ferrite, LED
-or diode and names one of those sizes. A tracked project can set its own
-spares.
+Spares are added to what a build needs, rounded up to whole parts. Set them
+in the project's tracking settings, on its **Supply** tab, either **Same for
+every part** or **By package**: **01005 to 0603 passives** start at 2% and
+**Other parts** at 0%. A part is a small passive when its footprint name starts
+like a resistor, capacitor, inductor, ferrite, LED or diode and names one of
+those sizes. A new project has no spares.
 
 ## What it costs
 
@@ -150,18 +149,59 @@ For each part, Prism prices the whole quantity the build needs (with spares):
 2. The unit price is the price break at or below the order quantity.
 3. An offer whose distributor quoted a single quantity (Avnet names one) has
    no price for a larger order: Prism doesn't stretch a quote.
-4. Offers that have enough stock win over cheaper offers that don't. Among
-   those, the cheapest wins, unless **Use a preferred distributor when it has
-   the stock** is on: then a part's own preferred distributor, then the
-   workspace's order, wins when it has the stock.
+4. In a tracked project, only the distributors under **Bought from** in its
+   tracking settings count, for the stock too.
+5. Offers that have enough stock win over cheaper offers that don't. Among
+   those, the part's preferred distributor (its star) wins, then the cheapest.
+6. A larger order wins when it costs less. If 8 pieces cost 7.20 at the best
+   offer and 10 pieces cost 7.00 at another's next price break, Prism buys the
+   10, as long as the stock covers them. The line then says **10 instead of 8,
+   saves €0.20**. A larger order that costs more is not shown.
 
-What the minimum order or multiple forces you to buy beyond the need is shown
-as **left over**. **Cost per board** leaves it out; the cost of the build
+What you buy beyond the need, because of a minimum order, a multiple or a
+cheaper price break, is shown as **left over**. **Cost per board** leaves it out; the cost of the build
 includes it.
+
+### Suggested purchase plans
+
+The cheapest offer on every line can mean a delivery from every distributor.
+Open **Suggested purchase plans** on the project's **Supply** tab to see what
+the build costs with delivery, and the ways to pay less. They follow the boards
+shown and the project's spares.
+
+| Plan | What it is |
+| --- | --- |
+| Current | Each part at the offer the cost of the build uses. |
+| Cheapest | The parts and their delivery cost the least. |
+| Fewer deliveries | The fewest distributors that still cost less than now. |
+
+A plan shows only when it saves money, with how much. Otherwise the table says
+**No cheaper way found**.
+
+- Every plan buys the same lines. Under **Parts**, the table says how many
+  lines that is. Open **Lines not bought** to
+  see which ones cannot be bought and why.
+- Only offers whose stock covers the whole order count.
+- A part with a preferred distributor stays there while it has the stock.
+- An administrator sets what a distributor charges to deliver, and the order
+  from which delivery is free, in **Supply → Sources**, under **Edit settings**
+  on the distributor's card. Without that, the total leaves the delivery out and
+  the plan shows **Not set**.
+- To reach free delivery, a plan moves lines from another distributor when that
+  costs less. It never adds pieces for it.
+- When **Count stock of** names one packaging, a plan uses only offers in it, so
+  it doesn't mix cut tape and reels. Each line says its packaging.
+- The download is a zip: `plan.csv` with every line, what to buy and where, and
+  one CSV for each distributor. Lines that can't be bought are also in
+  `No distributor.csv`.
+- VAT and duties are not included. Prism doesn't order.
+- The same figures are in the [API](/KiCAD-Prism/automate/api-and-tokens/), at
+  `/api/supply/projects/{project_id}/purchase-plans`.
 
 Prices are distributors' list prices, without VAT or shipping. A part shows
 one price in lists and on its sheet: the cheapest offer whose stock covers
-its minimum order, at the part's **Price quantity** (100 unless changed).
+its minimum order, at the part's **Price quantity** (100 unless changed). It
+doesn't look at larger orders.
 When no offer is orderable, it shows the cheapest backorder with its lead
 time, then the price when it was last in stock. A range across distributors
 shows only when at least two sell the part.

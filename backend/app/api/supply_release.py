@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import asyncio
 from functools import partial
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 
 from app.services.supply import clock
 from app.api.supply_store import store as _store
@@ -19,11 +19,12 @@ from app.services import project_service
 from app.api.supply_call import run_supply
 from app.api.supply_models import JobProgress
 from app.api.supply_release_models import (
-    ProjectPartsPage, ProjectSupply, ReleaseBomKept, ReleaseCheck, ReleaseCompliance, ReleaseSnapshot,
+    ProjectPartsPage, ProjectPurchasePlans, ProjectSupply, ReleaseBomKept, ReleaseCheck, ReleaseCompliance, ReleaseSnapshot,
 )
 from app.core.security import AuthenticatedUser, require_supply_reader, require_supply_tracker
 from app.services.supply import (
-    catalog_read, compliance_draft, project_parts, project_supply, release_bom, release_check, release_source, usage,
+    catalog_read, compliance_draft, project_parts, project_plans, project_supply, release_bom, release_check, release_source,
+    usage,
 )
 
 from app.services.supply import release_snapshot as snapshot_jobs  # noqa: E402
@@ -38,22 +39,30 @@ def _has_schematic(project) -> bool:
     return project_service.find_schematic_file(project.path, anchor=project.project_file) is not None
 
 
+def _attrition(spares: str) -> project_supply.Asked:
+    try:
+        return project_supply.attrition_of(spares)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _file_stem(name: str) -> str:
+    return "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in name)[:60]
+
+
 @router.get("/{project_id}/supply", response_model=ProjectSupply, response_model_exclude_unset=True)
 async def project_overview(
     project_id: str,
     build_quantity: int | None = Query(default=None, ge=1, le=1_000_000),
     variant: str = Query(default="", max_length=120),
-    spares: str = Query(default="", max_length=12),
+    spares: str = Query(default="", max_length=24),
     user: AuthenticatedUser = Depends(require_supply_reader),
 ) -> dict[str, Any]:
     """The project's parts, planned builds, releases (with what changed since) and line notes, from its stored BOM. Calls no distributor.
     ``spares`` is "auto" (by package) or a percent."""
 
     project = await asyncio.to_thread(get_project_for_role_or_404, project_id, user.role)
-    try:
-        attrition = project_supply.attrition_of(spares)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    attrition = _attrition(spares)
 
     def read() -> dict[str, Any]:
         with _store().connection() as conn:
@@ -70,7 +79,7 @@ async def project_parts_page(
     project_id: str,
     build_quantity: int | None = Query(default=None, ge=1, le=1_000_000),
     variant: str = Query(default="", max_length=120),
-    spares: str = Query(default="", max_length=12),
+    spares: str = Query(default="", max_length=24),
     chip: str = Query(default="", max_length=20),
     q: str = Query(default="", max_length=200),
     only: str = Query(default="", max_length=60),
@@ -84,15 +93,12 @@ async def project_parts_page(
     (``chip`` keeps one), and the lines no part matches. ``q`` that is a board reference finds the lines that carry it."""
 
     await asyncio.to_thread(get_project_for_role_or_404, project_id, user.role)
-    try:
-        attrition = project_supply.attrition_of(spares)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    attrition = _attrition(spares)
 
     def read() -> dict[str, Any]:
         with _store().connection() as conn:
             return project_parts.page(
-                conn, project_id, variant=variant, build_quantity=build_quantity, attrition_percent=attrition, chip=chip, query=q,
+                conn, project_id, variant=variant, build_quantity=build_quantity, spares=attrition, chip=chip, query=q,
                 only=only, vendor=vendor, sort=sort, offset=offset, limit=limit, role=user.role,
             )
 
@@ -108,21 +114,74 @@ async def costing_zip(
     project_id: str,
     variant: str = Query(default="", max_length=120),
     build_quantity: int = Query(default=1, ge=1, le=1_000_000),
+    spares: str = Query(default="", max_length=24),
     user: AuthenticatedUser = Depends(require_supply_reader),
 ) -> Response:
     """The costing as a zip: the whole costing, the costing by distributor, the draft RoHS and REACH declaration and the trade classification."""
 
     project = await asyncio.to_thread(get_project_for_role_or_404, project_id, user.role)
+    attrition = _attrition(spares)
 
     def read() -> bytes | None:
         with _store().connection() as conn:
-            return project_supply.costing_zip(conn, project_id, variant, build_quantity)
+            return project_supply.costing_zip(conn, project_id, variant, build_quantity, attrition)
 
     content = await _run(read)
     if content is None:
         raise HTTPException(status_code=404, detail="This project's BOM has not been read yet")
-    name = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in (project.name or project_id))[:60]
+    name = _file_stem(project.name or project_id)
     return Response(content=content, media_type="application/zip", headers={"Content-Disposition": attachment_disposition(f"{name}-costing-{build_quantity}.zip")})
+
+
+@router.get("/{project_id}/purchase-plans", response_model=ProjectPurchasePlans)
+async def purchase_plans(
+    project_id: str,
+    variant: str = Query(default="", max_length=120),
+    build_quantity: int | None = Query(default=None, ge=1, le=1_000_000),
+    spares: str = Query(default="", max_length=24),
+    user: AuthenticatedUser = Depends(require_supply_reader),
+) -> dict[str, Any]:
+    """What buying a build costs with delivery, and cheaper ways to buy it. It calculates from stored prices, calls no distributor and
+    orders nothing. ``spares`` is a percent, "auto" (by package) or "auto:2:0" (small passives and other parts)."""
+
+    await asyncio.to_thread(get_project_for_role_or_404, project_id, user.role)
+    attrition = _attrition(spares)
+
+    def read() -> dict[str, Any] | None:
+        with _store().connection() as conn:
+            return project_plans.for_project(conn, project_id, variant, build_quantity, attrition)
+
+    found = await _run(read)
+    if found is None:
+        raise HTTPException(status_code=404, detail="This project's BOM has not been read yet")
+    return found
+
+
+@router.get(
+    "/{project_id}/purchase-plans/{plan}.zip",
+    response_class=Response,
+    responses={200: {"description": "The plan and a file for each distributor, as CSVs in one zip.", "content": {"application/zip": {}}}},
+)
+async def purchase_plan_zip(
+    project_id: str,
+    plan: Annotated[str, Path(pattern=r"^(current|cheapest|fewer_deliveries)$")],
+    variant: str = Query(default="", max_length=120),
+    build_quantity: int | None = Query(default=None, ge=1, le=1_000_000),
+    spares: str = Query(default="", max_length=24),
+    user: AuthenticatedUser = Depends(require_supply_reader),
+) -> Response:
+    """A purchase plan as files: the whole BOM, one CSV for each distributor, and the lines the plan does not buy."""
+
+    project = await asyncio.to_thread(get_project_for_role_or_404, project_id, user.role)
+    attrition = _attrition(spares)
+
+    def read() -> tuple[int, bytes]:
+        with _store().connection() as conn:
+            return project_plans.plan_zip(conn, project_id, plan, variant, build_quantity, attrition)
+
+    boards, content = await _run(read)
+    name = _file_stem(project.name or project_id)
+    return Response(content=content, media_type="application/zip", headers={"Content-Disposition": attachment_disposition(f"{name}-{plan}-{boards}.zip")})
 
 
 def _build_of_project(project_id: str, build_id: str) -> None:
@@ -204,7 +263,7 @@ async def release_compliance(
     if snapshot["compliance"] is None:
         raise HTTPException(status_code=404, detail="This release was published before drafts were kept")
     if format == "csv":
-        name = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in snapshot["tag"])[:60] or "release"
+        name = _file_stem(snapshot["tag"]) or "release"
         return Response(
             content=compliance_draft.to_csv(snapshot["compliance"]),
             media_type="text/csv; charset=utf-8",

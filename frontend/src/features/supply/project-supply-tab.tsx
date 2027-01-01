@@ -23,21 +23,25 @@ import { ProjectReadNow } from "./project-read-now";
 import { getProjectSupply } from "./supply-api";
 import { keepUsualBuild } from "./tracking-api";
 import { SettleBadge } from "./settle-badge";
+import { PurchasePlans } from "./purchase-plans";
 import { TrackProjectButton } from "./track-project-dialog";
 import { useLoaded } from "./use-loaded";
 import { OutOfDateChip } from "./out-of-date-chip";
 
-function costingUrl(projectId: string, variant: string, boards: number): string {
-  const query = new URLSearchParams({ build_quantity: String(boards) });
+/** The boards and spares a page is worked out for. */
+interface Build { boards: number; spares: string }
+
+function costingUrl(projectId: string, variant: string, { boards, spares }: Build): string {
+  const query = new URLSearchParams({ build_quantity: String(boards), spares });
   if (variant) query.set("variant", variant);
   return `/api/supply/projects/${encodeURIComponent(projectId)}/costing.zip?${query.toString()}`;
 }
 
-/** The costing for the tab's board count as a zip: the whole costing, the costing by distributor, the compliance draft and the trade classification, each a CSV. */
-function CostingButton({ projectId, variant, boards }: { projectId: string; variant: string; boards: number }) {
+/** The costing for the tab's build as a zip: the whole costing, the costing by distributor, the compliance draft and the trade classification, each a CSV. */
+function CostingButton({ projectId, variant, build }: { projectId: string; variant: string; build: Build }) {
   return (
     <Button asChild variant="outline" size="sm">
-      <a href={costingUrl(projectId, variant, boards)} aria-label={`Download the costing for ${boards.toLocaleString()} boards as a zip`}>
+      <a href={costingUrl(projectId, variant, build)} title="Download the costing as a zip">
         <Download className="h-4 w-4" />Costing
       </a>
     </Button>
@@ -48,12 +52,12 @@ function CostingButton({ projectId, variant, boards }: { projectId: string; vari
 export function ProjectSupplyTab({ projectId, user, actionsSlot }: { projectId: string; user: User | null; actionsSlot?: HTMLElement | null }) {
   const allowed = canOpenSupply(user?.role);
   const [variant, setVariant] = useState("");
-  // The boards a person typed; until then the page is for the project's usual build (100 when it has none).
+  // The boards a person set; until then the page is for the project's own (100 when it has none).
   const [boardsChoice, setBoards] = useState<number | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [adding, setAdding] = useState<ProjectSupplyPart | null>(null);
   const fetcher = useCallback(
-    (signal: AbortSignal) => getProjectSupply(projectId, variant, boardsChoice ?? undefined, "", signal),
+    (signal: AbortSignal) => getProjectSupply(projectId, variant, boardsChoice ?? undefined, signal),
     [projectId, variant, boardsChoice],
   );
   const loaded = useLoaded<ProjectSupply>(allowed ? `projects/${projectId}/supply/${variant}|${boardsChoice ?? "usual"}` : null, fetcher, "Could not load the project's supply");
@@ -69,6 +73,7 @@ export function ProjectSupplyTab({ projectId, user, actionsSlot }: { projectId: 
   }
   const supply = loaded.data ?? last;
   if (!supply) return <Skeleton className="h-48 w-full" aria-label="Loading the project's supply" />;
+  const spares = supply.spares ?? "0";
   // A part opens its sheet over the page, with `part` in the address so Back closes it.
   const open = (partId: string) => setSearchParams((current) => { const next = new URLSearchParams(current); next.set("part", partId); return next; });
   // The buttons sit on the page's title row when the page gives a place for them, else at the end of this row.
@@ -76,13 +81,17 @@ export function ProjectSupplyTab({ projectId, user, actionsSlot }: { projectId: 
     <>
       <OutOfDateChip />
       <SettleBadge projectId={projectId} onChanged={loaded.retry} />
-      {supply.available ? <CostingButton projectId={projectId} variant={variant} boards={boards} /> : null}
-      <TrackProjectButton projectId={projectId} onChanged={loaded.retry} />
+      {supply.available ? <CostingButton projectId={projectId} variant={variant} build={{ boards, spares }} /> : null}
+      <TrackProjectButton projectId={projectId} boards={boards} onChanged={loaded.retry} />
     </>
   );
+  const own = supply.usual_build == null || supply.usual_build === boards;
+  const save = () => void keepUsualBuild(projectId, boards).then(() => loaded.refresh(), (error: unknown) => {
+    toast.error(error instanceof Error ? error.message : "Could not save the boards");
+  });
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {supply.variants.length > 0 ? (
           <OptionSelect
             size="sm" label="Design variant" value={variant} onChange={setVariant}
@@ -93,16 +102,12 @@ export function ProjectSupplyTab({ projectId, user, actionsSlot }: { projectId: 
       </div>
       {actionsSlot ? createPortal(actions, actionsSlot) : null}
       {supply.available ? (
-        // A change of boards reloads the page: the old figures stay, dimmed, so the pencil and the filters keep their place.
+        // A change of boards reloads the page: the old figures stay, dimmed, so the filters keep their place.
         <div className={`space-y-6 transition-opacity ${loaded.status === "loading" ? "opacity-50" : ""}`} aria-busy={loaded.status === "loading"}>
-          <ProjectHeadline
-            supply={supply} boards={boards} onOpenPart={open} onBoards={setBoards}
-            onKeepUsual={() => void keepUsualBuild(projectId, boards).then(() => loaded.refresh(), (error: unknown) => {
-              toast.error(error instanceof Error ? error.message : "Could not keep the usual build");
-            })}
-          />
+          <ProjectHeadline supply={supply} boards={boards} onOpenPart={open} onBoards={setBoards} onSave={own ? undefined : save} />
           <ProjectCostCards supply={supply} boards={boards} onOpenPart={open} />
           <ProjectCostHistory supply={supply} />
+          <PurchasePlans projectId={projectId} variant={variant} boards={boards} spares={spares} parts={supply.parts ?? []} canSetDelivery={user?.role === "admin"} />
         </div>
       ) : null}
       {supply.available ? null : supply.has_schematic === false ? (

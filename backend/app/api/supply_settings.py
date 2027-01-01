@@ -1,4 +1,4 @@
-"""Supply settings API: what the assessment weighs, prices, alerts and spares (``supply/settings.py``).
+"""Supply settings API: what the assessment weighs, prices and alerts (``supply/settings.py``).
 
 Everyone who can read supply data sees the settings and the defaults. Changing them is for administrators.
 """
@@ -37,7 +37,7 @@ def _view(conn, current: workspace.Settings) -> dict[str, Any]:
         "defaults": workspace.to_dto(workspace.DEFAULTS),
         "checks": [{"id": check, "label": label, "area": rules.CHECK_AREA[check]} for check, label in rules.CHECK_LABELS.items()],
         "ranges": {"lead_time_days": list(rules.LEAD_TIME_RANGE), "last_buy_error_days": list(rules.LAST_BUY_ERROR_RANGE), "late_hours": list(rules.LATE_HOURS_RANGE),
-                   "spares": list(workspace.SPARES_RANGE), "alert_price_rise_percent": list(workspace.ALERT_PRICE_RISE_RANGE),
+                   "alert_price_rise_percent": list(workspace.ALERT_PRICE_RISE_RANGE),
                    "alert_likely_out_percent": list(workspace.ALERT_LIKELY_OUT_RANGE),
                    "price_quantity": list(workspace.PRICE_QUANTITY_RANGE)},
         "currencies": _currencies(conn, current.pricing.base_currency),

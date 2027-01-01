@@ -314,19 +314,52 @@ class BomLookupTests(unittest.TestCase):
         buy = self.lookup([{"key": "r", "manufacturer": "Acme", "mpn": "REELED", "quantity": 2}], build=100)["lines"]["r"]["buy"]
         self.assertEqual((buy["quantity"], buy["unit_price"], buy["extended"]), (3000, "0.05", "150"), "200 needed, a reel of 3,000 bought")
 
-    def test_rounding_to_a_reel_is_counted_as_waste_and_the_next_break_is_shown(self) -> None:
+    def test_rounding_to_a_reel_is_counted_as_waste(self) -> None:
         part_id = self.part("Acme", "WASTED")
         self.offer(part_id, "REEL", stock=50000, moq=1, multiple=1, breaks=[[1, "0.1000"], [100, "0.0800"], [1000, "0.0500"]])
         result = self.lookup([{"key": "w", "manufacturer": "Acme", "mpn": "WASTED", "quantity": 1}], build=150)
         buy = result["lines"]["w"]["buy"]
         self.assertEqual((buy["quantity"], buy["waste"], buy["waste_cost"]), (150, 0, "0"), "no minimum, nothing wasted")
-        self.assertEqual(buy["next_break"], {"quantity": 1000, "unit_price": "0.05", "extra": "38"}, "1000 at 0.05 is 50 against 150 at 0.08 = 12")
+        self.assertIsNone(buy["next_break"], "1000 at 0.05 is 50 against 150 at 0.08 = 12")
         self.assertEqual(result["rollup"]["waste_cost"], "0.00")
         reeled = self.part("Acme", "REELED2")
         self.offer(reeled, "REEL2", stock=50000, moq=3000, multiple=3000, breaks=[[3000, "0.0500"]])
         rolled = self.lookup([{"key": "r", "manufacturer": "Acme", "mpn": "REELED2", "quantity": 2}], build=100)
         self.assertEqual((rolled["lines"]["r"]["buy"]["waste"], rolled["lines"]["r"]["buy"]["waste_cost"]), (2800, "140"))
         self.assertEqual(rolled["rollup"]["waste_cost"], "140.00")
+
+    def test_a_higher_break_is_bought_when_it_costs_less_and_is_in_stock(self) -> None:
+        part_id = self.part("Acme", "BREAKS")
+        self.offer(part_id, "A", stock=9, moq=1, breaks=[[1, "1.0000"], [10, "0.7000"]])
+        self.offer(part_id, "B", stock=500, moq=1, price="0.9000")
+        line = [{"key": "r", "manufacturer": "Acme", "mpn": "BREAKS", "quantity": 1}]
+
+        def bought(need: int) -> tuple:
+            buy = self.lookup(line, build=need)["lines"]["r"]["buy"]
+            return buy["sku"], buy["quantity"], buy["extended"], buy["waste"], buy["saving"]
+
+        self.assertEqual(bought(8), ("B", 8, "7.2", 0, None), "A has only 9")
+        with self.store.connection() as conn:
+            conn.execute("UPDATE supply_offers SET stock = 10 WHERE listing_id IN (SELECT id FROM supply_listings WHERE sku = 'A')")
+        self.assertEqual(bought(8), ("A", 10, "7", 2, {"needed": 8, "amount": "0.2", "currency": "EUR"}), "10 at 0.70 against 8 at 0.90")
+        self.assertEqual(bought(7), ("B", 7, "6.3", 0, None), "7 at 0.90 cost less than 10 at 0.70")
+        self.assertEqual(bought(10), ("A", 10, "7", 0, None), "the need is at the break already")
+        rollup = self.lookup(line, build=8)["rollup"]
+        self.assertEqual((rollup["cost_build"], rollup["waste_cost"], rollup["cost_per_board"]), ("7.00", "1.40", "0.7000"))
+
+    def test_a_higher_break_that_costs_the_same_buys_nothing_more(self) -> None:
+        part_id = self.part("Acme", "TIE")
+        self.offer(part_id, "T", stock=500, moq=1, breaks=[[1, "1.0000"], [10, "0.8000"], [20, "0.3000"]])
+        line = [{"key": "r", "manufacturer": "Acme", "mpn": "TIE", "quantity": 1}]
+        with self.store.connection() as conn:
+            conn.execute("UPDATE supply_offers SET stock = 15")
+        buy = self.lookup(line, build=8)["lines"]["r"]["buy"]
+        self.assertEqual((buy["quantity"], buy["saving"]), (8, None))
+        self.assertEqual(buy["next_break"], {"quantity": 20, "unit_price": "0.3", "extra": "-2"}, "20 cost less, but 15 are in stock")
+        with self.store.connection() as conn:
+            conn.execute("UPDATE supply_offers SET stock = 500")
+        buy = self.lookup(line, build=8)["lines"]["r"]["buy"]
+        self.assertEqual((buy["quantity"], buy["saving"]["amount"], buy["next_break"]), (20, "2", None))
 
     def test_spares_by_package_give_small_passives_a_margin_and_nothing_to_the_rest(self) -> None:
         small, chip = self.part("Acme", "RSMALL"), self.part("Acme", "ICBIG")
@@ -469,9 +502,8 @@ class BomLookupTests(unittest.TestCase):
     def listing_of(self, conn, sku: str) -> str:
         return conn.execute("SELECT id FROM supply_listings WHERE sku = %s", (sku,)).fetchone()["id"]
 
-    def test_the_preferred_distributor_prices_the_bom_only_when_the_option_is_on_and_it_holds_enough(self) -> None:
+    def test_the_preferred_distributor_prices_the_bom_when_it_holds_enough(self) -> None:
         from app.services.supply import preferences
-        from app.services.supply import settings as supply_settings
 
         part_id = self.part("Acme", "PREF")
         other = self.connectors.create(actor=SEED, provider="lcsc", display_name="Other", daily_budget=1000)["id"]
@@ -480,17 +512,12 @@ class BomLookupTests(unittest.TestCase):
         with self.store.connection() as conn:
             conn.execute("INSERT INTO supply_listings (id, connector_id, sku, part_id, raw_mpn, raw_manufacturer, match_state) VALUES (%s, %s, 'DEAR', %s, 'x', 'x', 'exact')", (listing, other, part_id))
             conn.execute("INSERT INTO supply_offers (listing_id, fetched_at, stock, moq, order_multiple, price_breaks, currency, product_url) VALUES (%s, %s, 500, 1, 1, '[[1, \"0.30\"]]'::jsonb, 'EUR', '')", (listing, NOW))
-            preferences.set_preferred(conn, part_id, other, SEED)
         line = [{"key": "p", "manufacturer": "Acme", "mpn": "PREF", "quantity": 1}]
-        self.assertEqual(self.lookup(line, build=10)["lines"]["p"]["buy"]["sku"], "CHEAP", "off by default: the cheapest")
+        self.assertEqual(self.lookup(line, build=10)["lines"]["p"]["buy"]["sku"], "CHEAP", "nobody prefers one: the cheapest")
         with self.store.connection() as conn:
-            supply_settings.save_form(conn, {"prefer_distributors": True}, SEED)
+            preferences.set_preferred(conn, part_id, other, SEED)
         self.assertEqual(self.lookup(line, build=10)["lines"]["p"]["buy"]["sku"], "DEAR", "the preferred one has enough stock")
         self.assertEqual(self.lookup(line, build=600)["lines"]["p"]["buy"]["sku"], "CHEAP", "not enough there for 600: the cheapest")
-        with self.store.connection() as conn:
-            preferences.clear(conn, part_id, SEED)
-            supply_settings.save_form(conn, {"prefer_distributors": True, "distributor_order": [other]}, SEED)
-        self.assertEqual(self.lookup(line, build=10)["lines"]["p"]["buy"]["sku"], "DEAR", "the workspace order applies without a part's own choice")
 
     def test_attrition_adds_spares_to_the_need_and_takes_them_off_what_can_be_built(self) -> None:
         part_id = self.part("Acme", "R1")
@@ -546,7 +573,7 @@ class BomLookupTests(unittest.TestCase):
         part_id = self.part("Acme", "BUILD-1", watch=True)
         self.offer(part_id, "B1", stock=5000)
         line = [{"key": "k", "manufacturer": "Acme", "mpn": "BUILD-1", "quantity": 2}]
-        usual = {"build_quantity": 10, "spares": "5"}
+        usual = {"build_quantity": 10, "spares": "5", "connector_ids": None}
         with mock.patch("app.api.supply_bom.get_project_for_role_or_404"), \
                 mock.patch("app.services.supply.project_supply.tracking.tracked_project", return_value=usual):
             found = self.call("/api/supply/bom/lookup", {"project_id": "prj_1", "lines": line}).json
@@ -554,7 +581,7 @@ class BomLookupTests(unittest.TestCase):
         self.assertEqual((found["build_quantity"], found["attrition_percent"]), (10, 5.0))
         self.assertEqual((asked["build_quantity"], asked["attrition_percent"]), (3, 0))
         alone = self.call("/api/supply/bom/lookup", {"lines": line}).json
-        self.assertEqual((alone["build_quantity"], alone["attrition_percent"]), (1, 0.0), "no project: one board, the workspace's spares")
+        self.assertEqual((alone["build_quantity"], alone["attrition_percent"]), (1, 0.0), "no project: one board, no spares")
 
     def test_requests_are_checked(self) -> None:
         for body in ({"lines": [], "build_quantity": 0}, {"lines": [{"key": "a", "quantity": 0}]},

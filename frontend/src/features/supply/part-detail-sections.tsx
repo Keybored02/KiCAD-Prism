@@ -54,7 +54,7 @@ export function PartDetailSections({ detail, canEdit, role, me, onChanged, wide 
           <div className="flex h-8 items-center gap-1.5 text-2xl font-semibold leading-none tabular-nums">
             {formatStock(detail.stock)}
             {trend || restock ? (
-              <HoverDetails label="Show the stock trend and restock promises">
+              <HoverDetails label="Show the stock trend">
                 <div className="space-y-3">
                   {trend ? <InsightDetails insight={detail.insight} /> : null}
                   <RestockRecordDetails record={detail.restock_record ?? []} />

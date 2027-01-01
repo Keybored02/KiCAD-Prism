@@ -764,6 +764,20 @@ def _metadata_batch_new_components(conn: Any) -> None:
         )
 
 
+def _supply_bom_checks(conn: Any) -> None:
+    """Saved checks of BOM files and what each reading of them found (``supply.bom_checks``)."""
+    from app.services.supply.schema import add_saved_bom_checks
+
+    add_saved_bom_checks(getattr(conn, "_connection", conn))
+
+
+def _supply_delivery_and_spares(conn: Any) -> None:
+    """What each distributor charges to deliver, and the spares on each project instead of the workspace."""
+    from app.services.supply.schema import add_delivery_and_project_spares
+
+    add_delivery_and_project_spares(getattr(conn, "_connection", conn))
+
+
 MIGRATIONS: tuple[tuple[int, str, Migration], ...] = (
     (0, "baseline", _baseline),
     (1, "portable_column_types", _portable_column_types),
@@ -793,6 +807,8 @@ MIGRATIONS: tuple[tuple[int, str, Migration], ...] = (
     (25, "supply_scoped_catalog_marks", _supply_scoped_catalog_marks),
     # 26 to 28 are taken by feature/system-builder-v5; the ledger runs whichever versions a database lacks.
     (29, "metadata_batch_new_components", _metadata_batch_new_components),
+    (30, "supply_bom_checks", _supply_bom_checks),
+    (31, "supply_delivery_and_spares", _supply_delivery_and_spares),
 )
 
 # Migrations that a long-lived branch database recorded under an earlier number.

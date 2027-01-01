@@ -7,16 +7,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { OptionSelect } from "@/components/ui/option-select";
 import { cn } from "@/lib/utils";
-import type { SupplyBomLookup } from "@/types/supply";
-import { rollupSentences } from "./bom-rollup-text";
+import type { User } from "@/types/auth";
 import {
-  buildFileLines, guessMapping, MAX_FILE_BYTES, MAX_FILE_ROWS, type FileLine, type Mapping, type Role,
+  buildFileLines, guessMapping, MAX_FILE_BYTES, MAX_FILE_ROWS, type Mapping, type Role,
 } from "./bom-file-model";
 import { readTableFile } from "./bom-file-read";
-import { BomFileResults } from "./bom-file-results";
-import { lineInput } from "./bom-supply";
-import { WholeInput } from "./settings-group";
-import { lookupSupplyBom } from "./supply-api";
+import { BomLinesCheck } from "./bom-lines-check";
+import { FoldSection } from "./fold-section";
+import { HeaderActions } from "./header-actions";
+import { SavedBomChecks } from "./saved-bom-checks";
 import { useConnectorSubmit } from "./use-connector-submit";
 
 // A row needs one of the two numbers, so neither is marked optional.
@@ -28,28 +27,27 @@ const ROLES: ReadonlyArray<{ role: Role; label: string; required: boolean }> = [
   { role: "references", label: "References", required: false },
 ];
 
-/** Check a BOM that is not in a project: pick the columns, and see what it would cost and whether it can be built. */
-export function BomFileView() {
+const pick = () => document.getElementById("bom-file")?.click();
+
+/** Supply > Tracking > BOM File. Check a BOM that is not in a project: pick the columns, and see what it would cost and whether it can be built. */
+export function BomFileView({ user, headerSlot, onOpenCheck }: { user: User | null; headerSlot?: HTMLElement | null; onOpenCheck: (id: string) => void }) {
   const [rows, setRows] = useState<string[][]>([]);
   const [fileName, setFileName] = useState("");
   const [header, setHeader] = useState(true);
   const [mapping, setMapping] = useState<Mapping>({ manufacturer: null, mpn: null, lcsc: null, quantity: null, references: null });
-  const [build, setBuild] = useState(1);
-  // The answer with the lines and build it was worked out from: a changed mapping or build hides it instead of ageing it.
-  const [checked, setChecked] = useState<{ lookup: SupplyBomLookup; lines: FileLine[]; build: number } | null>(null);
-  const { busy, error, run } = useConnectorSubmit();
+  const { error, run } = useConnectorSubmit();
   const [dragging, setDragging] = useState(false);
+  const [columnsOpen, setColumnsOpen] = useState(true);
 
   const columns = rows[0]?.map((name, index) => ({ id: `column-${index}`, index, name: header ? name.trim() || `Column ${index + 1}` : `Column ${index + 1}` })) ?? [];
   const body = header ? rows.slice(1) : rows;
   // Rows, the header flag and the mapping are what the lines come from; a new `body` array alone must not invalidate a check.
   const built = useMemo(() => buildFileLines(header ? rows.slice(1) : rows, mapping), [rows, header, mapping]);
-  const lookup = checked && checked.lines === built.lines && checked.build === build ? checked.lookup : null;
 
   const choose = async (file: File) => {
     if (file.size > MAX_FILE_BYTES) {
       setRows([]);
-      await run(async () => { throw new Error("The file is larger than 2 MB."); });
+      await run(async () => { throw new Error("Larger than 2 MB"); });
       return;
     }
     let parsed: string[][];
@@ -57,13 +55,20 @@ export function BomFileView() {
       parsed = (await readTableFile(file)).slice(0, MAX_FILE_ROWS + 1);
     } catch {
       setRows([]);
-      await run(async () => { throw new Error("That file could not be read as a spreadsheet or a delimited text file."); });
+      await run(async () => { throw new Error("Not a valid XLSX or CSV file"); });
       return;
     }
     setRows(parsed);
     setFileName(file.name);
+    setColumnsOpen(true);
     if (parsed.length > 0) setMapping(guessMapping(parsed[0]));
   };
+
+  const facts = [
+    fileName,
+    `${body.length.toLocaleString()} ${body.length === 1 ? "row" : "rows"}${rows.length > MAX_FILE_ROWS ? `, first ${MAX_FILE_ROWS.toLocaleString()} read` : ""}`,
+    built.skipped > 0 ? `${built.skipped.toLocaleString()} left out: no part number` : "",
+  ].filter(Boolean).join(" · ");
 
   const drop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -72,82 +77,59 @@ export function BomFileView() {
     if (file) void choose(file);
   };
 
-  const check = () => run(async () => {
-    const lines = built.lines;
-    const result = await lookupSupplyBom(lines.map(lineInput), { buildQuantity: build, attritionPercent: 0 });
-    setChecked({ lookup: result, lines, build });
-  });
-
   return (
-    <div className="space-y-4">
-      <div
-        data-testid="bom-drop-zone"
-        className={cn(
-          "flex flex-col items-center gap-2 border border-dashed px-6 py-8 text-center transition-colors",
-          dragging ? "border-primary bg-primary/5" : "bg-muted/20",
-        )}
-        onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={drop}
-      >
-        <Upload className="h-8 w-8 text-muted-foreground" />
-        <p className="text-sm font-medium">{dragging ? "Drop the file to read it" : "Drop a BOM file here"}</p>
-        <p className="text-xs text-muted-foreground">XLSX or CSV · 2 MB</p>
-        <input id="bom-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,text/csv" className="sr-only" aria-label="BOM file" onChange={(event) => { const file = event.target.files?.[0]; if (file) void choose(file); event.target.value = ""; }} />
-        <Button type="button" variant="outline" size="sm" onClick={() => document.getElementById("bom-file")?.click()}>
-          <FileSpreadsheet className="h-4 w-4" />Choose file
-        </Button>
-        {fileName ? <p className="text-xs text-muted-foreground">{fileName}</p> : null}
-      </div>
-      {rows.length > 0 ? (
-        <div className="space-y-3">
-          <p className="text-xs text-muted-foreground">{body.length.toLocaleString()} rows{rows.length > MAX_FILE_ROWS ? ` (only the first ${MAX_FILE_ROWS.toLocaleString()} are read)` : ""}.</p>
-          <div className="flex items-center gap-2">
-            <Checkbox id="bom-header" checked={header} onCheckedChange={(value) => setHeader(value === true)} />
-            <Label htmlFor="bom-header" className="font-normal">The first row is a header</Label>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {ROLES.map(({ role, label, required }) => (
-              <div key={role} className="space-y-1">
-                <Label htmlFor={`map-${role}`} className="text-xs">{label}{required ? "" : " (optional)"}</Label>
-                <OptionSelect
-                  id={`map-${role}`}
-                  className="w-full"
-                  value={String(mapping[role] ?? "")}
-                  onChange={(next) => setMapping({ ...mapping, [role]: next === "" ? null : Number(next) })}
-                  options={[
-                    { value: "", label: required ? "Choose a column" : "None" },
-                    ...columns.map((column) => ({ value: String(column.index), label: column.name })),
-                  ]}
-                />
-              </div>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="space-y-1">
-              <Label htmlFor="bom-file-build" className="text-xs">Boards to build</Label>
-              <WholeInput id="bom-file-build" className="h-9 w-28" value={build} low={1} high={1_000_000} onChange={setBuild} />
-            </div>
-            <Button
-              type="button"
-              disabled={busy || (mapping.mpn === null && mapping.lcsc === null) || built.lines.length === 0}
-              onClick={() => void check()}
-            >
-              Check {built.lines.length.toLocaleString()} distinct parts
-            </Button>
-            {built.skipped > 0 ? <span className="text-xs text-muted-foreground">{built.skipped} rows without a part number or LCSC number are left out.</span> : null}
-          </div>
-        </div>
-      ) : null}
+    // A file can be dropped anywhere on the page, also to replace the one that is read.
+    <div
+      data-testid="bom-drop-zone"
+      className={cn("themed-scrollbar h-full space-y-6 overflow-y-auto p-4", dragging && "bg-primary/5 ring-1 ring-inset ring-primary")}
+      onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={drop}
+    >
       {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
-      {lookup ? (
+      {rows.length > 0 ? (
         <>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            {rollupSentences(lookup.rollup, build, built.lines).map((sentence) => <li key={sentence.text}>{sentence.text}</li>)}
-          </ul>
-          <BomFileResults lines={built.lines} lookup={lookup} />
+          <HeaderActions slot={headerSlot}><Button type="button" variant="outline" onClick={pick}><FileSpreadsheet className="h-4 w-4" />Choose another file</Button></HeaderActions>
+          <FoldSection title="Columns" open={columnsOpen} onOpenChange={setColumnsOpen} actions={<span className="text-xs text-muted-foreground">{facts}</span>}>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+              {ROLES.map(({ role, label, required }) => (
+                <div key={role} className="space-y-1">
+                  <Label htmlFor={`map-${role}`} className="text-xs">{label}{required ? "" : " (optional)"}</Label>
+                  <OptionSelect
+                    id={`map-${role}`}
+                    className="w-full"
+                    value={String(mapping[role] ?? "")}
+                    onChange={(next) => setMapping({ ...mapping, [role]: next === "" ? null : Number(next) })}
+                    options={[
+                      { value: "", label: required ? "Choose a column" : "None" },
+                      ...columns.map((column) => ({ value: String(column.index), label: column.name })),
+                    ]}
+                  />
+                </div>
+              ))}
+              <div className="flex items-end gap-2 pb-2">
+                <Checkbox id="bom-header" checked={header} onCheckedChange={(value) => setHeader(value === true)} />
+                <Label htmlFor="bom-header" className="text-xs">First row is a header</Label>
+              </div>
+            </div>
+          </FoldSection>
+          <BomLinesCheck
+            lines={built.lines} fileName={fileName} user={user} ready={mapping.mpn !== null || mapping.lcsc !== null}
+            headerSlot={headerSlot} onAsk={() => setColumnsOpen(false)} onSaved={onOpenCheck}
+          />
         </>
-      ) : null}
+      ) : (
+        <>
+          <div className="flex flex-col items-center gap-2 border border-dashed bg-muted/20 px-6 py-8 text-center">
+            <Upload className="h-8 w-8 text-muted-foreground" />
+            <p className="text-sm font-medium">{dragging ? "Drop the file to read it" : "Drop a BOM file here"}</p>
+            <p className="text-xs text-muted-foreground">XLSX or CSV · 2 MB</p>
+            <Button type="button" variant="outline" size="sm" onClick={pick}><FileSpreadsheet className="h-4 w-4" />Choose file</Button>
+          </div>
+          <SavedBomChecks onOpen={onOpenCheck} />
+        </>
+      )}
+      <input id="bom-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,text/csv" className="sr-only" aria-label="BOM file" onChange={(event) => { const file = event.target.files?.[0]; if (file) void choose(file); event.target.value = ""; }} />
     </div>
   );
 }

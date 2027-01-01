@@ -36,31 +36,28 @@ export interface BomSupply {
   refresh: () => Promise<void>;
 }
 
+interface BomSupplyOptions {
+  projectId?: string;
+  /** The build and spares to price for; left out, they are the project's usual ones. */
+  buildQuantity?: number;
+  attritionPercent?: number;
+  /** Keep the last answer on screen while another build size is read. */
+  keepPrevious?: boolean;
+}
+
 const BUILD_QUANTITY = 1;
 const EMPTY_KEYS: ReadonlySet<string> = new Set();
 
-/** Supply figures for the fitted parts of a BOM, looked up once per change of parts or build size. */
+/** Supply figures for the fitted parts of a project's BOM. */
 export function useBomSupply(fitted: readonly SemanticComponent[], user: User | null, projectId = ""): BomSupply {
   const enabled = canOpenSupply(user?.role);
-  const allLines = useMemo(() => (enabled ? buildLines(fitted) : []), [enabled, fitted]);
-  const lines = useMemo(() => allLines.slice(0, MAX_LINES), [allLines]);
-  const fittedKeys = useMemo(() => (lines.length ? new Set(lines.map((line) => line.key)) : EMPTY_KEYS), [lines]);
+  const lines = useMemo(() => (enabled ? buildLines(fitted) : []), [enabled, fitted]);
+  return useBomLinesSupply(lines, user, { projectId });
+}
 
-  // The server prices for the project's usual build and spares, as the project page does; one board with the workspace's spares
-  // for an untracked project or none.
-  const requestKey = useMemo(
-    () => (enabled && lines.length > 0 ? `${projectId}#${lines.map((line) => `${line.key}x${line.quantity}`).join(";")}` : null),
-    [enabled, lines, projectId],
-  );
-  const fetcher = useCallback(
-    (signal: AbortSignal) => lookupSupplyBom(lines.map(lineInput), { signal, projectId }),
-    [lines, projectId],
-  );
-  const { status: loadStatus, data, error, retry, refresh } = useLoaded<SupplyBomLookup>(requestKey === null ? null : `bom-lookup/${requestKey}`, fetcher, "Could not look the BOM up");
-  const buildQuantity = data?.build_quantity ?? BUILD_QUANTITY;
-  const attritionPercent = data?.attrition_percent ?? null;
-
-  const watchLines = useCallback(async (subset: readonly BomLineDetail[]) => {
+/** Watches BOM lines, then reads the figures again. */
+function useWatchLines(refresh: () => Promise<void>) {
+  return useCallback(async (subset: readonly BomLineDetail[]) => {
     const batches: BomLineDetail[][] = [];
     for (let start = 0; start < subset.length; start += WATCH_BATCH) batches.push(subset.slice(start, start + WATCH_BATCH));
     // Each part is on exactly one line, so the batches do not overlap and can run together.
@@ -77,6 +74,53 @@ export function useBomSupply(fitted: readonly SemanticComponent[], user: User | 
     await refresh();
     return totals;
   }, [refresh]);
+}
+
+/** The figures a saved check holds, in the shape of a live lookup. */
+export function useFixedBomSupply(lines: BomLineDetail[], lookup: SupplyBomLookup, user: User | null, refresh: () => Promise<void>): BomSupply {
+  const watchLines = useWatchLines(refresh);
+  const fittedKeys = useMemo(() => new Set(lines.map((line) => line.key)), [lines]);
+  return {
+    enabled: canOpenSupply(user?.role),
+    canWatch: canFollowSupply(user?.role),
+    buildQuantity: lookup.build_quantity,
+    attritionPercent: lookup.attrition_percent,
+    projectId: "",
+    lines,
+    fittedKeys,
+    truncated: false,
+    status: "ready",
+    lookup,
+    error: "",
+    retry: () => void refresh(),
+    watchLines,
+    refresh,
+  };
+}
+
+/** Supply figures for the lines of a BOM, looked up once per change of lines or build size. */
+export function useBomLinesSupply(
+  allLines: BomLineDetail[], user: User | null, { projectId = "", buildQuantity: boards, attritionPercent: spares, keepPrevious }: BomSupplyOptions = {},
+): BomSupply {
+  const enabled = canOpenSupply(user?.role);
+  const lines = useMemo(() => allLines.slice(0, MAX_LINES), [allLines]);
+  const fittedKeys = useMemo(() => (lines.length ? new Set(lines.map((line) => line.key)) : EMPTY_KEYS), [lines]);
+
+  // The server prices for the project's usual build and spares, as the project page does; one board and no spares
+  // for an untracked project or none.
+  const requestKey = useMemo(
+    () => (enabled && lines.length > 0 ? `${projectId}#${boards ?? "usual"}+${spares ?? "usual"}#${lines.map((line) => `${line.key}x${line.quantity}`).join(";")}` : null),
+    [enabled, lines, projectId, boards, spares],
+  );
+  const fetcher = useCallback(
+    (signal: AbortSignal) => lookupSupplyBom(lines.map(lineInput), { signal, projectId, buildQuantity: boards, attritionPercent: spares }),
+    [lines, projectId, boards, spares],
+  );
+  const { status: loadStatus, data, error, retry, refresh } = useLoaded<SupplyBomLookup>(requestKey === null ? null : `bom-lookup/${requestKey}`, fetcher, "Could not look the BOM up", { keepPrevious });
+  const buildQuantity = data?.build_quantity ?? BUILD_QUANTITY;
+  const attritionPercent = data?.attrition_percent ?? null;
+
+  const watchLines = useWatchLines(refresh);
 
   const status = requestKey === null ? "idle" : loadStatus;
   return {

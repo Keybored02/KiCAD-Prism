@@ -20,7 +20,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any, Sequence
 
-from app.services.supply import clock, component_parts, parts
+from app.services.supply import bom_checks, clock, component_parts, parts
 from app.services.supply.audit import actor_text, write_audit
 from app.services.supply.errors import Refused
 from app.services.supply.identity import alias_key, match_key
@@ -145,6 +145,8 @@ def _finish(conn) -> None:
         "AND NOT EXISTS (SELECT 1 FROM supply_read_request_work w WHERE w.request_id = q.id AND w.state = 'pending')",
         (clock.now(),),
     )
+    # A saved BOM check that waited for this request keeps what it found now, while the parts are still there.
+    bom_checks.settle_finished(conn)
 
 
 def settle_unrunnable(conn, now: datetime | None = None) -> int:

@@ -76,7 +76,7 @@ Tracking a project reads every part of its BOM every day and keeps the history.
 1. Open the project and choose **Supply**.
 2. Choose **Track this project**.
 3. Pick the designs to follow, the distributors you buy from (**Bought from**), the
-   packaging you prefer, the **Usual build, in boards** and the spares.
+   packaging you prefer and the spares. The boards are the ones shown on the page.
 4. Check the daily call limit. Each distributor's bar shows what tracking adds
    to its day. Parts that don't fit are **Queued for calls**: they're read with
    calls nothing else needs, and join the schedule when room frees up.
@@ -183,13 +183,16 @@ in [Can the project be built](/KiCAD-Prism/use/supply-figures/#can-the-project-b
 and [What it costs](/KiCAD-Prism/use/supply-figures/#what-it-costs).
 
 **Costing** on the project's **Supply** tab downloads the per-distributor files for
-purchasing. **Supply → Projects** lists every project with its cost per board
+purchasing, and **Suggested purchase plans** shows cheaper ways to buy the build,
+delivery included.
+**Supply → Projects** lists every project with its cost per board
 and the boards it can build.
 
 To check a BOM file that isn't a project, such as a customer's BOM or a quote,
-use **Supply → Tracking → Upload BOM**; it saves nothing (see
+use **Supply → Tracking → Upload BOM**. Save the check to open it later or to
+check it again (see
 [Check a BOM file that isn't a project](/KiCAD-Prism/use/supply/#check-a-bom-file-that-isnt-a-project)).
-**Check once** on a project's **BOM** tab, and in the release supply check, reads
+**Check once** there, on a project's **BOM** tab and in the release supply check reads
 the parts nobody reads yet a single time, without tracking them (see
 [Supply columns in the BOM](/KiCAD-Prism/use/supply/#supply-columns-in-the-bom)).
 

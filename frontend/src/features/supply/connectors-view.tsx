@@ -1,6 +1,6 @@
-import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Plug, Plus, Settings } from "lucide-react";
+import { Plug, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -23,8 +23,6 @@ import { isQuickAction, useQuickConnectorActions } from "./use-connector-actions
 import { useConnectorSubmit } from "./use-connector-submit";
 import { useSupplyConnectors } from "./use-supply-connectors";
 
-const SettingsDialog = lazy(() => import("./settings-view").then((module) => ({ default: module.SettingsDialog })));
-
 type Dialog = { kind: "create" } | { kind: Exclude<ConnectorAction, "resume" | "enable" | "disable" | "apply-reset" | "test">; id: string };
 
 
@@ -35,7 +33,6 @@ export function SupplyConnectorsView({ user, headerSlot, after }: { user: User |
   const budgets = useBudget();
   const testing = useRef(false);
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const quick = useQuickConnectorActions(apply);
   const deletion = useConnectorSubmit();
   const clearing = useConnectorSubmit();
@@ -96,19 +93,11 @@ export function SupplyConnectorsView({ user, headerSlot, after }: { user: User |
 
   const canAdd = isAdmin && providers.length > 0;
   const actions = (
-    <>
-      <PermissionHint blocked={!isAdmin} action="add connectors" allowedRoles={["admin"]}>
-        <Button disabled={!canAdd} onClick={() => setDialog({ kind: "create" })}>
-          <Plus className="h-4 w-4" />Add connector
-        </Button>
-      </PermissionHint>
-      <Button
-        variant="outline" size="icon" aria-label="Supply settings" title="Supply settings"
-        onClick={() => setSettingsOpen(true)}
-      >
-        <Settings className="h-4 w-4" />
+    <PermissionHint blocked={!isAdmin} action="add connectors" allowedRoles={["admin"]}>
+      <Button disabled={!canAdd} onClick={() => setDialog({ kind: "create" })}>
+        <Plus className="h-4 w-4" />Add connector
       </Button>
-    </>
+    </PermissionHint>
   );
 
   return (
@@ -193,7 +182,6 @@ export function SupplyConnectorsView({ user, headerSlot, after }: { user: User |
         busy={clearing.busy}
         onConfirm={() => void confirmClear()}
       />
-      {settingsOpen ? <Suspense fallback={null}><SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} user={user} /></Suspense> : null}
       <ConfirmDialog
         open={dialog?.kind === "delete" && target !== null}
         onOpenChange={(open) => { if (!open) closeDialog(); }}

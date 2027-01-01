@@ -18,16 +18,10 @@ class AssessmentSettingsBody(BaseModel):
     lead_time_days: int
     last_buy_error_days: int = 180
     late_hours: int = 48
-    spares_mode: str = "flat"
-    spares_percent: float = 0.0
-    spares_small_passives: float = 2.0
-    spares_others: float = 0.0
     alert_price_rise_percent: int = 20
     alert_likely_out_percent: int = 70
     base_currency: str = Field(default_factory=lambda: workspace.DEFAULTS.pricing.base_currency)
     price_quantity: int = 100
-    prefer_distributors: bool = False
-    distributor_order: list[str] = []
     severity: Dict[str, str]
 
 
@@ -46,23 +40,16 @@ class SuffixBody(BaseModel):
 
 
 class AssessmentSettings(SupplyModel):
-    """The workspace's assessment, pricing, alerts and spares settings, as one form."""
+    """The workspace's assessment, pricing and alerts settings, as one form."""
 
     lead_time_days: int
     last_buy_error_days: int = Field(description="A last date to buy this many days away or less makes a last time buy an error; past it, fatal.")
     late_hours: int = Field(description="A read is late when it is this many hours past when the part's schedule wanted it.")
-    spares_mode: Literal["flat", "package"] = Field(
-        description='Spares a costing orders: one percent for every part ("flat"), or by kind of part ("package").')
-    spares_percent: float
-    spares_small_passives: float
-    spares_others: float
     alert_price_rise_percent: int = Field(
         description="The price rise, and the chance of running out within four weeks, that raise an alert when a part has no rule of its own.")
     alert_likely_out_percent: int
     base_currency: str = Field(description="Prices in other currencies are converted to this one.")
     price_quantity: int = Field(description="Lists and price history price at this quantity, unless a part has its own.")
-    prefer_distributors: bool = Field(description="Price the BOM at a preferred distributor with enough stock, else the cheapest.")
-    distributor_order: list[str] = Field(description="Connector ids, the most preferred first.")
     severity: dict[str, AssessmentSeverity]
 
 
@@ -77,7 +64,6 @@ class SettingsRanges(SupplyModel):
     last_buy_error_days: tuple[int, int]
     late_hours: tuple[int, int]
     price_quantity: tuple[int, int]
-    spares: tuple[int, int]
     alert_price_rise_percent: tuple[int, int]
     alert_likely_out_percent: tuple[int, int]
 

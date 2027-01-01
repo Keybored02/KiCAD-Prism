@@ -31,14 +31,16 @@ class ProjectIn(BaseModel):
     packaging: ProjectPackaging = Field(default="cut_tape", description="The packaging the project prefers: decides which listing is followed.")
     build_quantity: Optional[int] = Field(default=None, ge=1, le=1_000_000,
                                           description="The usual build, in boards. Null keeps the one it has (100 for a new project).")
-    spares: Optional[str] = Field(default=None, max_length=12,
-                                  description='What the cost is worked out with: "" the workspace setting, "auto" by package, or a percent. Null keeps it.')
+    spares: Optional[str] = Field(default=None, max_length=24,
+                                  description='A percent, "auto" (by package) or "auto:2:0" (small passives and other parts). Null keeps them.')
 
 
 class BuildIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     build_quantity: int = Field(ge=1, le=1_000_000)
+    spares: Optional[str] = Field(default=None, max_length=24,
+                                  description='A percent, "auto" (by package) or "auto:2:0" (small passives and other parts). Null keeps them.')
 
 
 class LineChoiceIn(BaseModel):
@@ -167,6 +169,7 @@ class BomRead(JobProgress):
 class UsualBuild(SupplyModel):
     project_id: str
     build_quantity: int
+    spares: str
 
 
 class TierShare(SupplyModel):

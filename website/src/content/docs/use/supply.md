@@ -44,7 +44,7 @@ and the rules behind every figure in
 | [Projects](#projects) | Every project that uses a known part. |
 | [Insights](#insights) | Trends across all your parts. |
 | [Review](#review) | What Prism couldn't settle alone, and work items. |
-| [Sources](#sources) | Connectors, inventory and **Supply settings**. |
+| [Sources](#sources) | Connectors and inventory. |
 | [A part's supply sheet](/KiCAD-Prism/use/supply-components/) | One part. Every part row above opens it. |
 | [A component's Supply tab](/KiCAD-Prism/use/supply-components/#on-a-components-supply-tab) | The same sheet, plus alternates and local stock. |
 | [A project's Supply tab](#check-whether-a-project-can-be-built) | Whether it can be built, and what it costs. |
@@ -120,7 +120,7 @@ it (see [Read schedule](/KiCAD-Prism/use/supply-components/#read-schedule)).
 
 | To follow | Do this |
 | --- | --- |
-| A project | On its **Supply** tab, choose **Track this project** and pick the designs, distributors, packaging, usual build and spares. A bar shows each distributor's daily call limit. New BOM revisions are picked up within 15 minutes: added parts are tracked at tier 1, and removed ones stop unless something else follows them. |
+| A project | On its **Supply** tab, choose **Track this project** and pick the designs, distributors, packaging and spares. A bar shows each distributor's daily call limit. New BOM revisions are picked up within 15 minutes: added parts are tracked at tier 1, and removed ones stop unless something else follows them. |
 | One part | **Supply → Tracking → Track a part**. The number has to belong to a library component. |
 | A component | **Watch component** on its **Supply** tab. It follows the component's current part; if you stop watching, the part drops to whatever else follows it. |
 | Many components | **Track these** in the [catalog](/KiCAD-Prism/use/supply-components/#find-components-by-supply-in-the-catalog). |
@@ -137,15 +137,48 @@ at a distributor**. An administrator can also raise a connector's budget.
 
 ### Check a BOM file that isn't a project
 
-**Upload BOM** checks an XLSX or CSV, such as a customer's BOM or a quote,
-without saving it. Map the manufacturer part number (or LCSC number) and
-quantity columns, set how many boards to build, and choose **Check N distinct
-parts**.
+**Upload BOM** checks an XLSX or CSV, such as a customer's BOM or a quote. Map the
+manufacturer part number (or LCSC number) and quantity columns: the lines Prism reads show below. Then choose **Check N distinct parts**. The answer looks like a
+project's Supply page: the Build, Cost, Health and Stock coverage tiles, then the
+lines.
+
+- The check is for one board. Use the pencil on the **Build** tile to change that.
+- The buttons above the table show only the lines that need a look: unchecked,
+  no manufacturer, not found, short for this build, not priced or end of life. The search finds a
+  part number, a maker or a reference.
+- A line opens its details, where you can also track the part. A column's name
+  sorts the list.
+- **Check once** reads the parts nobody reads yet at your distributors, a single
+  time and without tracking them. You can close the window while it runs. A line
+  needs a manufacturer to be read.
+
+**Save check** keeps the lines and what was found under a name, for everyone who
+reads Supply. The file itself is never stored. Saved checks are listed on the
+same page:
+
+- A check opens with the figures of the day it was made.
+- **Check again** reads the parts nobody read in the last day at your
+  distributors, once, and adds a reading. **Changes** then says what differs from
+  the reading before: status, lifecycle, price, lead time, and lines that are now
+  short or covered. The date at the top opens an earlier reading. The last
+  10 are kept.
+- **Export** downloads the reading on screen as an Excel or CSV file, each line
+  with its price, stock, distributor and when they were read.
+- Whoever saved a check, or an administrator, can delete it.
+
+:::caution
+Some distributors' terms limit how long their prices and stock may be kept. For
+a part that is not tracked or in your stores, those figures leave a saved check
+24 hours after they were read, and the line says **Not kept**. Its status and
+lifecycle and the check's totals stay. An administrator can keep them for a
+distributor that agreed, with **Keep prices of parts not in use** in its
+connector's **Edit settings**.
+:::
 
 :::note
-Files are limited to 2 MB. The check uses figures Prism already holds and makes
-no distributor calls, so a part Prism doesn't read yet comes back without stock
-or price.
+Files are limited to 2 MB, and one check to 2,000 different parts. Until you
+choose **Check once**, the check uses figures Prism already holds and makes no
+distributor calls.
 :::
 
 ## Projects
@@ -162,16 +195,17 @@ have Prism read the projects nobody has opened yet.
 ### Check whether a project can be built
 
 A project's **Supply** tab shows how many boards you can build, what they cost
-and which parts are in the way. It works on the usual build, or 100 boards if
-there is none; pick a variant from the menu if the project has several. Use the
-<svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Change the number of boards" style="display:inline;margin:0;vertical-align:-0.2em"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg> on **Build** to try another quantity. On a tracked project you can keep it
-as the usual build, and the Dashboard, the cost history and the next release
-snapshot will use it.
+and which parts are in the way. Pick a variant from the menu if the project has
+several. Use the <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Change the number of boards" style="display:inline;margin:0;vertical-align:-0.2em"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg> on **Build** to try
+another number of boards: everything on the page follows. On a tracked project,
+**Save for this project** keeps it, and the Dashboard, the cost history and the
+next release snapshot use it. Until then a project is costed for 100 boards.
+Spares are set in the project's tracking settings.
 
 | Tile | Shows |
 | --- | --- |
 | **Build** | Boards the stock covers and the line that limits it. **Unconfirmed** while some lines can't be checked. |
-| **Cost** | Cost of the build and of one board, including what minimum orders leave over. |
+| **Cost** | Cost of the build and of one board, including the pieces left over. |
 | **Health** | The BOM's health score and its parts by status. |
 | **Stock coverage** | Share of BOM lines in stock for the build. |
 
@@ -190,10 +224,15 @@ and **Limiting the build** narrow the list. Some lines carry a marker:
 **Costing** downloads CSVs for the build size shown: the full costing with each
 line's distributor and SKU, one file per distributor to turn into a quote
 request or cart, a draft RoHS and REACH declaration, and the export and tariff
-codes. Prices are list prices without VAT or shipping. An administrator sets
-the currency, price quantity, spares and preferred distributors in
-[Supply settings](/KiCAD-Prism/admin/supply/#supply-settings); a tracked
-project can use its own spares.
+codes. **To buy** is what to order: more than the build needs for a minimum
+order or a cheaper price break. Prices are list prices without VAT or shipping.
+A tracked project is costed at the distributors under **Bought from** in its
+tracking settings.
+
+**Suggested purchase plans** shows what the build costs with delivery, and the
+cheaper ways to buy it. Open a plan to see its lines, or download it as one CSV
+per distributor. See
+[Suggested purchase plans](/KiCAD-Prism/use/supply-figures/#suggested-purchase-plans).
 
 The tab reads the BOM on the default branch, not a checked-out commit. Your own
 stock counts only when it is available, not held or at a vendor. The rules are
@@ -284,8 +323,7 @@ component on the Dashboard.
 
 ## Sources
 
-**Supply → Sources** shows the connectors, inventory servers and **Supply
-settings**. Everyone can see them, but only administrators change them. See
+**Supply → Sources** shows the connectors and inventory servers. Everyone can see them, but only administrators change them. See
 [Connect distributors and inventory](/KiCAD-Prism/admin/supply/).
 
 ## Ask an assistant

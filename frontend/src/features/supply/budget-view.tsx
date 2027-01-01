@@ -66,20 +66,20 @@ export function BudgetDetail({ item }: { item: BudgetConnector }) {
   return (
     <div aria-label={`${item.name} call budget`} className="space-y-2 text-sm">
       <p className="text-xs text-muted-foreground">
-        Day resets in {hoursMinutes(item.reset_in_seconds)}{item.shares_account ? ", shares its budget with another connector" : ""}
+        Day resets in {hoursMinutes(item.reset_in_seconds)}{item.shares_account ? ", budget shared with another connector" : ""}
       </p>
-      {item.refused_today > 0 ? <p className="text-xs text-warning">{item.refused_today} calls turned away today.</p> : null}
+      {item.refused_today > 0 ? <p className="text-xs text-warning">{item.refused_today} calls refused today</p> : null}
       {standing ? (
         <p className="text-xs text-muted-foreground">
-          Tracking promises {standing.committed} of {standing.capacity} calls a day, for {standing.admitted} parts{standing.waiting > 0 ? `; ${standing.waiting} wait for room` : ""}.
+          Tracking: {standing.committed} of {standing.capacity} calls a day, {standing.admitted} parts{standing.waiting > 0 ? `, ${standing.waiting} waiting` : ""}
         </p>
       ) : null}
       {item.quotes.of > 0 ? (
-        <p className="text-xs text-muted-foreground">Gives a price for {item.quotes.parts.toLocaleString()} of {item.quotes.of.toLocaleString()} tracked parts.</p>
+        <p className="text-xs text-muted-foreground">Prices {item.quotes.parts.toLocaleString()} of {item.quotes.of.toLocaleString()} tracked parts</p>
       ) : null}
       {item.searches_pending > 0 ? (
         <p className="text-xs text-muted-foreground">
-          {item.searches_pending.toLocaleString()} watched {item.searches_pending === 1 ? "part has" : "parts have"} not been searched here yet.
+          {item.searches_pending.toLocaleString()} {item.searches_pending === 1 ? "part" : "parts"} not searched yet
         </p>
       ) : null}
       <ul className="flex flex-wrap gap-x-3 text-xs text-muted-foreground" aria-label="Spent today">

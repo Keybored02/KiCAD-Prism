@@ -144,13 +144,13 @@ async def read_project_bom(project_id: str, user: AuthenticatedUser = Depends(re
 
 @router.put("/projects/{project_id}/build", response_model=UsualBuild)
 async def keep_usual_build(project_id: str, body: BuildIn, user: AuthenticatedUser = Depends(require_supply_tracker)) -> dict[str, Any]:
-    """Keep a build size as the tracked project's usual build."""
+    """Keep a build size, and its spares, as what the tracked project is costed for."""
 
     await asyncio.to_thread(get_project_for_role_or_404, project_id, user.role)
 
     def run() -> dict[str, Any]:
         with _store().connection() as conn:
-            return tracking.set_usual_build(conn, project_id, body.build_quantity, user.email)
+            return tracking.set_usual_build(conn, project_id, body.build_quantity, user.email, body.spares)
 
     return await _run(run)
 

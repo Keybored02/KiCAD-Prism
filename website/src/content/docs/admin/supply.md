@@ -115,6 +115,14 @@ The sign-in lasts about 90 days. The card shows who signed in and until when,
 and asks for a new sign-in when it runs out. Stock and prices don't depend on
 it.
 
+## Set delivery costs
+
+Choose **Edit settings** on a connector to set what an order costs to deliver
+(**Delivery cost**) and the order from which delivery is free (**Free from**), in
+the connector's currency. The
+[suggested purchase plans](/KiCAD-Prism/use/supply-figures/#suggested-purchase-plans)
+use them.
+
 ## Manage the daily call limit
 
 Each connector's day is split into a share for scheduled reads (at most 90%)
@@ -165,11 +173,13 @@ the panel logs **No access** and hides the button.
 
 ## Supply settings
 
-The <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Supply settings" style="display:inline;margin:0;vertical-align:-0.2em"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg> on **Supply → Sources** opens the
-workspace's supply settings: **Costing** (currency, price quantity, spares,
-preferred distributors), **Health checks**, **Alerts**, **Reading**,
+The <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Supply settings" style="display:inline;margin:0;vertical-align:-0.2em"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg> on the right of the Supply header opens the
+workspace's supply settings: **Costing** (currency), **Health checks**, **Alerts**, **Reading**,
 **Matching** and **Reference data** (exchange rates and the REACH Candidate
 List). Everyone who reads supply can see them; only administrators change them.
+
+Boards and spares are set for each project, on its **Supply** tab, and the quantity
+the parts lists show prices for (**Price quantity**) in **Supply → Tracking**.
 
 The currency menu lists the euro and every currency Prism has an exchange rate
 for, so a workspace in India can cost in Indian rupees (INR). Every price,

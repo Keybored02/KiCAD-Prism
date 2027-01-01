@@ -16,7 +16,7 @@ import { CallBudget, LibraryBar, OffersFile, providerNote, ReportedLimits } from
 import { ConnectorSignin } from "./connector-signin";
 import { vendorColor } from "./vendor-colors";
 import { connectorState, errorCodeLabel, lastCallFailed, resting, slowedText } from "./connector-status";
-import { clockTime } from "./supply-format";
+import { clockTime, formatPrice } from "./supply-format";
 
 export type ConnectorAction =
   | "edit"
@@ -83,6 +83,12 @@ export function ConnectorCard({ connector, budget, isAdmin, onAction }: Connecto
           <dt className="text-muted-foreground">Last call</dt>
           <dd>{lastCallText(connector)}</dd>
         </div>
+        {connector.assembly_only ? null : (
+          <div className="flex gap-1.5">
+            <dt className="text-muted-foreground">Delivery</dt>
+            <dd>{deliveryText(connector)}</dd>
+          </div>
+        )}
         {connector.catalogue && connector.catalogue_failed_at ? (
           <div className="flex gap-1.5">
             <dt className="text-muted-foreground">Catalogue</dt>
@@ -106,6 +112,11 @@ export function ConnectorCard({ connector, budget, isAdmin, onAction }: Connecto
       {isAdmin && connector.provider === "digikey" ? <ConnectorSignin connectorId={connector.id} status={connector.signin} notices={budget?.notices} /> : null}
     </article>
   );
+}
+
+function deliveryText({ delivery_cost: cost, delivery_free_from: free, currency }: SupplyConnector): string {
+  if (cost === null) return "Not set";
+  return free === null ? formatPrice(cost, currency, 2) : `${formatPrice(cost, currency, 2)}, free from ${formatPrice(free, currency, 2)}`;
 }
 
 function lastCallText(connector: SupplyConnector): string {

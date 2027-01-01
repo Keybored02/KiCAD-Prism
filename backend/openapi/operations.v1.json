@@ -184,6 +184,11 @@
     "path": "/api/v1/auth/password/change",
     "typed": true
   },
+  "check_again": {
+    "method": "POST",
+    "path": "/api/v1/supply/bom/checks/{check_id}/again",
+    "typed": true
+  },
   "check_catalog_draft": {
     "method": "POST",
     "path": "/api/v1/catalog/drafts/check",
@@ -652,6 +657,11 @@
   "event_and_webhook_health": {
     "method": "GET",
     "path": "/api/v1/ops/event-health",
+    "typed": true
+  },
+  "export_check": {
+    "method": "GET",
+    "path": "/api/v1/supply/bom/checks/{check_id}/export",
     "typed": true
   },
   "export_import_proposals_csv": {
@@ -1479,6 +1489,11 @@
     "path": "/api/v1/remote-provider/categories",
     "typed": true
   },
+  "list_checks": {
+    "method": "GET",
+    "path": "/api/v1/supply/bom/checks",
+    "typed": true
+  },
   "list_comments": {
     "method": "GET",
     "path": "/api/v1/supply/projects/{project_id}/bom-comments",
@@ -1789,6 +1804,11 @@
     "path": "/api/v1/catalog/uploads",
     "typed": true
   },
+  "open_check": {
+    "method": "GET",
+    "path": "/api/v1/supply/bom/checks/{check_id}",
+    "typed": true
+  },
   "ops_cancel_job": {
     "method": "POST",
     "path": "/api/v1/ops/jobs/{job_id}/cancel",
@@ -1992,6 +2012,16 @@
   "publish_build": {
     "method": "POST",
     "path": "/api/v1/projects/{project_id}/release-studio/builds/{build_id}/publish",
+    "typed": true
+  },
+  "purchase_plan_zip": {
+    "method": "GET",
+    "path": "/api/v1/supply/projects/{project_id}/purchase-plans/{plan}.zip",
+    "typed": true
+  },
+  "purchase_plans": {
+    "method": "GET",
+    "path": "/api/v1/supply/projects/{project_id}/purchase-plans",
     "typed": true
   },
   "push_comments": {
@@ -2219,6 +2249,11 @@
     "path": "/api/v1/supply/projects/{project_id}/releases/{build_id}/supply-status",
     "typed": true
   },
+  "remove": {
+    "method": "DELETE",
+    "path": "/api/v1/supply/bom/checks/{check_id}",
+    "typed": true
+  },
   "remove_alternate": {
     "method": "DELETE",
     "path": "/api/v1/supply/components/{component_id}/alternates/{part_id}",
@@ -2367,6 +2402,11 @@
   "run_artifact_maintenance": {
     "method": "POST",
     "path": "/api/v1/catalog/artifacts/maintenance",
+    "typed": true
+  },
+  "save": {
+    "method": "POST",
+    "path": "/api/v1/supply/bom/checks",
     "typed": true
   },
   "save_import_proposal_drafts": {

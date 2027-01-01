@@ -311,7 +311,7 @@ class ReleaseCheckTests(unittest.TestCase):
 
         self.priced_project()
         self.visible_project()
-        usual = {"build_quantity": 10, "spares": "0"}
+        usual = {"build_quantity": 10, "spares": "0", "connector_ids": None}
         with mock.patch("app.api.supply_release.get_project_for_role_or_404", return_value=SimpleNamespace(id="prj_p")), \
                 mock.patch("app.services.supply.project_supply.tracking.tracked_project", return_value=usual):
             self.assertEqual(self.request("prj_p/supply").status, 200)
@@ -387,7 +387,22 @@ class ReleaseCheckTests(unittest.TestCase):
         self.assertEqual(next(part for part in by_package["parts"] if part["mpn"] == "GOOD-1")["need"], 20, "not a small passive: no spares by package")
         self.assertEqual((plain["rollup"]["at_risk"], plain["rollup"]["needs_a_look"]), (1, 2), "a warning needs a look and is not at risk")
         self.assertEqual(float(good["line_cost"]), 10.0, "20 pieces at 0.50")
+        self.assertIsNone(good["saving"])
         self.assertEqual(good["alerts"], 0)
+
+    def test_a_line_bought_at_a_higher_break_says_what_it_saves(self) -> None:
+        from app.services.supply import usage
+
+        self.part("GOOD-1", stock=5000)
+        with self.store.connection() as conn:
+            conn.execute("UPDATE supply_offers SET currency = 'EUR', price_breaks = '[[1, \"0.5\"], [30, \"0.3\"]]'::jsonb")
+            usage.store_project(conn, "prj_61", "Sixty one", "rev1", usage.lines_from_components([
+                component("R1", "Acme", "GOOD-1"), component("R2", "Acme", "GOOD-1"),
+            ]), NOW)
+        with mock.patch("app.api.supply_release.get_project_for_role_or_404", return_value=SimpleNamespace(id="prj_61")):
+            [good] = self.request("prj_61/supply", query="build_quantity=10").json["parts"]
+        self.assertEqual((good["need"], good["buy_quantity"], float(good["line_cost"])), (20, 30, 9.0), "30 at 0.30 against 20 at 0.50")
+        self.assertEqual(good["saving"], {"needed": 20, "amount": "1", "currency": "EUR"})
 
     def test_a_line_bought_in_another_currency_gives_its_unit_price_in_both(self) -> None:
         from app.services.supply import usage
@@ -435,23 +450,20 @@ class ReleaseCheckTests(unittest.TestCase):
             history = self.request("prj_7/supply").json["cost_history"]
         self.assertEqual([(point["cost_per_board"], point["boards"]) for point in history], [("0.5000", 100)])
 
-    def test_the_workspaces_spares_are_the_pages_unless_it_names_its_own(self) -> None:
+    def test_a_project_has_no_spares_until_it_is_asked_for_some(self) -> None:
         from app.services.supply import usage
-        from app.services.supply import settings as supply_settings
 
         self.part("GOOD-1", stock=5000)
         project = SimpleNamespace(id="prj_56", name="Fifty six")
         with self.store.connection() as conn:
             usage.store_project(conn, "prj_56", "Fifty six", "rev1", usage.lines_from_components([component("R1", "Acme", "GOOD-1")]), NOW)
-            supply_settings.save_form(conn, {"spares_mode": "flat", "spares_percent": 10}, "admin@example.com")
         with mock.patch("app.api.supply_release.get_project_for_role_or_404", return_value=project):
             page = self.request("prj_56/supply", query="build_quantity=10").json
-            own = self.request("prj_56/supply", query="build_quantity=10&spares=0").json
-        self.assertEqual((page["attrition_percent"], page["parts"][0]["need"]), (10.0, 11), "10 pieces and 10%")
-        self.assertEqual((own["attrition_percent"], own["parts"][0]["need"]), (0.0, 10))
-        with self.store.connection() as conn:
-            supply_settings.save_form(conn, {"spares_mode": "package"}, "admin@example.com")
-            self.assertIsNone(supply_settings.load(conn).spares.default_attrition())
+            own = self.request("prj_56/supply", query="build_quantity=10&spares=10").json
+            package = self.request("prj_56/supply", query="build_quantity=10&spares=auto:2:20").json
+        self.assertEqual((page["spares"], page["parts"][0]["need"]), ("0", 10))
+        self.assertEqual((own["attrition_percent"], own["parts"][0]["need"]), (10.0, 11), "10 pieces and 10%")
+        self.assertEqual((package["spares"], package["attrition_percent"], package["parts"][0]["need"]), ("auto:2:20", None, 12), "no footprint: an other part")
 
     def test_the_cost_curve_equals_single_lookups_and_the_money_goes_to_the_biggest_lines(self) -> None:
         from app.services.supply import bom_lookup, usage
@@ -617,15 +629,16 @@ class ReleaseCheckTests(unittest.TestCase):
             project_supply.snapshot_costs(conn, NOW)
             rows = conn.execute("SELECT build_quantity, cost_per_board FROM supply_bom_cost_history").fetchall()
             self.assertEqual([(row["build_quantity"], float(row["cost_per_board"])) for row in rows], [(100, 0.25)], "today's row is for the new size")
-            for bad in ("-1", "101", "lots"):
+            for bad in ("-1", "101", "lots", "auto:2", "auto:2:200"):
                 with self.assertRaises(tracking.TrackingError):
                     tracking._spares_text(bad)
-            self.assertEqual((tracking._spares_text(""), tracking._spares_text("AUTO"), tracking._spares_text("10")), (None, "auto", "10"))
-            conn.execute("UPDATE supply_tracked_projects SET spares = '10' WHERE project_id = 'prj_45'")
+            self.assertEqual((tracking._spares_text(""), tracking._spares_text("AUTO:2:0"), tracking._spares_text("10.0")), ("0", "auto", "10"))
+            self.assertEqual(tracking.set_usual_build(conn, "prj_45", 100, "a@example.com", "10")["spares"], "10")
+            self.assertEqual(tracking.set_usual_build(conn, "prj_45", 100, "a@example.com")["spares"], "10", "a build alone keeps them")
         with mock.patch("app.api.supply_release.get_project_for_role_or_404", return_value=project):
             own = self.request("prj_45/supply").json
             asked = self.request("prj_45/supply", query="spares=0").json
-        self.assertEqual((own["attrition_percent"], own["usual_spares"]), (10.0, "10"), "the page opens on the project's own spares")
+        self.assertEqual((own["attrition_percent"], own["spares"]), (10.0, "10"), "the page opens on the project's own spares")
         self.assertEqual(asked["attrition_percent"], 0.0, "and a request can still name others")
         self.assertEqual(own["parts"][0]["need"], 110, "10% spares on 100 boards")
 

@@ -6,6 +6,7 @@ import type { SupplyBomLineResult } from "@/types/supply";
 import { AlternatesNote } from "./alternates-note";
 import { untrackedLabel, type RowSupply } from "./bom-supply";
 import { PriceAtQuantity } from "./price-at-quantity";
+import { breakSaving } from "./price-text";
 import { JlcIcon, MixedIcon } from "./supply-icons";
 import { StatusDot } from "./status-dot";
 import { formatLeadTime, formatPrice, formatStock, STATUS_LABEL } from "./supply-format";
@@ -19,6 +20,12 @@ function manufacturerHint(result: SupplyBomLineResult): string {
   if (result.manufacturer_match === "unmatched") return "Part number only · unknown manufacturer spelling";
   if (result.manufacturer_match === "lcsc") return "Matched by LCSC number";
   return "";
+}
+
+/** A warning when the part was found by less than its maker and number; nothing when both matched. */
+export function ManufacturerHint({ result }: { result: SupplyBomLineResult }) {
+  const hint = manufacturerHint(result);
+  return hint ? <AlertTriangle role="img" aria-label={hint} className="h-3 w-3 shrink-0 self-center text-warning"><title>{hint}</title></AlertTriangle> : null;
 }
 
 /** ", alternate ALT-1" when the purchase is of an approved alternate, not the line's own part. */
@@ -43,12 +50,13 @@ function LineCell({ column, result }: { column: string; result: SupplyBomLineRes
           <StatusDot status={result.status ?? "unknown"} />
           {STATUS_LABEL[result.status ?? "unknown"]}
           {result.watched ? null : <span className="text-muted-foreground">(not watched)</span>}
-          {hint ? <AlertTriangle aria-label={hint} className="h-3 w-3 text-warning" /> : null}
+          <ManufacturerHint result={result} />
           <JlcIcon jlc={result.jlc} />
         </span>
       );
     }
     case "Stock":
+      if (result.not_kept) return <span className="text-muted-foreground" title="Not kept, by the distributor's terms">Not kept</span>;
       return result.stock === null || result.stock === undefined ? (
         <span className="text-muted-foreground">{formatStock(null)}</span>
       ) : (
@@ -72,6 +80,7 @@ function LineCell({ column, result }: { column: string; result: SupplyBomLineRes
           title={`Buy ${buy.quantity.toLocaleString()} from ${buy.connector_name} (${buy.sku})${alternateBought(result)}${buy.covers ? "" : " · not enough stock"}`}
         >
           {formatPrice(buy.extended, buy.currency)}
+          {buy.saving ? <span className="block text-xs text-muted-foreground">{breakSaving(buy.saving, buy.quantity)}</span> : null}
         </span>
       ) : MUTED;
     case "Distributor":

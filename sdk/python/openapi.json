@@ -1306,7 +1306,7 @@
       },
       "AssessmentSettings": {
         "additionalProperties": true,
-        "description": "The workspace's assessment, pricing, alerts and spares settings, as one form.",
+        "description": "The workspace's assessment, pricing and alerts settings, as one form.",
         "properties": {
           "alert_likely_out_percent": {
             "title": "Alert Likely Out Percent",
@@ -1322,14 +1322,6 @@
             "title": "Base Currency",
             "type": "string"
           },
-          "distributor_order": {
-            "description": "Connector ids, the most preferred first.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Distributor Order",
-            "type": "array"
-          },
           "last_buy_error_days": {
             "description": "A last date to buy this many days away or less makes a last time buy an error; past it, fatal.",
             "title": "Last Buy Error Days",
@@ -1343,11 +1335,6 @@
           "lead_time_days": {
             "title": "Lead Time Days",
             "type": "integer"
-          },
-          "prefer_distributors": {
-            "description": "Price the BOM at a preferred distributor with enough stock, else the cheapest.",
-            "title": "Prefer Distributors",
-            "type": "boolean"
           },
           "price_quantity": {
             "description": "Lists and price history price at this quantity, unless a part has its own.",
@@ -1366,43 +1353,16 @@
             },
             "title": "Severity",
             "type": "object"
-          },
-          "spares_mode": {
-            "description": "Spares a costing orders: one percent for every part (\"flat\"), or by kind of part (\"package\").",
-            "enum": [
-              "flat",
-              "package"
-            ],
-            "title": "Spares Mode",
-            "type": "string"
-          },
-          "spares_others": {
-            "title": "Spares Others",
-            "type": "number"
-          },
-          "spares_percent": {
-            "title": "Spares Percent",
-            "type": "number"
-          },
-          "spares_small_passives": {
-            "title": "Spares Small Passives",
-            "type": "number"
           }
         },
         "required": [
           "lead_time_days",
           "last_buy_error_days",
           "late_hours",
-          "spares_mode",
-          "spares_percent",
-          "spares_small_passives",
-          "spares_others",
           "alert_price_rise_percent",
           "alert_likely_out_percent",
           "base_currency",
           "price_quantity",
-          "prefer_distributors",
-          "distributor_order",
           "severity"
         ],
         "title": "AssessmentSettings",
@@ -1425,14 +1385,6 @@
             "title": "Base Currency",
             "type": "string"
           },
-          "distributor_order": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Distributor Order",
-            "type": "array"
-          },
           "last_buy_error_days": {
             "default": 180,
             "title": "Last Buy Error Days",
@@ -1447,11 +1399,6 @@
             "title": "Lead Time Days",
             "type": "integer"
           },
-          "prefer_distributors": {
-            "default": false,
-            "title": "Prefer Distributors",
-            "type": "boolean"
-          },
           "price_quantity": {
             "default": 100,
             "title": "Price Quantity",
@@ -1463,26 +1410,6 @@
             },
             "title": "Severity",
             "type": "object"
-          },
-          "spares_mode": {
-            "default": "flat",
-            "title": "Spares Mode",
-            "type": "string"
-          },
-          "spares_others": {
-            "default": 0.0,
-            "title": "Spares Others",
-            "type": "number"
-          },
-          "spares_percent": {
-            "default": 0.0,
-            "title": "Spares Percent",
-            "type": "number"
-          },
-          "spares_small_passives": {
-            "default": 2.0,
-            "title": "Spares Small Passives",
-            "type": "number"
           }
         },
         "required": [
@@ -2378,6 +2305,151 @@
         "title": "Body_upload_project_thumbnail",
         "type": "object"
       },
+      "BomCheckChange": {
+        "additionalProperties": true,
+        "description": "One thing that differs from the reading before.",
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "what": {
+            "enum": [
+              "found",
+              "status",
+              "lifecycle",
+              "short",
+              "covered",
+              "price",
+              "lead_time"
+            ],
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "what",
+          "before",
+          "after"
+        ],
+        "title": "BomCheckChange",
+        "type": "object"
+      },
+      "BomCheckReading": {
+        "additionalProperties": true,
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "checked_by_name": {
+            "title": "Checked By Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "settled": {
+            "description": "False while the distributors are being asked.",
+            "title": "Settled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "checked_at",
+          "checked_by_name",
+          "settled"
+        ],
+        "title": "BomCheckReading",
+        "type": "object"
+      },
+      "BomCheckReadingDetail": {
+        "additionalProperties": true,
+        "properties": {
+          "changes": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/BomCheckChange"
+              },
+              "type": "array"
+            },
+            "description": "By line key; only the lines that changed.",
+            "title": "Changes",
+            "type": "object"
+          },
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "checked_by_name": {
+            "title": "Checked By Name",
+            "type": "string"
+          },
+          "compared_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the reading it is compared with was taken; null for the first.",
+            "title": "Compared To"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lookup": {
+            "$ref": "#/components/schemas/SupplyBomLookup"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "settled": {
+            "description": "False while the distributors are being asked.",
+            "title": "Settled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "checked_at",
+          "checked_by_name",
+          "settled",
+          "progress",
+          "lookup",
+          "changes",
+          "compared_to"
+        ],
+        "title": "BomCheckReadingDetail",
+        "type": "object"
+      },
       "BomLineOut": {
         "properties": {
           "fields": {
@@ -2696,6 +2768,31 @@
           "fits_nowhere"
         ],
         "title": "BomWatched",
+        "type": "object"
+      },
+      "BreakSaving": {
+        "additionalProperties": true,
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "needed": {
+            "description": "Pieces the build needs, fewer than the order.",
+            "title": "Needed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "needed",
+          "amount",
+          "currency"
+        ],
+        "title": "BreakSaving",
         "type": "object"
       },
       "BudgetCall": {
@@ -3198,6 +3295,19 @@
             "minimum": 1.0,
             "title": "Build Quantity",
             "type": "integer"
+          },
+          "spares": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A percent, \"auto\" (by package) or \"auto:2:0\" (small passives and other parts). Null keeps them.",
+            "title": "Spares"
           }
         },
         "required": [
@@ -18417,6 +18527,23 @@
         "title": "Items[PackagingSeveral]",
         "type": "object"
       },
+      "Items_SavedBomCheck_": {
+        "additionalProperties": true,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SavedBomCheck"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Items[SavedBomCheck]",
+        "type": "object"
+      },
       "Items_SupplyAlert_": {
         "additionalProperties": true,
         "properties": {
@@ -28592,6 +28719,96 @@
         "title": "NeededFor",
         "type": "object"
       },
+      "NewBomCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "build_quantity": {
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Build Quantity",
+            "type": "integer"
+          },
+          "file_name": {
+            "default": "",
+            "maxLength": 255,
+            "title": "File Name",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/NewBomCheckLine"
+            },
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "build_quantity",
+          "lines"
+        ],
+        "title": "NewBomCheck",
+        "type": "object"
+      },
+      "NewBomCheckLine": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "lcsc": {
+            "default": "",
+            "maxLength": 14,
+            "pattern": "^(C\\d{1,12})?$",
+            "title": "Lcsc",
+            "type": "string"
+          },
+          "manufacturer": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Manufacturer",
+            "type": "string"
+          },
+          "mpn": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Mpn",
+            "type": "string"
+          },
+          "quantity": {
+            "default": 1,
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "references": {
+            "items": {
+              "maxLength": 20000,
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "title": "References",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "NewBomCheckLine",
+        "type": "object"
+      },
       "NewCheck": {
         "additionalProperties": false,
         "properties": {
@@ -28699,7 +28916,7 @@
         "additionalProperties": true,
         "properties": {
           "extra": {
-            "description": "What buying that many costs in total against the order; negative is cheaper.",
+            "description": "What buying that many costs in total against the order. Always negative: a break that costs more is left out.",
             "title": "Extra",
             "type": "string"
           },
@@ -30312,6 +30529,62 @@
         "title": "PartManifest",
         "type": "object"
       },
+      "PartName": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "default": 1,
+            "title": "Count",
+            "type": "integer"
+          },
+          "package": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package"
+          },
+          "part_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Number"
+          },
+          "rail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rail"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "PartName",
+        "type": "object"
+      },
       "PartPackaging": {
         "additionalProperties": true,
         "description": "Picks made on this part, and the distributors where it still waits for one.",
@@ -31195,6 +31468,168 @@
           "status"
         ],
         "title": "PlacementPart",
+        "type": "object"
+      },
+      "PlanDistributor": {
+        "additionalProperties": true,
+        "properties": {
+          "connector_id": {
+            "title": "Connector Id",
+            "type": "string"
+          },
+          "connector_name": {
+            "title": "Connector Name",
+            "type": "string"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no delivery cost is set for it, so the total leaves it out.",
+            "title": "Delivery"
+          },
+          "goods": {
+            "title": "Goods",
+            "type": "string"
+          },
+          "parts": {
+            "description": "How many of the parts it is the one to buy from.",
+            "title": "Parts",
+            "type": "integer"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "to_free_delivery": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How much more the parts would have to cost for delivery to be free.",
+            "title": "To Free Delivery"
+          }
+        },
+        "required": [
+          "connector_id",
+          "connector_name",
+          "provider",
+          "parts",
+          "goods",
+          "delivery",
+          "to_free_delivery"
+        ],
+        "title": "PlanDistributor",
+        "type": "object"
+      },
+      "PlanLine": {
+        "additionalProperties": true,
+        "properties": {
+          "connector_id": {
+            "title": "Connector Id",
+            "type": "string"
+          },
+          "cost": {
+            "description": "In the plans' currency.",
+            "title": "Cost",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "key": {
+            "description": "The BOM line. A part on several lines is under the first one.",
+            "title": "Key",
+            "type": "string"
+          },
+          "need": {
+            "description": "Pieces the build needs, spares included.",
+            "title": "Need",
+            "type": "integer"
+          },
+          "packaging": {
+            "title": "Packaging",
+            "type": "string"
+          },
+          "part_id": {
+            "description": "The part bought: the line's own, or an approved alternate.",
+            "title": "Part Id",
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Pieces to order: more than the need for a minimum order, a multiple or a price break that costs less.",
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "unit_price": {
+            "description": "In the distributor's currency, currency.",
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "part_id",
+          "connector_id",
+          "sku",
+          "packaging",
+          "need",
+          "quantity",
+          "unit_price",
+          "currency",
+          "cost"
+        ],
+        "title": "PlanLine",
+        "type": "object"
+      },
+      "PlanLineLeftOut": {
+        "additionalProperties": true,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "manufacturer": {
+            "title": "Manufacturer",
+            "type": "string"
+          },
+          "mpn": {
+            "title": "Mpn",
+            "type": "string"
+          },
+          "reason": {
+            "description": "no_stock: no distributor has enough for the whole order. not_compared: only distributors in left_out have it.",
+            "enum": [
+              "not_tracked",
+              "no_price",
+              "no_stock",
+              "not_compared"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "manufacturer",
+          "mpn",
+          "reason"
+        ],
+        "title": "PlanLineLeftOut",
         "type": "object"
       },
       "PoolAndWorkers": {
@@ -32801,14 +33236,14 @@
           "spares": {
             "anyOf": [
               {
-                "maxLength": 12,
+                "maxLength": 24,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "What the cost is worked out with: \"\" the workspace setting, \"auto\" by package, or a percent. Null keeps it.",
+            "description": "A percent, \"auto\" (by package) or \"auto:2:0\" (small passives and other parts). Null keeps them.",
             "title": "Spares"
           },
           "variants": {
@@ -33789,6 +34224,112 @@
         "title": "ProjectPropertiesTitleBlock",
         "type": "object"
       },
+      "ProjectPurchasePlans": {
+        "additionalProperties": true,
+        "description": "What buying a build costs, and cheaper ways to buy it: null when there are none.",
+        "properties": {
+          "build_quantity": {
+            "title": "Build Quantity",
+            "type": "integer"
+          },
+          "cheapest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchasePlan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The parts and their delivery cost the least. Null unless it costs less than current."
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchasePlan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Each part at its cheapest offer, as the costing buys it. Null when nothing can be bought."
+          },
+          "fewer_deliveries": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchasePlan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fewest distributors that still cost less than current."
+          },
+          "left_out": {
+            "description": "Connector ids the plans do not look at, because there are too many distributors.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Left Out",
+            "type": "array"
+          },
+          "not_bought": {
+            "description": "Lines no plan can buy.",
+            "items": {
+              "$ref": "#/components/schemas/PlanLineLeftOut"
+            },
+            "title": "Not Bought",
+            "type": "array"
+          },
+          "rates_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rates Day"
+          },
+          "spares": {
+            "description": "The spares it is worked out with: a percent, \"auto\" or \"auto:2:0\".",
+            "title": "Spares",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          },
+          "without_rate": {
+            "description": "Currencies with no exchange rate. Offers in them are not looked at.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Without Rate",
+            "type": "array"
+          }
+        },
+        "required": [
+          "variant",
+          "build_quantity",
+          "spares",
+          "currency",
+          "rates_day",
+          "current",
+          "cheapest",
+          "fewer_deliveries",
+          "not_bought",
+          "without_rate",
+          "left_out"
+        ],
+        "title": "ProjectPurchasePlans",
+        "type": "object"
+      },
       "ProjectRelease": {
         "additionalProperties": true,
         "properties": {
@@ -34149,6 +34690,18 @@
               }
             ]
           },
+          "spares": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The spares it is worked out with: a percent, \"auto\" or \"auto:2:0\".",
+            "title": "Spares"
+          },
           "usual_build": {
             "anyOf": [
               {
@@ -34160,18 +34713,6 @@
             ],
             "description": "The tracked project's usual build; null when it is not tracked.",
             "title": "Usual Build"
-          },
-          "usual_spares": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The tracked project's own spares: auto or a percent.",
-            "title": "Usual Spares"
           },
           "variant": {
             "title": "Variant",
@@ -34221,7 +34762,7 @@
                 "type": "null"
               }
             ],
-            "description": "Pieces the line's purchase buys: the need rounded to the offer's minimum and multiple.",
+            "description": "Pieces the line's purchase buys: the need rounded to the offer's minimum and multiple, or a higher price break that costs less.",
             "title": "Buy Quantity"
           },
           "in_library": {
@@ -34316,6 +34857,17 @@
           "references": {
             "title": "References",
             "type": "string"
+          },
+          "saving": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BreakSaving"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the line's purchase is at a higher price break: what it saves over the best offer for the need alone."
           },
           "short": {
             "title": "Short",
@@ -34441,6 +34993,7 @@
           "notes",
           "need",
           "line_cost",
+          "saving",
           "alerts",
           "prism_id",
           "in_library",
@@ -35106,6 +35659,77 @@
           "publish"
         ],
         "title": "PublishResult",
+        "type": "object"
+      },
+      "PurchasePlan": {
+        "additionalProperties": true,
+        "description": "Which distributor to buy each part from, and what that costs. Amounts are in the plans' currency, without VAT and duties.",
+        "properties": {
+          "delivery": {
+            "title": "Delivery",
+            "type": "string"
+          },
+          "distributors": {
+            "items": {
+              "$ref": "#/components/schemas/PlanDistributor"
+            },
+            "title": "Distributors",
+            "type": "array"
+          },
+          "extra_cost": {
+            "description": "What those pieces cost. It is part of the total.",
+            "title": "Extra Cost",
+            "type": "string"
+          },
+          "extra_pieces": {
+            "description": "Pieces beyond the need, over all lines.",
+            "title": "Extra Pieces",
+            "type": "integer"
+          },
+          "goods": {
+            "title": "Goods",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PlanLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "oldest_read": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the oldest of the plan's prices was read.",
+            "title": "Oldest Read"
+          },
+          "test_data": {
+            "title": "Test Data",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "total",
+          "goods",
+          "delivery",
+          "distributors",
+          "lines",
+          "extra_pieces",
+          "extra_cost",
+          "oldest_read",
+          "test_data"
+        ],
+        "title": "PurchasePlan",
         "type": "object"
       },
       "PushCommentsView": {
@@ -38737,6 +39361,201 @@
         "title": "SaveImportDraftsRequest",
         "type": "object"
       },
+      "SavedBomCheck": {
+        "additionalProperties": true,
+        "description": "A saved check in the list, with the totals of its last finished reading.",
+        "properties": {
+          "build_quantity": {
+            "title": "Build Quantity",
+            "type": "integer"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_name": {
+            "title": "Created By Name",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "line_count": {
+            "title": "Line Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rollup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplyBomRollup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "running": {
+            "description": "The distributors are being asked now.",
+            "title": "Running",
+            "type": "boolean"
+          },
+          "statuses": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "How many lines have each status; a line nothing was found for is unknown.",
+            "title": "Statuses",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "file_name",
+          "build_quantity",
+          "line_count",
+          "created_by_name",
+          "created_at",
+          "checked_at",
+          "running",
+          "rollup",
+          "statuses"
+        ],
+        "title": "SavedBomCheck",
+        "type": "object"
+      },
+      "SavedBomCheckDetail": {
+        "additionalProperties": true,
+        "properties": {
+          "build_quantity": {
+            "title": "Build Quantity",
+            "type": "integer"
+          },
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_name": {
+            "title": "Created By Name",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "line_count": {
+            "title": "Line Count",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/SavedBomLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/BomCheckReadingDetail"
+          },
+          "readings": {
+            "description": "Newest first.",
+            "items": {
+              "$ref": "#/components/schemas/BomCheckReading"
+            },
+            "title": "Readings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "file_name",
+          "build_quantity",
+          "line_count",
+          "created_by_name",
+          "created_at",
+          "can_delete",
+          "lines",
+          "readings",
+          "reading"
+        ],
+        "title": "SavedBomCheckDetail",
+        "type": "object"
+      },
+      "SavedBomLine": {
+        "additionalProperties": true,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "lcsc": {
+            "title": "Lcsc",
+            "type": "string"
+          },
+          "manufacturer": {
+            "title": "Manufacturer",
+            "type": "string"
+          },
+          "mpn": {
+            "title": "Mpn",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "references": {
+            "items": {
+              "type": "string"
+            },
+            "title": "References",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "manufacturer",
+          "mpn",
+          "lcsc",
+          "quantity",
+          "references"
+        ],
+        "title": "SavedBomLine",
+        "type": "object"
+      },
       "SavedImportDrafts": {
         "additionalProperties": true,
         "properties": {
@@ -39507,20 +40326,6 @@
             ],
             "title": "Price Quantity",
             "type": "array"
-          },
-          "spares": {
-            "maxItems": 2,
-            "minItems": 2,
-            "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Spares",
-            "type": "array"
           }
         },
         "required": [
@@ -39528,7 +40333,6 @@
           "last_buy_error_days",
           "late_hours",
           "price_quantity",
-          "spares",
           "alert_price_rise_percent",
           "alert_likely_out_percent"
         ],
@@ -39650,7 +40454,7 @@
           },
           "parts": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/app__sim_studio__readiness__PartName"
+              "$ref": "#/components/schemas/PartName"
             },
             "title": "Parts",
             "type": "object"
@@ -41637,7 +42441,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "A higher price break that would cost less in total, but isn't in stock."
           },
           "part_id": {
             "anyOf": [
@@ -41660,9 +42465,20 @@
             "type": "string"
           },
           "quantity": {
-            "description": "What must be ordered: the need rounded up to the minimum order and multiples.",
+            "description": "What to order: the need rounded up to the minimum order and multiples, or a higher price break that costs less.",
             "title": "Quantity",
             "type": "integer"
+          },
+          "saving": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BreakSaving"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a higher price break is bought: what it saves over the best offer for the need alone."
           },
           "sku": {
             "title": "Sku",
@@ -41677,7 +42493,7 @@
             "type": "string"
           },
           "waste": {
-            "description": "Pieces bought beyond the need, because of the smallest order and its multiples.",
+            "description": "Pieces bought beyond the need, because of the smallest order, its multiples or a cheaper price break.",
             "title": "Waste",
             "type": "integer"
           },
@@ -41700,6 +42516,7 @@
           "product_url",
           "waste",
           "waste_cost",
+          "saving",
           "next_break",
           "part_id"
         ],
@@ -41879,6 +42696,18 @@
           "need": {
             "title": "Need",
             "type": "integer"
+          },
+          "not_kept": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In a saved check: the stock and prices are gone, because the distributor's terms limit storage.",
+            "title": "Not Kept"
           },
           "part_id": {
             "anyOf": [
@@ -42742,6 +43571,30 @@
             "title": "Daily Budget",
             "type": "integer"
           },
+          "delivery_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What one order costs to deliver, in currency (the workspace's when empty); null when not set.",
+            "title": "Delivery Cost"
+          },
+          "delivery_free_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Delivery is free when the parts cost at least this; null when it never is.",
+            "title": "Delivery Free From"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -42934,6 +43787,8 @@
           "retention_days",
           "keep_days",
           "keep_unused",
+          "delivery_cost",
+          "delivery_free_from",
           "limits_storage",
           "catalogue",
           "catalogue_available",
@@ -45019,7 +45874,7 @@
             "type": "array"
           },
           "part": {
-            "$ref": "#/components/schemas/app__api__supply_parts_models__PartName"
+            "$ref": "#/components/schemas/SupplyPartName"
           },
           "preferred_connector_id": {
             "anyOf": [
@@ -45217,6 +46072,42 @@
           "total"
         ],
         "title": "SupplyPartGroups",
+        "type": "object"
+      },
+      "SupplyPartName": {
+        "additionalProperties": true,
+        "properties": {
+          "first_seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Seen"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "manufacturer": {
+            "title": "Manufacturer",
+            "type": "string"
+          },
+          "mpn": {
+            "title": "Mpn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "mpn",
+          "manufacturer",
+          "first_seen"
+        ],
+        "title": "SupplyPartName",
         "type": "object"
       },
       "SupplyPartRow": {
@@ -49261,6 +50152,30 @@
             ],
             "title": "Daily Budget"
           },
+          "delivery_cost": {
+            "anyOf": [
+              {
+                "maxLength": 12,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Cost"
+          },
+          "delivery_free_from": {
+            "anyOf": [
+              {
+                "maxLength": 12,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Free From"
+          },
           "display_name": {
             "anyOf": [
               {
@@ -49602,11 +50517,16 @@
           "project_id": {
             "title": "Project Id",
             "type": "string"
+          },
+          "spares": {
+            "title": "Spares",
+            "type": "string"
           }
         },
         "required": [
           "project_id",
-          "build_quantity"
+          "build_quantity",
+          "spares"
         ],
         "title": "UsualBuild",
         "type": "object"
@@ -51687,98 +52607,6 @@
           "warnings"
         ],
         "title": "PlacementView",
-        "type": "object"
-      },
-      "app__api__supply_parts_models__PartName": {
-        "additionalProperties": true,
-        "properties": {
-          "first_seen": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "First Seen"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "manufacturer": {
-            "title": "Manufacturer",
-            "type": "string"
-          },
-          "mpn": {
-            "title": "Mpn",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "mpn",
-          "manufacturer",
-          "first_seen"
-        ],
-        "title": "PartName",
-        "type": "object"
-      },
-      "app__sim_studio__readiness__PartName": {
-        "additionalProperties": false,
-        "properties": {
-          "count": {
-            "default": 1,
-            "title": "Count",
-            "type": "integer"
-          },
-          "package": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Package"
-          },
-          "part_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Part Number"
-          },
-          "rail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rail"
-          },
-          "value": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Value"
-          }
-        },
-        "title": "PartName",
         "type": "object"
       }
     }
@@ -72505,6 +73333,272 @@
         ]
       }
     },
+    "/api/v1/supply/bom/checks": {
+      "get": {
+        "operationId": "list_checks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Items_SavedBomCheck_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Checks",
+        "tags": [
+          "supply"
+        ]
+      },
+      "post": {
+        "description": "Save the lines of a BOM file and what Prism holds about them now. The file itself is never sent.",
+        "operationId": "save",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewBomCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedBomCheckDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save",
+        "tags": [
+          "supply"
+        ]
+      }
+    },
+    "/api/v1/supply/bom/checks/{check_id}": {
+      "delete": {
+        "operationId": "remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove",
+        "tags": [
+          "supply"
+        ]
+      },
+      "get": {
+        "description": "A saved check as one of its readings found it (the last, or ``reading``), with what changed since the one before.",
+        "operationId": "open_check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reading",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reading"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedBomCheckDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Check",
+        "tags": [
+          "supply"
+        ]
+      }
+    },
+    "/api/v1/supply/bom/checks/{check_id}/again": {
+      "post": {
+        "description": "Ask the distributors once about the lines nobody read in the last day, and add a reading.",
+        "operationId": "check_again",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedBomCheckDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Again",
+        "tags": [
+          "supply"
+        ]
+      }
+    },
+    "/api/v1/supply/bom/checks/{check_id}/export": {
+      "get": {
+        "description": "A saved check as a CSV or Excel file, from its last reading or ``reading``.",
+        "operationId": "export_check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "xlsx",
+              "enum": [
+                "csv",
+                "xlsx"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reading",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reading"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {},
+              "text/csv": {}
+            },
+            "description": "The lines of one reading, each with when it was read."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Check",
+        "tags": [
+          "supply"
+        ]
+      }
+    },
     "/api/v1/supply/bom/components-status": {
       "post": {
         "description": "Where each catalog component stands, for the catalog table: distributor status, stock and price, and its stores state\n(``stores``; ``local_available`` is its available figure). Without stores data, components with no distributor data are left out.",
@@ -77038,6 +78132,17 @@
               "title": "Build Quantity",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "spares",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 24,
+              "title": "Spares",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -77113,7 +78218,7 @@
             "required": false,
             "schema": {
               "default": "",
-              "maxLength": 12,
+              "maxLength": 24,
               "title": "Spares",
               "type": "string"
             }
@@ -77220,6 +78325,178 @@
           }
         },
         "summary": "Project Parts Page",
+        "tags": [
+          "supply"
+        ]
+      }
+    },
+    "/api/v1/supply/projects/{project_id}/purchase-plans": {
+      "get": {
+        "description": "What buying a build costs with delivery, and cheaper ways to buy it. It calculates from stored prices, calls no distributor and\norders nothing. ``spares`` is a percent, \"auto\" (by package) or \"auto:2:0\" (small passives and other parts).",
+        "operationId": "purchase_plans",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "variant",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Variant",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "build_quantity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Build Quantity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "spares",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 24,
+              "title": "Spares",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectPurchasePlans"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Purchase Plans",
+        "tags": [
+          "supply"
+        ]
+      }
+    },
+    "/api/v1/supply/projects/{project_id}/purchase-plans/{plan}.zip": {
+      "get": {
+        "description": "A purchase plan as files: the whole BOM, one CSV for each distributor, and the lines the plan does not buy.",
+        "operationId": "purchase_plan_zip",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "plan",
+            "required": true,
+            "schema": {
+              "pattern": "^(current|cheapest|fewer_deliveries)$",
+              "title": "Plan",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "variant",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Variant",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "build_quantity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Build Quantity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "spares",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 24,
+              "title": "Spares",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "The plan and a file for each distributor, as CSVs in one zip."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Purchase Plan Zip",
         "tags": [
           "supply"
         ]
@@ -77553,7 +78830,7 @@
             "required": false,
             "schema": {
               "default": "",
-              "maxLength": 12,
+              "maxLength": 24,
               "title": "Spares",
               "type": "string"
             }
@@ -78852,7 +80129,7 @@
     },
     "/api/v1/supply/tracking/projects/{project_id}/build": {
       "put": {
-        "description": "Keep a build size as the tracked project's usual build.",
+        "description": "Keep a build size, and its spares, as what the tracked project is costed for.",
         "operationId": "keep_usual_build",
         "parameters": [
           {

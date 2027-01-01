@@ -39,7 +39,7 @@ class LineIn(BaseModel):
 class LookupRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # The project the BOM is from: left out, the build and spares are its usual ones (one board, the workspace's spares, when it
+    # The project the BOM is from: left out, the build and spares are its usual ones (one board without spares when it
     # is not tracked or there is no project).
     project_id: str = Field(default="", max_length=200)
     build_quantity: int | None = Field(default=None, ge=1, le=1_000_000)
@@ -125,11 +125,17 @@ class ComponentStandings(SupplyModel):
 class NextBreak(SupplyModel):
     quantity: int
     unit_price: str
-    extra: str = Field(description="What buying that many costs in total against the order; negative is cheaper.")
+    extra: str = Field(description="What buying that many costs in total against the order. Always negative: a break that costs more is left out.")
+
+
+class BreakSaving(SupplyModel):
+    needed: int = Field(description="Pieces the build needs, fewer than the order.")
+    amount: str
+    currency: str
 
 
 class SupplyBomBuy(SupplyModel):
-    quantity: int = Field(description="What must be ordered: the need rounded up to the minimum order and multiples.")
+    quantity: int = Field(description="What to order: the need rounded up to the minimum order and multiples, or a higher price break that costs less.")
     unit_price: str
     currency: str
     extended: str
@@ -140,9 +146,10 @@ class SupplyBomBuy(SupplyModel):
     test_data: bool
     sku: str
     product_url: str
-    waste: int = Field(description="Pieces bought beyond the need, because of the smallest order and its multiples.")
+    waste: int = Field(description="Pieces bought beyond the need, because of the smallest order, its multiples or a cheaper price break.")
     waste_cost: str
-    next_break: Optional[NextBreak]
+    saving: Optional[BreakSaving] = Field(description="When a higher price break is bought: what it saves over the best offer for the need alone.")
+    next_break: Optional[NextBreak] = Field(description="A higher price break that would cost less in total, but isn't in stock.")
     part_id: Optional[str] = Field(description="The part bought: the line's own, or the approved alternate whose offer won.")
 
 
@@ -199,6 +206,8 @@ class SupplyBomLineResult(SupplyModel):
     bought_with: Optional[str] = Field(default=None, description="On the later lines of a part: the key of the line that carries the purchase.")
     preferred: Optional[PreferredStanding] = None
     assessment: Optional[LineAssessment] = None
+    not_kept: Optional[bool] = Field(
+        default=None, description="In a saved check: the stock and prices are gone, because the distributor's terms limit storage.")
 
 
 class SupplyBomRollup(SupplyModel):

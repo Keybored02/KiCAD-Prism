@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { Eye, PackageSearch, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { PermissionHint } from "@/components/ui/permission-hint";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -14,7 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { canEditSupply, canFollowSupply } from "@/lib/roles";
 import type { User } from "@/types/auth";
 import type { PartsScope } from "@/types/supply";
-import { BomFileView } from "./bom-file-view";
+import { HeaderActions } from "./header-actions";
 import { LoadError } from "./load-error";
 import { PartSheet } from "./part-sheet";
 import { refreshSupplyUsage } from "./supply-api";
@@ -28,6 +26,7 @@ import { sortFromParam } from "./parts-sort";
 import { PartsTable } from "./parts-table";
 import { useSupplyPartsFeed } from "./use-supply-parts";
 import { SearchBox } from "./search-box";
+import { StandardQuantity } from "./standard-quantity";
 import { ReadProjectBomsButton } from "./read-project-boms-button";
 import { WatchPartDialog } from "./watch-part-dialog";
 
@@ -95,7 +94,7 @@ export function PartsView({ user, headerSlot }: { user: User | null; headerSlot?
   return (
     <div className="relative flex h-full min-h-0 flex-col p-4">
       <div className="flex min-h-0 flex-1 flex-col gap-5">
-        {headerSlot === undefined ? <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{actions}</div> : headerSlot ? createPortal(actions, headerSlot) : null}
+        <HeaderActions slot={headerSlot}>{actions}</HeaderActions>
 
         <div className="flex shrink-0 flex-wrap items-center gap-3">
           <SearchBox key={query} initial={query} onSearch={(text) => setParams({ partsQ: text })} />
@@ -111,7 +110,7 @@ export function PartsView({ user, headerSlot }: { user: User | null; headerSlot?
           <LifecycleSelect only={only} onChange={(next) => setParams({ partsOnly: next })} />
           <VendorSelect vendor={vendor} onChange={(next) => setParams({ partsVendor: next })} />
           <ActiveFilterChip only={only} onClear={() => setParams({ partsOnly: null })} />
-          <div className="ml-auto"><LayoutToggle layout={layout} onChange={(next) => setParams({ partsLayout: next === "compact" ? null : next })} /></div>
+          <div className="ml-auto flex items-center gap-3"><StandardQuantity canEdit={user?.role === "admin"} /><LayoutToggle layout={layout} onChange={(next) => setParams({ partsLayout: next === "compact" ? null : next })} /></div>
         </div>
         <div className="themed-scrollbar min-h-0 flex-1 space-y-5 overflow-auto">
 
@@ -136,15 +135,6 @@ export function PartsView({ user, headerSlot }: { user: User | null; headerSlot?
         </div>
       </div>
 
-      <Dialog open={searchParams.get("tool") === "bom-file"} onOpenChange={(next) => { if (!next) setParams({ tool: null }); }}>
-        <DialogContent className="w-[min(95vw,72rem)] sm:max-w-none">
-          <DialogHeader>
-            <DialogTitle>Upload BOM</DialogTitle>
-            <DialogDescription>CSV · part number or LCSC number column</DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[75vh] themed-scrollbar overflow-y-auto"><BomFileView /></div>
-        </DialogContent>
-      </Dialog>
       <PartSheet partId={openPart} user={user} onClose={() => setParams({ part: null })} onWatchChanged={() => void refresh()} />
       <WatchPartDialog
         open={watching}

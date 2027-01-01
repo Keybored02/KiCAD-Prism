@@ -143,14 +143,14 @@ function Review({
   if (changes.length === 0) {
     return (
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">{step.candidate.connector} has nothing to add to these fields.</p>
+        <p className="text-sm text-muted-foreground">Nothing to add from {step.candidate.connector}</p>
         <Button type="button" variant="ghost" size="sm" onClick={onBack}>Close</Button>
       </div>
     );
   }
   return (
     <div className="space-y-2">
-      <p className="text-xs text-muted-foreground">From {step.candidate.connector}. Empty fields are ticked; tick the others to replace them.</p>
+      <p className="text-xs text-muted-foreground">From {step.candidate.connector}. Tick a field to replace it.</p>
       <ul className="divide-y border">
         {changes.map((change) => (
           <li key={change.key} className="flex items-start gap-3 p-2 text-sm">
