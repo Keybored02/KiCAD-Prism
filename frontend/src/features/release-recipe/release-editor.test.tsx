@@ -102,18 +102,53 @@ describe("The release of a project", () => {
         expect((await saved()).workflows).toEqual([chosen("fab", { options: { grid: "2" }, makes: ["bom"], more_files: false })]);
     });
 
-    it("keeps the options of a workflow in one place, whether it adds more files or not", async () => {
+    it("has the options of a workflow wherever it is used, and they are the same ones", async () => {
         await show([FAB]);
-        const grids = () => screen.getAllByLabelText("Grid").map((field) => field.closest("section")?.getAttribute("aria-label"));
+        const grids = () => screen.queryAllByLabelText("Grid").map((field) => field.closest("section")?.getAttribute("aria-label"));
         fireEvent.click(screen.getByLabelText("Fab"));
         expect(grids()).toEqual(["Additional files"]);
         await chooseOption("Gerbers", "Fab");
-        expect(grids()).toEqual(["Files"]);
-        expect(screen.getByRole("group", { name: "Fab" })).toHaveTextContent("Fab · Gerbers, drill files and positions");
-        fireEvent.click(screen.getByLabelText("Fab", { selector: "input, button" }));
-        expect(grids()).toEqual(["Files"]);
+        expect(grids()).toEqual(["Files", "Additional files"]);
+        expect(screen.getByRole("button", { name: "Fab options Gerbers, drill files and positions" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Options Same as under Files" })).toBeInTheDocument();
+        fireEvent.change(screen.getAllByLabelText("Grid")[1], { target: { value: "2" } });
+        expect(screen.getAllByLabelText("Grid")[0]).toHaveValue("2");
         await chooseOption("Gerbers", "Default");
-        expect(screen.queryByLabelText("Grid")).toBeNull();
+        expect(grids()).toEqual(["Additional files"]);
+        fireEvent.click(screen.getByLabelText("Fab"));
+        expect(grids()).toEqual([]);
+    });
+
+    it("opens the options by hand, or when one of them is wrong", async () => {
+        await show([PANEL]);
+        fireEvent.click(screen.getByLabelText("Panel"));
+        const options = screen.getByRole("button", { name: "Options" });
+        expect(options).toHaveAttribute("aria-expanded", "false");
+        fireEvent.click(options);
+        expect(options).toHaveAttribute("aria-expanded", "true");
+        fireEvent.change(screen.getByLabelText("Columns"), { target: { value: "12" } });
+        fireEvent.click(options);
+        expect(options).toHaveAttribute("aria-expanded", "false");
+        fireEvent.click(saveButton());
+        expect(options).toHaveAttribute("aria-expanded", "true");
+        expect(saveRecipe).not.toHaveBeenCalled();
+    });
+
+    it("keeps the options open while no variant is chosen", async () => {
+        await show([PANEL]);
+        fireEvent.click(screen.getByLabelText("Panel"));
+        fireEvent.click(screen.getByLabelText("Same variant as the release"));
+        fireEvent.click(screen.getByLabelText("Default"));
+        expect(screen.getByRole("button", { name: "Options" })).toHaveAttribute("aria-expanded", "true");
+        expect(saveButton()).toBeDisabled();
+    });
+
+    it("lets a viewer open the options, and not change them", async () => {
+        await show([PANEL], { workflows: [chosen("panel", { variants: ["Lite"] })] }, true);
+        const options = screen.getByRole("button", { name: "Options" });
+        fireEvent.click(options);
+        expect(options).toHaveAttribute("aria-expanded", "true");
+        expect(screen.getByLabelText("Columns")).toBeDisabled();
     });
 
     it("adds the files of other workflows, for the variant of the release or for others", async () => {
@@ -140,14 +175,6 @@ describe("The release of a project", () => {
         expect(await screen.findByLabelText("Lite")).toBeChecked();
         expect(makers()).toEqual(["Fab", "Default", "Default", "Default"]);
         expect(saveButton()).toBeDisabled();
-    });
-
-    it("isn't saved with an option out of range", async () => {
-        await show([PANEL]);
-        fireEvent.click(screen.getByLabelText("Panel"));
-        fireEvent.change(screen.getByLabelText("Columns"), { target: { value: "12" } });
-        fireEvent.click(saveButton());
-        expect(saveRecipe).not.toHaveBeenCalled();
     });
 
     it("sends the stackup PDF only when it is a new one", async () => {

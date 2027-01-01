@@ -6,10 +6,11 @@ import { Label } from "@/components/ui/label";
 import { OptionSelect } from "@/components/ui/option-select";
 import { CheckField } from "@/features/workflows/option-fields";
 import { releaseFiles } from "@/features/workflows/in-release";
-import { hasChoices, RunChoicesFields, Variants } from "@/features/workflows/run-choices";
+import { hasChoices } from "@/features/workflows/run-choices";
 import type { WorkflowDefinition } from "@/features/workflows/types";
 
 import type { RecipeWorkflows } from "./use-recipe-workflows";
+import { WorkflowOptions } from "./workflow-options";
 
 /** Who makes each file of the release, and the workflows that add more. */
 export function WorkflowChoices({ projectId, workflows, disabled, children }: {
@@ -21,7 +22,7 @@ export function WorkflowChoices({ projectId, workflows, disabled, children }: {
 }) {
     const { files, rows } = workflows;
     const more = rows.filter(({ addsMore }) => addsMore);
-    // Their options are here, also when they add more files: these files depend on them too.
+    // A workflow runs once in a release, so its options are the same ones in both places.
     const makers = rows.filter(({ makes, workflow: { definition } }) => makes.length > 0 && hasOwnChoices(definition));
     return (
         <>
@@ -41,43 +42,41 @@ export function WorkflowChoices({ projectId, workflows, disabled, children }: {
                     </fieldset>
                 )}
                 {makers.length > 0 && (
-                    <fieldset disabled={disabled} className="divide-y rounded-md border">
-                        {makers.map(({ workflow: { id, definition }, makes, chosen }) => (
-                            <div key={id} role="group" aria-label={definition.name} className="grid gap-4 p-3">
-                                <p className="text-sm">
-                                    {definition.name}
-                                    <span className="text-xs text-muted-foreground"> · {releaseFiles(makes)}</span>
-                                </p>
-                                <RunChoicesFields projectId={projectId} definition={definition} chosen={{ ...chosen, byVariant: false }} />
-                            </div>
+                    <div className="divide-y rounded-md border">
+                        {makers.map((row) => (
+                            <WorkflowOptions
+                                key={row.workflow.id} projectId={projectId} row={row} disabled={disabled}
+                                title={`${row.workflow.definition.name} options`} note={releaseFiles(row.makes)}
+                            />
                         ))}
-                    </fieldset>
+                    </div>
                 )}
                 {children}
             </section>
             {more.length > 0 && (
                 <section aria-label="Additional files" className="space-y-3">
                     <Heading level="group">Additional files</Heading>
-                    <fieldset disabled={disabled} className="divide-y rounded-md border">
-                        {more.map(({ workflow: { id, definition }, makes, included, chosen, include, sameVariant, setSameVariant }) => (
-                            <div key={id} className="p-3">
-                                <CheckField label={definition.name} checked={included} onChange={include} />
-                                {definition.description && (
-                                    <p className="mt-1 pl-6 text-xs text-muted-foreground">{definition.description}</p>
-                                )}
-                                {included && (makes.length === 0 ? hasChoices(definition) : sameVariant !== null) && (
-                                    <div className="mt-4 grid gap-4 pl-6">
-                                        {makes.length === 0
-                                            ? <RunChoicesFields projectId={projectId} definition={definition} chosen={chosen} />
-                                            : chosen.byVariant && <Variants projectId={projectId} chosen={chosen.variants} onChange={chosen.setVariants} />}
-                                        {sameVariant !== null && (
-                                            <CheckField label="Same variant as the release" checked={sameVariant} onChange={setSameVariant} />
+                    <div className="divide-y rounded-md border">
+                        {more.map((row) => {
+                            const { workflow: { id, definition }, included, include } = row;
+                            return (
+                                <div key={id}>
+                                    <fieldset disabled={disabled} className="p-3">
+                                        <CheckField label={definition.name} checked={included} onChange={include} />
+                                        {definition.description && (
+                                            <p className="mt-1 pl-6 text-xs text-muted-foreground">{definition.description}</p>
                                         )}
-                                    </div>
-                                )}
-                            </div>
-                        ))}
-                    </fieldset>
+                                    </fieldset>
+                                    {included && hasChoices(definition) && (
+                                        <WorkflowOptions
+                                            projectId={projectId} row={row} variants disabled={disabled} className="pl-9"
+                                            title="Options" note={row.makes.length > 0 && hasOwnChoices(definition) ? "Same as under Files" : ""}
+                                        />
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
                 </section>
             )}
         </>
