@@ -70,8 +70,8 @@ leaves KiCad.
    **Package** are optional.
 3. Select **Create revision**.
 4. Open the component and go to **Assets**. Attach a symbol and a footprint,
-   and optionally 3D models and SPICE models. To read a SPICE model, select its
-   name.
+   and optionally 3D models and SPICE models. Select the name of
+   a 3D model to see it, or of a SPICE model to read it.
 5. Under **Representations**, check that the symbol is paired with the right
    footprint. Add another pairing if the part comes in more than one variant.
 
@@ -135,6 +135,10 @@ Open **Import Center**. It offers three sources:
   Pick a **Server root** and, optionally, a **Subfolder**. This only appears
   when your administrator has set up server roots
   ([Configuration](/KiCAD-Prism/admin/configuration/)).
+
+A part proposed from a
+[local preview](/KiCAD-Prism/use/viewing-designs/#preview-files-from-your-computer)
+arrives here too.
 
 Each scan creates an import session in the **Sessions** list. Then:
 

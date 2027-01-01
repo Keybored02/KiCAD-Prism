@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel
 
 from app.api._blocking import run_large_read, run_small_read
-from app.api._helpers import COMMIT_FILE_STREAM_BYTES, accel_file_response, accepts_gzip
+from app.api._helpers import COMMIT_FILE_STREAM_BYTES, accel_file_response, accepts_gzip, commit_file_response
 from app.api.projects import get_project_for_role_or_404
 from app.core.security import AuthenticatedUser, require_viewer
 from app.services import file_service, project_service, repository_models
@@ -31,7 +31,7 @@ class RepositoryModels(BaseModel):
 
 
 @router.get("/{project_id}/repository-models", response_model=RepositoryModels,
-            summary="List committed STEP and GLB models in the project's repository")
+            summary="List the 3D models committed in the project's repository")
 async def list_repository_models(project_id: str, commit: str | None = None,
                                  user: AuthenticatedUser = Depends(require_viewer)):
     project = await asyncio.to_thread(get_project_for_role_or_404, project_id, user.role)
@@ -45,6 +45,15 @@ async def preview_repository_model(request: Request, project_id: str, path: str 
                                    user: AuthenticatedUser = Depends(require_viewer)):
     project = await asyncio.to_thread(get_project_for_role_or_404, project_id, user.role)
     return await run_large_read(_preview_response, request, project, commit, path)
+
+
+@router.get("/{project_id}/repository-models/file", response_class=Response,
+            responses={200: {"content": {"application/octet-stream": {}}, "description": "The model as committed"}},
+            summary="Download one committed 3D model")
+async def download_repository_model(project_id: str, path: str = Query(...), commit: str = Query(..., pattern=r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$"),
+                                    user: AuthenticatedUser = Depends(require_viewer)):
+    project = await asyncio.to_thread(get_project_for_role_or_404, project_id, user.role)
+    return await run_large_read(lambda: commit_file_response(repository_models.model_file(project, commit, path)))
 
 
 def _preview_response(request: Request, project: project_service.Project, commit: str, path: str) -> Response:

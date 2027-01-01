@@ -359,6 +359,11 @@ class Body_agent_token(TypedDict, total=True):
     redirect_uri: str
 
 
+class Body_create_local_part_import_session(TypedDict, total=False):
+    files: list[str]
+    part: str
+
+
 class Body_import_auxiliary_asset(TypedDict, total=False):
     file: str
     target_library: str
@@ -9791,6 +9796,13 @@ class GeneratedClient:
             query={"revisionId": revisionId},
         )
 
+    def convert_step_file(self) -> Any:
+        """Convert a STEP file to GLB"""
+        return self._request(
+            "POST",
+            "/api/v1/model-previews/step",
+        )
+
     def costing_zip(self, project_id: str, *, variant: str = '', build_quantity: int = 1, spares: str = '') -> Any:
         """Costing Zip"""
         return self._request(
@@ -9899,6 +9911,13 @@ class GeneratedClient:
             "POST",
             "/api/v1/settings/kicad-libraries",
             body=body,
+        )
+
+    def create_local_part_import_session(self) -> ImportSessionCreated:
+        """Propose a part from a local design"""
+        return self._request(
+            "POST",
+            "/api/v1/catalog/import-sessions/local-part",
         )
 
     def create_metadata_batch(self, *, body: dict[str, Any] | None = None) -> MetadataBatch:
@@ -10321,6 +10340,15 @@ class GeneratedClient:
             "GET",
             "/api/v1/remote-provider/previews/{preview_id}",
             path_params={"preview_id": preview_id},
+        )
+
+    def download_repository_model(self, project_id: str, *, path: str, commit: str) -> Any:
+        """Download one committed 3D model"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/repository-models/file",
+            path_params={"project_id": project_id},
+            query={"path": path, "commit": commit},
         )
 
     def draft_setup(self, project_id: str, *, body: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -12102,7 +12130,7 @@ class GeneratedClient:
         )
 
     def list_repository_models(self, project_id: str, *, commit: str | None = None) -> RepositoryModels:
-        """List committed STEP and GLB models in the project's repository"""
+        """List the 3D models committed in the project's repository"""
         return self._request(
             "GET",
             "/api/v1/projects/{project_id}/repository-models",

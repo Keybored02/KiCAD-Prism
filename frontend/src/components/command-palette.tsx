@@ -14,6 +14,7 @@ import {
   CircuitBoard,
   Database,
   DownloadCloud,
+  FolderOpen,
   Info,
   Keyboard,
   LoaderCircle,
@@ -144,6 +145,14 @@ export function CommandPalette({ open, onOpenChange, user, onShowShortcuts, onLo
         icon: CircuitBoard,
         keywords: "workspace home boards",
         run: goToWorkspace(""),
+      },
+      {
+        id: "go:local-preview",
+        label: "Open local files",
+        group: "Go to",
+        icon: FolderOpen,
+        keywords: "preview zip folder kicad without importing",
+        run: run(() => navigate("/preview")),
       },
     ];
 

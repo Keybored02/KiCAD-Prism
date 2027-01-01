@@ -309,6 +309,11 @@
     "path": "/api/v1/catalog/components/{component_id}/models/convert",
     "typed": true
   },
+  "convert_step_file": {
+    "method": "POST",
+    "path": "/api/v1/model-previews/step",
+    "typed": true
+  },
   "costing_zip": {
     "method": "GET",
     "path": "/api/v1/supply/projects/{project_id}/costing.zip",
@@ -372,6 +377,11 @@
   "create_library": {
     "method": "POST",
     "path": "/api/v1/settings/kicad-libraries",
+    "typed": true
+  },
+  "create_local_part_import_session": {
+    "method": "POST",
+    "path": "/api/v1/catalog/import-sessions/local-part",
     "typed": true
   },
   "create_metadata_batch": {
@@ -632,6 +642,11 @@
   "download_preview": {
     "method": "GET",
     "path": "/api/v1/remote-provider/previews/{preview_id}",
+    "typed": true
+  },
+  "download_repository_model": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/repository-models/file",
     "typed": true
   },
   "draft_setup": {

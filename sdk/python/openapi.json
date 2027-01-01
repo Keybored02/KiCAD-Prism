@@ -2092,6 +2092,30 @@
         "title": "Body_agent_token",
         "type": "object"
       },
+      "Body_create_local_part_import_session": {
+        "properties": {
+          "files": {
+            "default": [],
+            "description": "The 3D models its footprint names.",
+            "items": {
+              "contentMediaType": "application/octet-stream",
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "part": {
+            "description": "A LocalPart as JSON: its fields, and the text of its symbol and footprint.",
+            "title": "Part",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part"
+        ],
+        "title": "Body_create_local_part_import_session",
+        "type": "object"
+      },
       "Body_import_auxiliary_asset": {
         "properties": {
           "file": {
@@ -57237,6 +57261,47 @@
         ]
       }
     },
+    "/api/v1/catalog/import-sessions/local-part": {
+      "post": {
+        "operationId": "create_local_part_import_session",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_local_part_import_session"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportSessionCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Propose a part from a local design",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/v1/catalog/import-sessions/projects": {
       "post": {
         "operationId": "create_project_import_session",
@@ -59900,6 +59965,24 @@
         "summary": "The tail of a job's log",
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/api/v1/model-previews/step": {
+      "post": {
+        "description": "Send the STEP file as the body, compressed or not. Nothing is stored.",
+        "operationId": "convert_step_file",
+        "responses": {
+          "200": {
+            "content": {
+              "model/gltf-binary": {}
+            },
+            "description": "The model as GLB"
+          }
+        },
+        "summary": "Convert a STEP file to GLB",
+        "tags": [
+          "projects"
         ]
       }
     },
@@ -69246,7 +69329,64 @@
             "description": "Validation Error"
           }
         },
-        "summary": "List committed STEP and GLB models in the project's repository",
+        "summary": "List the 3D models committed in the project's repository",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/repository-models/file": {
+      "get": {
+        "operationId": "download_repository_model",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "commit",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$",
+              "title": "Commit",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "The model as committed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download one committed 3D model",
         "tags": [
           "projects"
         ]

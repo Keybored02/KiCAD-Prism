@@ -64,6 +64,20 @@ describe("WebGpu3dTab as the 3D view of PCB insets (IN-61)", () => {
     });
 });
 
+it("tells the viewer how much of its right side a panel covers", async () => {
+    fetchJson.mockReset();
+    fetchJson.mockResolvedValue(status({ status: "ready", available: true, bundle_url: "/bundle.json" }));
+    const view = render(
+        <WebGpu3dTab
+            projectId="p1" user={null} active={false} workspace="pcb" selection={null}
+            onSelection={() => {}} onClearSelection={() => {}} rightInset={288}
+        />,
+    );
+    await waitFor(() => expect(view.container.querySelector("prism-semantic-viewer")).toBeTruthy());
+    const viewer = view.container.querySelector("prism-semantic-viewer") as HTMLElement;
+    expect(viewer.parentElement!.style.getPropertyValue("--prism-viewport-inset-right")).toBe("288px");
+});
+
 describe("WebGpu3dTab while the design bundle builds (V2a)", () => {
     beforeEach(() => {
         fetchJson.mockReset();

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { LibraryBig, LoaderCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -36,28 +37,37 @@ export function CatalogPresenceRow({
   const pending = presence.loading || presence.error instanceof DesignDataPendingError;
 
   return (
+    <LibraryRow detail={!pending && item?.component ? <ComponentDetail component={item.component} /> : null}>
+      {pending ? (
+        <LoaderCircle className="h-3.5 w-3.5 animate-spin text-muted-foreground" role="status" aria-label="Looking up" />
+      ) : presence.error ? (
+        <span className="text-xs text-muted-foreground" title={presence.error.message}>Lookup failed</span>
+      ) : item?.component ? (
+        <ComponentActions component={item.component} canPropose={canPropose} proposing={proposing} onPropose={onPropose} />
+      ) : (
+        <span className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">Not in library</span>
+          {canPropose ? (
+            <ProposeButton label="Propose part" proposing={proposing} onPropose={onPropose} />
+          ) : null}
+        </span>
+      )}
+    </LibraryRow>
+  );
+}
+
+/** The library's row in the selection panel: what is known or can be done on its right, more below. */
+export function LibraryRow({ children, detail }: { children: ReactNode; detail?: ReactNode }) {
+  return (
     <div className="border-b py-2 last:border-b-0" data-testid="catalog-presence-row">
       <div className="flex items-center justify-between gap-2.5">
         <span className="flex min-w-0 items-center gap-2 text-sm">
           <LibraryBig className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
           <span className="font-medium">Library</span>
         </span>
-        {pending ? (
-          <LoaderCircle className="h-3.5 w-3.5 animate-spin text-muted-foreground" role="status" aria-label="Looking up" />
-        ) : presence.error ? (
-          <span className="text-xs text-muted-foreground" title={presence.error.message}>Lookup failed</span>
-        ) : item?.component ? (
-          <ComponentActions component={item.component} canPropose={canPropose} proposing={proposing} onPropose={onPropose} />
-        ) : (
-          <span className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">Not in library</span>
-            {canPropose ? (
-              <ProposeButton label="Propose part" proposing={proposing} onPropose={onPropose} />
-            ) : null}
-          </span>
-        )}
+        {children}
       </div>
-      {!pending && item?.component ? <ComponentDetail component={item.component} /> : null}
+      {detail}
     </div>
   );
 }
@@ -106,7 +116,7 @@ function ComponentDetail({ component }: { component: CatalogComponentSummary }) 
   );
 }
 
-function ProposeButton({ label, proposing, onPropose }: { label: string; proposing: boolean; onPropose: () => void }) {
+export function ProposeButton({ label, proposing, onPropose }: { label: string; proposing: boolean; onPropose: () => void }) {
   return (
     <Button size="sm" variant="outline" onClick={onPropose} disabled={proposing}>
       {proposing ? <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden /> : null}

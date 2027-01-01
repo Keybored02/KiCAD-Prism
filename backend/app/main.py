@@ -27,6 +27,7 @@ from app.api.ops_requests import router as ops_requests_router
 from app.api.ops_actions import router as ops_actions_router
 from app.api.mcp import router as mcp_router
 from app.api.fabrication_view import router as fabrication_view_router
+from app.api.model_previews import router as model_previews_router
 from app.api.monorepos import router as monorepos_router
 from app.api.projects import router as projects_router
 from app.api.project_bom import router as project_bom_router
@@ -438,6 +439,7 @@ app.include_router(project_files_router, prefix="/api/projects", tags=["projects
 app.include_router(project_properties_router, prefix="/api/projects", tags=["projects"])
 app.include_router(project_viewer_sources_router, prefix="/api/projects", tags=["projects"])
 app.include_router(repository_models_router, prefix="/api/projects", tags=["projects"])
+app.include_router(model_previews_router, prefix="/api/model-previews", tags=["projects"])
 app.include_router(
     project_import_followups_router, prefix="/api/projects", tags=["projects"]
 )

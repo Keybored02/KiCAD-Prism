@@ -37,7 +37,7 @@ export function MarkdownDialog({ path, fileUrl, render, onOpen, onClose }: Markd
 
     return (
         <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-            <DialogContent className="flex max-h-[85vh] max-w-4xl flex-col" aria-describedby={undefined}>
+            <DialogContent size="reading" aria-describedby={undefined}>
                 <DialogHeader className="flex-row items-center justify-between gap-4 space-y-0 pr-8 text-left">
                     <DialogTitle className="min-w-0 truncate">{name}</DialogTitle>
                     <Button size="sm" variant="outline" onClick={() => startBrowserDownload(url, name)}>
@@ -45,7 +45,8 @@ export function MarkdownDialog({ path, fileUrl, render, onOpen, onClose }: Markd
                         Download
                     </Button>
                 </DialogHeader>
-                <div key={path} className="min-h-0 overflow-y-auto">
+                {/* Wider on a large screen, but not so wide that a line is hard to follow. */}
+                <div key={path} className="themed-scrollbar min-h-0 max-w-[max(56rem,36vw)] overflow-y-auto">
                     {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
                     {content === undefined && !error && <p className="text-sm text-muted-foreground">Loading document...</p>}
                     {content !== undefined && render?.(content)}

@@ -415,7 +415,7 @@ export interface BulkAcceptResult {
 
 export interface ProjectComponentImportSession {
   id: string;
-  scope: "component" | "project" | "all-projects" | "folder";
+  scope: "component" | "project" | "all-projects" | "folder" | "local-part";
   project_id: string;
   project_ids: string[];
   project_revisions: Record<string, string>;

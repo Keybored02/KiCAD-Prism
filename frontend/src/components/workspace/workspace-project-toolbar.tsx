@@ -1,4 +1,4 @@
-import { FolderPlus, Grid3X3, List, Plus, RefreshCw, Settings } from "lucide-react";
+import { FolderOpen, FolderPlus, Grid3X3, List, Plus, RefreshCw, Settings } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -8,6 +8,7 @@ interface WorkspaceProjectToolbarProps {
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
   onImport: () => void;
+  onOpenLocal: () => void;
   onCreateFolder: () => void;
   onRefresh: () => void;
   onOpenSettings: () => void;
@@ -19,6 +20,7 @@ export function WorkspaceProjectToolbar({
   viewMode,
   onViewModeChange,
   onImport,
+  onOpenLocal,
   onCreateFolder,
   onRefresh,
   onOpenSettings,
@@ -47,6 +49,10 @@ export function WorkspaceProjectToolbar({
       </div>
 
       <div className="ml-auto flex items-center gap-2">
+        <Button variant="outline" onClick={onOpenLocal} aria-label="Open local files" title="Preview a KiCad project from this computer without importing it">
+          <FolderOpen className="h-4 w-4 sm:mr-2" />
+          <span className="hidden sm:inline">Open Local Files</span>
+        </Button>
         {canManageProjects && (
           <>
             <Button onClick={onImport}>
