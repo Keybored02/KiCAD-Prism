@@ -268,6 +268,8 @@ services:
     volumes:
       - ./data/projects:/app/projects
       - ./data/ssh:/root/.ssh:rw
+      - output-runner-in:/runner/in
+      - output-runner-out:/runner/out
     healthcheck:
       test:
         - CMD-SHELL
@@ -321,6 +323,47 @@ services:
       - -m
       - app.prism_worker
 
+  # Runs the commands people write in their workflows, away from everything
+  # else: no network, no environment file, no project folder, no credentials.
+  # Off unless COMPOSE_PROFILES holds "workflows".
+  output-runner:
+    profiles: ["workflows"]
+    # Built by the services above, or one made from it with the programs that plugins need.
+    image: ${PRISM_OUTPUT_RUNNER_IMAGE:-${COMPOSE_PROJECT_NAME:-kicad-prism}-backend:local}
+    pull_policy: never
+    platform: ${DOCKER_PLATFORM:-linux/amd64}
+    container_name: kicad-prism-output-runner
+    cpus: ${PRISM_OUTPUT_RUNNER_CPU_LIMIT:-2.0}
+    mem_limit: ${PRISM_OUTPUT_RUNNER_MEMORY_LIMIT:-2g}
+    pids_limit: 256
+    # It ends after each workflow, so that the next one gets a clean container.
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    user: "65534:65534"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=512m,mode=1777,nosuid,nodev
+    volumes:
+      - output-runner-in:/in:ro
+      - output-runner-out:/out
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - test $$(( $$(date +%s) - $$(stat -c %Y /out/alive.json) )) -lt 15
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    # KiCad's Python, not the backend's.
+    command:
+      - /usr/bin/python3
+      - -I
+      - /app/app/services/output_runner/supervisor.py
+
   frontend:
     build:
       context: ./frontend
@@ -341,3 +384,14 @@ services:
 
 volumes:
   prism-postgres-data:
+  # Between the worker and output-runner, in memory. Empty without the profile.
+  output-runner-in:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=${PRISM_OUTPUT_RUNNER_IN_SIZE:-1g},nr_inodes=100k,mode=0755,nosuid,nodev
+  output-runner-out:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=${PRISM_OUTPUT_RUNNER_OUT_SIZE:-512m},nr_inodes=100k,mode=0700,uid=65534,gid=65534,nosuid,nodev

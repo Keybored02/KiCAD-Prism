@@ -1,0 +1,29 @@
+{
+  "schema": "prism.workflow/1",
+  "name": "Archive for the fab",
+  "description": "Gerbers and drill files in one zip",
+  "icon": "archive",
+  "save_to": "manufacturing",
+  "options": {},
+  "steps": [
+    {
+      "id": "archive",
+      "name": "Archive",
+      "command": "python3 -m zipfile -c {out}/fab.zip {prism.gerbers} {prism.drill}",
+      "keep": [
+        {
+          "files": "fab.zip",
+          "to": "{name}-fab.zip",
+          "domain": "bare_board",
+          "replaces": "",
+          "attach": true
+        }
+      ],
+      "runs": "once",
+      "in_project": false,
+      "optional": false,
+      "timeout_seconds": 120
+    }
+  ],
+  "files": []
+}

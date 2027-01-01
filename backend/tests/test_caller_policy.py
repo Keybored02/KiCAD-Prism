@@ -58,6 +58,7 @@ EXPECTED: dict[str, tuple[set[str], frozenset[str]]] = {
     "comment": (WRITERS, ALL),
     "design": (WRITERS, frozenset({"designer", "admin"})),
     "project_download": (READERS, frozenset({"designer", "admin"})),
+    "workflow_edit": (WRITERS, frozenset({"designer", "admin"})),
     "release": (WRITERS, frozenset({"designer", "qa", "admin"})),
     "admin": (WRITERS, frozenset({"admin"})),
     "catalog_browse": (READERS, ALL),
@@ -79,6 +80,7 @@ EXPECTED: dict[str, tuple[set[str], frozenset[str]]] = {
 AREA_ACTIONS = {
     "comment": ("comments:write", "viewer"),
     "design": ("design:write", "designer"),
+    "workflow_edit": ("design:write", "designer"),
     "release": ("release:approve", "qa"),
     "admin": ("admin", "admin"),
     "catalog_write": ("catalog:write", "designer"),
@@ -88,7 +90,7 @@ AREA_ACTIONS = {
     "supply_write": ("supply:write", "designer"),
 }
 
-HUMAN_ONLY_ACTIONS = ("release", "admin", "catalog_qa", "catalog_admin", "supply_approve")
+HUMAN_ONLY_ACTIONS = ("workflow_edit", "release", "admin", "catalog_qa", "catalog_admin", "supply_approve")
 HUMAN_ONLY_DETAIL = "Only a person signed in to Prism can do this; open it in Prism"
 
 

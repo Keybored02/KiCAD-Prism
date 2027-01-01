@@ -7,9 +7,10 @@ The HTTP surface and the inspect/sign UI list whatever is registered here.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Mapping, Protocol
+from typing import Any, Mapping, Protocol, Sequence
 
 from app.release_studio.steps import StepSpec
+from app.services.placement_service import Part
 
 DEFAULT_VENDORS: tuple[str, ...] = ("jlcpcb",)
 KNOWN_VENDOR_IDS: frozenset[str] = frozenset(DEFAULT_VENDORS)
@@ -35,6 +36,10 @@ class VendorProfile(Protocol):
         files: Mapping[str, Path],
         output_root: Path,
     ) -> tuple[dict[str, Path], dict[str, Path]]: ...
+
+    def use_positions(
+        self, parts: Sequence[Part], *, own: frozenset[str], output_root: Path
+    ) -> dict[str, bytes] | None: ...
 
 
 def vendor_step_spec(vendor_id: str) -> StepSpec:

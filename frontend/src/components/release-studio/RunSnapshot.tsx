@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 
 import { Heading } from "@/components/ui/heading";
@@ -58,16 +59,20 @@ export function ManufacturingDetails({ configuration }: { configuration: Release
                 ["Solder mask colour", snapshotSpec(configuration, "solder_mask_colour")],
                 ["Silkscreen colour", snapshotSpec(configuration, "silkscreen_colour")],
                 ["Via treatment", snapshotSpec(configuration, "via_treatment")],
-                ["Vendors", (configuration?.vendors || []).join(", ") || "—"],
+                ["Manufacturer packs", (configuration?.vendors || []).join(", ") || "—"],
+                ["Workflows", (configuration?.workflows?.chosen ?? []).map(({ definition }) => definition.name).join(", ") || "—"],
             ]}
         />
     );
 }
 
-function SnapshotDetails({ title, rows }: { title: string; rows: [string, string][] }) {
+export function SnapshotDetails({ title, rows, action }: { title: string; rows: [string, string][]; action?: ReactNode }) {
     return (
         <div className="space-y-4">
-            <Heading level="section">{title}</Heading>
+            <div className="flex min-h-8 items-center justify-between gap-2">
+                <Heading level="section">{title}</Heading>
+                {action}
+            </div>
             <dl className="grid gap-3 rounded-md border p-4 sm:grid-cols-2">
                 {rows.map(([label, value]) => (
                     <div key={label} className="min-w-0 space-y-1">

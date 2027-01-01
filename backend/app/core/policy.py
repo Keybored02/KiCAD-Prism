@@ -50,6 +50,7 @@ Action = Literal[
     "comment",
     "design",
     "project_download",
+    "workflow_edit",
     "release",
     "admin",
     "catalog_browse",
@@ -116,6 +117,14 @@ RULES: dict[Action, Rule] = {
     ),
     # Take the KiCad files away as one zip. It limits an easy download, not what a viewer can see: the viewers show the same files.
     "project_download": Rule(frozenset({"designer", "admin"}), "Designer role required", ("api:read",)),
+    # Write the commands of a workflow. An agent may start one, not write it (ADR output-tools §3.3).
+    "workflow_edit": Rule(
+        frozenset({"designer", "admin"}),
+        "Designer role required",
+        ("design:write",),
+        _PROVIDER_MODIFY,
+        human_only=True,
+    ),
     # Approve or publish a project release. QA ranks below designer, so this is a set, not a minimum.
     "release": Rule(
         PROJECT_RELEASE_ACTOR_ROLES,

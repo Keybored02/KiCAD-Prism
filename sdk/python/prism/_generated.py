@@ -123,6 +123,11 @@ class AlternativeCandidate(TypedDict, total=True):
     unknown: list[str]
 
 
+class Amount(TypedDict, total=True):
+    bytes: int
+    count: int
+
+
 class AnalysisState(TypedDict, total=False):
     analysis_id: str
     changed: list[str]
@@ -320,6 +325,21 @@ class AuthSuccessResponse(TypedDict, total=True):
     success: bool
 
 
+class AvailablePlugin(TypedDict, total=True):
+    author: str
+    description: str
+    homepage: str
+    identifier: str
+    license: str
+    name: str
+    plugin: str
+    problem: str
+    repository: int
+    repository_url: str
+    tested: PluginTested | None
+    version: str
+
+
 class BackInStock(TypedDict, total=True):
     basis: str
     beyond_share: float
@@ -391,6 +411,10 @@ class Body_import_symbol_library(TypedDict, total=False):
     target_library: str
 
 
+class Body_import_workflow(TypedDict, total=True):
+    file: str
+
+
 class Body_preview_metadata_csv(TypedDict, total=False):
     change_summary: str
     file: str
@@ -416,7 +440,15 @@ class Body_upload_model_file(TypedDict, total=True):
     file: str
 
 
+class Body_upload_plugin(TypedDict, total=True):
+    file: str
+
+
 class Body_upload_project_thumbnail(TypedDict, total=True):
+    file: str
+
+
+class Body_upload_workflow_file(TypedDict, total=True):
     file: str
 
 
@@ -620,9 +652,10 @@ class BuildLogStep(TypedDict, total=True):
 class BuildLogs(TypedDict, total=True):
     steps: list[BuildLogStep]
     timings: list[Any]
+    workflows: list[BuildWorkflow]
 
 
-class BuildRecord(TypedDict, total=True):
+class BuildRecord(TypedDict, total=False):
     """One ``ws_release_builds`` row."""
     attempt: int
     candidate_id: str
@@ -634,6 +667,7 @@ class BuildRecord(TypedDict, total=True):
     error_message: str
     evidence_artifact_id: str | None
     fence: int
+    files_removed_at: str | None
     id: str
     job_id: str | None
     manifest_digest: str
@@ -642,6 +676,26 @@ class BuildRecord(TypedDict, total=True):
     timings: Any
     toolchain: dict[str, Any]
     warnings: list[Any]
+
+
+class BuildWorkflow(TypedDict, total=False):
+    attached: list[str]
+    folder: str
+    name: str
+    not_in_packs: dict[str, list[str]]
+    repeatable: str
+    replaces: list[str]
+    steps: list[BuildWorkflowStep]
+    version: int
+    workflow: str
+
+
+class BuildWorkflowStep(TypedDict, total=True):
+    files: int
+    id: str
+    name: str
+    reason: str
+    status: str
 
 
 class BulkAcceptItem(TypedDict, total=False):
@@ -805,9 +859,11 @@ class CandidateRequest(TypedDict, total=False):
     identity: dict[str, Any]
     impedance_csv: str
     manufacturing: dict[str, Any]
+    recipe: int | None
     schematic: str
     stackup_pdf_b64: str
     variant: str
+    workflows: list[CandidateWorkflow]
 
 
 class CandidateWithBuilds(TypedDict, total=True):
@@ -836,6 +892,16 @@ class CandidateWithBuilds(TypedDict, total=True):
     toolchain_digest: str
     updated_at: str
     variant: str
+
+
+class CandidateWorkflow(TypedDict, total=False):
+    """One workflow of the Workflows page, to run in the build."""
+    makes: list[str]
+    more_files: bool
+    options: dict[str, bool | int | float | str]
+    turned_off: list[str]
+    variants: list[str]
+    workflow: str
 
 
 class CatalogCategories(TypedDict, total=True):
@@ -1135,6 +1201,13 @@ class ChecksSummaryOut(TypedDict, total=True):
     byRule: list[RuleCountOut]
     bySeverity: dict[str, int]
     total: int
+
+
+class ChoiceOption(TypedDict, total=True):
+    choices: list[WorkflowChoice]
+    default: str
+    label: str
+    type: str
 
 
 class ChoiceRequest(TypedDict, total=True):
@@ -3230,6 +3303,13 @@ class GitAccessResponse(TypedDict, total=True):
     trusted_hosts: list[str]
 
 
+class GitHubSource(TypedDict, total=False):
+    extras: list[str]
+    file: str
+    kind: str
+    repository: str
+
+
 class GroupLeadTime(TypedDict, total=True):
     direction: str
     high: float
@@ -4594,7 +4674,7 @@ class LinkRequest(TypedDict, total=True):
     component_id: str
 
 
-class ListedBuild(TypedDict, total=True):
+class ListedBuild(TypedDict, total=False):
     """A build as ``store.list_builds`` joins it to its publish record."""
     attempt: int
     candidate_id: str
@@ -4606,6 +4686,7 @@ class ListedBuild(TypedDict, total=True):
     error_message: str
     evidence_artifact_id: str | None
     fence: int
+    files_removed_at: str | None
     id: str
     job_id: str | None
     manifest_digest: str
@@ -5217,6 +5298,14 @@ class NumberFollowed(TypedDict, total=True):
     watch: SupplyWatch
 
 
+class NumberOption(TypedDict, total=False):
+    default: int | float
+    label: str
+    maximum: int | float | None
+    minimum: int | float | None
+    type: str
+
+
 class NumbersCounted(TypedDict, total=True):
     counted: int
 
@@ -5227,6 +5316,12 @@ class NumbersRequest(TypedDict, total=True):
 
 class OAuthBeginResponse(TypedDict, total=True):
     authorizeUrl: str
+
+
+class Old(TypedDict, total=True):
+    builds: Amount
+    files: Amount
+    plugins: Amount
 
 
 class OldestQueued(TypedDict, total=False):
@@ -5695,6 +5790,119 @@ class PlanLineLeftOut(TypedDict, total=True):
     manufacturer: str
     mpn: str
     reason: str
+
+
+class PluginAbout(TypedDict, total=False):
+    homepage: str
+    kicad: list[str]
+    license: str
+    python: str
+    size: int
+    starts: list[str]
+    summary: str
+
+
+class PluginAdd(TypedDict, total=False):
+    source: PyPiSource | GitHubSource | RepositorySource
+    version: str
+
+
+class PluginChange(TypedDict, total=True):
+    change: str
+    changed_at: str
+    changed_by: str
+    version: str
+
+
+class PluginDetails(TypedDict, total=True):
+    changes: list[PluginChange]
+    plugin: PluginView
+    versions: list[PluginVersion]
+
+
+class PluginFile(TypedDict, total=True):
+    filename: str
+    name: str
+    role: str
+    sha256: str
+    size: int
+    url: str
+    version: str
+
+
+class PluginInstall(TypedDict, total=False):
+    extras: list[str] | None
+    version: str
+
+
+class PluginJob(TypedDict, total=True):
+    error: str | None
+    job_id: str
+    message: str | None
+    percent: float | None
+    status: str
+
+
+class PluginRelease(TypedDict, total=False):
+    files: list[str]
+    prerelease: bool
+    problem: str
+    published: str
+    version: str
+
+
+class PluginRepository(TypedDict, total=True):
+    checked_at: str | None
+    error: str
+    id: int
+    name: str
+    plugins: int
+    url: str
+
+
+class PluginTested(TypedDict, total=True):
+    """What someone who made files with it in Prism wrote down. A plugin without this may work as well."""
+    kicad: str
+    note: str
+    pypi: str
+    version: str
+
+
+class PluginUpdate(TypedDict, total=False):
+    enabled: bool | None
+    pinned: bool | None
+    starts: dict[str, str] | None
+
+
+class PluginVersion(TypedDict, total=True):
+    digest: str
+    files: list[PluginFile]
+    installed_at: str
+    installed_by: str
+    ready: bool
+    version: str
+
+
+class PluginView(TypedDict, total=False):
+    about: PluginAbout
+    check_error: str
+    checked_at: str | None
+    commands: list[str]
+    enabled: bool
+    etag: str
+    id: str
+    installed_at: str | None
+    installed_by: str | None
+    job: PluginJob | None
+    name: str
+    pinned: bool
+    problem: str
+    ready: bool
+    source: PyPiSource | GitHubSource | RepositorySource | UploadSource
+    starts: dict[str, str]
+    tested: PluginTested | None
+    update: str
+    version: str
 
 
 class PoolAndWorkers(TypedDict, total=True):
@@ -6572,6 +6780,12 @@ class PushedOffer(TypedDict, total=False):
     stock: int
 
 
+class PyPiSource(TypedDict, total=False):
+    extras: list[str]
+    kind: str
+    package: str
+
+
 class Question(TypedDict, total=False):
     problems: list[SetupIssue]
     question: str
@@ -6628,6 +6842,37 @@ class RecentRequestOut(TypedDict, total=True):
     requestId: str
     route: str
     status: int
+
+
+class RecipeManufacturing(TypedDict, total=False):
+    assembly_ipc_class: str
+    manufacturing_ipc_class: str
+    silkscreen_colour: str
+    solder_mask_colour: str
+    vendors: list[str]
+    via_treatment: str
+
+
+class RecipeUpdate(TypedDict, total=False):
+    bom_preset: str
+    impedance_csv: str
+    manufacturing: RecipeManufacturing
+    stackup_name: str
+    stackup_pdf_b64: str | None
+    workflows: list[CandidateWorkflow]
+
+
+class RecipeView(TypedDict, total=False):
+    bom_preset: str
+    etag: str
+    impedance_csv: str
+    manufacturing: RecipeManufacturing
+    problem: str
+    stackup_name: str
+    updated_at: str | None
+    updated_by: str
+    version: int
+    workflows: list[CandidateWorkflow]
 
 
 class RegenerateRequest(TypedDict, total=False):
@@ -6839,6 +7084,10 @@ class ReplyCreatedView(TypedDict, total=True):
     reply: CommentReplyView
 
 
+class RepositoryAdd(TypedDict, total=True):
+    url: str
+
+
 class RepositoryFolder(TypedDict, total=False):
     """Where to open the project's folder on its Git server."""
     commit: str | None
@@ -6876,6 +7125,13 @@ class RepositoryModels(TypedDict, total=False):
     commit: str
     items: list[RepositoryModel]
     outputFolders: dict[str, str]
+
+
+class RepositorySource(TypedDict, total=False):
+    extras: list[str]
+    identifier: str
+    kind: str
+    repository: str
 
 
 class Representation(TypedDict, total=True):
@@ -7747,6 +8003,15 @@ class StockOuts(TypedDict, total=True):
 class StockPoint(TypedDict, total=True):
     day: str
     median: float
+
+
+class Storage(TypedDict, total=True):
+    delete_after_days: int | None
+    used: Used
+
+
+class StorageUpdate(TypedDict, total=True):
+    delete_after_days: int | None
 
 
 class StoresState(TypedDict, total=True):
@@ -8629,6 +8894,13 @@ class SupplyWorkItem(TypedDict, total=True):
     updated_at: str
 
 
+class SwitchOption(TypedDict, total=False):
+    default: bool
+    label: str
+    type: str
+    value: str
+
+
 class SymbolImportResult(TypedDict, total=False):
     """``selection_required`` stops before writing; ``imported`` carries the component."""
     component: CatalogComponent | None
@@ -8661,6 +8933,12 @@ class TaskRun(TypedDict, total=True):
     next_at: str | None
     started_at: str | None
     stuck: bool
+
+
+class TextOption(TypedDict, total=False):
+    default: str
+    label: str
+    type: str
 
 
 class ThreadPoolMetrics(TypedDict, total=True):
@@ -9055,6 +9333,13 @@ class UploadSlotRequest(TypedDict, total=True):
     file_name: str
 
 
+class UploadSource(TypedDict, total=False):
+    extras: list[str]
+    file: str
+    kind: str
+    sha256: str
+
+
 class UpsertRoleRequest(TypedDict, total=True):
     role: str
 
@@ -9071,6 +9356,13 @@ class UsageRefreshed(TypedDict, total=True):
     unchanged: int
     updated: int
     without_index: int
+
+
+class Used(TypedDict, total=True):
+    builds: Amount
+    files: Amount
+    plugins: Amount
+    runs: Amount
 
 
 class UserPasswordDeletedResponse(TypedDict, total=True):
@@ -9425,14 +9717,95 @@ class WorkerInfo(TypedDict, total=False):
     worker_id: str
 
 
+class WorkflowChoice(TypedDict, total=True):
+    label: str
+    value: str
+
+
+class WorkflowDefinition(TypedDict, total=False):
+    description: str
+    files: list[WorkflowFile]
+    icon: str
+    name: str
+    options: dict[str, Any]
+    save_to: str
+    schema: str
+    steps: list[WorkflowStep]
+
+
+class WorkflowDestination(TypedDict, total=True):
+    files: str
+    id: str
+    name: str
+    sources: list[WorkflowKeep]
+
+
+class WorkflowEditors(TypedDict, total=True):
+    only_admins: bool
+
+
+class WorkflowFile(TypedDict, total=False):
+    """A file uploaded with the workflow. ``{files}`` is the folder that holds them."""
+    name: str
+    sha256: str
+
+
+class WorkflowJobset(TypedDict, total=True):
+    destinations: list[WorkflowDestination]
+    file: str
+
+
+class WorkflowKeep(TypedDict, total=False):
+    """Files to keep. ``*`` stays in one folder, ``**`` goes into the folders below."""
+    attach: bool
+    domain: str
+    files: str
+    replaces: str
+    to: str
+
+
+class WorkflowLastRun(TypedDict, total=True):
+    created_at: str
+    job_id: str
+    requested_by: str
+    status: str
+    workflow: str
+
+
+class WorkflowList(TypedDict, total=True):
+    can_create: bool
+    folders: dict[str, str]
+    jobset: WorkflowJobset | None
+    separate_steps: dict[str, WorkflowDefinition]
+    workflows: list[WorkflowView]
+
+
 class WorkflowQueued(TypedDict, total=True):
     job_id: str
 
 
 class WorkflowRequest(TypedDict, total=False):
+    after_run: str | None
     author: str | None
+    branch: str
+    commit: str
     force: bool
+    options: dict[str, bool | int | float | str]
+    turned_off: list[str]
     type: str
+    variants: list[str]
+
+
+class WorkflowSettings(TypedDict, total=False):
+    """What one project chose for a workflow."""
+    after_run: str
+    hidden: bool
+    options: dict[str, bool | int | float | str]
+    save_to: str
+
+
+class WorkflowSharing(TypedDict, total=True):
+    shared: bool
 
 
 class WorkflowStageCount(TypedDict, total=True):
@@ -9440,8 +9813,59 @@ class WorkflowStageCount(TypedDict, total=True):
     workflow_stage: str
 
 
+class WorkflowStep(TypedDict, total=False):
+    command: str
+    id: str
+    in_project: bool
+    keep: list[WorkflowKeep]
+    name: str
+    optional: bool
+    runs: str
+    timeout_seconds: int
+
+
 class WorkflowSummary(TypedDict, total=True):
     stages: list[WorkflowStageCount]
+
+
+class WorkflowTrial(TypedDict, total=False):
+    commit: str
+    definition: WorkflowDefinition
+    options: dict[str, bool | int | float | str]
+    turned_off: list[str]
+    twice: bool
+    until: str
+    variants: list[str]
+
+
+class WorkflowUpload(TypedDict, total=True):
+    name: str
+    sha256: str
+    size: int
+
+
+class WorkflowVersion(TypedDict, total=True):
+    created_at: str
+    created_by: str
+    default: bool
+    version: int
+
+
+class WorkflowView(TypedDict, total=True):
+    can_edit: bool
+    customized: bool
+    definition: WorkflowDefinition
+    etag: str
+    id: str
+    missing_files: list[str]
+    origin: str
+    projects_using: int
+    settings: WorkflowSettings
+    settings_etag: str
+    shared: bool
+    updated_at: str | None
+    updated_by: str
+    version: int
 
 
 class WorkspaceBootstrap(TypedDict, total=True):
@@ -9574,6 +9998,22 @@ class GeneratedClient:
         return self._request(
             "POST",
             "/api/v1/supply/settings/number-endings",
+            body=body,
+        )
+
+    def add_plugin(self, *, body: dict[str, Any] | None = None) -> PluginView:
+        """Install a plugin from a repository, PyPI or GitHub"""
+        return self._request(
+            "POST",
+            "/api/v1/settings/plugins",
+            body=body,
+        )
+
+    def add_plugin_repository(self, *, body: dict[str, Any] | None = None) -> PluginRepository:
+        """Add a repository of plugins"""
+        return self._request(
+            "POST",
+            "/api/v1/settings/plugin-repositories",
             body=body,
         )
 
@@ -9829,6 +10269,13 @@ class GeneratedClient:
             path_params={"part_id": part_id},
         )
 
+    def check_plugins(self) -> list[PluginView]:
+        """Look for newer versions now"""
+        return self._request(
+            "POST",
+            "/api/v1/settings/plugins/check",
+        )
+
     def check_release_tag(self, project_id: str, tag: str) -> ReleaseTagCheck:
         """Whether the forge already has a release tag"""
         return self._request(
@@ -9909,6 +10356,14 @@ class GeneratedClient:
             "DELETE",
             "/api/v1/supply/parts/{part_id}/trade-mark",
             path_params={"part_id": part_id},
+        )
+
+    def commit_workflow_run(self, project_id: str, job_id: str) -> WorkflowQueued:
+        """Commit a run's files"""
+        return self._request(
+            "POST",
+            "/api/v1/projects/{project_id}/workflow-runs/{job_id}/commit",
+            path_params={"project_id": project_id, "job_id": job_id},
         )
 
     def compare_component_revisions(self, component_id: str, *, before: str, after: str) -> RevisionComparison:
@@ -10187,6 +10642,15 @@ class GeneratedClient:
         return self._request(
             "POST",
             "/api/v1/supply/work-items",
+            body=body,
+        )
+
+    def create_workflow(self, project_id: str, *, body: dict[str, Any] | None = None) -> WorkflowView:
+        """Write a new workflow"""
+        return self._request(
+            "POST",
+            "/api/v1/projects/{project_id}/workflow-definitions",
+            path_params={"project_id": project_id},
             body=body,
         )
 
@@ -10532,6 +10996,14 @@ class GeneratedClient:
             path_params={"preview_id": preview_id},
         )
 
+    def download_release_stackup(self, project_id: str) -> None:
+        """Download the saved layer stackup PDF"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/release-studio/recipe/stackup",
+            path_params={"project_id": project_id},
+        )
+
     def download_repository_model(self, project_id: str, *, path: str, commit: str) -> Any:
         """Download one committed 3D model"""
         return self._request(
@@ -10539,6 +11011,14 @@ class GeneratedClient:
             "/api/v1/projects/{project_id}/repository-models/file",
             path_params={"project_id": project_id},
             query={"path": path, "commit": commit},
+        )
+
+    def download_workflow_file(self, project_id: str, workflow_id: str, sha256: str) -> None:
+        """Download a workflow's file"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/files/{sha256}",
+            path_params={"project_id": project_id, "workflow_id": workflow_id, "sha256": sha256},
         )
 
     def draft_setup(self, project_id: str, *, body: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -10620,6 +11100,14 @@ class GeneratedClient:
             "GET",
             "/api/v1/catalog/metadata/export.csv",
             query={"field": field},
+        )
+
+    def export_workflow(self, project_id: str, workflow_id: str) -> None:
+        """Export a workflow with its files"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/export",
+            path_params={"project_id": project_id, "workflow_id": workflow_id},
         )
 
     def fetch_library(self, name: str) -> LibraryView:
@@ -11862,6 +12350,15 @@ class GeneratedClient:
             path_params={"component_id": component_id},
         )
 
+    def import_workflow(self, project_id: str, *, without_files: bool = False) -> WorkflowView:
+        """Import an exported workflow"""
+        return self._request(
+            "POST",
+            "/api/v1/projects/{project_id}/workflow-definitions/import",
+            path_params={"project_id": project_id},
+            query={"without_files": without_files},
+        )
+
     def infer_power_tree(self, project_id: str, *, commit: str | None = None) -> dict[str, Any]:
         """Infer Power Tree"""
         return self._request(
@@ -11883,6 +12380,15 @@ class GeneratedClient:
         return self._request(
             "GET",
             "/api/v1/supply/insights/risk.csv",
+        )
+
+    def install_plugin(self, plugin: str, *, body: dict[str, Any] | None = None) -> PluginView:
+        """Install another version"""
+        return self._request(
+            "POST",
+            "/api/v1/settings/plugins/{plugin}/install",
+            path_params={"plugin": plugin},
+            body=body,
         )
 
     def issue_connector_push_token(self, target_id: str) -> IssuedPushToken:
@@ -12301,6 +12807,20 @@ class GeneratedClient:
             "/api/v1/auth/tokens",
         )
 
+    def list_plugin_repositories(self) -> list[PluginRepository]:
+        """List the repositories of plugins"""
+        return self._request(
+            "GET",
+            "/api/v1/settings/plugin-repositories",
+        )
+
+    def list_plugins(self) -> list[PluginView]:
+        """List the plugins"""
+        return self._request(
+            "GET",
+            "/api/v1/settings/plugins",
+        )
+
     def list_presets(self) -> PresetList:
         """List organization BOM presets"""
         return self._request(
@@ -12481,6 +13001,30 @@ class GeneratedClient:
             "GET",
             "/api/v1/supply/work-items",
             query={"state": state, "subject_kind": subject_kind, "subject_id": subject_id},
+        )
+
+    def list_workflow_definitions(self, project_id: str) -> WorkflowList:
+        """List a project's workflows"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/workflow-definitions",
+            path_params={"project_id": project_id},
+        )
+
+    def list_workflow_runs(self, project_id: str) -> list[WorkflowLastRun]:
+        """List the last run of each workflow"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/workflow-runs",
+            path_params={"project_id": project_id},
+        )
+
+    def list_workflow_versions(self, project_id: str, workflow_id: str) -> list[WorkflowVersion]:
+        """List a workflow's versions"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/versions",
+            path_params={"project_id": project_id, "workflow_id": workflow_id},
         )
 
     def live(self) -> dict[str, Any]:
@@ -12777,6 +13321,22 @@ class GeneratedClient:
             body=body,
         )
 
+    def plugin_details(self, plugin: str) -> PluginDetails:
+        """A plugin, its installed versions and who changed it"""
+        return self._request(
+            "GET",
+            "/api/v1/settings/plugins/{plugin}",
+            path_params={"plugin": plugin},
+        )
+
+    def plugin_releases(self, plugin: str) -> list[PluginRelease]:
+        """The versions its source has"""
+        return self._request(
+            "GET",
+            "/api/v1/settings/plugins/{plugin}/releases",
+            path_params={"plugin": plugin},
+        )
+
     def plugin_version(self) -> dict[str, Any]:
         """Plugin Version"""
         return self._request(
@@ -13065,6 +13625,14 @@ class GeneratedClient:
             path_params={"project_id": project_id, "sha256": sha256},
         )
 
+    def read_old_files(self, *, days: int) -> Old:
+        """Read what is old enough to delete"""
+        return self._request(
+            "GET",
+            "/api/v1/settings/storage/old",
+            query={"days": days},
+        )
+
     def read_part_now(self, part_id: str) -> SupplyReadNow:
         """Read Part Now"""
         return self._request(
@@ -13103,6 +13671,14 @@ class GeneratedClient:
             "POST",
             "/api/v1/supply/projects/{project_id}/release-builds/{build_id}/read-bom",
             path_params={"project_id": project_id, "build_id": build_id},
+        )
+
+    def read_release_recipe(self, project_id: str) -> RecipeView:
+        """Read what the project's releases are made of"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/release-studio/recipe",
+            path_params={"project_id": project_id},
         )
 
     def read_result(self, project_id: str, run_id: str) -> dict[str, Any]:
@@ -13169,6 +13745,28 @@ class GeneratedClient:
             path_params={"project_id": project_id, "setup_id": setup_id},
         )
 
+    def read_storage(self) -> Storage:
+        """Read what releases, workflow runs and plugins take"""
+        return self._request(
+            "GET",
+            "/api/v1/settings/storage",
+        )
+
+    def read_workflow_editors(self) -> WorkflowEditors:
+        """Read who may write workflows"""
+        return self._request(
+            "GET",
+            "/api/v1/settings/workflows",
+        )
+
+    def read_workflow_version(self, project_id: str, workflow_id: str, version: int) -> WorkflowDefinition:
+        """Read one version"""
+        return self._request(
+            "GET",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/versions/{version}",
+            path_params={"project_id": project_id, "workflow_id": workflow_id, "version": version},
+        )
+
     def ready(self) -> dict[str, Any]:
         """Ready"""
         return self._request(
@@ -13199,6 +13797,14 @@ class GeneratedClient:
             "POST",
             "/api/v1/settings/kicad-libraries/{name}/refresh",
             path_params={"name": name},
+        )
+
+    def refresh_plugin_repository(self, repository: int) -> PluginRepository:
+        """Read a repository again now"""
+        return self._request(
+            "POST",
+            "/api/v1/settings/plugin-repositories/{repository}/refresh",
+            path_params={"repository": repository},
         )
 
     def refresh_rates(self) -> SupplyFxRatesSaved:
@@ -13394,6 +14000,30 @@ class GeneratedClient:
             path_params={"key": key},
         )
 
+    def remove_plugin(self, plugin: str) -> None:
+        """Remove a plugin"""
+        return self._request(
+            "DELETE",
+            "/api/v1/settings/plugins/{plugin}",
+            path_params={"plugin": plugin},
+        )
+
+    def remove_plugin_repository(self, repository: int) -> None:
+        """Remove a repository of plugins"""
+        return self._request(
+            "DELETE",
+            "/api/v1/settings/plugin-repositories/{repository}",
+            path_params={"repository": repository},
+        )
+
+    def remove_workflow(self, project_id: str, workflow_id: str) -> None:
+        """Remove a workflow"""
+        return self._request(
+            "DELETE",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}",
+            path_params={"project_id": project_id, "workflow_id": workflow_id},
+        )
+
     def render_png(self, project_id: str, render_id: str) -> Any:
         """Download a rendered PNG"""
         return self._request(
@@ -13425,6 +14055,14 @@ class GeneratedClient:
             "POST",
             "/api/v1/projects/{project_id}/comments/{comment_id}/tracker/repromote",
             path_params={"project_id": project_id, "comment_id": comment_id},
+        )
+
+    def reset_workflow(self, project_id: str, workflow_id: str) -> WorkflowView:
+        """Go back to Prism's version"""
+        return self._request(
+            "POST",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/reset",
+            path_params={"project_id": project_id, "workflow_id": workflow_id},
         )
 
     def restore_metadata_field(self, field_id: str) -> MetadataField:
@@ -13603,12 +14241,46 @@ class GeneratedClient:
             body=body,
         )
 
+    def save_release_recipe(self, project_id: str, *, body: dict[str, Any] | None = None) -> RecipeView:
+        """Choose what the project's releases are made of"""
+        return self._request(
+            "PUT",
+            "/api/v1/projects/{project_id}/release-studio/recipe",
+            path_params={"project_id": project_id},
+            body=body,
+        )
+
     def save_source_defaults(self, project_id: str, *, body: dict[str, Any] | None = None) -> SourceDefaultsResponse:
         """Remember the Source picks for the next release"""
         return self._request(
             "PUT",
             "/api/v1/projects/{project_id}/release-studio/source/defaults",
             path_params={"project_id": project_id},
+            body=body,
+        )
+
+    def save_storage(self, *, body: dict[str, Any] | None = None) -> Storage:
+        """Choose after how many days old files are deleted"""
+        return self._request(
+            "PUT",
+            "/api/v1/settings/storage",
+            body=body,
+        )
+
+    def save_workflow_editors(self, *, body: dict[str, Any] | None = None) -> WorkflowEditors:
+        """Choose who may write workflows"""
+        return self._request(
+            "PUT",
+            "/api/v1/settings/workflows",
+            body=body,
+        )
+
+    def save_workflow_settings(self, project_id: str, workflow_id: str, *, body: dict[str, Any] | None = None) -> WorkflowView:
+        """Choose how a project uses a workflow"""
+        return self._request(
+            "PUT",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/settings",
+            path_params={"project_id": project_id, "workflow_id": workflow_id},
             body=body,
         )
 
@@ -13676,6 +14348,14 @@ class GeneratedClient:
             "GET",
             "/api/v1/search/parts",
             query={"q": q, "limit": limit},
+        )
+
+    def search_plugins(self, *, search: str = '', repository: int | None = None) -> list[AvailablePlugin]:
+        """Search the plugins of the repositories"""
+        return self._request(
+            "GET",
+            "/api/v1/settings/plugin-repositories/plugins",
+            query={"search": search, "repository": repository},
         )
 
     def search_project(self, project_id: str, *, q: str, commit: str | None = None, ref: str | None = None, limit: int = 8) -> ProjectSearch:
@@ -13780,6 +14460,15 @@ class GeneratedClient:
             "POST",
             "/api/v1/projects/{project_id}/comments/{comment_id}/replies/{reply_id}/share",
             path_params={"project_id": project_id, "comment_id": comment_id, "reply_id": reply_id},
+        )
+
+    def share_workflow(self, project_id: str, workflow_id: str, *, body: dict[str, Any] | None = None) -> WorkflowView:
+        """Share a workflow with every project"""
+        return self._request(
+            "PUT",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}/sharing",
+            path_params={"project_id": project_id, "workflow_id": workflow_id},
+            body=body,
         )
 
     def snooze_alert(self, alert_id: int, *, body: dict[str, Any] | None = None) -> None:
@@ -14012,7 +14701,7 @@ class GeneratedClient:
         )
 
     def trigger_workflow(self, project_id: str, *, body: dict[str, Any] | None = None) -> WorkflowQueued:
-        """Queue a KiCad workflow output job"""
+        """Run a workflow"""
         return self._request(
             "POST",
             "/api/v1/projects/{project_id}/workflows",
@@ -14025,6 +14714,15 @@ class GeneratedClient:
         return self._request(
             "POST",
             "/api/v1/settings/git-access/host-keys/trust",
+            body=body,
+        )
+
+    def try_workflow(self, project_id: str, *, body: dict[str, Any] | None = None) -> WorkflowQueued:
+        """Try a workflow, saved or not"""
+        return self._request(
+            "POST",
+            "/api/v1/projects/{project_id}/workflow-definitions/try",
+            path_params={"project_id": project_id},
             body=body,
         )
 
@@ -14173,6 +14871,15 @@ class GeneratedClient:
             path_params={"name": name},
         )
 
+    def update_plugin(self, plugin: str, *, body: dict[str, Any] | None = None) -> PluginView:
+        """Turn a plugin on or off, pin it, or name its commands"""
+        return self._request(
+            "PATCH",
+            "/api/v1/settings/plugins/{plugin}",
+            path_params={"plugin": plugin},
+            body=body,
+        )
+
     def update_preset(self, name: str, *, body: dict[str, Any] | None = None) -> PresetView:
         """Replace an organization BOM preset"""
         return self._request(
@@ -14254,6 +14961,15 @@ class GeneratedClient:
             body=body,
         )
 
+    def update_workflow(self, project_id: str, workflow_id: str, *, body: dict[str, Any] | None = None) -> WorkflowView:
+        """Save a workflow as a new version"""
+        return self._request(
+            "PUT",
+            "/api/v1/projects/{project_id}/workflow-definitions/{workflow_id}",
+            path_params={"project_id": project_id, "workflow_id": workflow_id},
+            body=body,
+        )
+
     def upload_comment_attachment(self, project_id: str) -> CommentAttachmentUploadView:
         """Upload a file for a comment that will reference it"""
         return self._request(
@@ -14287,11 +15003,26 @@ class GeneratedClient:
             query={"filename": filename},
         )
 
+    def upload_plugin(self) -> PluginView:
+        """Install a plugin from a file"""
+        return self._request(
+            "POST",
+            "/api/v1/settings/plugins/upload",
+        )
+
     def upload_project_thumbnail(self, project_id: str) -> ThumbnailUploaded:
         """Replace the project's thumbnail with an uploaded image"""
         return self._request(
             "PUT",
             "/api/v1/projects/{project_id}/thumbnail",
+            path_params={"project_id": project_id},
+        )
+
+    def upload_workflow_file(self, project_id: str) -> WorkflowUpload:
+        """Upload a file for a workflow"""
+        return self._request(
+            "POST",
+            "/api/v1/projects/{project_id}/workflow-definitions/files",
             path_params={"project_id": project_id},
         )
 
@@ -14311,6 +15042,14 @@ class GeneratedClient:
             "/api/v1/supply/review/choices/{part_id}/numbers",
             path_params={"part_id": part_id},
             body=body,
+        )
+
+    def use_plugin_version(self, plugin: str, digest: str) -> PluginView:
+        """Go to an installed version"""
+        return self._request(
+            "POST",
+            "/api/v1/settings/plugins/{plugin}/versions/{digest}/use",
+            path_params={"plugin": plugin, "digest": digest},
         )
 
     def use_version(self, name: str, commit: str) -> LibraryView:

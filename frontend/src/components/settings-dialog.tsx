@@ -8,7 +8,7 @@ import { TableHead, TableHeader } from "@/components/ui/table-header";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { GitBranch, Copy, Shield, Plus, Trash2, KeyRound, Cpu, Link2, MoreHorizontal, Server, Webhook, Library, ListOrdered, Palette, Users } from "lucide-react";
+import { GitBranch, Copy, Shield, Plus, Trash2, KeyRound, Cpu, Link2, MoreHorizontal, Server, Webhook, Library, ListOrdered, Puzzle, HardDrive, Palette, Users } from "lucide-react";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -24,6 +24,10 @@ import { CodeHostsSettings } from "@/features/code-hosts/code-hosts-settings";
 import { ConnectedAccounts } from "@/features/code-hosts/connected-accounts";
 import { KicadLibrariesSettings } from "@/features/kicad-libraries/kicad-libraries-settings";
 import { KiCadPluginSettings } from "@/features/kicad-plugin/kicad-plugin-settings";
+import { PluginsSettings } from "@/features/plugins/plugins-settings";
+import { usePluginNotice } from "@/features/plugins/use-plugin-notice";
+import { StorageSettings } from "@/features/storage/storage-settings";
+import { WorkflowWritersSetting } from "@/features/workflows/writers-setting";
 import { BomPresetsSettings } from "@/features/bom-presets/bom-presets-settings";
 import { User, UserRole } from "@/types/auth";
 import { fetchApi, fetchJson, readApiError } from "@/lib/api";
@@ -80,6 +84,8 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
             { tab: "git", label: "Git & SSH", icon: GitBranch, adminOnly: true },
             { tab: "kicad-libraries", label: "KiCad libraries", icon: Library, adminOnly: true },
             { tab: "kicad-plugin", label: "KiCad Agent", icon: PrismIcon },
+            { tab: "plugins", label: "Plugins", icon: Puzzle, adminOnly: true },
+            { tab: "storage", label: "Storage", icon: HardDrive, adminOnly: true },
             { tab: "bom-presets", label: "BOM presets", icon: ListOrdered, adminOnly: true },
             { tab: "access", label: "Access control", icon: Shield, adminOnly: true },
         ],
@@ -88,6 +94,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
 
 export function SettingsDialog({ open, onOpenChange, user, initialTab }: SettingsDialogProps) {
     const isAdmin = canAdministerWorkspace(user?.role);
+    const pluginNotice = usePluginNotice(isAdmin);
     const allowed = (tab: SettingsTab | undefined): tab is SettingsTab =>
         Boolean(tab) && NAV_GROUPS.some((group) => group.items.some((item) => item.tab === tab && (!item.adminOnly || isAdmin)));
     const [activeTab, setActiveTab] = useState<SettingsTab>(allowed(initialTab) ? initialTab : "accounts");
@@ -129,6 +136,9 @@ export function SettingsDialog({ open, onOpenChange, user, initialTab }: Setting
                                     >
                                         <item.icon className="mr-2 h-4 w-4" />
                                         {item.label}
+                                        {item.tab === "plugins" && pluginNotice && (
+                                            <span className="ml-auto h-2.5 w-2.5 rounded-full bg-primary" title={pluginNotice} role="img" aria-label={pluginNotice} />
+                                        )}
                                     </Button>
                                 ))}
                             </div>
@@ -155,6 +165,8 @@ export function SettingsDialog({ open, onOpenChange, user, initialTab }: Setting
                     )}
                     {activeTab === "kicad-libraries" && isAdmin && <KicadLibrariesSettings />}
                     {activeTab === "kicad-plugin" && <KiCadPluginSettings />}
+                    {activeTab === "plugins" && isAdmin && <PluginsSettings />}
+                    {activeTab === "storage" && isAdmin && <StorageSettings />}
                     {activeTab === "bom-presets" && isAdmin && <BomPresetsSettings />}
                     {activeTab === "git" && isAdmin && <GitSettings user={user} />}
                     {activeTab === "access" && isAdmin && <AccessControlSettings isAdmin={isAdmin} currentUser={user} />}
@@ -875,6 +887,8 @@ function AccessControlSettings({
                 onRemovePassword={(email) => void removePassword(email)}
                 onRemove={(email) => removalTarget.request(email)}
             />
+
+            <WorkflowWritersSetting />
 
             <ConfirmDialog
                 open={removalTarget.open}

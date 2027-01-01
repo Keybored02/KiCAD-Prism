@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
@@ -12,9 +13,11 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { impedanceTemplateUrl } from "@/components/release-studio/api";
+import type { IpcOption, ReleaseManufacturing, VendorProfile } from "@/components/release-studio/types";
 
-import * as api from "../api";
-import type { IpcOption, ManufacturingChoices, ReleaseManufacturing, VendorProfile } from "../types";
+import { stackupUrl, type RecipeChoices } from "./api";
+import { impedanceText } from "./summary";
 
 const OTHER = "other";
 
@@ -65,109 +68,43 @@ const FALLBACK_IPC = {
     ],
 };
 
-export function ManufacturingStep({
-    projectId,
-    manufacturing,
-    ipc,
-    profiles,
-    canMutate,
-    busy,
-    impedanceCsv,
-    stackupName,
-    onChange,
-    onImpedanceCsv,
-    onStackup,
-    onBuild,
-    identityComplete = true,
-}: {
+/** The callouts of the drawings, the manufacturers and the files that come with them. */
+export function ManufacturingFields({ projectId, manufacturing, choices, disabled, impedanceCsv, stackupName, stackupSaved, onChange, onImpedanceCsv, onStackup }: {
     projectId: string;
     manufacturing: ReleaseManufacturing;
-    ipc: ManufacturingChoices;
-    profiles: VendorProfile[];
-    canMutate: boolean;
-    busy: string;
+    choices: RecipeChoices;
+    disabled: boolean;
     impedanceCsv: string;
     stackupName: string;
+    /** Whether that PDF is the saved one, which can be opened. */
+    stackupSaved: boolean;
     onChange: (next: ReleaseManufacturing) => void;
     onImpedanceCsv: (value: string) => void;
     onStackup: (file: File | null) => void;
-    onBuild: () => void;
-    identityComplete?: boolean;
 }) {
-    const activeVendors = new Set(manufacturing.vendors);
+    const { ipc, profiles } = choices;
+    const select = (label: string, options: IpcOption[] | undefined, field: Exclude<keyof ReleaseManufacturing, "vendors">, words: { placeholder?: string; otherPlaceholder?: string } = {}) => (
+        <IpcSelect
+            label={label}
+            options={options?.length ? options : FALLBACK_IPC[OPTIONS_OF[field]]}
+            value={manufacturing[field]}
+            onChange={(value) => onChange({ ...manufacturing, [field]: value })}
+            disabled={disabled}
+            {...words}
+        />
+    );
     return (
-        <div className="space-y-5">
-            <Heading level="section">Manufacturing and assembly</Heading>
+        <section aria-label="Manufacturing and assembly" className="space-y-5">
+            <Heading level="group">Manufacturing and assembly</Heading>
             <div className="grid gap-3 sm:grid-cols-2">
-                <IpcSelect
-                    label="Manufacturing IPC class"
-                    options={ipc.manufacturing.length ? ipc.manufacturing : FALLBACK_IPC.manufacturing}
-                    value={manufacturing.manufacturing_ipc_class}
-                    onChange={(value) => onChange({ ...manufacturing, manufacturing_ipc_class: value })}
-                    disabled={!canMutate}
-                />
-                <IpcSelect
-                    label="Assembly IPC class"
-                    options={ipc.assembly.length ? ipc.assembly : FALLBACK_IPC.assembly}
-                    value={manufacturing.assembly_ipc_class}
-                    onChange={(value) => onChange({ ...manufacturing, assembly_ipc_class: value })}
-                    disabled={!canMutate}
-                />
-                <IpcSelect
-                    label="Solder mask colour"
-                    options={ipc.solder_mask_colour?.length ? ipc.solder_mask_colour : FALLBACK_IPC.solder_mask_colour}
-                    value={manufacturing.solder_mask_colour}
-                    onChange={(value) => onChange({ ...manufacturing, solder_mask_colour: value })}
-                    disabled={!canMutate}
-                    placeholder="Select a colour"
-                    otherPlaceholder="Other colour"
-                />
-                <IpcSelect
-                    label="Silkscreen colour"
-                    options={ipc.silkscreen_colour?.length ? ipc.silkscreen_colour : FALLBACK_IPC.silkscreen_colour}
-                    value={manufacturing.silkscreen_colour}
-                    onChange={(value) => onChange({ ...manufacturing, silkscreen_colour: value })}
-                    disabled={!canMutate}
-                    placeholder="Select a colour"
-                    otherPlaceholder="Other colour"
-                />
-                <IpcSelect
-                    label="Via treatment"
-                    options={ipc.via_treatment?.length ? ipc.via_treatment : FALLBACK_IPC.via_treatment}
-                    value={manufacturing.via_treatment}
-                    onChange={(value) => onChange({ ...manufacturing, via_treatment: value })}
-                    disabled={!canMutate}
-                    placeholder="Select a treatment"
-                    otherPlaceholder="Other treatment"
-                />
+                {select("Manufacturing IPC class", ipc.manufacturing, "manufacturing_ipc_class")}
+                {select("Assembly IPC class", ipc.assembly, "assembly_ipc_class")}
+                {select("Solder mask colour", ipc.solder_mask_colour, "solder_mask_colour", { placeholder: "Select a colour", otherPlaceholder: "Other colour" })}
+                {select("Silkscreen colour", ipc.silkscreen_colour, "silkscreen_colour", { placeholder: "Select a colour", otherPlaceholder: "Other colour" })}
+                {select("Via treatment", ipc.via_treatment, "via_treatment", { placeholder: "Select a treatment", otherPlaceholder: "Other treatment" })}
             </div>
             {profiles.length > 0 && (
-                <div className="space-y-2">
-                    <Label>Manufacturer packs</Label>
-                    <div className="flex flex-wrap gap-2">
-                        {profiles.map((profile) => {
-                            const active = activeVendors.has(profile.id);
-                            return (
-                                <Button
-                                    key={profile.id}
-                                    size="xs"
-                                    variant={active ? "secondary" : "outline"}
-                                    aria-pressed={active}
-                                    disabled={!canMutate}
-                                    onClick={() => onChange({
-                                        ...manufacturing,
-                                        vendors: active
-                                            ? manufacturing.vendors.filter((item) => item !== profile.id)
-                                            : [...manufacturing.vendors, profile.id],
-                                    })}
-                                    className={cn(active && "text-primary")}
-                                >
-                                    {profile.id}
-                                </Button>
-                            );
-                        })}
-                    </div>
-                </div>
+                <VendorPacks profiles={profiles} chosen={manufacturing.vendors} disabled={disabled} onChange={(vendors) => onChange({ ...manufacturing, vendors })} />
             )}
             <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
@@ -176,8 +113,9 @@ export function ManufacturingStep({
                         id="rs-stackup-pdf"
                         label="Layer stackup PDF"
                         accept="application/pdf"
-                        disabled={!canMutate}
+                        disabled={disabled}
                         fileName={stackupName}
+                        href={stackupSaved ? stackupUrl(projectId) : undefined}
                         onFile={onStackup}
                     />
                 </div>
@@ -187,26 +125,59 @@ export function ManufacturingStep({
                         id="rs-impedance-csv"
                         label="Controlled impedance CSV"
                         accept=".csv,text/csv"
-                        disabled={!canMutate}
-                        fileName={impedanceCsv ? `CSV loaded (${impedanceCsv.split("\n").length} lines)` : ""}
+                        disabled={disabled}
+                        fileName={impedanceText(impedanceCsv)}
                         onFile={(file) => {
-                            if (!file) {
-                                onImpedanceCsv("");
-                                return;
-                            }
-                            void file.text().then(onImpedanceCsv);
+                            if (!file) onImpedanceCsv("");
+                            else void file.text().then(onImpedanceCsv);
                         }}
                     />
-                    <a className="text-xs underline" href={api.impedanceTemplateUrl(projectId)}>
+                    <a className="text-xs underline" href={impedanceTemplateUrl(projectId)}>
                         Download blank CSV template
                     </a>
                 </div>
             </div>
-            {canMutate && (
-                <Button disabled={!identityComplete || Boolean(busy)} onClick={onBuild}>
-                    Start build
-                </Button>
-            )}
+        </section>
+    );
+}
+
+const OPTIONS_OF = {
+    manufacturing_ipc_class: "manufacturing",
+    assembly_ipc_class: "assembly",
+    solder_mask_colour: "solder_mask_colour",
+    silkscreen_colour: "silkscreen_colour",
+    via_treatment: "via_treatment",
+} as const;
+
+function VendorPacks({ profiles, chosen, disabled, onChange }: {
+    profiles: VendorProfile[];
+    chosen: string[];
+    disabled: boolean;
+    onChange: (vendors: string[]) => void;
+}) {
+    const wanted = new Set(chosen);
+    return (
+        <div className="space-y-2">
+            <Label asChild><span>Manufacturer packs</span></Label>
+            <div className="flex flex-wrap gap-2">
+                {profiles.map(({ id, title }) => {
+                    const active = wanted.has(id);
+                    return (
+                        <Button
+                            key={id}
+                            type="button"
+                            size="xs"
+                            variant={active ? "secondary" : "outline"}
+                            aria-pressed={active}
+                            disabled={disabled}
+                            onClick={() => onChange(active ? chosen.filter((other) => other !== id) : [...chosen, id])}
+                            className={cn(active && "text-primary")}
+                        >
+                            {title || id}
+                        </Button>
+                    );
+                })}
+            </div>
         </div>
     );
 }
@@ -288,6 +259,7 @@ function FileBrowse({
     accept,
     disabled,
     fileName,
+    href,
     onFile,
 }: {
     id: string;
@@ -295,6 +267,8 @@ function FileBrowse({
     accept?: string;
     disabled?: boolean;
     fileName?: string;
+    /** Where the file can be opened. */
+    href?: string;
     onFile: (file: File | null) => void;
 }) {
     return (
@@ -319,11 +293,16 @@ function FileBrowse({
             >
                 Browse
             </Button>
-            <span className="min-w-0 truncate text-xs leading-none text-muted-foreground">
-                {fileName || "No file selected."}
-            </span>
+            {href && fileName ? (
+                <a href={href} className="min-w-0 truncate text-xs underline">{fileName}</a>
+            ) : (
+                <span className="min-w-0 truncate text-xs leading-none text-muted-foreground">{fileName || "No file selected."}</span>
+            )}
+            {fileName && !disabled && (
+                <Button type="button" size="icon-sm" variant="ghost" aria-label={`Remove ${label}`} title="Remove" onClick={() => onFile(null)}>
+                    <X />
+                </Button>
+            )}
         </div>
     );
 }
-
-export default ManufacturingStep;

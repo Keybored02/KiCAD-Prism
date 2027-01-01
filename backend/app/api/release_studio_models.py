@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Any, Optional
 
-from pydantic import BaseModel, ConfigDict, PlainSerializer
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 
 
 class WireModel(BaseModel):
@@ -120,6 +120,7 @@ class BuildRecord(WireModel):
     started_at: Optional[Timestamp]
     completed_at: Optional[Timestamp]
     created_at: Timestamp
+    files_removed_at: Optional[Timestamp] = Field(None, description="Set when its files were deleted to free space")
 
 
 class ListedBuild(BuildRecord):
@@ -369,6 +370,30 @@ class BuildLogStep(WireModel):
     status: str
 
 
+class BuildWorkflowStep(WireModel):
+    #: The step's id in ``steps`` too, where its log is.
+    id: str
+    name: str
+    status: str
+    reason: str
+    files: int
+
+
+class BuildWorkflow(WireModel):
+    name: str
+    workflow: str
+    version: int
+    folder: str
+    steps: list[BuildWorkflowStep]
+    repeatable: str
+    #: Absent in builds made before a workflow could make the release's own files.
+    replaces: list[str] = []
+    not_in_packs: dict[str, list[str]] = {}
+    #: Paths in the dossier. Publishing uploads these files on their own too.
+    attached: list[str] = []
+
+
 class BuildLogs(WireModel):
     timings: list[Any]
     steps: list[BuildLogStep]
+    workflows: list[BuildWorkflow]

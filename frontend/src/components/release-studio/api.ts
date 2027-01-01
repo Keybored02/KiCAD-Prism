@@ -73,9 +73,8 @@ export async function startBuild(
         schematic?: string;
         bom_preset?: string;
         identity?: { tag: string; document_name: string; date: string; notes: string };
-        manufacturing?: Record<string, unknown>;
-        impedance_csv?: string;
-        stackup_pdf_b64?: string;
+        /** The version of the project's release recipe to build with. */
+        recipe?: number;
         config_key?: string;
     },
 ): Promise<{ job: { job_id: string } }> {
@@ -298,9 +297,11 @@ export function vendorPackUrl(
 export async function listProjectCommits(
     projectId: string,
     limit = 200,
+    /** The branch. Without it, what Prism has checked out. */
+    ref?: string,
 ): Promise<ProjectCommit[]> {
     const data = await fetchJson<{ commits: ProjectCommit[] }>(
-        `/api/projects/${encodeURIComponent(projectId)}/commits?limit=${limit}&include_total=false`,
+        `/api/projects/${encodeURIComponent(projectId)}/commits?limit=${limit}&include_total=false${ref ? `&ref=${encodeURIComponent(ref)}` : ""}`,
         undefined,
         "Could not load commits",
     );
@@ -310,10 +311,11 @@ export async function listProjectCommits(
 export async function listBuildLogs(
     projectId: string,
     buildId: string,
+    signal?: AbortSignal,
 ): Promise<BuildLogIndex> {
     return fetchJson<BuildLogIndex>(
         `${base(projectId)}/builds/${encodeURIComponent(buildId)}/logs`,
-        undefined,
+        { signal },
         "Could not load build logs",
     );
 }
@@ -327,9 +329,11 @@ export async function fetchBuildLog(
     projectId: string,
     buildId: string,
     stepId: string,
+    signal?: AbortSignal,
 ): Promise<string> {
     const response = await fetchApi(
         `${base(projectId)}/builds/${encodeURIComponent(buildId)}/logs/${encodeURIComponent(stepId)}`,
+        { signal },
     );
     if (response.status === 404) return "";
     if (!response.ok) throw new Error("Could not load the step log");

@@ -8,6 +8,7 @@ and says so when that token is missing or lacks write scope.
 from __future__ import annotations
 
 import io
+import mimetypes
 import re
 import tarfile
 from collections.abc import Collection, Iterable, Iterator
@@ -189,6 +190,17 @@ def release_zip_filename(project_name: str, tag: str) -> str:
     stem = _SAFE_FILENAME_RE.sub("-", (project_name or "release").strip()) or "release"
     safe_tag = _SAFE_FILENAME_RE.sub("-", tag.strip()) or "release"
     return f"{stem}-{safe_tag}.zip"
+
+
+def asset_name(name: str) -> str:
+    """A name both forges keep as it is. GitHub renames what has spaces, and GitLab refuses it."""
+
+    return _SAFE_FILENAME_RE.sub("-", name).lstrip(".-") or "file"
+
+
+def _media_type(name: str) -> str:
+    # What the system knows about zips differs, so it isn't asked.
+    return "application/zip" if name.endswith(".zip") else mimetypes.guess_type(name)[0] or "application/octet-stream"
 
 
 def _target_from_parsed(parsed: ParsedRemote) -> ForgeTarget:
@@ -416,7 +428,7 @@ class GitHubForge:
                 _request(
                     "POST",
                     f"{upload_url}?name={quote(asset_name)}",
-                    headers={**headers, "Content-Type": "application/zip"},
+                    headers={**headers, "Content-Type": _media_type(asset_name)},
                     data=payload,
                     forge="GitHub",
                 )

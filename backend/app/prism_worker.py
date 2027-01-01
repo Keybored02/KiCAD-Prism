@@ -233,6 +233,8 @@ class PrismWorker:
         self._next_library_scan = 0.0
         self._next_library_sweep = 0.0
         self._library_upkeep: threading.Thread | None = None
+        self._next_plugin_check = 0.0
+        self._plugin_check: threading.Thread | None = None
         self._next_kicad_plugin_check = 0.0
         self._kicad_plugin_check: threading.Thread | None = None
         self._bundle_backfill_state = None
@@ -949,6 +951,25 @@ class PrismWorker:
             except Exception:
                 logger.exception("Could not queue the KiCad library sweeps")
 
+    def schedule_plugin_checks(self) -> None:
+        """Look for newer versions of the plugins that are due, in a thread: a source can be slow to answer."""
+
+        now = time.monotonic()
+        busy = self._plugin_check is not None and self._plugin_check.is_alive()
+        if self.worker_pool != "prism" or now < self._next_plugin_check or busy:
+            return
+        self._next_plugin_check = now + 600
+        self._plugin_check = threading.Thread(target=self._check_plugins, name="plugin-check", daemon=True)
+        self._plugin_check.start()
+
+    def _check_plugins(self) -> None:
+        from app.services.plugins import updates
+
+        try:
+            updates.check()
+        except Exception:
+            logger.exception("Could not look for newer versions of the plugins")
+
     def schedule_kicad_plugin(self) -> None:
         """Look for a new version of the KiCad plugin four times a day, off the supervision loop."""
 
@@ -1168,6 +1189,10 @@ class PrismWorker:
                 self.schedule_kicad_libraries()
             except Exception:
                 self._log_database_error("schedule KiCad library checks")
+            try:
+                self.schedule_plugin_checks()
+            except Exception:
+                self._log_database_error("schedule plugin checks")
             try:
                 self.schedule_kicad_plugin()
             except Exception:

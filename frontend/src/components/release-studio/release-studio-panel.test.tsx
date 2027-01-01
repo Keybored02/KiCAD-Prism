@@ -4,6 +4,8 @@ import { MemoryRouter, useLocation, useSearchParams } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { chooseOption } from "@/test/select";
+import { savedRecipe } from "@/features/release-recipe/fixtures.test-support";
+import { listOf } from "@/features/workflows/fixtures.test-support";
 import { ReleaseStudioPanel } from "./ReleaseStudioPanel";
 import type { BuildDetail, ReleaseCandidate, ReleaseSource } from "./types";
 
@@ -67,6 +69,12 @@ vi.mock("@/lib/jobs", () => ({
     throwIfJobFailed: vi.fn(),
     jobPipeline: vi.fn((job: { pipeline?: unknown }) => job.pipeline),
 }));
+
+vi.mock("@/features/release-recipe/api", async (original) => ({
+    ...await original<typeof import("@/features/release-recipe/api")>(),
+    readRecipe: vi.fn(async () => savedRecipe()),
+}));
+vi.mock("@/features/workflows/api", () => ({ listWorkflows: vi.fn(async () => listOf([])) }));
 
 import * as api from "./api";
 import { forgetServerState } from "@/lib/server-state";
@@ -234,6 +242,7 @@ describe("ReleaseStudioPanel", () => {
             },
             forge: { kind: "github", name: "GitHub", host: "github.com", owner_repo: "org/repo", token_configured: true, token_hint: "" },
         });
+
         vi.mocked(api.listCandidates).mockResolvedValue([candidate]);
         vi.mocked(api.getBuild).mockResolvedValue(detail);
         vi.mocked(api.listDocumentSheets).mockResolvedValue([]);
@@ -252,6 +261,20 @@ describe("ReleaseStudioPanel", () => {
         fireEvent.click(screen.getByRole("button", { name: "Use psu-v2.1" }));
         expect(tag).toHaveValue("psu-v2.1");
         expect(screen.queryByText(/Tags are shared/)).not.toBeInTheDocument();
+});
+
+    it("says that the files of an old build were deleted, where they were", async () => {
+        const build = { ...detail.build, files_removed_at: "2026-12-29T10:00:00Z" };
+        vi.mocked(api.listCandidates).mockResolvedValue([{ ...candidate, latest_build: { ...candidate.latest_build!, ...build } }]);
+        vi.mocked(api.getBuild).mockResolvedValue({ ...detail, build });
+        renderPanel(<ReleaseStudioPanel projectId="project-1" canMutate />);
+        await openOutputs();
+        expect(await screen.findByText(/^The files of this build were deleted on/)).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Dossier" })).not.toBeInTheDocument();
+        expect(screen.getByText("no files")).toBeVisible();
+        fireEvent.click(within(screen.getByRole("navigation", { name: "Run stages" })).getByRole("button", { name: /Build/ }));
+        expect(await screen.findByText("Build the release again to get them.")).toBeVisible();
+        expect(api.listDocumentSheets).not.toHaveBeenCalled();
     });
 
     it("keeps a viewer out of the New release wizard", async () => {
@@ -422,7 +445,7 @@ describe("ReleaseStudioPanel", () => {
         expect(screen.getByText("jlcpcb")).toBeTruthy();
     });
 
-    it("starts a build with identity and manufacturing fields", async () => {
+    it("starts a build with the identity and the release of the project", async () => {
         renderPanel(<ReleaseStudioPanel projectId="p1" canMutate />);
         await startRun();
         await waitFor(() => expect(api.startBuild).toHaveBeenCalledWith("p1", expect.objectContaining({
@@ -430,20 +453,8 @@ describe("ReleaseStudioPanel", () => {
             board: "board.kicad_pcb",
             schematic: "board.kicad_sch",
             identity: expect.objectContaining({ tag: "v1.0.0", document_name: "USBPD-100" }),
-            manufacturing: expect.objectContaining({
-                manufacturing_ipc_class: "IPC-6012 Class 2",
-                assembly_ipc_class: "IPC-A-610 Class 2",
-            }),
+            recipe: 3,
         })));
-    });
-
-    it("offers solder mask, silkscreen, and via treatment dropdowns", async () => {
-        renderPanel(<ReleaseStudioPanel projectId="p1" canMutate />);
-        await continueToManufacturing();
-        expect(screen.getByLabelText("Solder mask colour")).toBeTruthy();
-        expect(screen.getByLabelText("Silkscreen colour")).toBeTruthy();
-        expect(screen.getByLabelText("Via treatment")).toBeTruthy();
-        expect(screen.queryByRole("textbox", { name: /solder mask colour/i })).toBeNull();
     });
 
     it("lists composed documentation sheets as a dedicated preview surface", async () => {

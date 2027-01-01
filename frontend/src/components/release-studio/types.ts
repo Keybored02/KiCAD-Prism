@@ -1,3 +1,6 @@
+import type { Replaced } from "@/features/workflows/in-release";
+import type { RunChoices } from "@/features/workflows/types";
+
 export type GovernedDomain = "bare_board" | "assembly" | "documentation" | "evidence";
 
 /** Configuration snapshot captured on the build from Source, Identity, and Manufacturing. */
@@ -23,7 +26,12 @@ export type ReleaseConfiguration = {
     solder_mask_colour?: string;
     silkscreen_colour?: string;
     via_treatment?: string;
+    /** The workflows of the Workflows page this build includes, as they were when it was asked for. */
+    workflows?: { chosen: { definition: { name: string }; makes?: string[]; more_files?: boolean }[] };
 };
+
+/** One workflow to run in a build: the release's own files to take from it, and whether to keep its other files too. */
+export type CandidateWorkflow = RunChoices & { workflow: string; makes: Replaced[]; more_files: boolean };
 
 export type DocumentSheet = {
     key: string;
@@ -67,6 +75,8 @@ export type ReleaseBuild = {
     warnings?: string[];
     started_at: string | null;
     completed_at: string | null;
+    /** Set when its files were deleted to free space. */
+    files_removed_at?: string | null;
     published?: boolean;
     published_tag?: string;
 };
@@ -230,7 +240,7 @@ export type PipelineStep = {
     id: string;
     name: string;
     status: PipelineStepStatus;
-    elapsed_ms?: number;
+    elapsed_ms?: number | null;
     log?: string;
     message?: string;
 };
@@ -261,7 +271,19 @@ export type BuildLogStep = {
     argv: string[];
 };
 
+export type BuildWorkflow = {
+    name: string;
+    folder: string;
+    /** `id` is the step's in the logs too. */
+    steps: { id: string; name: string; status: "done" | "failed" | "skipped" | "off"; reason: string }[];
+    /** The release's own files that it made in place of Prism. */
+    replaces: string[];
+    /** Paths in the dossier of the files that are published on their own too. */
+    attached: string[];
+};
+
 export type BuildLogIndex = {
     timings: { name: string; elapsed_ms: number }[];
     steps: BuildLogStep[];
+    workflows: BuildWorkflow[];
 };

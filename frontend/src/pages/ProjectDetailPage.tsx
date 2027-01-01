@@ -227,7 +227,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
         setActiveSection(section);
         const next = new URLSearchParams(searchParams);
         next.set("section", section);
-        next.delete("comment");
+        for (const name of ["comment", "workflow"]) next.delete(name);
         setSearchParams(next);
     };
 
@@ -258,6 +258,13 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
         // Only the revision goes: the section and what is open in it stay.
         const next = new URLSearchParams(searchParams);
         next.delete(currentCommit ? "commit" : "branch");
+        setSearchParams(next);
+    };
+
+    const handlePinCommit = (commit: string | null) => {
+        const next = new URLSearchParams(searchParams);
+        if (commit) next.set("commit", commit);
+        else next.delete("commit");
         setSearchParams(next);
     };
 
@@ -543,8 +550,6 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                     commit={currentCommit}
                     branchRef={selectedBranch?.ref || selectedBranchRef}
                     branchHash={selectedBranch?.hash ?? null}
-                    checkoutBranch={currentBranch?.name ?? null}
-                    onCheckout={!currentCommit && !!selectedBranch?.is_current}
                     commitsBehind={commitsBehind}
                     onReset={handleResetToLatest}
                 />
@@ -758,6 +763,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                         <ProjectSectionPanel
                             key={`${projectId}:workflows`}
                             active={activeSection === "workflows"}
+                            fill
                         >
                             <ErrorBoundary label="the workflows panel" resetKeys={[projectId]}>
                                 <Suspense fallback={<LoadingState label="Loading workflows" />}>
@@ -765,7 +771,9 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                         projectId={projectId!}
                                         user={user}
                                         canRun={canMutateProject}
-                                        checkoutBranch={currentBranch?.name ?? null}
+                                        on={{ branch: selectedBranch ?? defaultBranch, commit: currentCommit }}
+                                        onCommit={handlePinCommit}
+                                        waiting={branchesLoading}
                                     />
                                 </Suspense>
                             </ErrorBoundary>

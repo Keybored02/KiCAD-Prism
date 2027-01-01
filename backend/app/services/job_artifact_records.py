@@ -391,14 +391,17 @@ def invalidate_artifact(
 
 
 def referenced_object_paths(conn: Any) -> set[str]:
-    """Return live object paths, including indefinitely pinned artifacts."""
+    """Return live object paths, including indefinitely pinned artifacts.
+
+    A ``removed`` one (``server_storage``) keeps its row and its pin, not its object.
+    """
 
     rows = conn.execute(
         """
         SELECT object_path
         FROM ws_artifacts artifact
         WHERE artifact.invalidated_at IS NULL
-           OR EXISTS (
+           OR artifact.readiness <> 'removed' AND EXISTS (
                 SELECT 1
                 FROM ws_artifact_release_pins pin
                 WHERE pin.artifact_id = artifact.id

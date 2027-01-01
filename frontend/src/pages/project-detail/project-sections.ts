@@ -7,9 +7,9 @@ import type { UserRole } from "@/types/auth";
 
 /**
  * Which revision of the project a section works on: the branch or commit
- * selected on the page, Prism's checkout, or one of its own.
+ * selected on the page, or one of its own.
  */
-export type SectionRevision = "selected" | "checkout" | "own";
+export type SectionRevision = "selected" | "own";
 
 type SectionDescriptor = {
     id: string;
@@ -30,7 +30,7 @@ const SECTIONS = [
     { id: "history", label: "History", icon: History, revision: "selected" },
     { id: "visualizers", label: "Visualizers", icon: Box, revision: "selected", rail: true },
     { id: "review", label: "Review", icon: MessagesSquare, revision: "own", uses: "shows the threads of every revision" },
-    { id: "workflows", label: "Workflows", icon: PlayCircle, revision: "checkout" },
+    { id: "workflows", label: "Workflows", icon: PlayCircle, revision: "selected" },
     {
         id: "release-studio",
         label: "Release Studio",

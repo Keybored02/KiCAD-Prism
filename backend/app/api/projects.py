@@ -7,7 +7,7 @@ import posixpath
 import re
 from dataclasses import replace
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse, Response
@@ -27,6 +27,7 @@ from app.api._helpers import (
     revision_cache_headers,
 )
 from app.api.ibom_page import ibom_page_response
+from app.api.workflow_definitions import RunRequest
 from app.api.projects_models import (
     CommitDistance,
     DetectedPaths,
@@ -94,6 +95,7 @@ from app.services.git_failures import GitAccessError
 from app.services.git_remote_url import RemoteUrlError, parse_remote_url
 from app.services.path_config_service import PathConfig
 from app.services.project_history_scope import ProjectHistory, is_within
+from app.services.workflows import jobs as workflow_jobs
 
 logger = logging.getLogger(__name__)
 
@@ -350,44 +352,56 @@ async def sync_project_endpoint(project_id: str, user: AuthenticatedUser = Depen
         "message": "Sync queued",
     }
 
-class WorkflowRequest(BaseModel):
-    type: str # design, manufacturing, render
+class WorkflowRequest(RunRequest):
+    type: str = Field(description="design, manufacturing, render, or the id of another of the project's workflows")
     author: Optional[str] = None  # named in the commit of the outputs; the caller when left out
     force: bool = False
+    after_run: Optional[Literal["commit", "download"]] = Field(
+        None, description="When left out, the project's choice, or download for a commit that isn't the latest"
+    )
+    branch: str = Field("", max_length=250, description="Where it runs and its files go. Empty is the checkout's")
+    commit: str = Field("", max_length=200, description="Empty is the latest of the branch")
+
 
 @router.post(
     "/{project_id}/workflows",
     dependencies=[Depends(require_designer)],
     response_model=WorkflowQueued,
-    summary="Queue a KiCad workflow output job",
+    summary="Run a workflow",
 )
 async def trigger_workflow(
     project_id: str,
     request: WorkflowRequest,
     user: AuthenticatedUser = Depends(require_viewer),
 ):
-    """
-    Trigger a KiCAD workflow (jobset output).
-    """
-    valid_types = ["design", "manufacturing", "render"]
-    if request.type not in valid_types:
-        raise HTTPException(status_code=400, detail="Invalid workflow type")
-        
+    """Queue a workflow on the latest commit of a branch, or on another one. Its files are committed, or kept for seven days."""
+
     author = " ".join((request.author or "").split())[:100]
     if author in ("", "anonymous"):
         author = user.name or user.email
 
-    with caller_errors((ValueError, 400), unexpected="Workflow failed to start"):
-        await asyncio.to_thread(get_project_for_role_or_404, project_id, user.role)
-        job_id = await asyncio.to_thread(
-            project_service.start_workflow_job,
-            project_id,
+    def queue() -> str:
+        project = authorized_project(user, project_id, "design")
+        elsewhere = request.branch or request.commit
+        if not elsewhere and request.after_run != "download" and workflow_jobs.runs_as_before(project, request.type):
+            return project_service.start_workflow_job(
+                project_id, request.type, user.email, author=author, force=request.force
+            )
+        return workflow_jobs.start_saved(
+            project,
             request.type,
-            user.email,
+            options=request.options,
+            variants=request.variants,
+            turned_off=request.turned_off,
+            after_run=request.after_run,
+            branch=request.branch,
+            commit=request.commit,
+            by=user.email,
             author=author,
-            force=request.force,
         )
-        return {"job_id": job_id}
+
+    with caller_errors((ValueError, 400), unexpected="Workflow failed to start"):
+        return {"job_id": await asyncio.to_thread(queue)}
 
 
 @router.get("/{project_id}/branches", response_model=ProjectBranches, summary="Branches that can be viewed for the project")

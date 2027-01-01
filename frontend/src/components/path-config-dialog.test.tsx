@@ -74,6 +74,8 @@ describe("PathConfigDialog", () => {
         // Only /config was called; /name was not sent because /config failed.
         expect(api.fetchApi).toHaveBeenCalledTimes(1);
         expect(api.fetchApi.mock.calls[0][0]).toBe("/api/projects/p1/config");
+        // `workflows` in .prism.json has no field here, and stays as it was.
+        expect(JSON.parse(String(api.fetchApi.mock.calls[0][1]?.body)).workflows).toEqual([{ id: "design", name: "Design" }]);
     });
 
     it("reports partial failure cleanly when PUT /config succeeds but PUT /name fails", async () => {

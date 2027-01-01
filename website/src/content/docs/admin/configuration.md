@@ -209,6 +209,25 @@ the `prism-worker` container's memory limit.
 The API's process count and the container limits are Compose settings; see
 [Compose settings](#compose-settings).
 
+## Workflow commands
+
+What one step of a workflow may leave. The commands run in the optional
+`output-runner` container; see
+[Commands in workflows](/KiCAD-Prism/admin/deployment/#commands-in-workflows).
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `PRISM_OUTPUT_FILE_MAX_MB` | `100` | The largest file a step may write, in MB. |
+| `PRISM_OUTPUT_STEP_MAX_MB` | `200` | The most that is kept of one step's files, in MB. Also the most that a release keeps of its workflows' files. |
+| `PRISM_OUTPUT_STEP_MAX_FILES` | `2000` | The most files that are kept of one step. |
+
+A workflow can take 15 minutes, or as long as its longest step may. Its files can
+be downloaded for 7 days.
+
+A step over a limit fails and leaves no files. The container's own ceilings are
+[Compose settings](#compose-settings). `PRISM_OUTPUT_RUNNER_OUT_SIZE` must hold
+one step's files, and a copy of the project for a KiCad jobset.
+
 ## Storage and retention
 
 | Setting | Default | What it does |
@@ -438,7 +457,7 @@ A preset holds:
   out.
 
 Release Studio lists the organization's presets first on every project's
-**Source** stage, marked **(organization)**, and picks the first one unless the
+**Manufacturing** stage, marked **(organization)**, and picks the first one unless the
 project's last release chose another. A project preset with the same name as an
 organization preset is hidden. The build exports with explicit `kicad-cli`
 flags, so the schematic does not need the preset saved in it.
@@ -707,8 +726,18 @@ These are read by the Compose files, not by Prism itself.
 | `CATALOG_WORKER_CPU_LIMIT`, `CATALOG_WORKER_MEMORY_LIMIT` | `4.0`, `8g` | Ceilings for the catalog worker. |
 | `PRISM_WORKER_DATABASE_POOL_MAX_SIZE` | `6` | Database pool of the general worker. |
 | `CATALOG_WORKER_DATABASE_POOL_MAX_SIZE` | `4` | Database pool of the catalog worker. |
+| `COMPOSE_PROFILES` | empty | Optional containers, separated by commas: `workflows` for [commands in workflows](/KiCAD-Prism/admin/deployment/#commands-in-workflows), and `proxy` for the bundled proxy (release bundle only). |
+| `PRISM_OUTPUT_RUNNER_IMAGE` | Prism's image | Image of the container for the commands in workflows. Yours must be made from Prism's; see [Add programs](/KiCAD-Prism/admin/plugins/#add-programs). |
+| `PRISM_OUTPUT_RUNNER_CPU_LIMIT`, `PRISM_OUTPUT_RUNNER_MEMORY_LIMIT` | `2.0`, `2g` | Ceilings for the commands in workflows. The memory includes their temporary and output files. |
+| `PRISM_OUTPUT_RUNNER_IN_SIZE` | `1g` | Memory for the project, the plugins of a workflow and the files kept between steps. It counts toward the general worker's limit. |
+| `PRISM_OUTPUT_RUNNER_OUT_SIZE` | `512m` | Memory for the files of the step that is running. |
 | `KICAD_BASE_IMAGE` | a pinned `kicad/kicad` digest | Source build only. KiCad base image. Pass it together with `KICAD_BASE_PLATFORM`. |
 | `KICAD_BASE_PLATFORM`, `DOCKER_PLATFORM` | `linux/amd64` | Source build only. Image platform. |
 
 The CPU and memory values are ceilings, not reservations. Keep their sum within
 what the host can give alongside PostgreSQL and the file cache.
+
+Docker keeps the size a volume was created with. After you change one of the two
+`_SIZE` settings, stop Prism, remove the volume whose name ends in
+`output-runner-in` or `output-runner-out`, and start Prism again. They hold
+nothing between workflows.

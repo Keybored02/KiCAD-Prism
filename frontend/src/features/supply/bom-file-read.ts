@@ -1,5 +1,5 @@
 import { parseTable } from "./bom-file-model";
-import { toBase64 } from "./file-base64";
+import { toBase64 } from "@/lib/base64";
 import { readBomSheet } from "./supply-api";
 
 const SPREADSHEET = /\.(xlsx|xlsm)$/i;

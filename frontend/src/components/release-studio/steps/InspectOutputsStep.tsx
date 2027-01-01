@@ -63,6 +63,7 @@ export function InspectOutputsStep({
     busy,
     active,
     onContinue,
+    onOpenLog,
     onRun,
     onRefresh,
 }: {
@@ -73,6 +74,7 @@ export function InspectOutputsStep({
     /** Release Studio is the section on screen. */
     active: boolean;
     onContinue: () => void;
+    onOpenLog: (stepId: string) => void;
     onRun: RunFn;
     onRefresh?: () => Promise<unknown> | void;
 }) {
@@ -307,6 +309,7 @@ export function InspectOutputsStep({
                 busy={busy}
                 active={active}
                 onContinue={onContinue}
+                onOpenLog={onOpenLog}
                 onRun={onRun}
                 onRefresh={onRefresh}
             />

@@ -32,6 +32,20 @@ replaces the committed-configuration lookup. Committed YAML under the
 project's `.prism/release-studio/configurations/` remains a fallback when those
 paths are omitted (see CONFIGURATION.md for where a subproject's live).
 
+What a release is made of (who makes its files, IPC classes, BOM preset, vendors,
+stackup PDF, impedance table, workflows) is saved once per project, in
+`ws_release_recipes` (`services/release_recipe.py`). The browser sends its version
+(`recipe` in the build request), and the build is refused if someone saved another
+one meanwhile. A script can still send the values itself.
+
+`workflows` in the build request adds workflows of the Workflows page. Each one
+is copied into the request with its version, options and variants, so a later
+change doesn't reach the build (`services/workflows/release.py`). They are part
+of the technical configuration and of the build key. Committed YAML can't name
+them: a commit can't make a release run commands. The number of the attempt is in
+the configuration too, because a command may write other files each time: asking
+again after a build that succeeded makes another candidate, and the first stays.
+
 ## Pipeline
 
 The pipeline starts only after Identity and Manufacturing are complete. Prism
@@ -41,6 +55,38 @@ projections; Gerbers, drill, and schematic output
 follow; document composition (including optional impedance pages and stackup
 append), vendor generation, member canonicalization, and deterministic dossier
 assembly complete the technical side.
+
+Workflows run after the catalogue and before the documents, one after the other,
+in the output runner. They read the project at the release's commit, with the
+release's board, and `{prism.gerbers}` and the other `{prism.…}` are the files
+that are released.
+
+A workflow step can say that its files are Gerbers, drill files, a BOM or positions
+(`replaces` in what it keeps). The build request chooses who makes each of the four
+(`makes`): at most one workflow, otherwise the catalogue. The chosen files take the
+place of the catalogue's, at the same paths and with the same member kinds, so
+every reader finds one set (`services/workflows/release_sources.py`). The catalogue still exports its own
+first: they are what the release has if the step fails or its files can't be read.
+A workflow's other files are kept only with `more_files`, and never the four that
+come from someone else. The workflows that replace something run before the
+others. DRC and ERC can't be replaced. The documents are drawn from the board, so they
+show one board also when the Gerbers are of a panel; only the BOM PDF reads the chosen
+BOM.
+
+The vendor packs are built from the chosen Gerbers and drill files. When a workflow
+makes the positions, each vendor writes its placement file again from them
+(`VendorProfile.use_positions`), without the parts it left out of the board's own. The
+pack's BOM stays the vendor's. What may not fit together is a warning of the build:
+Gerbers and positions from different makers, and references that repeat, as on a panel.
+
+A step that fails, or a runner that isn't there, doesn't
+fail the build: the reason is in the build's warnings, in the manifest and in
+the step's log. Steps that need its files are skipped.
+
+The request also names the plugins its workflows use, with the digest of what is
+installed, so a plugin updated meanwhile doesn't reach the build. The manifest
+has their versions, and the evidence (`raw/workflows/<name>/plugins.json`) every
+file they were installed from with its address and hash.
 
 Build evidence records step output and timings but does not enter the
 technical manifest digest. Hermeticity is recorded; it does not gate download

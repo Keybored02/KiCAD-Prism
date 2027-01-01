@@ -13,8 +13,6 @@ function banner(section: string, selection: Selection = {}) {
             commit="3f1c2a9d00"
             branchRef={null}
             branchHash={null}
-            checkoutBranch="main"
-            onCheckout={false}
             commitsBehind={3}
             onReset={() => undefined}
             {...selection}
@@ -24,22 +22,19 @@ function banner(section: string, selection: Selection = {}) {
 }
 
 describe("RevisionBanner", () => {
-    it.each(["overview", "history", "visualizers", "assets", "documentation"])("names the commit that %s shows", (section) => {
+    it.each(["overview", "history", "visualizers", "workflows", "assets", "documentation"])("names the commit that %s shows", (section) => {
         expect(banner(section)).toBe("Viewing commit 3f1c2a9(3 commits behind latest)");
     });
 
     it("says what a section works on when it is not the selected commit", () => {
-        expect(banner("workflows")).toBe("Workflows runs on the checkout of main, not commit 3f1c2a9");
-        expect(banner("workflows", { checkoutBranch: null })).toBe("Workflows runs on Prism's checkout, not commit 3f1c2a9");
         expect(banner("release-studio")).toBe("Release Studio builds the commit chosen in its Source step, not commit 3f1c2a9");
         expect(banner("supply")).toBe("Supply uses the project's latest BOM, not commit 3f1c2a9");
     });
 
-    it("tells another branch from the one checked out", () => {
+    it("names the branch", () => {
         const branch = { commit: null, branchRef: "origin/rev-b", branchHash: "b2b2b2b", commitsBehind: 0 };
-        expect(banner("workflows", branch)).toBe("Workflows runs on the checkout of main, not branch origin/rev-b");
-        expect(banner("workflows", { ...branch, branchRef: "origin/main", onCheckout: true }))
-            .toBe("Viewing branch origin/main@ b2b2b2b");
+        expect(banner("workflows", branch)).toBe("Viewing branch origin/rev-b@ b2b2b2b");
+        expect(banner("supply", branch)).toBe("Supply uses the project's latest BOM, not branch origin/rev-b");
     });
 });
 

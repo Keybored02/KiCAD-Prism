@@ -13,6 +13,7 @@ import { startBrowserDownload } from "@/lib/browser-download";
 import { FileName } from "@/components/file-name";
 import { FileDialog } from "@/components/file-dialog";
 import { isImage, isPdf, isWebPage, opensInDialog } from "@/components/history-file-open";
+import { BoardFileDialog } from "@/components/board-file-dialog";
 import { FabricationDialog } from "@/components/fabrication-viewer/fabrication-dialog";
 import { RepositoryModels, outputModelPath, useModelSelection, useRepositoryModels } from "@/components/repository-models/repository-models";
 import { holdsLayers, isLayerName, outputsSource, type OutputType } from "@/components/fabrication-viewer/sources";
@@ -80,6 +81,7 @@ function TreeNodeComponent({
     onDownload,
     onPreview,
     onViewFabrication,
+    onViewBoard,
     modelPreview,
     origins,
     level = 0
@@ -90,6 +92,7 @@ function TreeNodeComponent({
     onDownload: (path: string, type: string) => void;
     onPreview: (path: string, type: string) => void;
     onViewFabrication: (folder: string, focusFile?: string) => void;
+    onViewBoard: (path: string) => void;
     /** Opens the STEP preview for a file, or null when it has none. */
     modelPreview: (path: string) => (() => void) | null;
     origins: OutputOrigins | undefined;
@@ -101,7 +104,8 @@ function TreeNodeComponent({
     const opensInBrowser = !node.isDir && (opensInDialog(node.name) || isPdf(node.name) || isImage(node.name) || isWebPage(node.name));
     const openModel = node.isDir ? null : modelPreview(node.path);
     const openLayer = !node.isDir && isLayerName(node.name) ? () => onViewFabrication(dirname(node.path), node.name) : null;
-    const open = openModel ?? openLayer ?? (opensInBrowser ? () => onPreview(node.path, type) : null);
+    const openBoard = !node.isDir && node.name.toLowerCase().endsWith(".kicad_pcb") ? () => onViewBoard(node.path) : null;
+    const open = openModel ?? openLayer ?? openBoard ?? (opensInBrowser ? () => onPreview(node.path, type) : null);
     const opensAsPackage = node.isDir && holdsLayers(node.children);
 
     return (
@@ -180,6 +184,7 @@ function TreeNodeComponent({
                             onDownload={onDownload}
                             onPreview={onPreview}
                             onViewFabrication={onViewFabrication}
+                            onViewBoard={onViewBoard}
                             modelPreview={modelPreview}
                             origins={origins}
                             level={level + 1}
@@ -202,6 +207,7 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
     const [viewing, setViewing] = useState<FabricationTarget | null>(null);
     const designOrigins = useOutputOrigins(projectId, "design", commit ?? null);
     const mfgOrigins = useOutputOrigins(projectId, "manufacturing", commit ?? null);
+    const [board, setBoard] = useState<{ type: OutputType; path: string } | null>(null);
     const models = useRepositoryModels(projectId, commit);
     const selectModel = useModelSelection();
     const modelPreview = useCallback((type: "design" | "manufacturing") => (path: string) => {
@@ -280,9 +286,10 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
     // The Markdown file being read.
     const [reading, setReading] = useState<{ path: string; type: string } | null>(null);
 
+    const downloadUrl = (path: string, type: string) =>
+        appendCommit(`/api/projects/${projectId}/download?path=${encodeURIComponent(path)}&type=${type}`);
     const handleDownload = (path: string, type: string) => {
-        const url = appendCommit(`/api/projects/${projectId}/download?path=${encodeURIComponent(path)}&type=${type}`);
-        startBrowserDownload(url, path.slice(path.lastIndexOf("/") + 1));
+        startBrowserDownload(downloadUrl(path, type), path.slice(path.lastIndexOf("/") + 1));
     };
 
     const previewUrl = (path: string, type: string) =>
@@ -343,6 +350,7 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
                                     onDownload={handleDownload}
                                     onPreview={handlePreview}
                                     onViewFabrication={(folder, focusFile) => setViewing({ type: "design", folder, focusFile })}
+                                    onViewBoard={(path) => setBoard({ type: "design", path })}
                                     modelPreview={modelPreview("design")}
                                     origins={designOrigins}
                                 />
@@ -375,6 +383,7 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
                                     onDownload={handleDownload}
                                     onPreview={handlePreview}
                                     onViewFabrication={(folder, focusFile) => setViewing({ type: "manufacturing", folder, focusFile })}
+                                    onViewBoard={(path) => setBoard({ type: "manufacturing", path })}
                                     modelPreview={modelPreview("manufacturing")}
                                     origins={mfgOrigins}
                                 />
@@ -393,6 +402,7 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
                     onClose={() => setReading(null)}
                 />
             )}
+            {board && <BoardFileDialog url={downloadUrl(board.path, board.type)} name={board.path} onClose={() => setBoard(null)} />}
             {viewing && (
                 <FabricationDialog
                     source={outputsSource(projectId, viewing.type, viewing.folder, commit)}

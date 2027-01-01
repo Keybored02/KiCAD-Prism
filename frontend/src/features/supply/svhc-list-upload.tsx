@@ -2,7 +2,7 @@ import { useCallback, useRef } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { SupplySvhcList } from "@/types/supply";
-import { toBase64 } from "./file-base64";
+import { toBase64 } from "@/lib/base64";
 import { getSvhcList, loadSvhcList, loadSvhcListXlsx } from "./supply-api";
 import { useConnectorSubmit } from "./use-connector-submit";
 import { useLoaded } from "./use-loaded";
