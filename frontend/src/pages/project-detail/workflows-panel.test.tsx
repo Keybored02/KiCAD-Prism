@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFINITION, listOf, stepOf, workflow } from "@/features/workflows/fixtures.test-support";
+import type { RunOn } from "@/features/workflows/run-on";
 import type { LastRun, Workflow } from "@/features/workflows/types";
 import { fetchApi } from "@/lib/api";
 import { forgetServerState } from "@/lib/server-state";
@@ -41,6 +42,9 @@ const PANEL = workflow("panel", { origin: "project" }, {
     ],
 });
 
+const OLDER = "abc1234f".padEnd(40, "0");
+const NEXT = { name: "next", ref: "origin/next", is_current: false, commit: "d".repeat(40) };
+
 type Route = Record<string, unknown>;
 let sent: { method: string; path: string; body: unknown; etag: string | null }[];
 
@@ -61,14 +65,16 @@ function serve(workflows: Workflow[], jobs: Route = {}, runs: LastRun[] = []) {
         if (path === "workflow-definitions") return Response.json(listOf(workflows));
         if (path === "workflow-runs") return Response.json(runs);
         if (path.startsWith("release-studio/")) return new Promise(() => undefined);
-        if (path === "variants") return Response.json({ variants: [{ name: "Lite" }] });
+        if (path.startsWith("commits")) return Response.json({ commits: [{ hash: "abc1234", full_hash: OLDER, message: "Rev 1.1\n\nMore" }] });
+        if (path.startsWith("variants")) return Response.json({ variants: [{ name: "Lite" }] });
         if (path.includes("/logs")) return Response.json({ lines: ["first", "second"] });
         return Response.json({ job_id: path, message: "", ...(jobs[path] as object) });
     });
 }
 
-const show = (canRun = true, role = "designer") =>
-    render(<MemoryRouter><WorkflowsPanel projectId="p1" user={{ role } as User} canRun={canRun} checkoutBranch={null} /></MemoryRouter>);
+const onCommit = vi.fn();
+const show = (canRun = true, role = "designer", on: RunOn = { branch: null, commit: null }, waiting = false) =>
+    render(<MemoryRouter><WorkflowsPanel projectId="p1" user={{ role } as User} canRun={canRun} on={on} onCommit={onCommit} waiting={waiting} /></MemoryRouter>);
 const openMenu = async (name: string) =>
     fireEvent.keyDown(await screen.findByRole("button", { name: `Actions for ${name}` }), { key: "Enter" });
 const choose = async (label: string) => fireEvent.click(await screen.findByRole("menuitem", { name: label }));
@@ -90,6 +96,36 @@ it("has the release first, with a page of its own", async () => {
 });
 
 describe("running a workflow", () => {
+    it("runs on the branch and the commit of the page", async () => {
+        serve([workflow("design")], { j1: { status: "completed" } });
+        const { unmount } = show(true, "designer", { branch: NEXT, commit: null });
+        expect(await screen.findByText("next")).toBeInTheDocument();
+        await chooseOption("Commit", "abc1234 Rev 1.1");
+        expect(onCommit).toHaveBeenCalledWith(OLDER);
+        fireEvent.click(await screen.findByRole("button", { name: "Design Outputs" }));
+        await waitFor(() => expect(sent).toHaveLength(1));
+        expect(sent[0].body).toEqual({ type: "design", branch: "next" });
+        expect(fetchApi).toHaveBeenCalledWith(expect.stringContaining("&ref=origin%2Fnext"), undefined);
+        unmount();
+
+        show(true, "designer", { branch: { ...NEXT, is_current: true }, commit: OLDER });
+        expect(await screen.findByText("Older commit: files aren't committed automatically.")).toBeInTheDocument();
+        fireEvent.click(await screen.findByRole("button", { name: "Design Outputs" }));
+        await waitFor(() => expect(sent).toHaveLength(2));
+        expect(sent[1].body).toEqual({ type: "design", commit: OLDER });
+    });
+
+    it("reads the variants where it runs, and waits for the branches", async () => {
+        serve([PANEL]);
+        show(true, "designer", { branch: NEXT, commit: null }).unmount();
+        show(true, "designer", { branch: NEXT, commit: null });
+        fireEvent.click(await screen.findByRole("button", { name: "Panel" }));
+        await screen.findByLabelText("Lite");
+        expect(vi.mocked(fetchApi).mock.calls.map(([url]) => url)).toContain(`/api/projects/p1/variants?commit=${NEXT.commit}`);
+        show(true, "designer", { branch: null, commit: null }, true);
+        expect((await screen.findAllByRole("button", { name: "Panel" })).at(-1)).toBeDisabled();
+    });
+
     it.each([["completed", "Completed"], ["failed", "Failed"], ["cancelled", "Cancelled"]])(
         "runs on a click and shows the log of a job without steps, %s", async (status, label) => {
             serve([workflow("design")], { j1: { status } });
@@ -334,7 +370,7 @@ describe("importing a workflow", () => {
 
     it("lists the files that didn't come with it, and imports it anyway", async () => {
         await chooseFile(refusal(409, { detail: "x", code: "files_missing", missing: ["a.json", "b.py"] }));
-        expect(await screen.findByText(/Panel.zip doesn't have a.json, b.py/)).toBeInTheDocument();
+        expect(await screen.findByText(/Missing: a.json, b.py/)).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Import anyway" }));
         await waitFor(() => expect(sent.at(-1)?.path).toBe("workflow-definitions/import?without_files=true"));
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

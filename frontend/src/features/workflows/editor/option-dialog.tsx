@@ -65,7 +65,7 @@ export function OptionDialog({ option, onSave, onClose }: {
                 <form className="grid gap-5" onSubmit={(event) => { event.preventDefault(); onSave(optionOf(draft)); }}>
                     <DialogHeader>
                         <DialogTitle>{option ? option.label : "New option"}</DialogTitle>
-                        <DialogDescription className="sr-only">What whoever runs the workflow can choose</DialogDescription>
+                        <DialogDescription className="sr-only">Set when the workflow runs</DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 sm:grid-cols-2">
                         <Field label="Name">
@@ -94,7 +94,7 @@ export function OptionDialog({ option, onSave, onClose }: {
 function TypeFields({ draft, onChange }: { draft: Draft; onChange: (fields: Partial<Draft>) => void }) {
     if (draft.type === "text") {
         return (
-            <Field label="Starts as">
+            <Field label="Default">
                 {({ id }) => <Input id={id} maxLength={500} value={draft.text} onChange={(event) => onChange({ text: event.target.value })} />}
             </Field>
         );
@@ -102,7 +102,7 @@ function TypeFields({ draft, onChange }: { draft: Draft; onChange: (fields: Part
     if (draft.type === "number") {
         return (
             <div className="grid gap-4 sm:grid-cols-3">
-                <Field label="Starts as">
+                <Field label="Default">
                     {({ id }) => (
                         <Input
                             id={id} type="number" step="any" required min={draft.minimum || undefined} max={draft.maximum || undefined}
@@ -122,7 +122,7 @@ function TypeFields({ draft, onChange }: { draft: Draft; onChange: (fields: Part
     if (draft.type === "switch") {
         return (
             <>
-                <Field label="Text in the command when on">
+                <Field label="Command text when on">
                     {({ id }) => (
                         <Input
                             id={id} className="font-mono" required maxLength={500} placeholder="--no-tracks"
@@ -130,7 +130,7 @@ function TypeFields({ draft, onChange }: { draft: Draft; onChange: (fields: Part
                         />
                     )}
                 </Field>
-                <CheckField label="Starts on" checked={draft.on} onChange={(on) => onChange({ on })} />
+                <CheckField label="On by default" checked={draft.on} onChange={(on) => onChange({ on })} />
             </>
         );
     }
@@ -149,7 +149,7 @@ function ChoiceFields({ draft: { choices, chosen }, onChange }: { draft: Draft; 
             <div role="group" aria-label="Choices" className="grid gap-2">
                 <div aria-hidden className="grid grid-cols-[1fr_1fr_2rem] gap-2 text-xs font-medium">
                     <span>Choice</span>
-                    <span>Text in the command</span>
+                    <span>Command text</span>
                 </div>
                 {choices.map((choice, index) => (
                     // react-doctor-disable-next-line no-array-index-as-key - a choice is told apart by its position alone, and keeps no state
@@ -159,7 +159,7 @@ function ChoiceFields({ draft: { choices, chosen }, onChange }: { draft: Draft; 
                             value={choice.label} onChange={(event) => change(index, { label: event.target.value })}
                         />
                         <Input
-                            aria-label={`Text in the command ${index + 1}`} className="font-mono" maxLength={500}
+                            aria-label={`Command text ${index + 1}`} className="font-mono" maxLength={500}
                             value={choice.value} onChange={(event) => change(index, { value: event.target.value })}
                         />
                         {choices.length > 1 && (
@@ -179,7 +179,7 @@ function ChoiceFields({ draft: { choices, chosen }, onChange }: { draft: Draft; 
                     </Button>
                 )}
             </div>
-            <Field label="Starts as">
+            <Field label="Default">
                 {({ id }) => (
                     <OptionSelect
                         id={id} className="w-full" value={String(chosen)}

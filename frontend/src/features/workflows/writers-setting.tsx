@@ -17,7 +17,7 @@ const URL = "/api/settings/workflows";
 export function WorkflowWritersSetting() {
     const id = useId();
     const { data, error, refresh } = useServerState(
-        ["settings", "workflow-writers"], (signal) => fetchJson<Writers>(URL, { signal }, "Could not load who writes workflows"),
+        ["settings", "workflow-writers"], (signal) => fetchJson<Writers>(URL, { signal }, "Could not load the setting"),
     );
     const [saving, setSaving] = useState(false);
 
@@ -36,7 +36,7 @@ export function WorkflowWritersSetting() {
     if (error && !data) return <LoadError error={error.message} onRetry={() => void refresh()} />;
     return (
         <div className="flex items-center justify-between gap-4 rounded-md border p-4">
-            <Label htmlFor={id} className="text-sm">Only administrators write workflows</Label>
+            <Label htmlFor={id} className="text-sm">Only administrators can edit workflows</Label>
             <Switch id={id} checked={data?.only_admins ?? false} disabled={!data || saving} onCheckedChange={(on) => void save(on)} />
         </div>
     );

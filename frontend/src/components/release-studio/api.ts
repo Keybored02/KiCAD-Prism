@@ -297,9 +297,11 @@ export function vendorPackUrl(
 export async function listProjectCommits(
     projectId: string,
     limit = 200,
+    /** The branch. Without it, what Prism has checked out. */
+    ref?: string,
 ): Promise<ProjectCommit[]> {
     const data = await fetchJson<{ commits: ProjectCommit[] }>(
-        `/api/projects/${encodeURIComponent(projectId)}/commits?limit=${limit}&include_total=false`,
+        `/api/projects/${encodeURIComponent(projectId)}/commits?limit=${limit}&include_total=false${ref ? `&ref=${encodeURIComponent(ref)}` : ""}`,
         undefined,
         "Could not load commits",
     );

@@ -22,7 +22,7 @@ export function PackagesDialog({ plugin, busy, onSave, onClose }: {
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>Extra packages of {plugin.name}</DialogTitle>
-                    <DialogDescription>From PyPI, separated by commas. Prism installs the plugin again.</DialogDescription>
+                    <DialogDescription>PyPI packages, separated by commas.</DialogDescription>
                 </DialogHeader>
                 <form
                     className="flex flex-col gap-4"

@@ -101,8 +101,9 @@ positions. For each, choose who makes it:
 - **Manufacturing Outputs** uses the settings of the project's KiCad jobset. Choose
   it when the release must have the same files as the Workflows page.
 - Another workflow is listed if one of its steps has that file under **In a release**
-  (see [Write a workflow](/KiCAD-Prism/use/workflows/#write-a-workflow)). Its options
-  appear below; the ones you don't change follow the project's.
+  (see [Write a workflow](/KiCAD-Prism/use/workflows/#write-a-workflow)). Open its
+  options below the list to change them; the ones you don't change follow the
+  project's.
 
 When you choose the Gerbers, the drill files and the positions follow if the same
 workflow makes them. The three share an origin, so keep them together.
@@ -133,9 +134,11 @@ Tick the workflows whose other files the release should have too, such as a pane
 an archive for the fab. They go in the dossier under `outputs/`. A release can use
 up to 10 workflows.
 
-A ticked workflow shows its options, its optional steps and its variants. **Same
-variant as the release** follows the variant chosen in **Source**. The options of a
-workflow that also makes one of the release's own files are under **Files**.
+Open **Options** under a ticked workflow for its options, its optional steps and its
+variants. **Use the release variant** follows the variant chosen in **Source**.
+
+A workflow runs once in a release. If it also makes one of the files above, its options
+are the same in both places: changing one changes the other.
 
 Workflows run on the release's commit and board. `{prism.gerbers}` and the other
 `{prism.…}` files in a command are the ones in the release. A workflow that fails

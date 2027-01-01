@@ -64,21 +64,21 @@ export function WorkflowActions({ projectId, workflow, workflows, canChoose, can
     const confirms = {
         unshare: {
             title: `Stop sharing ${definition.name}?`,
-            description: `Other projects can't run it anymore.${usedBy(workflow)}`,
+            description: `Other projects won't see it anymore.${usedBy(workflow)}`,
             confirmLabel: "Stop sharing",
             action: () => api.shareWorkflow(projectId, workflow, false),
         },
         reset: {
             title: `Reset ${definition.name}?`,
-            description: "This project's changes to it are replaced by Prism's version.",
+            description: "You will lose this project's changes.",
             confirmLabel: "Reset",
             action: () => api.resetWorkflow(projectId, workflow),
         },
         remove: {
             title: `Remove ${definition.name}?`,
             description: workflow.shared
-                ? `It is removed from every project.${usedBy(workflow)}`
-                : "The files it committed stay in the repository.",
+                ? `This removes it from every project.${usedBy(workflow)}`
+                : "Committed files stay in the repository.",
             confirmLabel: "Remove",
             action: () => api.removeWorkflow(projectId, workflow),
         },
@@ -127,5 +127,5 @@ export function WorkflowActions({ projectId, workflow, workflows, canChoose, can
 }
 
 function usedBy({ projects_using: count }: Workflow): string {
-    return count > 0 ? ` ${count} ${count === 1 ? "project has" : "projects have"} their own options for it.` : "";
+    return count > 0 ? ` ${count} ${count === 1 ? "project has its" : "projects have their"} own options.` : "";
 }

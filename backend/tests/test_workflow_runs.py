@@ -383,6 +383,21 @@ class RepositoryCase(unittest.TestCase):
     def committed(self, where: Path | None = None) -> list[str]:
         return git(where or self.repo.clone, "show", "--name-only", "--format=", "main").splitlines()
 
+    def other_branch(self, name: str = "next") -> str:
+        """A branch of the remote with a commit that main doesn't have. The checkout stays on main."""
+
+        clone = self.repo.clone
+        git(clone, "checkout", "-q", "-b", name)
+        self.repo.write("next.txt", "1")
+        self.repo.write(".gitignore", "*.log\n")
+        git(clone, "add", "-A")
+        git(clone, "commit", "-q", "-m", "next")
+        git(clone, "push", "-q", "origin", name)
+        tip = git(clone, "rev-parse", "HEAD")
+        git(clone, "checkout", "-q", "main")
+        git(clone, "branch", "-q", "-D", name)
+        return tip
+
 
 class RepositoryTests(RepositoryCase):
     # -- the commit
@@ -458,6 +473,53 @@ class RepositoryTests(RepositoryCase):
             self.commit({"a": "2", "b": "3"})
         self.assertEqual(git(self.repo.clone, "status", "--porcelain"), "")
         self.assertEqual((self.repo.folder / "Manufacturing-Outputs/a").read_text(), "1")
+
+    # -- a branch that isn't checked out
+
+    def on_branch(self, files: dict[str, str], branch: str = "next") -> output_folder.Saved:
+        return output_folder.commit_files(self.repo.project, "manufacturing", self.archive(**files), "Generated", branch=branch)
+
+    def test_files_go_on_another_branch_and_the_checkout_stays(self) -> None:
+        tip, head = self.other_branch(), git(self.repo.clone, "rev-parse", "HEAD")
+        self.repo.write("a.kicad_pcb", "someone is editing this")
+        saved = self.on_branch({"g/a.gbr": "1", "[b].gbr": "2", "c.log": "x"})
+        remote = self.repo.remote
+        wanted = ["boards/one/Manufacturing-Outputs/[b].gbr", "boards/one/Manufacturing-Outputs/g/a.gbr"]
+        self.assertEqual(git(remote, "show", "--name-only", "--format=", "next").splitlines(), wanted)
+        self.assertEqual(git(remote, "show", "-s", "--format=%P %an <%ae>", "next"), f"{tip} {output_folder.AUTHOR}")
+        self.assertEqual((saved.pushed, saved.commit), (True, git(remote, "rev-parse", "next")))
+        self.assertEqual(saved.message, "2 files committed to Manufacturing-Outputs on next and pushed")
+        self.assertEqual(len(saved.notes), 1)
+        self.assertEqual(git(self.repo.clone, "rev-parse", "HEAD", "origin/next").split(), [head, saved.commit])
+        self.assertEqual(git(self.repo.clone, "status", "--porcelain"), "M boards/one/a.kicad_pcb")
+        again = self.on_branch({"g/a.gbr": "1"})
+        self.assertEqual((again.commit, again.message), ("", "The files were already in next, nothing to commit"))
+
+    def test_another_branch_that_moved_or_went_away(self) -> None:
+        self.other_branch()
+        other = self.root / "other"
+        git(self.root, "clone", "-q", "-b", "next", str(self.repo.remote), str(other))
+        git(other, "-c", "user.name=b", "-c", "user.email=b@x", "commit", "-q", "--allow-empty", "-m", "meanwhile")
+        git(other, "push", "-q", "origin", "next")
+        moved = git(self.repo.remote, "rev-parse", "next")
+        with self.assertRaisesRegex(output_folder.CannotSave, "couldn't be pushed to next"):
+            self.on_branch({"a": "1"})
+        self.assertEqual(git(self.repo.remote, "rev-parse", "next"), moved)
+        with self.assertRaisesRegex(output_folder.CannotSave, "doesn't have the branch gone"):
+            self.on_branch({"a": "1"}, "gone")
+
+    def test_a_link_on_another_branch_is_not_replaced(self) -> None:
+        self.other_branch()
+        clone = self.repo.clone
+        blob = subprocess.run(["git", "-C", str(clone), "hash-object", "-w", "--stdin"], input=b"/away", capture_output=True, check=True)
+        git(clone, "checkout", "-q", "-B", "next", "origin/next")
+        link = f"120000,{blob.stdout.decode().strip()},boards/one/Manufacturing-Outputs"
+        git(clone, "update-index", "--add", "--cacheinfo", link)
+        git(clone, "commit", "-q", "-m", "link")
+        git(clone, "push", "-q", "origin", "next")
+        git(clone, "checkout", "-q", "-f", "main")
+        with self.assertRaisesRegex(output_folder.CannotSave, "Manufacturing-Outputs is a link"):
+            self.on_branch({"a": "1"})
 
     # -- the project at a commit
 
@@ -633,7 +695,7 @@ class JobTests(JobCase):
         self.assertEqual(self.call("POST", f"/workflow-runs/{run}/commit").status, 409)
         details = self.execute(run)
         self.assertEqual((details["ok"], details["commit_job_id"]), (False, None))
-        self.assertIn("steps didn't work: Two. Nothing was committed", self.queue.rows[run]["message"])
+        self.assertIn("Failed: Two. Nothing was committed", self.queue.rows[run]["message"])
         self.assertEqual(zipfile.ZipFile(self.packed).namelist(), ["a"])
         self.assertEqual(git(self.repo.clone, "rev-parse", "HEAD"), head)
         self.execute(self.call("POST", f"/workflow-runs/{run}/commit").json["job_id"])
@@ -651,6 +713,29 @@ class JobTests(JobCase):
         self.assertIsNotNone(self.execute(self.start(saved, after_run="commit"))["commit_job_id"])
         self.assertEqual(self.call("POST", "/workflows", {"type": saved, "options": {"x": 1}}).status, 422)
         self.assertEqual(self.call("POST", "/workflows", {"type": saved, "turned_off": ["one"]}).status, 422)
+
+    def test_a_run_on_another_branch_or_an_older_commit(self) -> None:
+        first = git(self.repo.clone, "rev-parse", "HEAD")
+        tip = self.other_branch()
+        saved = self.saved(step("one", "make a=1", "*"))
+        details = self.execute(self.start(saved, branch="next"))
+        self.assertEqual((details["branch"], details["commit"]), ("next", tip))
+        self.assertIn("on next and pushed", self.execute(details["commit_job_id"]) and self.queue.rows[details["commit_job_id"]]["message"])
+        self.assertEqual(git(self.repo.clone, "rev-parse", "HEAD"), first)
+        # The latest one of the checkout's branch, named or not.
+        for body in ({}, {"branch": "main"}, {"commit": first}):
+            with self.subTest(**body):
+                details = self.execute(self.start(saved, **body))
+                self.assertEqual((details["branch"], details["commit"]), ("main", first))
+                self.assertIsNotNone(details["commit_job_id"])
+        run = self.start(saved, branch="next", commit=first)
+        details = self.execute(run)
+        self.assertEqual((details["branch"], details["commit"], details["commit_job_id"]), ("next", first, None))
+        self.assertEqual(self.call("POST", f"/workflow-runs/{run}/commit").status, 200)
+        self.assertIsNotNone(self.execute(self.start(saved, commit=tip, after_run="commit"))["commit_job_id"])
+        for body in ({"branch": "gone"}, {"branch": "--all"}, {"commit": "gone"}):
+            with self.subTest(**body):
+                self.assertEqual(self.call("POST", "/workflows", {"type": saved, **body}).status, 404)
 
     def test_a_trial_runs_an_unsaved_workflow_and_never_commits(self) -> None:
         definition = workflow(step("one", "make a=1 b=SERIAL", "*"), step("two", "fail")).model_dump(mode="json")
@@ -683,6 +768,7 @@ class JobTests(JobCase):
             with mock.patch.object(store.project_service, "resolved_paths_for", lambda _project: mock.Mock(jobset_path=jobset)):
                 self.assertEqual(self.start("render"), "old")
                 self.assertNotEqual(self.start("render", after_run="download"), "old")
+                self.assertNotEqual(self.start("render", branch="main"), "old")
             # Without a jobset that job only failed.
             self.assertNotEqual(self.start("render"), "old")
         self.assertEqual(before.call_count, 1)

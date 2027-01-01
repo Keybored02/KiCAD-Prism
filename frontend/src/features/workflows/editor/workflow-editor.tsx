@@ -7,6 +7,7 @@ import { Heading } from "@/components/ui/heading";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 
 import { freeName } from "../names";
+import type { RunOn } from "../run-on";
 import type { WorkflowList } from "../types";
 import { WorkflowIcon } from "../workflow-icon";
 import { WorkflowRun } from "../workflow-run";
@@ -26,8 +27,9 @@ import { VersionsDialog } from "./versions-dialog";
 const PANEL = "max-lg:h-auto max-lg:!w-full max-lg:border-x-0 max-lg:[&>[role=separator]]:hidden";
 
 /** A workflow's details, steps, options and files, in place of the cards. Read-only for who can't change it. */
-export function WorkflowEditor({ projectId, list, editing, canChoose, onSaved, onClose }: {
+export function WorkflowEditor({ projectId, on, list, editing, canChoose, onSaved, onClose }: {
     projectId: string;
+    on: RunOn;
     list: WorkflowList;
     editing: Editing;
     /** Whether the user decides how this project uses its workflows. */
@@ -136,6 +138,7 @@ export function WorkflowEditor({ projectId, list, editing, canChoose, onSaved, o
                         {list.can_create && (
                             <TrySection
                                 projectId={projectId}
+                                on={on}
                                 definition={draft}
                                 startWith={editor.settings.options}
                                 busy={editor.busy || Boolean(trial?.active)}
@@ -149,7 +152,7 @@ export function WorkflowEditor({ projectId, list, editing, canChoose, onSaved, o
                 open={asked === "leave"}
                 onOpenChange={(open) => { if (!open) setAsked(null); }}
                 title="Discard your changes?"
-                description={`${draft.name} has changes that aren't saved.`}
+                description={`Your changes to ${draft.name} aren't saved.`}
                 confirmLabel="Discard"
                 onConfirm={onClose}
             />

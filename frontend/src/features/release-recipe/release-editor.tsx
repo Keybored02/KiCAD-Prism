@@ -77,8 +77,8 @@ function Editor({ projectId, workflows, readOnly, onClose, saved, choices, onRel
                     {editor.outdated && (
                         <Alert variant="destructive">
                             <AlertDescription>
-                                Someone saved a newer version. Loading it discards your changes.
-                                <Button size="sm" variant="outline" onClick={() => void onReload()}>Load the newer version</Button>
+                                There is a newer version. Loading it discards your changes.
+                                <Button size="sm" variant="outline" onClick={() => void onReload()}>Load it</Button>
                             </AlertDescription>
                         </Alert>
                     )}
@@ -102,7 +102,7 @@ function Editor({ projectId, workflows, readOnly, onClose, saved, choices, onRel
                 open={leaving}
                 onOpenChange={setLeaving}
                 title="Discard your changes?"
-                description="The release has changes that aren't saved."
+                description="Your changes to the release aren't saved."
                 confirmLabel="Discard"
                 onConfirm={onClose}
             />

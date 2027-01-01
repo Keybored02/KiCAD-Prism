@@ -56166,7 +56166,7 @@
                 "type": "null"
               }
             ],
-            "description": "The project's choice when left out",
+            "description": "When left out, the project's choice, or download for a commit that isn't the latest",
             "title": "After Run"
           },
           "author": {
@@ -56179,6 +56179,20 @@
               }
             ],
             "title": "Author"
+          },
+          "branch": {
+            "default": "",
+            "description": "Where it runs and its files go. Empty is the checkout's",
+            "maxLength": 250,
+            "title": "Branch",
+            "type": "string"
+          },
+          "commit": {
+            "default": "",
+            "description": "Empty is the latest of the branch",
+            "maxLength": 200,
+            "title": "Commit",
+            "type": "string"
           },
           "force": {
             "default": false,
@@ -77888,7 +77902,7 @@
     },
     "/api/v1/projects/{project_id}/workflows": {
       "post": {
-        "description": "Queue a workflow on the head of the project's branch. Its files are committed, or kept for seven days.",
+        "description": "Queue a workflow on the latest commit of a branch, or on another one. Its files are committed, or kept for seven days.",
         "operationId": "trigger_workflow",
         "parameters": [
           {

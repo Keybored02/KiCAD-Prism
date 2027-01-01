@@ -71,7 +71,7 @@ export function StepForm({ definition, index, destinations, readOnly, problem, o
             {onSeparateSteps && (
                 <div className="flex flex-wrap items-center gap-3">
                     <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-                        Separate steps use Prism's settings, so their files can differ from the jobset's.
+                        The files may differ from the jobset's.
                     </p>
                     <Button type="button" size="sm" variant="outline" onClick={onSeparateSteps}>Use separate steps</Button>
                 </div>

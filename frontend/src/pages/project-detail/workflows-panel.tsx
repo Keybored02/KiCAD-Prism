@@ -17,6 +17,7 @@ import { ImportButton } from "@/features/workflows/import-button";
 import { freeName, NEW_NAME } from "@/features/workflows/names";
 import { hasChoices } from "@/features/workflows/run-choices";
 import { RunForm } from "@/features/workflows/run-form";
+import { CommitSelect, readAt, sentRevision, type RunOn } from "@/features/workflows/run-on";
 import type { RunChoices, Workflow } from "@/features/workflows/types";
 import { WorkflowActions } from "@/features/workflows/workflow-actions";
 import { ActionCard, WorkflowCard } from "@/features/workflows/workflow-card";
@@ -37,12 +38,16 @@ interface ShownRun {
 const ENDED = ["completed", "failed", "cancelled"];
 
 /** The project's workflows: run one, follow it, and find the files of its last run. */
-export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
+export function WorkflowsPanel({ projectId, user, canRun, on, onCommit, waiting }: {
     projectId: string;
     user: User | null;
     canRun: boolean;
-    /** The branch Prism has checked out, when it is known. */
-    checkoutBranch: string | null;
+    /** The branch and the commit that the page shows. */
+    on: RunOn;
+    /** Shows another commit of the branch, or its latest. */
+    onCommit: (commit: string | null) => void;
+    /** The branches aren't read yet, so what would run isn't known. */
+    waiting: boolean;
 }) {
     const list = useServerState(["project", projectId, "workflows"], (signal) => api.listWorkflows(projectId, signal));
     const [searchParams, setSearchParams] = useSearchParams();
@@ -63,7 +68,7 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
     // After a reload, or when someone else started one, the page picks up the run that is still going.
     const going = runs.data?.find((last) => !ENDED.includes(last.status));
     const shown = run ?? (going && list.data ? { job: going.job_id, name: nameOf(going.workflow), active: true } : null);
-    const busy = starting || Boolean(shown?.active);
+    const busy = waiting || starting || Boolean(shown?.active);
     // A run can commit its files and move the branch: Assets Portal shows them from there.
     const committed = () => {
         void invalidateServerState(outputOriginsKey(projectId));
@@ -78,7 +83,7 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
     const start = async (workflow: Workflow, choices?: RunChoices) => {
         setStarting(true);
         try {
-            const job = await api.runWorkflow(projectId, workflow.id, choices);
+            const job = await api.runWorkflow(projectId, workflow.id, on, choices);
             setAsking(null);
             setRun({ job, name: workflow.definition.name, active: true });
         } catch (error) {
@@ -94,6 +99,7 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
         return (
             <WorkflowEditor
                 projectId={projectId}
+                on={on}
                 list={list.data}
                 editing={editing}
                 canChoose={canRun}
@@ -128,11 +134,13 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
                     </>
                 )}
             </div>
-            <p className="mb-6 mt-1 text-sm text-muted-foreground">
-                Workflows run on {checkoutBranch
-                    ? <>the checkout of <span className="font-medium text-foreground">{checkoutBranch}</span></>
-                    : "Prism's checkout"}.
-            </p>
+            <div className="mb-6 mt-1 flex min-h-8 flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <p>
+                    Run on <span className="font-medium text-foreground">{on.branch?.name ?? "current checkout"}</span>
+                </p>
+                <CommitSelect projectId={projectId} size="sm" className="max-w-xs" on={on} onChange={onCommit} />
+                {sentRevision(on).commit && <p>Older commit: files aren't committed automatically.</p>}
+            </div>
             {list.error && <LoadError className="mb-4" error={list.error.message} onRetry={() => void list.refresh()} />}
             {list.loading && <LoadingState label="Loading workflows" />}
             <div className="mb-6 grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-4">
@@ -169,8 +177,9 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
             </div>
             {asked && !busy ? (
                 <RunForm
-                    key={`${asked.id}:${asked.etag}:${asked.settings_etag}`}
+                    key={`${readAt(on) ?? ""}:${asked.id}:${asked.etag}:${asked.settings_etag}`}
                     projectId={projectId}
+                    commit={readAt(on)}
                     workflow={asked}
                     onRun={(choices) => void start(asked, choices)}
                     onCancel={() => setAsking(null)}

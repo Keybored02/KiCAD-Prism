@@ -120,7 +120,7 @@ screen starts with `xvfb-run -a`. Build the image again after you update Prism.
 
 KiKit is published twice. The one in KiCad's repository is its window in KiCad.
 The one on PyPI has the command, so **Install** under **Available** gets that one.
-If the card of KiKit says **No commands**, select **Switch to it**.
+If the card of KiKit says **No commands**, select **Use PyPI**.
 
 `kikit panelize`, `kikit fab`, `kikit export` and `kikit stencil` work after the
 installation, with these exceptions:

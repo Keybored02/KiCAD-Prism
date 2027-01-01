@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 
 import { Heading } from "@/components/ui/heading";
-import { workflowText } from "@/features/release-recipe/summary";
 
 import type { BuildDetail, ReleaseConfiguration } from "./types";
 
@@ -61,7 +60,7 @@ export function ManufacturingDetails({ configuration }: { configuration: Release
                 ["Silkscreen colour", snapshotSpec(configuration, "silkscreen_colour")],
                 ["Via treatment", snapshotSpec(configuration, "via_treatment")],
                 ["Manufacturer packs", (configuration?.vendors || []).join(", ") || "—"],
-                ["Workflows", (configuration?.workflows?.chosen ?? []).map((chosen) => workflowText(chosen.definition.name, chosen)).join(", ") || "—"],
+                ["Workflows", (configuration?.workflows?.chosen ?? []).map(({ definition }) => definition.name).join(", ") || "—"],
             ]}
         />
     );

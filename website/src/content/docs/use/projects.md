@@ -122,8 +122,8 @@ it over the page, or select the button at its foot to keep it open there.
 | **Assets Portal** | Files the workflows produced, and committed 3D models; see [Open files](/KiCAD-Prism/use/files/#check-generated-files-in-the-assets-portal) |
 | **Documentation** | Markdown and other documents from the project's documentation folder; see [Open files](/KiCAD-Prism/use/files/#read-the-project-documentation) |
 
-**Workflows**, **Release Studio** and **Supply** don't follow the branch or
-commit you selected. There, the banner says which revision the section uses.
+**Release Studio** and **Supply** don't follow the branch or commit you selected.
+There, the banner says which revision the section uses.
 
 <video autoplay loop muted playsinline poster="/KiCAD-Prism/media/project-tour-poster.jpg">
   <source src="/KiCAD-Prism/media/project-tour.webm" type="video/webm" />

@@ -88,7 +88,7 @@ export function PluginsSettings() {
             <div className="flex flex-col items-start gap-3">
                 <div>
                     <Heading level="section">Plugins</Heading>
-                    <p className="max-w-xl text-sm text-muted-foreground">KiCad plugins and other tools. Each one adds commands to workflows.</p>
+                    <p className="max-w-xl text-sm text-muted-foreground">Plugins add commands to workflows.</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                     <Button size="sm" onClick={() => setView("install")}><Plus className="mr-1 h-4 w-4" /> Install from elsewhere</Button>
@@ -170,8 +170,8 @@ export function PluginsSettings() {
                 onOpenChange={(next) => { if (!next) removing.clear(); }}
                 title="Remove plugin"
                 description={removing.target?.commands.length
-                    ? `Workflow steps that use ${removing.target.commands.join(", ")} fail until ${removing.target.name} is installed again.`
-                    : `No workflow uses ${removing.target?.name ?? "it"}: it has no commands.`}
+                    ? `Workflows that use ${removing.target.commands.join(", ")} will stop working.`
+                    : "No workflow uses it."}
                 confirmLabel="Remove plugin"
                 busy={busy}
                 onConfirm={() => {

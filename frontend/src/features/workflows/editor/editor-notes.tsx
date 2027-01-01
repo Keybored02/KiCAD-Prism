@@ -17,7 +17,7 @@ export function EditorNotes({ editor, onDuplicate }: {
             {workflow?.shared && !workflow.can_edit && onDuplicate && (
                 <Alert variant="info">
                     <AlertDescription>
-                        Shared by an administrator. To change its steps in this project, duplicate it.
+                        This workflow is shared. Duplicate it to change the steps.
                         <Button size="sm" variant="outline" onClick={onDuplicate}>Duplicate</Button>
                     </AlertDescription>
                 </Alert>
@@ -25,15 +25,15 @@ export function EditorNotes({ editor, onDuplicate }: {
             {workflow?.shared && workflow.can_edit && (
                 <Alert variant="warning">
                     <AlertDescription>
-                        Changes reach every project.{count > 0 && ` ${count} ${count === 1 ? "has" : "have"} options of their own for it.`}
+                        Changes apply to every project.{count > 0 && ` ${count} ${count === 1 ? "project has its" : "projects have their"} own options.`}
                     </AlertDescription>
                 </Alert>
             )}
             {outdated && (
                 <Alert variant="destructive">
                     <AlertDescription>
-                        Someone saved a newer version. Loading it discards your changes.
-                        <Button size="sm" variant="outline" onClick={() => void editor.reload()}>Load the newer version</Button>
+                        There is a newer version. Loading it discards your changes.
+                        <Button size="sm" variant="outline" onClick={() => void editor.reload()}>Load it</Button>
                     </AlertDescription>
                 </Alert>
             )}

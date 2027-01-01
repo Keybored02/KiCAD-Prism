@@ -17,7 +17,7 @@ it("leaves the writing of workflows to administrators", async () => {
         return { only_admins: onlyAdmins };
     });
     render(<WorkflowWritersSetting />);
-    const setting = await screen.findByRole("switch", { name: "Only administrators write workflows" });
+    const setting = await screen.findByRole("switch", { name: "Only administrators can edit workflows" });
     await waitFor(() => expect(setting).toBeEnabled());
     fireEvent.click(setting);
     await waitFor(() => expect(setting).toBeChecked());

@@ -18,14 +18,14 @@ release: the **Release** card
 Designers and administrators run workflows. Everyone who sees the project can
 read their logs and download their files.
 
-1. Open **Workflows** and select a card.
-2. If the workflow has options, optional steps or steps that run per variant,
-   choose them and select **Run**.
+1. Choose the branch in the page's header, and open **Workflows**. Above the cards,
+   choose another commit if you don't want the latest.
+2. Select a card. If the workflow has options, optional steps or steps that run per
+   variant, choose them and select **Run**.
 3. Follow the steps under the cards. Select a step to read its log.
 
-Workflows run on Prism's checkout, not on the branch or commit you selected in
-the header. When every step succeeds, the files are committed to the project's
-folder and pushed to the remote, and the
+When every step succeeds, the files are committed to the project's folder on the
+branch you chose and pushed to the remote, and the
 [Assets Portal](/KiCAD-Prism/use/files/#check-generated-files-in-the-assets-portal)
 lists them. If the push fails, a warning says so. In a repository that holds
 several projects, the commit contains only the project's own folder.
@@ -33,6 +33,10 @@ several projects, the commit contains only the project's own folder.
 When a step fails, nothing is committed: **Download** and **Commit** act on the
 files the other steps made. The files of a run are kept for seven days;
 **⋯ → Last run** shows it again.
+
+The latest commit is the one Prism has: select **Sync** first to have what was just
+pushed. The files of an older commit aren't committed by themselves, since the branch
+has changed since. Select **Commit** if you want them there anyway.
 
 **Design Outputs**, **Manufacturing Outputs** and **3D Renders** come with Prism
 and run the project's KiCad jobset. Until someone changes one of them, it shows

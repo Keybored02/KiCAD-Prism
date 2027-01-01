@@ -261,6 +261,13 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
         setSearchParams(next);
     };
 
+    const handlePinCommit = (commit: string | null) => {
+        const next = new URLSearchParams(searchParams);
+        if (commit) next.set("commit", commit);
+        else next.delete("commit");
+        setSearchParams(next);
+    };
+
     const handleBranchChange = (branchRef: string) => {
         const branch = branches.find((entry) => entry.ref === branchRef)
             || (branchRef ? null : defaultBranch);
@@ -543,8 +550,6 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                     commit={currentCommit}
                     branchRef={selectedBranch?.ref || selectedBranchRef}
                     branchHash={selectedBranch?.hash ?? null}
-                    checkoutBranch={currentBranch?.name ?? null}
-                    onCheckout={!currentCommit && !!selectedBranch?.is_current}
                     commitsBehind={commitsBehind}
                     onReset={handleResetToLatest}
                 />
@@ -766,7 +771,9 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                         projectId={projectId!}
                                         user={user}
                                         canRun={canMutateProject}
-                                        checkoutBranch={currentBranch?.name ?? null}
+                                        on={{ branch: selectedBranch ?? defaultBranch, commit: currentCommit }}
+                                        onCommit={handlePinCommit}
+                                        waiting={branchesLoading}
                                     />
                                 </Suspense>
                             </ErrorBoundary>

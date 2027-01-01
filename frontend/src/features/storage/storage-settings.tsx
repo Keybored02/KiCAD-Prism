@@ -20,7 +20,7 @@ const ROWS: readonly { key: keyof Storage["used"]; label: string; counted: strin
     { key: "builds", label: "Release builds", counted: "build" },
     { key: "runs", label: "Workflow runs", counted: "run" },
     { key: "plugins", label: "Plugins", counted: "file" },
-    { key: "files", label: "Files uploaded for workflows", counted: "file" },
+    { key: "files", label: "Workflow files", counted: "file" },
 ];
 
 /** What Prism keeps of releases, workflow runs and plugins, and after how many days the old files go. */
@@ -32,7 +32,7 @@ export function StorageSettings() {
         <section className="flex flex-col gap-4">
             <div>
                 <Heading level="section">Storage</Heading>
-                <p className="max-w-xl text-sm text-muted-foreground">What releases, workflows and plugins take on this server.</p>
+                <p className="max-w-xl text-sm text-muted-foreground">Space used on this server.</p>
             </div>
             {read.error && !storage && <LoadError error={read.error.message} onRetry={() => void read.refresh()} />}
             {read.loading && <LoadingState label="Loading the storage" />}
@@ -77,13 +77,12 @@ function OldFilesForm({ saved, onSaved }: { saved: number | null; onSaved: () =>
                     Delete old files <Badge variant={saved === null ? "outline" : "success"}>{saved === null ? "Off" : "On"}</Badge>
                 </p>
                 <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-                    Once a day, Prism deletes the files of old release builds, and the plugin versions and uploaded files that nothing uses.
-                    It never touches a build that is published, signed off, or the latest that succeeded in its project. The others stay in
-                    the history without their files.
+                    Deletes the files of old release builds, unused plugin versions and unused uploads once a day. Keeps published, signed-off
+                    and latest builds.
                 </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-                <Label htmlFor="storage-days">Delete them after</Label>
+                <Label htmlFor="storage-days">Delete after</Label>
                 <Input
                     id="storage-days" type="number" min={1} max={MAX_DAYS} className="h-8 w-24"
                     value={text} onChange={(event) => setText(event.target.value)}
@@ -93,18 +92,18 @@ function OldFilesForm({ saved, onSaved }: { saved: number | null; onSaved: () =>
                 {saved !== null && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => save(null)}>Turn off</Button>}
             </div>
             <p className="min-h-4 text-xs text-muted-foreground" role="status">
-                {!valid ? `From 1 to ${MAX_DAYS} days` : (old.error?.message ?? (old.data && whatGoes(old.data, days)))}
+                {!valid ? `From 1 to ${MAX_DAYS} days` : (old.error?.message ?? (old.data && whatGoes(old.data)))}
             </p>
         </form>
     );
 }
 
-function whatGoes({ builds, plugins, files }: OldFiles, days: number): string {
+function whatGoes({ builds, plugins, files }: OldFiles): string {
     const parts = [
         [builds, "release build"], [plugins, "plugin file"], [files, "uploaded file"],
     ].flatMap(([amount, name]) => {
         const { count, bytes } = amount as Amount;
         return count ? [`${plural(count, name as string)} (${formatBytes(bytes)})`] : [];
     });
-    return parts.length ? `Old enough now: ${parts.join(", ")}.` : `Nothing to delete is older than ${plural(days, "day")}.`;
+    return parts.length ? `Ready to delete: ${parts.join(", ")}.` : "Nothing to delete.";
 }

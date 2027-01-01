@@ -52,7 +52,7 @@ export function ImportButton({ projectId, onImported }: { projectId: string; onI
                 open={asked !== null}
                 onOpenChange={(open) => { if (!open) setAsked(null); }}
                 title={asked?.missing.length === 1 ? "A file is missing" : "Some files are missing"}
-                description={`${asked?.file.name ?? ""} doesn't have ${asked?.missing.join(", ") ?? ""}. You can upload them later in the workflow's Files.`}
+                description={`Missing: ${asked?.missing.join(", ") ?? ""}. You can upload them later.`}
                 confirmLabel="Import anyway"
                 destructive={false}
                 busy={busy}

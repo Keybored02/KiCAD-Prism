@@ -97,11 +97,11 @@ export function withDestination(step: WorkflowStep, destination: WorkflowDestina
 
 /** What has to be filled in before the server can check the rest. */
 export function missing(definition: WorkflowDefinition): Problem | null {
-    if (!definition.name.trim()) return { message: "The workflow needs a name", field: "name" };
+    if (!definition.name.trim()) return { message: "Enter a name", field: "name" };
     for (const step of definition.steps) {
         const problem = (field: string, message: string): Problem => ({ step: step.id, field, message });
-        if (!step.name.trim()) return problem("name", "The step needs a name");
-        if (!step.command.trim()) return problem("command", "The step needs a command");
+        if (!step.name.trim()) return problem("name", "Enter a name");
+        if (!step.command.trim()) return problem("command", "Enter a command");
         if (step.keep.some((keep) => !keep.files.trim())) return problem("keep", "Name the files, such as *.pdf");
         if (!Number.isInteger(step.timeout_seconds) || step.timeout_seconds < 1 || step.timeout_seconds > 3600) {
             return problem("timeout", "From 1 to 3600 seconds");

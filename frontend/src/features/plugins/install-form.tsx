@@ -79,7 +79,7 @@ export function InstallForm({ onInstalled, onCancel }: { onInstalled: () => void
                 <div className="flex flex-col gap-1.5">
                     <Label htmlFor={`${id}-file`}>File</Label>
                     <FileInput id={`${id}-file`} accept=".zip,.whl" value={upload} onValueChange={(next) => { setUpload(next); startOver(); }} />
-                    <p className="text-xs text-muted-foreground">A plugin for KiCad&apos;s manager (.zip), or a Python package (.whl).</p>
+                    <p className="text-xs text-muted-foreground">KiCad plugin (.zip) or Python package (.whl)</p>
                 </div>
             ) : (
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -100,13 +100,13 @@ export function InstallForm({ onInstalled, onCancel }: { onInstalled: () => void
                     <div className="flex flex-col gap-1.5 sm:col-span-2">
                         <Label htmlFor={`${id}-packages`}>Extra packages</Label>
                         <Input id={`${id}-packages`} value={packages} placeholder="PcbDraw, numpy<3" onChange={(event) => setPackages(event.target.value)} />
-                        <p className="text-xs text-muted-foreground">Others from PyPI that the plugin&apos;s documentation asks for.</p>
+                        <p className="text-xs text-muted-foreground">Other PyPI packages that the plugin needs.</p>
                     </div>
                 </div>
             )}
             {files.length > 0 && (
                 <div className="flex flex-col gap-1.5">
-                    <Label htmlFor={`${id}-asset`}>The release has several files</Label>
+                    <Label htmlFor={`${id}-asset`}>File to install</Label>
                     <OptionSelect
                         id={`${id}-asset`} value={file} placeholder="Choose one" options={files.map((one) => ({ value: one, label: one }))}
                         onChange={setFile}
@@ -114,7 +114,7 @@ export function InstallForm({ onInstalled, onCancel }: { onInstalled: () => void
                 </div>
             )}
             <p className="text-sm text-muted-foreground">
-                Prism doesn&apos;t check what a plugin does. It runs without a network and sees only the project of the workflow.
+                Only install plugins you trust. They run without network access and can only read the project.
             </p>
             {error && <p role="alert" className="break-words text-sm text-destructive">{error}</p>}
             <div className="flex gap-2">
