@@ -109,8 +109,8 @@ describe("The release of a project", () => {
         expect(grids()).toEqual(["Additional files"]);
         await chooseOption("Gerbers", "Fab");
         expect(grids()).toEqual(["Files", "Additional files"]);
-        expect(screen.getByRole("button", { name: "Fab options Gerbers, drill files and positions" })).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Options Same as under Files" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Fab options" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Options" })).toBeInTheDocument();
         fireEvent.change(screen.getAllByLabelText("Grid")[1], { target: { value: "2" } });
         expect(screen.getAllByLabelText("Grid")[0]).toHaveValue("2");
         await chooseOption("Gerbers", "Default");
@@ -137,7 +137,7 @@ describe("The release of a project", () => {
     it("keeps the options open while no variant is chosen", async () => {
         await show([PANEL]);
         fireEvent.click(screen.getByLabelText("Panel"));
-        fireEvent.click(screen.getByLabelText("Same variant as the release"));
+        fireEvent.click(screen.getByLabelText("Use the release variant"));
         fireEvent.click(screen.getByLabelText("Default"));
         expect(screen.getByRole("button", { name: "Options" })).toHaveAttribute("aria-expanded", "true");
         expect(saveButton()).toBeDisabled();
@@ -159,9 +159,9 @@ describe("The release of a project", () => {
         fireEvent.click(more.getByLabelText("Panel"));
         expect(more.getByLabelText("Columns")).toHaveValue(4);
         fireEvent.click(more.getByLabelText("Interactive BOM"));
-        expect(more.getByLabelText("Same variant as the release")).toBeChecked();
+        expect(more.getByLabelText("Use the release variant")).toBeChecked();
         expect(more.queryByRole("group", { name: "Variants" })).toBeNull();
-        fireEvent.click(more.getByLabelText("Same variant as the release"));
+        fireEvent.click(more.getByLabelText("Use the release variant"));
         fireEvent.click(await more.findByLabelText("Lite"));
         fireEvent.click(more.getByLabelText("Default"));
         expect((await saved()).workflows).toEqual([chosen("panel", { variants: ["Lite"], turned_off: ["bom"] })]);
@@ -199,7 +199,7 @@ describe("The release of a project", () => {
         await chooseOption("Via treatment", "Tented");
         fireEvent.click(saveButton());
         vi.mocked(readRecipe).mockResolvedValue(savedRecipe({ version: 4, etag: "4", bom_preset: "Costing" }));
-        fireEvent.click(await screen.findByRole("button", { name: "Load the newer version" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Load it" }));
         await waitFor(() => expect(screen.getByRole("combobox", { name: "BOM preset" })).toHaveTextContent("Costing"));
     });
 

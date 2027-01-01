@@ -136,10 +136,10 @@ export function WorkflowsPanel({ projectId, user, canRun, on, onCommit, waiting 
             </div>
             <div className="mb-6 mt-1 flex min-h-8 flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <p>
-                    Workflows run on {on.branch ? <span className="font-medium text-foreground">{on.branch.name}</span> : "Prism's checkout"}, at
+                    Run on <span className="font-medium text-foreground">{on.branch?.name ?? "current checkout"}</span>
                 </p>
                 <CommitSelect projectId={projectId} size="sm" className="max-w-xs" on={on} onChange={onCommit} />
-                {sentRevision(on).commit && <p>The files of an older commit are kept for download.</p>}
+                {sentRevision(on).commit && <p>Older commit: files aren't committed automatically.</p>}
             </div>
             {list.error && <LoadError className="mb-4" error={list.error.message} onRetry={() => void list.refresh()} />}
             {list.loading && <LoadingState label="Loading workflows" />}

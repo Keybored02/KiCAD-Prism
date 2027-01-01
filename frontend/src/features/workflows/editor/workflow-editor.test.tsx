@@ -53,10 +53,10 @@ describe("the workflow editor", () => {
         open(null, newWorkflow("Mine"));
         click("Save");
         // The step has no command yet, so it is shown with what is missing.
-        expect(await screen.findByText("The step needs a command")).toBeInTheDocument();
+        expect(await screen.findByText("Enter a command")).toBeInTheDocument();
         expect(api.createWorkflow).not.toHaveBeenCalled();
         type("Command", "echo hi");
-        expect(screen.queryByText("The step needs a command")).toBeNull();
+        expect(screen.queryByText("Enter a command")).toBeNull();
         click("Save");
         await waitFor(() => expect(onSaved).toHaveBeenCalled());
         expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
@@ -136,11 +136,11 @@ describe("the workflow editor", () => {
         click("1 Panel");
         type("Command", "mine");
         click("Save");
-        expect(await screen.findByText(/Someone saved a newer version/)).toBeInTheDocument();
+        expect(await screen.findByText(/There is a newer version/)).toBeInTheDocument();
         expect(screen.getByLabelText("Command")).toHaveValue("mine");
-        click("Load the newer version");
+        click("Load it");
         expect(await screen.findByRole("heading", { name: "Theirs" })).toBeInTheDocument();
-        expect(screen.queryByText(/Someone saved a newer version/)).toBeNull();
+        expect(screen.queryByText(/There is a newer version/)).toBeNull();
     });
 
     it("asks before it drops changes", () => {
@@ -158,7 +158,7 @@ describe("the workflow editor", () => {
         click("Add option");
         const dialog = within(await screen.findByRole("dialog"));
         fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Frame" } });
-        fireEvent.change(dialog.getByLabelText("Starts as"), { target: { value: "wide" } });
+        fireEvent.change(dialog.getByLabelText("Default"), { target: { value: "wide" } });
         fireEvent.click(dialog.getByRole("button", { name: "Add" }));
         fireEvent.click(screen.getAllByRole("button", { name: "Remove Frame" })[0]);
         click("Save");
@@ -260,7 +260,7 @@ describe("the workflow editor", () => {
 
     it("tells an administrator who else uses a shared one", () => {
         open(workflow("ours", { origin: "shared", shared: true, projects_using: 3 }, PANEL.definition));
-        expect(screen.getByText("Changes reach every project. 3 have options of their own for it.")).toBeInTheDocument();
+        expect(screen.getByText("Changes apply to every project. 3 projects have their own options.")).toBeInTheDocument();
     });
 
     it("opens an older version without saving it", async () => {

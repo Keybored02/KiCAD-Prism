@@ -81,17 +81,17 @@ export function PluginRow({ plugin, from, busy, actions }: PluginRowProps) {
             {version && plugin.commands.length === 0 && !installing && (
                 pypi ? (
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-sm text-muted-foreground">Its command is in the package on PyPI, {pypi}.</p>
-                        <Button size="sm" variant="outline" disabled={busy} onClick={() => actions.switchToPypi(plugin)}>Switch to it</Button>
+                        <p className="text-sm text-muted-foreground">This version has no command. The {pypi} package on PyPI does.</p>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => actions.switchToPypi(plugin)}>Use PyPI</Button>
                     </div>
                 ) : <p className="text-sm text-muted-foreground">
-                    {about.starts.length > 0 ? "It names no command. Name one from Commands." : "Prism found no file to start."}
+                    {about.starts.length > 0 ? "No command yet. Add one in Commands." : "This plugin has no command."}
                 </p>
             )}
             {plugin.problem && <p className="text-sm text-muted-foreground">{plugin.problem}.</p>}
             {plugin.check_error && <p className="break-words text-sm text-muted-foreground">Could not look for updates: {plugin.check_error}</p>}
             {version && !plugin.ready && !installing && (
-                <p className="text-sm text-destructive">Its files aren&apos;t on the server. Install it again from Versions.</p>
+                <p className="text-sm text-destructive">Files missing. Install it again from Versions.</p>
             )}
         </li>
     );

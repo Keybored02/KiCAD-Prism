@@ -695,7 +695,7 @@ class JobTests(JobCase):
         self.assertEqual(self.call("POST", f"/workflow-runs/{run}/commit").status, 409)
         details = self.execute(run)
         self.assertEqual((details["ok"], details["commit_job_id"]), (False, None))
-        self.assertIn("steps didn't work: Two. Nothing was committed", self.queue.rows[run]["message"])
+        self.assertIn("Failed: Two. Nothing was committed", self.queue.rows[run]["message"])
         self.assertEqual(zipfile.ZipFile(self.packed).namelist(), ["a"])
         self.assertEqual(git(self.repo.clone, "rev-parse", "HEAD"), head)
         self.execute(self.call("POST", f"/workflow-runs/{run}/commit").json["job_id"])

@@ -5,7 +5,6 @@ import { HelpHint } from "@/components/ui/help-hint";
 import { Label } from "@/components/ui/label";
 import { OptionSelect } from "@/components/ui/option-select";
 import { CheckField } from "@/features/workflows/option-fields";
-import { releaseFiles } from "@/features/workflows/in-release";
 import { hasChoices } from "@/features/workflows/run-choices";
 import type { WorkflowDefinition } from "@/features/workflows/types";
 
@@ -29,7 +28,11 @@ export function WorkflowChoices({ projectId, workflows, disabled, children }: {
             <section aria-label="Files" className="space-y-3">
                 <div className="flex items-center gap-1.5">
                     <Heading level="group">Files</Heading>
-                    {files.length > 0 && <MakersHelp jobset={rows.find(({ workflow: { id } }) => id === "manufacturing")?.workflow.definition.name} />}
+                    {files.length > 0 && (
+                        <HelpHint label="Who makes these files">
+                            Prism exports the files marked Default. To use a workflow here, set In a release on one of its steps.
+                        </HelpHint>
+                    )}
                 </div>
                 {files.length > 0 && (
                     <fieldset disabled={disabled} className="grid gap-3 sm:grid-cols-2">
@@ -46,7 +49,7 @@ export function WorkflowChoices({ projectId, workflows, disabled, children }: {
                         {makers.map((row) => (
                             <WorkflowOptions
                                 key={row.workflow.id} projectId={projectId} row={row} disabled={disabled}
-                                title={`${row.workflow.definition.name} options`} note={releaseFiles(row.makes)}
+                                title={`${row.workflow.definition.name} options`}
                             />
                         ))}
                     </div>
@@ -70,7 +73,7 @@ export function WorkflowChoices({ projectId, workflows, disabled, children }: {
                                     {included && hasChoices(definition) && (
                                         <WorkflowOptions
                                             projectId={projectId} row={row} variants disabled={disabled} className="pl-9"
-                                            title="Options" note={row.makes.length > 0 && hasOwnChoices(definition) ? "Same as under Files" : ""}
+                                            title="Options"
                                         />
                                     )}
                                 </div>
@@ -80,30 +83,6 @@ export function WorkflowChoices({ projectId, workflows, disabled, children }: {
                 </section>
             )}
         </>
-    );
-}
-
-/** What each choice of the menus does. `jobset` is the name of the workflow that runs the project's jobset. */
-function MakersHelp({ jobset }: { jobset?: string }) {
-    return (
-        <HelpHint label="Who makes these files">
-            <dl className="grid gap-2 [&_dt]:font-medium">
-                <div>
-                    <dt>Default</dt>
-                    <dd>Prism's export, with Prism's settings.</dd>
-                </div>
-                {jobset && (
-                    <div>
-                        <dt>{jobset}</dt>
-                        <dd>The same files as on the Workflows page, with the settings of the project's jobset.</dd>
-                    </div>
-                )}
-                <div>
-                    <dt>Your workflows</dt>
-                    <dd>Listed if a step has Gerbers, Drill files, BOM or Positions under In a release.</dd>
-                </div>
-            </dl>
-        </HelpHint>
     );
 }
 

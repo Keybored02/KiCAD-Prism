@@ -109,7 +109,7 @@ describe("running a workflow", () => {
         unmount();
 
         show(true, "designer", { branch: { ...NEXT, is_current: true }, commit: OLDER });
-        expect(await screen.findByText("The files of an older commit are kept for download.")).toBeInTheDocument();
+        expect(await screen.findByText("Older commit: files aren't committed automatically.")).toBeInTheDocument();
         fireEvent.click(await screen.findByRole("button", { name: "Design Outputs" }));
         await waitFor(() => expect(sent).toHaveLength(2));
         expect(sent[1].body).toEqual({ type: "design", commit: OLDER });
@@ -370,7 +370,7 @@ describe("importing a workflow", () => {
 
     it("lists the files that didn't come with it, and imports it anyway", async () => {
         await chooseFile(refusal(409, { detail: "x", code: "files_missing", missing: ["a.json", "b.py"] }));
-        expect(await screen.findByText(/Panel.zip doesn't have a.json, b.py/)).toBeInTheDocument();
+        expect(await screen.findByText(/Missing: a.json, b.py/)).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Import anyway" }));
         await waitFor(() => expect(sent.at(-1)?.path).toBe("workflow-definitions/import?without_files=true"));
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

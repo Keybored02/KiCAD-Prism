@@ -25,14 +25,3 @@ export function doesMore({ origin, definition }: Workflow): boolean {
     const kept = definition.steps.flatMap(({ keep }) => keep);
     return origin !== "prism" && (kept.length === 0 || kept.some(({ replaces }) => !replaces));
 }
-
-/** "Gerbers, drill files and BOM", for the middle of a sentence. */
-export function releaseFiles(replaced: readonly string[], more: readonly string[] = []): string {
-    const wanted = new Set(replaced);
-    const names = Object.entries(REPLACES).flatMap(([key, name]) => {
-        if (!wanted.has(key)) return [];
-        return [key === "drill" || key === "positions" ? name.toLowerCase() : name];
-    });
-    names.push(...more);
-    return [names.slice(0, -1).join(", "), names.at(-1)].filter(Boolean).join(" and ");
-}

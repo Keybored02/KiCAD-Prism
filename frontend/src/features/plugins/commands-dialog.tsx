@@ -32,7 +32,7 @@ export function CommandsDialog({ plugin, busy, onSave, onClose }: {
                 <DialogHeader>
                     <DialogTitle>Commands of {plugin.name}</DialogTitle>
                     <DialogDescription>
-                        Name the file that workflows should start, and leave the others empty.
+                        Name the files that workflows can run. Leave the others empty.
                     </DialogDescription>
                 </DialogHeader>
                 <form

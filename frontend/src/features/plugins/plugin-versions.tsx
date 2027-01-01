@@ -48,7 +48,7 @@ export function PluginVersions({ plugin, busy, onInstall, onUse, onClose }: {
                         {license && <span>{license}</span>}
                         {license && homepage && " · "}
                         {homepage && <a href={homepage} target="_blank" rel="noreferrer" className="underline underline-offset-4">Website</a>}
-                        {!license && !homepage && "Its versions, and who changed it"}
+                        {!license && !homepage && "Releases"}
                     </DialogDescription>
                 </DialogHeader>
                 {releases.error && <LoadError error={releases.error.message} onRetry={() => void releases.refresh()} />}

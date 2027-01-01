@@ -69,7 +69,7 @@ export function RepositoriesView({ read }: { read: ServerRead<PluginRepository[]
                     <Label htmlFor={id}>Address</Label>
                     <Input
                         id={id} type="url" required value={url} placeholder="https://example.org/repository.json" pattern="https://.+"
-                        title="An address that starts with https://" onChange={(event) => setUrl(event.target.value)}
+                        title="Must start with https://" onChange={(event) => setUrl(event.target.value)}
                     />
                 </div>
                 <Button type="submit" variant="outline" disabled={busy}><Plus className="mr-1 h-4 w-4" /> Add repository</Button>
@@ -78,7 +78,7 @@ export function RepositoriesView({ read }: { read: ServerRead<PluginRepository[]
                 open={removing.open}
                 onOpenChange={(next) => { if (!next) removing.clear(); }}
                 title="Remove repository"
-                description={`The plugins installed from ${removing.target?.name ?? "it"} keep working, without newer versions.`}
+                description={`Plugins from ${removing.target?.name ?? "it"} keep working but won't get updates.`}
                 confirmLabel="Remove repository"
                 busy={busy}
                 onConfirm={() => {

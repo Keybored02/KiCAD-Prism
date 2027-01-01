@@ -1,7 +1,7 @@
 /** How the release looks among the workflows. */
 export const RELEASE = {
     name: "Release",
-    description: "Who makes each file of a release, and its manufacturing details",
+    description: "Settings for this project's releases",
     icon: "rocket",
     save_to: "manufacturing",
 } as const;

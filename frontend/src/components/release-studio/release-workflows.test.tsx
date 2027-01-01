@@ -111,7 +111,7 @@ describe("What a new release is made of", () => {
         serve([PANEL]);
         vi.mocked(readRecipe).mockResolvedValue(savedRecipe({ bom_preset: "Attributes", workflows: FAB, stackup_name: "stack.pdf" }));
         await openManufacturing();
-        for (const text of ["Attributes", "Panel (Gerbers, drill files and additional files)", "stack.pdf", "jlcpcb"]) expect(await screen.findByText(text)).toBeInTheDocument();
+        for (const text of ["Attributes", "Panel", "stack.pdf", "jlcpcb"]) expect(await screen.findByText(text)).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Start build" }));
         await waitFor(() => expect(api.startBuild).toHaveBeenCalledWith("p1", expect.objectContaining({ recipe: 3, bom_preset: "Attributes" })));
     });
@@ -183,7 +183,6 @@ describe("Workflows of a build", () => {
         const checks = within(screen.getByRole("complementary", { name: "Release checks" }));
         expect(await checks.findByText("1 failed")).toBeInTheDocument();
         expect(checks.getByText("Done")).toBeInTheDocument();
-        expect(checks.getAllByText(/^Made the/).map((line) => line.textContent)).toEqual(["Made the Gerbers"]);
         fireEvent.click(checks.getByRole("button", { name: "Outline" }));
         expect(await screen.findByText("DXF outline: Outline")).toBeInTheDocument();
         expect(await screen.findByText("it broke")).toBeInTheDocument();
@@ -216,7 +215,7 @@ describe("Workflows of a build", () => {
         fireEvent.click(tab);
         expect(await screen.findByRole("region", { name: "DXF outline" })).toBeInTheDocument();
         stage(/Manufacturing/);
-        expect(await screen.findByText("Panel (Gerbers and drill files), DXF outline")).toBeInTheDocument();
+        expect(await screen.findByText("Panel, DXF outline")).toBeInTheDocument();
     });
 
     it("doesn't read the logs of a build without workflows", async () => {

@@ -68,7 +68,7 @@ it("lists the installed plugins with their commands, and updates one", async () 
     expect(screen.getByText("kikit")).toBeTruthy();
     expect(screen.getByText("PyPI, KiKit")).toBeTruthy();
     expect(await screen.findByText("KiCad official repository")).toBeTruthy();
-    expect(screen.getByText(/names no command/)).toBeTruthy();
+    expect(screen.getByText(/No command yet/)).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Update BOM" }));
     await waitFor(() => expect(mocks.installVersion).toHaveBeenCalledWith(bom, "2.10"));
     type("Search plugins", "panel");
@@ -113,7 +113,7 @@ it("installs KiKit from PyPI, where its command is", async () => {
     mocks.listPlugins.mockResolvedValue([installed]);
     mocks.searchPlugins.mockResolvedValue([window]);
     render(<PluginsSettings />);
-    fireEvent.click(await screen.findByRole("button", { name: "Switch to it" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Use PyPI" }));
     await waitFor(() => expect(mocks.addPlugin).toHaveBeenLastCalledWith({ kind: "pypi", package: "KiKit" }));
     await waitFor(() => expect(mocks.removePlugin).toHaveBeenCalledWith(installed));
     click("Available");
@@ -209,7 +209,7 @@ it("pins, turns off and removes", async () => {
     await waitFor(() => expect(mocks.updatePlugin).toHaveBeenCalledWith(kikit, { enabled: false }));
     await waitFor(() => expect((screen.getByRole("button", { name: "Actions for KiKit" }) as HTMLButtonElement).disabled).toBe(false));
     await choose("KiKit", "Remove");
-    expect(await screen.findByText(/steps that use kikit fail until KiKit is installed again/)).toBeTruthy();
+    expect(await screen.findByText(/Workflows that use kikit will stop working/)).toBeTruthy();
     click("Remove plugin");
     await waitFor(() => expect(mocks.removePlugin).toHaveBeenCalledWith(kikit));
 });
@@ -221,7 +221,7 @@ it("installs from GitHub, and asks which file when there are several", async () 
     click("Install from elsewhere");
     type("Repository", "o/tool");
     click("Install");
-    fireEvent.keyDown(await screen.findByLabelText("The release has several files"), { key: "Enter" });
+    fireEvent.keyDown(await screen.findByLabelText("File to install"), { key: "Enter" });
     fireEvent.click(await screen.findByRole("option", { name: "b.zip" }));
     click("Install");
     await waitFor(() => expect(mocks.addPlugin).toHaveBeenLastCalledWith({ kind: "github", repository: "o/tool", file: "b.zip", extras: [] }, ""));

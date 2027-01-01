@@ -152,7 +152,7 @@ export function WorkflowEditor({ projectId, on, list, editing, canChoose, onSave
                 open={asked === "leave"}
                 onOpenChange={(open) => { if (!open) setAsked(null); }}
                 title="Discard your changes?"
-                description={`${draft.name} has changes that aren't saved.`}
+                description={`Your changes to ${draft.name} aren't saved.`}
                 confirmLabel="Discard"
                 onConfirm={onClose}
             />

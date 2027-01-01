@@ -157,7 +157,7 @@ function RunFiles({ projectId, jobId, name, message, files, commitJob, canCommit
                 {failure || (committed ? commit.job?.message : committing ? "Committing the files" : message)}
                 {changes && (
                     <span className="block text-muted-foreground">
-                        {changes.length > 0 ? `Different in the second run: ${changes.join(", ")}` : "The second run made the same files"}
+                        {changes.length > 0 ? `Different files: ${changes.join(", ")}` : "Both runs made the same files"}
                     </span>
                 )}
             </p>

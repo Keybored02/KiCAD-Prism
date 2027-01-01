@@ -11,12 +11,12 @@ export function SyncProblemAlert({ job }: { job: PrismJobStatus | null }) {
     return (
         <Alert variant="warning">
             <TriangleAlert />
-            <AlertTitle>{commit ? "The generated files were not pushed" : "The generated files were not committed"}</AlertTitle>
+            <AlertTitle>{commit ? "Files not pushed" : "Files not committed"}</AlertTitle>
             <AlertDescription>
                 <p>
                     {commit
-                        ? `They are in commit ${commit.substring(0, 7)}, only in Prism's copy of the repository.`
-                        : "They are only in Prism's copy of the repository."}
+                        ? `Commit ${commit.substring(0, 7)} is only on the Prism server.`
+                        : "They are only on the Prism server."}
                 </p>
                 <p className="whitespace-pre-wrap break-all font-mono">{result.warnings.join("\n").replace(/^Git sync warning: /gm, "")}</p>
             </AlertDescription>

@@ -42,7 +42,7 @@ export function CopyDialog({ projectId, workflow, onClose }: { projectId: string
                 <form className="grid gap-5" onSubmit={(event) => { event.preventDefault(); void copy(); }}>
                     <DialogHeader>
                         <DialogTitle>Copy {name}</DialogTitle>
-                        <DialogDescription className="sr-only">Choose the project to copy it to</DialogDescription>
+                        <DialogDescription className="sr-only">Copy to another project</DialogDescription>
                     </DialogHeader>
                     {read.error && <LoadError error={read.error.message} onRetry={() => void read.refresh()} />}
                     <div className="grid gap-2">

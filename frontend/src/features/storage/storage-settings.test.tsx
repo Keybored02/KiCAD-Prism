@@ -27,18 +27,18 @@ afterEach(() => {
     forgetServerState(["settings"]);
 });
 
-const days = () => screen.getByLabelText("Delete them after");
+const days = () => screen.getByLabelText("Delete after");
 
 it("shows what is used, and what would go before it is turned on", async () => {
     render(<StorageSettings />);
     const list = await screen.findByRole("list", { name: "Storage" });
     expect([...list.children].map((row) => row.textContent)).toEqual([
-        "Release builds5 builds · 5 KB", "Workflow runs1 run · 1 KB", "Plugins1 file · 2 KB", "Files uploaded for workflowsNone",
+        "Release builds5 builds · 5 KB", "Workflow runs1 run · 1 KB", "Plugins1 file · 2 KB", "Workflow filesNone",
     ]);
-    expect(await screen.findByText("Old enough now: 3 release builds (3 KB), 1 plugin file (2 KB).")).toBeVisible();
+    expect(await screen.findByText("Ready to delete: 3 release builds (3 KB), 1 plugin file (2 KB).")).toBeVisible();
     expect(screen.getByText("Off")).toBeVisible();
     fireEvent.change(days(), { target: { value: "365" } });
-    expect(await screen.findByText("Nothing to delete is older than 365 days.")).toBeVisible();
+    expect(await screen.findByText("Nothing to delete.")).toBeVisible();
     expect(saved).toBeNull();
 });
 

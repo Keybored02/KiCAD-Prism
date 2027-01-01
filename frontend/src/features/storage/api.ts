@@ -24,7 +24,7 @@ export const readStorage = (signal?: AbortSignal) => fetchJson<Storage>(STORAGE,
 
 /** What is deleted if files are kept for `days`. */
 export const readOldFiles = (days: number, signal?: AbortSignal) =>
-    fetchJson<OldFiles>(`${STORAGE}/old?days=${days}`, { signal }, "Could not load the old files");
+    fetchJson<OldFiles>(`${STORAGE}/old?days=${days}`, { signal }, "Could not check for old files");
 
 export const deleteAfter = (days: number | null) =>
     fetchJson<Storage>(STORAGE, { method: "PUT", body: JSON.stringify({ delete_after_days: days }) }, "Could not save the setting");

@@ -71,7 +71,7 @@ export function KeepFields({ keep, readOnly, error, onChange }: {
                         <Checkbox
                             aria-label={`Attach ${index + 1}`}
                             className="my-2.5 justify-self-center"
-                            title={item.replaces ? "Only for files that don't replace Prism's" : "Publish on their own too, beside the release's zip"}
+                            title={item.replaces ? "Not available for this file" : "Also publish outside the release zip"}
                             disabled={Boolean(item.replaces)}
                             checked={item.attach}
                             onCheckedChange={(checked) => change(index, { attach: checked === true })}

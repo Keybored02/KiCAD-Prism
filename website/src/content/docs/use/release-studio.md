@@ -135,7 +135,7 @@ an archive for the fab. They go in the dossier under `outputs/`. A release can u
 up to 10 workflows.
 
 Open **Options** under a ticked workflow for its options, its optional steps and its
-variants. **Same variant as the release** follows the variant chosen in **Source**.
+variants. **Use the release variant** follows the variant chosen in **Source**.
 
 A workflow runs once in a release. If it also makes one of the files above, its options
 are the same in both places: changing one changes the other.

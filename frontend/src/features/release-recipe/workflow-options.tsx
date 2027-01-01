@@ -9,11 +9,10 @@ import { cn } from "@/lib/utils";
 import type { RecipeWorkflows } from "./use-recipe-workflows";
 
 /** What a workflow lets someone choose, closed until it is opened. */
-export function WorkflowOptions({ projectId, row, title, note, variants = false, disabled, className }: {
+export function WorkflowOptions({ projectId, row, title, variants = false, disabled, className }: {
     projectId: string;
     row: RecipeWorkflows["rows"][number];
     title: string;
-    note: string;
     /** The release's own files are always of its variant. The others can be of more. */
     variants?: boolean;
     disabled: boolean;
@@ -32,7 +31,6 @@ export function WorkflowOptions({ projectId, row, title, note, variants = false,
             <CollapsibleTrigger className={cn("group flex w-full items-center gap-2 p-3 text-left text-sm hover:bg-accent/50", className)}>
                 <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-data-[state=open]:rotate-90" aria-hidden />
                 <span className="min-w-0 flex-1 truncate">{title}</span>
-                <span className="text-xs text-muted-foreground">{note}</span>
             </CollapsibleTrigger>
             {/* Closed fields are still checked before they are saved. */}
             <CollapsibleContent forceMount className="data-[state=closed]:hidden" onInvalidCapture={open ? undefined : showWrong}>
@@ -42,7 +40,7 @@ export function WorkflowOptions({ projectId, row, title, note, variants = false,
                         chosen={variants ? chosen : { ...chosen, byVariant: false }}
                     />
                     {variants && sameVariant !== null && (
-                        <CheckField label="Same variant as the release" checked={sameVariant} onChange={setSameVariant} />
+                        <CheckField label="Use the release variant" checked={sameVariant} onChange={setSameVariant} />
                     )}
                 </fieldset>
             </CollapsibleContent>
