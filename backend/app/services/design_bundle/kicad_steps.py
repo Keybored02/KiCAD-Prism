@@ -161,31 +161,42 @@ def _run_python(script: str, board: Path, *, timeout: float, cancel: Callable[[]
 def closure_documents(src: Path, config: Mapping[str, object]) -> list[str]:
     """The board and the schematics reachable from the root schematic, as repository paths.
 
-    Sheets are followed through their ``Sheetfile`` property, relative to the
-    referencing sheet's directory, then to the project directory; only files
-    present under ``src`` count. A name that matches one schematic only when
-    letter case is ignored is that schematic, as stage parse reads it
-    (cli-spec.md §5.2.2), whatever the worker's file system. Reading a file's
-    header and sheet names is all this does; the parse is the CLI's.
+    Only files present under ``src`` count. Reading a file's header and sheet
+    names is all this does; the parse is the CLI's.
     """
 
     found: list[str] = []
     if isinstance(config.get("board"), str) and (src / str(config["board"])).is_file():
         found.append(str(config["board"]))
-    project_dir = PurePosixPath(str(config["project_file"])).parent
-    queue = [str(config["root_schematic"])] if isinstance(config.get("root_schematic"), str) else []
-    seen: set[str] = set()
+    if not isinstance(config.get("root_schematic"), str):
+        return found
     schematics = {path.relative_to(src).as_posix() for path in src.rglob("*.kicad_sch") if path.is_file()}
+    project_dir = str(PurePosixPath(str(config["project_file"])).parent)
+    return found + sheets_below(
+        str(config["root_schematic"]), project_dir, schematics,
+        lambda sheet: (src / sheet).read_text(encoding="utf-8", errors="replace"),
+    )
+
+
+def sheets_below(root: str, project_dir: str, schematics: set[str], read: Callable[[str], str]) -> list[str]:
+    """The schematics reachable from ``root``, itself first, out of ``schematics``, whose text ``read`` returns.
+
+    Sheets are followed through their ``Sheetfile`` property, relative to the
+    referencing sheet's directory, then to the project directory. A name that
+    matches one schematic only when letter case is ignored is that schematic,
+    as stage parse reads it (cli-spec.md §5.2.2), whatever the file system.
+    """
+
+    found: list[str] = []
+    queue = [root]
     while queue:
         sheet = queue.pop(0)
-        if sheet in seen or not (src / sheet).is_file():
+        if sheet in found or sheet not in schematics:
             continue
-        seen.add(sheet)
         found.append(sheet)
-        text = (src / sheet).read_text(encoding="utf-8", errors="replace")
-        for raw in _SHEET_FILE.findall(text):
+        for raw in _SHEET_FILE.findall(read(sheet)):
             name = raw.replace('\\"', '"').replace("\\\\", "\\")
-            for base in (PurePosixPath(sheet).parent, project_dir):
+            for base in (PurePosixPath(sheet).parent, PurePosixPath(project_dir)):
                 candidate = _present(_normalized(base / name), schematics)
                 if candidate is not None:
                     queue.append(candidate)

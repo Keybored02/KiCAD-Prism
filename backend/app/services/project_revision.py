@@ -44,7 +44,7 @@ import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Any, Iterator, Mapping, Optional
+from typing import Any, Iterable, Iterator, Mapping, Optional
 
 from app.services import kicad_noise_service, path_config_service
 
@@ -383,7 +383,9 @@ def remote_default_ref(repo_root: Path | str) -> str | None:
     return target
 
 
-def _has_path(repo_root: Path, ref: str, relative_path: str) -> bool:
+def has_path(repo_root: Path, ref: str, relative_path: str) -> bool:
+    """Whether the repository holds this file or folder at ``ref``."""
+
     spec = f"{ref}:{relative_path}" if relative_path not in ("", ".") else f"{ref}^{{tree}}"
     return subprocess.run(
         ["git", "-C", str(repo_root), "cat-file", "-e", spec],
@@ -407,7 +409,7 @@ def default_ref(project: Any) -> str:
     except Exception:  # noqa: BLE001 - an unlocatable project keeps the old answer
         return fallback
     remote_default = remote_default_ref(location.repo_root)
-    if remote_default and _has_path(location.repo_root, remote_default, location.relative_path or ""):
+    if remote_default and has_path(location.repo_root, remote_default, location.relative_path or ""):
         return remote_default
     return fallback
 
@@ -739,6 +741,23 @@ def checkout(
 # ---------------------------------------------------------------------------
 # Single files
 # ---------------------------------------------------------------------------
+
+
+def paths_at(repo_root: Path, commit: str, paths: Iterable[str]) -> set[str]:
+    """Which of these repository files and folders exist at ``commit``."""
+
+    wanted = sorted({path for path in paths if path and "\n" not in path})
+    if not wanted:
+        return set()
+    result = subprocess.run(
+        ["git", "-C", str(repo_root), "cat-file", "--batch-check"],
+        input="".join(f"{commit}:{path}\n" for path in wanted).encode(),
+        capture_output=True,
+        check=True,
+    )
+    # One line for each path, in order.
+    answers = result.stdout.splitlines()
+    return {path for path, answer in zip(wanted, answers, strict=True) if not answer.endswith(b" missing")}
 
 
 def read_file(location: ProjectLocation, commit: str, project_path: str) -> Optional[bytes]:

@@ -66,7 +66,7 @@ const ASSET_ACCEPT: Record<AssetType, string> = {
   symbol: ".kicad_sym",
   footprint: ".kicad_mod,.zip",
   "3dmodel": ".step,.stp,.wrl",
-  spice: ".sp,.cir,.spice,.lib",
+  spice: ".lib,.mod,.mdl,.sub,.subckt,.cir,.ckt,.sp,.spice",
 };
 
 const ASSET_SOURCE_TABS: Array<{ id: AssetAttachMode; label: string; icon: typeof Upload }> = [

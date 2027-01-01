@@ -1,5 +1,5 @@
-import { render, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { MarkdownContent } from "./markdown-content";
 
@@ -16,6 +16,7 @@ describe("markdown rendering of untrusted repository content", () => {
             <MarkdownContent
                 content={'# Readme\n\n<script>window.__owned = true;</script>\n'}
                 resolveImageSrc={identity}
+                resolveLink={() => undefined}
             />,
         );
 
@@ -29,6 +30,7 @@ describe("markdown rendering of untrusted repository content", () => {
             <MarkdownContent
                 content={'<img src="x" onerror="window.__owned = true" alt="boom">'}
                 resolveImageSrc={identity}
+                resolveLink={() => undefined}
             />,
         );
 
@@ -41,6 +43,7 @@ describe("markdown rendering of untrusted repository content", () => {
             <MarkdownContent
                 content={'[click me](javascript:window.__owned=true)'}
                 resolveImageSrc={identity}
+                resolveLink={() => undefined}
             />,
         );
 
@@ -54,6 +57,7 @@ describe("markdown rendering of untrusted repository content", () => {
             <MarkdownContent
                 content={'<iframe src="https://evil.example/"></iframe>'}
                 resolveImageSrc={identity}
+                resolveLink={() => undefined}
             />,
         );
 
@@ -69,6 +73,7 @@ describe("markdown rendering of untrusted repository content", () => {
                     "<details><summary>Build notes</summary>\n\nRun `make`.\n\n</details>\n"
                 }
                 resolveImageSrc={identity}
+                resolveLink={() => undefined}
             />,
         );
 
@@ -89,5 +94,28 @@ describe("markdown rendering of untrusted repository content", () => {
         expect(container.querySelector("img")?.getAttribute("src")).toBe(
             "/api/resolved?path=./docs/diagram.png",
         );
+    });
+});
+
+describe("links to files of the repository", () => {
+    it("opens a file in a new tab, or in the page when it can, and keeps the other links", async () => {
+        const onOpen = vi.fn();
+        const { container } = render(
+            <MarkdownContent
+                content={"[a](a.html) [b](b.md) [c](https://example.com)"}
+                resolveImageSrc={identity}
+                resolveLink={(href) => {
+                    if (href === "a.html") return { url: "/files/a.html" };
+                    return href === "b.md" ? { url: "/files/b.md", onOpen } : undefined;
+                }}
+            />,
+        );
+        await waitFor(() => expect(container.querySelectorAll("a")).toHaveLength(2));
+        const [page, web] = container.querySelectorAll("a");
+        expect([page.getAttribute("href"), page.target, page.rel]).toEqual(["/files/a.html", "_blank", "noopener noreferrer"]);
+        expect([web.getAttribute("href"), web.target]).toEqual(["https://example.com", ""]);
+
+        fireEvent.click(container.querySelector("button")!);
+        expect(onOpen).toHaveBeenCalledTimes(1);
     });
 });

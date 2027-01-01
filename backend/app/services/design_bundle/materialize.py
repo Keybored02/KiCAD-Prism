@@ -28,6 +28,7 @@ from pathlib import Path, PurePosixPath
 from typing import Callable, Iterable, Mapping, Sequence
 
 from app.services.design_bundle import revision_key as rk
+from app.services.partial_clone import fetch_missing
 
 _LFS_VERSION = b"version https://git-lfs.github.com/spec/v1"
 _LFS_MAX_POINTER = 1024
@@ -81,6 +82,7 @@ def _batch(repo: Path, oids: Sequence[str], sink: Callable[[int, bytes | None], 
 
     if not oids:
         return
+    fetch_missing(repo, oids)
     process = subprocess.Popen(
         ["git", "--no-optional-locks", "-C", str(repo), "cat-file", "--batch"],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,

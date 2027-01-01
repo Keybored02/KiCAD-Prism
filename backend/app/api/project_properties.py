@@ -11,8 +11,16 @@ from app.api._blocking import run_small_read
 from app.api._helpers import get_project_for_role_or_404
 from app.api.projects import _load_project_readme_content
 from app.api.projects_models import ProjectOverview
+from app.core import errors
 from app.core.security import AuthenticatedUser, require_viewer
-from app.services import project_import_service, project_metadata_service, project_outputs, project_revision, project_service
+from app.services import (
+    project_import_service,
+    project_metadata_service,
+    project_outputs,
+    project_revision,
+    project_service,
+    repository_folder,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +97,18 @@ class ProjectSavedWith(BaseModel):
 class ProjectKicadVersions(BaseModel):
     pcb: Optional[ProjectSavedWith] = None
     schematic: Optional[ProjectSavedWith] = None
+
+
+class RepositoryFolder(BaseModel):
+    """Where to open the project's folder on its Git server."""
+
+    #: ``None`` when the repository has no page to open.
+    url: Optional[str] = None
+    #: The server as people call it; ``None`` when Prism does not know its kind,
+    #: and ``url`` is then the repository's own page.
+    server: Optional[str] = None
+    commit: Optional[str] = None
+    folder: str = ""
 
 
 @router.get("/{project_id}/properties", response_model=ProjectPropertiesResponse)
@@ -204,6 +224,43 @@ async def get_project_kicad_versions(
     for name, value in headers.items():
         response.headers[name] = value
     return payload
+
+
+@router.get(
+    "/{project_id}/repository-folder",
+    response_model=RepositoryFolder,
+    summary="Web page of the project's folder on its Git server",
+)
+async def get_project_repository_folder(
+    project_id: str,
+    ref: Optional[str] = None,
+    user: AuthenticatedUser = Depends(require_viewer),
+):
+    """The folder at ``ref``, a commit or branch; the default branch without it."""
+
+    def _load():
+        project = get_project_for_role_or_404(project_id, user.role)
+        remote = repository_folder.web_remote(project)
+        if remote is None:
+            return RepositoryFolder()
+        where = project_outputs.project_location(project)
+        try:
+            commit = project_revision.resolve_commit(where, ref or project_revision.default_ref(project))
+        except project_revision.RevisionNotFound as error:
+            raise errors.NotFound("Revision not found") from error
+        # A project can have moved since this commit: open the repository there.
+        folder = where.relative_path
+        if folder and not project_revision.has_path(where.repo_root, commit, folder):
+            folder = ""
+        server = repository_folder.server_of(remote, repository_folder.connections())
+        return RepositoryFolder(
+            url=repository_folder.folder_url(remote, server, commit, folder),
+            server=server.name if server else None,
+            commit=commit,
+            folder=folder,
+        )
+
+    return await run_small_read(_load)
 
 
 @router.get("/{project_id}/overview", response_model=ProjectOverview, summary="Project details and README in one payload")

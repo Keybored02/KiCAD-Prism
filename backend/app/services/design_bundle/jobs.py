@@ -58,6 +58,7 @@ from app.services.design_bundle import (
 from app.services.design_bundle.archive import Archive
 from app.services.design_bundle.effective_config import ProjectKey, ProjectRef, key_at_commit
 from app.services.design_bundle.generator import Generator
+from app.services.earlier_location import location_at
 from app.services.job_kinds import JobKind, JobSubject, memory_units, repository_lock
 from app.services.job_runtime import JobContext, JobResult, PermanentJobError, RetryableJobError
 
@@ -81,10 +82,20 @@ def _workspace():
 
 
 def project_key(row: Mapping[str, Any], commit: str | None = None) -> ProjectKey:
-    """The project's key at ``commit``, or at its default revision."""
+    """The project's key at ``commit``, or at its default revision.
 
-    location = project_revision.locate(row)
-    return key_at_commit(location.repo_root, ProjectRef.from_row(row), commit or project_revision.default_ref(row))
+    At a commit from before a rename or a move, the key is of the project under
+    the name it had then.
+    """
+
+    repo, ref = project_revision.locate(row).repo_root, ProjectRef.from_row(row)
+    key = key_at_commit(repo, ref, commit or project_revision.default_ref(row))
+    if not (commit and key.absent and key.commit):
+        return key
+    earlier = location_at(row, key.commit)
+    if not earlier.anchor or earlier.repo_path(earlier.anchor) == ref.project_file:
+        return key
+    return key_at_commit(repo, ref.moved_to(earlier.relative_path, earlier.anchor), key.commit)
 
 
 def flags_of(key: ProjectKey) -> dict[str, str]:

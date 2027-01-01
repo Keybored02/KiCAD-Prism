@@ -72,6 +72,13 @@ class ProjectRef:
             return None
         return joined
 
+    def moved_to(self, project_dir: str, anchor: str) -> "ProjectRef":
+        """The project under another name; stored settings that name a file of today's are left out."""
+
+        renamed = _stem(anchor) != _stem(self.anchor)
+        stored = {key: value for key, value in self.stored.items() if not (renamed and key in ("schematic", "pcb"))}
+        return ProjectRef(project_dir, anchor, stored)
+
     @property
     def project_file(self) -> str | None:
         return self.repo_path(self.anchor) if self.anchor else None

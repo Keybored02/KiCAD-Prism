@@ -312,7 +312,8 @@ class ImportsProjectsFromSeparateBranches(unittest.TestCase):
             # Put the second branch on the remote only after Prism has cloned.
             git(remote, "switch", "-c", "feature/board-b")
             git(remote, "rm", "-r", "board-a")
-            write_files(remote, {"board-b/b.kicad_pro": "{}", "board-b/b.kicad_pcb": "(kicad_pcb)"})
+            # Its content is its own: the same file under another name would be the first board renamed.
+            write_files(remote, {"board-b/b.kicad_pro": '{"board": {"design_settings": {"meta": {"version": 2}}}}', "board-b/b.kicad_pcb": "(kicad_pcb)"})
             branch_b = commit_all(remote, "Second board")
             second = import_board("feature/board-b", "board-b").details["project_ids"][0]
 

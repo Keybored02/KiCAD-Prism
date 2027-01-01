@@ -7,6 +7,10 @@ import { LoadError } from "@/components/ui/load-error";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FileItem, TreeNode, formatBytes, buildFileTree, calculateTotalSize } from "@/lib/file-utils";
 import { fetchApi, readApiError } from "@/lib/api";
+import { startBrowserDownload } from "@/lib/browser-download";
+import { FileName } from "@/components/file-name";
+import { FileDialog } from "@/components/file-dialog";
+import { isImage, isPdf, isWebPage, opensInDialog } from "@/components/history-file-open";
 import { FabricationDialog } from "@/components/fabrication-viewer/fabrication-dialog";
 import { RepositoryModels, outputModelPath, useModelSelection, useRepositoryModels } from "@/components/repository-models/repository-models";
 import { holdsLayers, isLayerName, outputsSource, type OutputType } from "@/components/fabrication-viewer/sources";
@@ -90,7 +94,7 @@ function TreeNodeComponent({
     const [expanded, setExpanded] = useState(false);
     const Icon = getFileIcon(node.type, node.isDir);
     const hasChildren = node.children.length > 0;
-    const isPdf = node.type.toLowerCase() === 'pdf';
+    const opensInBrowser = !node.isDir && (opensInDialog(node.name) || isPdf(node.name) || isImage(node.name) || isWebPage(node.name));
     const openModel = node.isDir ? null : modelPreview(node.path);
     const isLayer = !node.isDir && isLayerName(node.name);
     const opensAsPackage = node.isDir && holdsLayers(node.children);
@@ -98,7 +102,7 @@ function TreeNodeComponent({
     return (
         <div>
             <div
-                className="flex items-center gap-2 p-2 rounded-md hover:bg-muted/50 transition-colors"
+                className={`relative flex items-center gap-2 p-2 rounded-md transition-colors ${opensInBrowser ? "hover:bg-muted/60" : ""}`}
                 style={{ paddingLeft: `${level * 1.5 + 0.5}rem` }}
             >
                 {node.isDir && hasChildren && (
@@ -120,7 +124,7 @@ function TreeNodeComponent({
 
                 <div className="flex-1 min-w-0 flex items-center justify-between gap-4">
                     <div className="min-w-0">
-                        <p className="text-sm font-medium truncate">{node.name}</p>
+                        <FileName name={node.name} onOpen={opensInBrowser ? () => onPreview(node.path, type) : undefined} />
                         {!node.isDir && (
                             <p className="text-xs text-muted-foreground">
                                 {formatBytes(node.size)}
@@ -142,7 +146,7 @@ function TreeNodeComponent({
                     )}
 
                     {!node.isDir && (
-                        <div className="flex items-center gap-1">
+                        <div className="relative flex items-center gap-1">
                             {isLayer && (
                                 <Button
                                     size="sm"
@@ -153,17 +157,6 @@ function TreeNodeComponent({
                                     aria-label={`Open ${node.name} in the Gerber viewer`}
                                 >
                                     <CircuitBoard className="h-4 w-4" />
-                                </Button>
-                            )}
-                            {isPdf && (
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => onPreview(node.path, type)}
-                                    className="flex-shrink-0"
-                                    title="View PDF"
-                                >
-                                    <Eye className="h-4 w-4" />
                                 </Button>
                             )}
                             {openModel && (
@@ -297,15 +290,23 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
         return () => controller.abort();
     }, [projectId, appendCommit, attempt]);
 
+    // The Markdown file being read.
+    const [reading, setReading] = useState<{ path: string; type: string } | null>(null);
+
     const handleDownload = (path: string, type: string) => {
         const url = appendCommit(`/api/projects/${projectId}/download?path=${encodeURIComponent(path)}&type=${type}`);
-        window.open(url, '_blank', 'noopener,noreferrer');
+        startBrowserDownload(url, path.slice(path.lastIndexOf("/") + 1));
     };
 
+    const previewUrl = (path: string, type: string) =>
+        appendCommit(`/api/projects/${projectId}/download?path=${encodeURIComponent(path)}&type=${type}&inline=true`);
+
     const handlePreview = (path: string, type: string) => {
-        // Open in new tab with inline=true to force browser display
-        const url = appendCommit(`/api/projects/${projectId}/download?path=${encodeURIComponent(path)}&type=${type}&inline=true`);
-        window.open(url, '_blank', 'noopener,noreferrer');
+        if (opensInDialog(path)) {
+            setReading({ path, type });
+            return;
+        }
+        window.open(previewUrl(path, type), '_blank', 'noopener,noreferrer');
     };
 
     const designTree = useMemo(() => buildFileTree(designFiles), [designFiles]);
@@ -394,6 +395,13 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
 
             <RepositoryModels projectId={projectId} commit={commit} />
 
+            {reading && (
+                <FileDialog
+                    path={reading.path}
+                    fileUrl={(path) => previewUrl(path, reading.type)}
+                    onClose={() => setReading(null)}
+                />
+            )}
             {viewing && (
                 <FabricationDialog
                     source={outputsSource(projectId, viewing.type, viewing.folder, commit)}

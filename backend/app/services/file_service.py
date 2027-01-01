@@ -18,6 +18,7 @@ from git.exc import BadName
 from pydantic import BaseModel
 
 from app.services import path_config_service
+from app.services.design_bundle.materialize import lfs_pointer
 
 class FileItem(BaseModel):
     name: str
@@ -77,6 +78,41 @@ class CommitFile:
         _keep_copy(partial, target)
         _sweep_commit_blobs(root)
         return target
+
+
+@dataclass(frozen=True)
+class LfsFile(CommitFile):
+    """A file that Git LFS keeps outside the repository's objects. ``blob_sha`` is its LFS object."""
+
+    stored: Path
+
+    @property
+    def content(self) -> bytes:
+        return self.stored.read_bytes()
+
+    def cached_path(self) -> Path:
+        return self.stored
+
+
+#: The sizes an LFS pointer can have: three short lines, one of them with the size of the file.
+LFS_POINTER_SIZES = range(120, 201)
+LFS_NOT_DOWNLOADED = "This file is stored in Git LFS and has not been downloaded to the server."
+
+
+def lfs_stored_path(git_dir: Path | str, oid: str, size: int) -> Optional[Path]:
+    """The file in the LFS store of ``git_dir``, when it is there and complete."""
+
+    path = Path(git_dir) / "lfs" / "objects" / oid[:2] / oid[2:4] / oid
+    try:
+        return path if path.stat().st_size == size else None
+    except OSError:
+        return None
+
+
+def _pointer_of(entry) -> Optional[tuple[str, int]]:
+    """The LFS object and the size of the file, when the tree entry is an LFS pointer."""
+
+    return lfs_pointer(entry.data_stream.read()) if entry.size in LFS_POINTER_SIZES else None
 
 
 #: Commit blobs not served for this long are removed from the cache.
@@ -221,11 +257,12 @@ def _scan_commit_tree(tree, *, base_path: str, modified_date: str) -> List[FileI
             items.extend(_scan_commit_tree(entry, base_path=rel_path, modified_date=modified_date))
         elif entry.type == "blob":
             ext = posixpath.splitext(name)[1].lstrip(".")
+            pointer = _pointer_of(entry)
             items.append(
                 FileItem(
                     name=name,
                     path=rel_path,
-                    size=entry.size,
+                    size=pointer[1] if pointer else entry.size,
                     modified_date=modified_date,
                     type=ext or "file",
                     is_dir=False,
@@ -277,6 +314,14 @@ def read_file_from_commit(
         raise HTTPException(status_code=400, detail="Cannot read directory")
     if entry.type != "blob":
         raise HTTPException(status_code=404, detail=not_found_detail)
+
+    pointer = _pointer_of(entry)
+    if pointer:
+        stored = lfs_stored_path(commit.repo.common_dir, *pointer)
+        if stored is None:
+            raise HTTPException(status_code=404, detail=LFS_NOT_DOWNLOADED)
+        name = posixpath.basename(normalized_file_path)
+        return LfsFile(name, normalized_file_path, repo_path, *pointer, stored)
 
     return CommitFile(
         name=posixpath.basename(normalized_file_path),
@@ -350,7 +395,7 @@ def _scan_files_recursive(
             except OSError:
                 continue
 
-            rel_path = os.path.join(base_path, entry.name) if base_path else entry.name
+            rel_path = f"{base_path}/{entry.name}" if base_path else entry.name
             modified_date = datetime.fromtimestamp(stat.st_mtime).isoformat()
 
             if is_dir:

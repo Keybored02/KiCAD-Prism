@@ -18,9 +18,11 @@ import {
     Settings,
     ArrowLeftRight,
     ExternalLink,
+    Folder,
     X,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -41,14 +43,28 @@ import {
     readComparisonUrlState,
 } from "./design-comparison/comparison-url";
 import { fetchJson } from "@/lib/api";
+import { useCachedFetch } from "@/hooks/use-cached-fetch";
 import { useWindowedRows } from "@/lib/use-windowed-rows";
 import { formatAge, formatDateTime } from "@/lib/format-date";
+import { cn } from "@/lib/utils";
 import {
+    comparisonPlace,
+    movedBetween,
+    readVersions,
     selectRevisionSlot,
     type RevisionRef,
 } from "./history-comparison-selection";
 import { isLocalHeadCommit, localHeadNote } from "./history-head-label";
-import { CommitFileList, type CommitSummary } from "./history-commit-files";
+import { DocumentComparison } from "./document-comparison";
+import { CommitFileList, EarlierNameNote, type CommitSummary } from "./history-commit-files";
+import { OpenFileAtCommit } from "./open-file-at-commit";
+import { byCommit, revisionLabel } from "./project-files/file-filter";
+import { HistoryFiles } from "./project-files/history-files";
+import { FILES_PARAMS, HistoryViewSwitch, showsFiles } from "./project-files/history-view-switch";
+import { inProject, listedFile, projectFileOf, type ProjectFiles } from "./project-files/file-tree";
+import type { OpenVisualizer } from "./project-files/selected-file";
+import { FileHistoryHeading, FileHistoryNote, fileHistoryContentUrl, type FileHistory, type FileHistoryEntry } from "./file-history";
+import { comparesAsDocument, opensUnderName } from "./history-file-open";
 
 interface Release {
     tag: string;
@@ -65,14 +81,19 @@ interface KicadChanges {
     other: number;
 }
 
-interface Commit {
+interface Commit extends FileHistoryEntry {
     hash: string;
-    full_hash: string;
     author: string;
     email: string;
     date: string;
     message: string;
     kicad_changes?: KicadChanges;
+    /** The project file's name in this commit, when it was not today's. */
+    earlier_project_file?: string | null;
+    /** The project's folder in this commit. */
+    project_folder?: string | null;
+    /** In a file's history, false when the project cannot be opened at this commit. */
+    project_present?: boolean;
 }
 
 interface ReleasesResponse {
@@ -91,6 +112,13 @@ interface CommitsResponse {
     offset: number;
     /** The checkout's HEAD, listed or not. */
     head?: string | null;
+    /** The rest is only in a file's history. */
+    path?: string;
+    last_version?: { commit: string; path: string } | null;
+    links?: FileHistory["links"];
+    in_other_project?: boolean;
+    /** The revision this history is of. */
+    resolved_ref_sha?: string;
 }
 
 const COMMITS_PAGE_SIZE_OPTIONS = [25, 50, 100, 200] as const;
@@ -101,7 +129,7 @@ interface HistoryViewerProps {
     projectId: string;
     branchRef?: string | null;
     onViewCommit: (commitHash: string) => void;
-    onOpenVisualizer: (commitHash: string, tab?: string) => void;
+    onOpenVisualizer: OpenVisualizer;
     canCompareDiffs: boolean;
     canComment: boolean;
     active?: boolean;
@@ -129,12 +157,9 @@ function KicadChip({ icon: Icon, label, count, color }: {
 // is actually checked out, without making the remote tip look like HEAD.
 function LocalHeadMarker() {
     return (
-        <span
-            className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted-foreground"
-            title="This commit is checked out in the project's local clone"
-        >
-            local HEAD
-        </span>
+        <Badge className="h-5 px-2" title="This commit is checked out in the project's local clone">
+            Local HEAD
+        </Badge>
     );
 }
 
@@ -143,7 +168,7 @@ interface CommitItemProps {
     projectId: string;
     commitUi: CommitUiStore;
     onViewCommit: (hash: string) => void;
-    onOpenVisualizer: (hash: string, tab?: string) => void;
+    onOpenVisualizer: OpenVisualizer;
     isBase: boolean;
     isCompare: boolean;
     onSetBase: () => void;
@@ -153,6 +178,15 @@ interface CommitItemProps {
     highlighted?: boolean;
     // The checkout's HEAD, when it differs from the listed branch tip.
     isLocalHead?: boolean;
+    // The revision whose history this is: a commit from before the project moved folder is read through it.
+    historySha: string | null;
+    // Set when the list is one file's history.
+    fileHistory: FileHistory | null;
+    // With it, the project file as far as the list of files tells.
+    /** Undefined for a file that is not the project's. */
+    projectFile: string | null | undefined;
+    /** The files that were listed, if they were. */
+    files: ProjectFiles | null;
 }
 
 function OpenInKiCadButton({ projectId, commit }: { projectId: string; commit: Commit }) {
@@ -200,6 +234,10 @@ function CommitItem({
     selectable,
     highlighted = false,
     isLocalHead = false,
+    historySha,
+    fileHistory,
+    projectFile,
+    files,
 }: CommitItemProps) {
     const rowRef = useRef<HTMLDivElement | null>(null);
     // Bring the URL-named commit into view once, when it first mounts as highlighted.
@@ -217,7 +255,13 @@ function CommitItem({
     const [summaryLoading, setSummaryLoading] = useState(false);
     const [summaryError, setSummaryError] = useState<string | null>(null);
     const summaryAbortRef = useRef<AbortController | null>(null);
+    const summaryRequest = useRef<Promise<CommitSummary | null> | null>(null);
     const mountedRef = useRef(true);
+    const earlierName = commit.earlier_project_file;
+    const historyRef = earlierName ? historySha : null;
+    // A document needs only its own content, whether or not the project can be opened.
+    const comparesDocument = fileHistory !== null && comparesAsDocument(fileHistory.path);
+    const canOpenProject = earlierName ? opensUnderName(earlierName) : commit.project_present !== false;
 
     const handleCopy = async () => {
         try {
@@ -229,31 +273,44 @@ function CommitItem({
         }
     };
 
-    const loadSummary = useCallback(async () => {
-        if (summary || summaryLoading) return;
+    const readSummary = useCallback(async (): Promise<CommitSummary | null> => {
         setSummaryLoading(true);
         setSummaryError(null);
         const controller = new AbortController();
         summaryAbortRef.current = controller;
         try {
             const data = await fetchJson<CommitSummary>(
-                `/api/projects/${projectId}/commits/${commit.full_hash}/summary`,
+                `/api/projects/${projectId}/commits/${commit.full_hash}/summary${historyRef ? `?ref=${historyRef}` : ""}`,
                 { signal: controller.signal },
                 "Failed to load commit summary"
             );
             if (mountedRef.current) setSummary(data);
+            return data;
         } catch (e) {
-            if (e instanceof DOMException && e.name === "AbortError") return;
+            if (e instanceof DOMException && e.name === "AbortError") return null;
             if (mountedRef.current) {
                 setSummaryError(e instanceof Error ? e.message : "Failed to load");
             }
+            return null;
         } finally {
+            summaryRequest.current = null;
             if (mountedRef.current) setSummaryLoading(false);
             if (summaryAbortRef.current === controller) {
                 summaryAbortRef.current = null;
             }
         }
-    }, [projectId, commit.full_hash, summary, summaryLoading]);
+    }, [projectId, commit.full_hash, historyRef]);
+
+    const loadSummary = useCallback(async () => {
+        if (summary) return summary;
+        summaryRequest.current ??= readSummary();
+        return summaryRequest.current;
+    }, [readSummary, summary]);
+
+    // The file changed in this commit, so the commit's summary says it.
+    // The files that are listed say it at once; reading the commit's changes takes seconds in a large repository.
+    const isOutsideDesign = async (path: string) => listedFile(files, path)?.outside_design
+        ?? Boolean((await loadSummary())?.files.find((file) => file.path === path)?.outside_design);
 
     const commitHash = commit.full_hash;
     useEffect(() => {
@@ -263,7 +320,7 @@ function CommitItem({
     const handleExpand = () => {
         const next = !expanded;
         setExpanded(next);
-        if (next) loadSummary();
+        if (next) void loadSummary();
     };
 
     useEffect(() => {
@@ -294,18 +351,21 @@ function CommitItem({
                     <GitCommit className="h-4 w-4 text-muted-foreground" />
                 </div>
                 <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-4 mb-2">
-                        <button
-                            type="button"
-                            className="text-sm font-medium leading-relaxed text-left hover:underline flex items-center gap-1.5 min-w-0"
-                            onClick={handleExpand}
-                            aria-expanded={expanded}
-                        >
-                            {expanded
-                                ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                                : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
-                            <span className="truncate">{(commit.message || "").split('\n')[0]}</span>
-                        </button>
+                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-2">
+                        <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
+                            <button
+                                type="button"
+                                className="text-sm font-medium leading-relaxed text-left hover:underline flex items-center gap-1.5 min-w-0"
+                                onClick={handleExpand}
+                                aria-expanded={expanded}
+                            >
+                                {expanded
+                                    ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                    : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+                                <span className="truncate">{(commit.message || "").split('\n')[0]}</span>
+                            </button>
+                            {isLocalHead && <LocalHeadMarker />}
+                        </div>
                         <div className="flex items-center gap-1 flex-shrink-0">
                             <Tooltip>
                                 <TooltipTrigger asChild>
@@ -324,22 +384,39 @@ function CommitItem({
                                     {copied ? "Copied" : "Click to copy full hash"}
                                 </TooltipContent>
                             </Tooltip>
-                            {isLocalHead && <LocalHeadMarker />}
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-6 w-6 p-0"
-                                        onClick={() => onOpenVisualizer(commit.full_hash)}
-                                        aria-label={`Open commit ${commit.hash} in the visualizer`}
-                                    >
-                                        <Eye className="h-3 w-3" />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>Open this commit in the visualizer</TooltipContent>
-                            </Tooltip>
-                            <OpenInKiCadButton projectId={projectId} commit={commit} />
+                            {fileHistory && (
+                                <OpenFileAtCommit
+                                    projectId={projectId}
+                                    revision={historySha}
+                                    entry={commit}
+                                    history={fileHistory}
+                                    projectFile={canOpenProject ? earlierName ?? projectFile : undefined}
+                                    isOutsideDesign={isOutsideDesign}
+                                    onOpenVisualizer={({ tab, page }) => onOpenVisualizer(commit.full_hash, tab, page)}
+                                />
+                            )}
+                            {canOpenProject && (
+                                <>
+                                    {!fileHistory && (
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-6 w-6 p-0"
+                                                    onClick={() => onOpenVisualizer(commit.full_hash)}
+                                                    aria-label={`Open commit ${commit.hash} in the visualizer`}
+                                                >
+                                                    <Eye className="h-3 w-3" />
+                                                </Button>
+                                            </TooltipTrigger>
+                                            <TooltipContent>Open this commit in the visualizer</TooltipContent>
+                                        </Tooltip>
+                                    )}
+                                    {/* The agent opens the project file by its name of today. */}
+                                    {!earlierName && <OpenInKiCadButton projectId={projectId} commit={commit} />}
+                                </>
+                            )}
                             <Tooltip>
                                 <TooltipTrigger asChild>
                                     <Button
@@ -354,7 +431,7 @@ function CommitItem({
                                 </TooltipTrigger>
                                 <TooltipContent>View this commit in history</TooltipContent>
                             </Tooltip>
-                            {selectable && (
+                            {selectable && (comparesDocument ? !commit.removed : canOpenProject) && (
                                 <>
                                     <Button
                                         variant={isBase ? "secondary" : "ghost"}
@@ -380,11 +457,15 @@ function CommitItem({
                             )}
                         </div>
                     </div>
+                    {fileHistory && (
+                        <FileHistoryNote entry={commit} history={fileHistory} />
+                    )}
                     <div className="flex items-center gap-4 text-xs text-muted-foreground">
                         <div className="flex items-center gap-1">
                             <User className="h-3 w-3" />
                             {commit.author || "Unknown"}
                         </div>
+                        {earlierName && <EarlierNameNote name={earlierName} />}
                         {commit.kicad_changes && (
                             <div className="flex items-center gap-1">
                                 <KicadChip icon={CircuitBoard} label="Schematic" count={commit.kicad_changes.sch} color="text-primary" />
@@ -418,6 +499,8 @@ function CommitItem({
                             projectId={projectId}
                             commitHash={commit.full_hash}
                             onOpenVisualizer={onOpenVisualizer}
+                            earlierName={earlierName}
+                            historyRef={historyRef}
                         />
                     )}
                 </div>
@@ -445,22 +528,25 @@ export function HistoryViewer({
     // e.g. when the KiCad plugin opens "the commit I'm on". Distinct from the comparison
     // base/compare shas above, which drive the diff, not selection.
     const highlightedCommit = searchParams.get("commit");
-    const [releases, setReleases] = useState<Release[]>([]);
-    const [commits, setCommits] = useState<Commit[]>([]);
-    const [commitsHasMore, setCommitsHasMore] = useState(false);
-    const [releasesHasMore, setReleasesHasMore] = useState(false);
+    // A file named in the URL (?file=<path in the repository>) lists only its commits,
+    // up to the commit being viewed if there is one.
+    const file = searchParams.get("file");
+    // The Files view can also name a folder (?folder=<path in the repository>).
+    const filesView = showsFiles(searchParams);
+    const folder = (filesView && !file && searchParams.get("folder")) || null;
+    const selectedPath = file ?? folder;
+    const listRef = (selectedPath && highlightedCommit) || branchRef;
     const [commitsPage, setCommitsPage] = useState(0);
+    const [pagedPath, setPagedPath] = useState(selectedPath);
+    if (pagedPath !== selectedPath) {
+        setPagedPath(selectedPath);
+        setCommitsPage(0);
+    }
     const [commitsPageSize, setCommitsPageSize] = useState(DEFAULT_COMMITS_PAGE_SIZE);
     const [releasesPage, setReleasesPage] = useState(0);
     const commitListRef = useRef<HTMLDivElement | null>(null);
     const [commitUi] = useState<CommitUiStore>(() => new Map());
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [attempt, setAttempt] = useState(0);
     const [branchTipSha, setBranchTipSha] = useState<string | null>(null);
-    // The checkout's HEAD, read without a ref so Git resolves it locally
-    // rather than resolving the remote branch the list is showing.
-    const [localHeadSha, setLocalHeadSha] = useState<string | null>(null);
     const [copiedReleaseTag, setCopiedReleaseTag] = useState<string | null>(null);
     const [baseRevision, setBaseRevision] = useState<RevisionRef | null>(() => {
         const sha = comparisonUrl.base;
@@ -470,6 +556,7 @@ export function HistoryViewer({
         const sha = comparisonUrl.compare;
         return sha ? { sha, label: sha.slice(0, 10), kind: "commit" } : null;
     });
+    const cannotCompare = !(file && comparesAsDocument(file)) && movedBetween(baseRevision, compareRevision);
     // URL is the single open/close signal. Do not flip a local showDiff flag
     // before base/compare land — that raced the workspace URL watcher and
     // immediately closed the review.
@@ -514,18 +601,32 @@ export function HistoryViewer({
         });
     }, [setSearchParams]);
 
+    // Selected on its own, a document is compared by itself and not with the design.
+    const comparedDocument = file !== null && comparesAsDocument(file) ? file : null;
+    const versions = comparedDocument ? readVersions(searchParams) : null;
+
     const openComparison = useCallback((base: RevisionRef, compare: RevisionRef) => {
         setBaseRevision(base);
         setCompareRevision(compare);
+        if (comparedDocument) {
+            setSearchParams((current) => {
+                const next = new URLSearchParams(current);
+                next.set("versions", `${base.sha}..${compare.sha}`);
+                return next;
+            }, { replace: true });
+            return;
+        }
         setSearchParams(
             (current) =>
                 applyOpenComparisonParams(current, {
                     base: base.sha,
                     compare: compare.sha,
+                    // Chosen in the history of a board or a sheet, they are compared there.
+                    ...comparisonPlace(compare.path ?? base.path, compare.folder),
                 }),
             { replace: true },
         );
-    }, [setSearchParams]);
+    }, [comparedDocument, setSearchParams]);
 
     const setRevision = (slot: "base" | "compare", revision: RevisionRef) => {
         if (!canCompareDiffs) return;
@@ -544,6 +645,7 @@ export function HistoryViewer({
             const next = new URLSearchParams(current);
             next.set("section", "history");
             next.set("commit", commitHash);
+            for (const name of ["show", ...FILES_PARAMS]) next.delete(name);
             return next;
         }, { replace: true });
         onViewCommit(commitHash);
@@ -559,104 +661,79 @@ export function HistoryViewer({
         }
     }, []);
 
+    const releaseQuery = new URLSearchParams();
+    if (branchRef) releaseQuery.set("ref", branchRef);
+    releaseQuery.set("limit", String(RELEASES_PAGE_SIZE));
+    releaseQuery.set("offset", String(releasesPage * RELEASES_PAGE_SIZE));
+    releaseQuery.set("include_total", "false");
+    // One file's history has no releases, except beside the files.
+    const showsReleases = !file || filesView;
+    const releasesRead = useCachedFetch<ReleasesResponse>(
+        showsReleases ? `/api/projects/${projectId}/releases?${releaseQuery}` : null, "Failed to load releases", active,
+    );
+    const releases = showsReleases ? releasesRead.data?.releases ?? [] : [];
+    const releasesHasMore = Boolean(releasesRead.data?.has_more);
+
+    const commitQuery = new URLSearchParams();
+    if (listRef) commitQuery.set("ref", listRef);
+    commitQuery.set("limit", String(commitsPageSize));
+    commitQuery.set("offset", String(commitsPage * commitsPageSize));
+    if (file) commitQuery.set("path", file);
+    else commitQuery.set("include_total", "false");
+    if (folder) commitQuery.set("folder", folder);
+    const commitsRead = useCachedFetch<CommitsResponse>(
+        `/api/projects/${projectId}/${file ? "file-history" : "commits"}?${commitQuery}`, "Failed to load commits", active,
+    );
+    const page = commitsRead.data;
+    const commits = useMemo(() => page?.commits ?? [], [page]);
+    const commitsHasMore = Boolean(page?.has_more);
+    // The revision the list resolved to, and the checkout's HEAD, which rides
+    // along with every page: it need not be listed at all.
+    const historySha = page?.resolved_ref_sha ?? null;
+    const localHeadSha = page?.head ?? null;
+    // Of the list on screen, which is still the last one while another loads.
+    const fileHistory = useMemo<FileHistory | null>(() => page && commitsRead.url?.includes("/file-history?") ? {
+        path: page.path ?? "",
+        links: page.links ?? [],
+        in_other_project: Boolean(page.in_other_project),
+    } : null, [page, commitsRead.url]);
+    if (page && !commitsRead.busy && commitsPage === 0 && !selectedPath) {
+        const tip = commits[0]?.full_hash ?? null;
+        if (tip !== branchTipSha) setBranchTipSha(tip);
+    }
+
+    // The files are read when they are shown, or about to be.
+    const [filesSoon, setFilesSoon] = useState(false);
+    const filesRevision = highlightedCommit ?? branchRef;
+    const filesQuery = new URLSearchParams();
+    if (filesRevision) filesQuery.set("commit", filesRevision);
+    // The list starts from the project's folder, or from one around it (?root=/<path in the repository>).
+    const filesRoot = searchParams.get("root");
+    if (filesRoot !== null) filesQuery.set("folder", filesRoot.replace(/^\//, ""));
+    const filesRead = useCachedFetch<ProjectFiles>(
+        filesView || filesSoon ? `/api/projects/${projectId}/project-files?${filesQuery}` : null, "Failed to load the files", active,
+    );
+    const last = fileHistory && page?.last_version;
+    const lastVersion = last ? {
+        name: last.path.slice(last.path.lastIndexOf("/") + 1),
+        url: fileHistoryContentUrl(projectId, historySha, { full_hash: last.commit }, fileHistory),
+    } : null;
+    const releaseRevisions = byCommit(releases.map((release) => ({ sha: release.full_hash, label: release.tag })));
+    const baseIsRelease = releaseRevisions.some((release) => release.sha === baseRevision?.sha);
+    let projectFile: string | null | undefined = null;
+    if (filesRead.data) {
+        const outside = file !== null && inProject(filesRead.data.project_folder, file) === null;
+        projectFile = outside ? undefined : projectFileOf(filesRead.data);
+    }
+    const error = [...new Set([showsReleases ? releasesRead.error : undefined, commitsRead.error])].filter(Boolean).join(". ") || null;
+
+    // Coming to a file or to the files, not switching to them, shows them: they are below the releases.
+    const listSectionRef = useRef<HTMLDivElement | null>(null);
+    const ready = commitsRead.url !== null && (!showsReleases || releasesRead.url !== null);
     useEffect(() => {
-        const controller = new AbortController();
-        setLoading(true);
-        setError(null);
-
-        const fetchHistory = async () => {
-            const params = new URLSearchParams();
-            if (branchRef) params.set("ref", branchRef);
-            params.set("limit", String(commitsPageSize));
-            params.set("offset", String(commitsPage * commitsPageSize));
-            params.set("include_total", "false");
-            const commitsQuery = params.toString();
-
-            const releaseParams = new URLSearchParams();
-            if (branchRef) releaseParams.set("ref", branchRef);
-            releaseParams.set("limit", String(RELEASES_PAGE_SIZE));
-            releaseParams.set("offset", String(releasesPage * RELEASES_PAGE_SIZE));
-            releaseParams.set("include_total", "false");
-            const releasesQuery = releaseParams.toString();
-
-            const [releasesResult, commitsResult] = await Promise.allSettled([
-                fetchJson<ReleasesResponse>(
-                    `/api/projects/${projectId}/releases?${releasesQuery}`,
-                    { signal: controller.signal },
-                    "Failed to load releases"
-                ),
-                fetchJson<CommitsResponse>(
-                    `/api/projects/${projectId}/commits?${commitsQuery}`,
-                    { signal: controller.signal },
-                    "Failed to load commits"
-                ),
-            ]);
-
-            if (controller.signal.aborted) {
-                return;
-            }
-
-            if (releasesResult.status === "fulfilled") {
-                setReleases(releasesResult.value.releases || []);
-                setReleasesHasMore(Boolean(releasesResult.value.has_more));
-            } else {
-                setReleases([]);
-                setReleasesHasMore(false);
-            }
-
-            if (commitsResult.status === "fulfilled") {
-                setCommits(commitsResult.value.commits || []);
-                if (commitsPage === 0) {
-                    setBranchTipSha(
-                        commitsResult.value.commits?.[0]?.full_hash ?? null,
-                    );
-                }
-                setCommitsHasMore(Boolean(commitsResult.value.has_more));
-            } else {
-                setCommits([]);
-                setCommitsHasMore(false);
-            }
-
-            // The checkout's HEAD rides along with every page: the list resolves
-            // `branchRef` (the remote tip) and, for a Type-2 subproject, only
-            // commits touching it, so HEAD need not be listed at all.
-            setLocalHeadSha(commitsResult.status === "fulfilled" ? commitsResult.value.head ?? null : null);
-
-            if (releasesResult.status === "rejected" && commitsResult.status === "rejected") {
-                const releaseMessage =
-                    releasesResult.reason instanceof Error ? releasesResult.reason.message : "Failed to load releases";
-                const commitMessage =
-                    commitsResult.reason instanceof Error ? commitsResult.reason.message : "Failed to load commits";
-                setError(releaseMessage === commitMessage ? commitMessage : `${releaseMessage}. ${commitMessage}`);
-            } else if (releasesResult.status === "rejected") {
-                const releaseMessage =
-                    releasesResult.reason instanceof Error ? releasesResult.reason.message : "Failed to load releases";
-                setError(releaseMessage);
-            } else if (commitsResult.status === "rejected") {
-                const commitMessage =
-                    commitsResult.reason instanceof Error ? commitsResult.reason.message : "Failed to load commits";
-                setError(commitMessage);
-            } else {
-                setError(null);
-            }
-
-            setLoading(false);
-        };
-
-        fetchHistory().catch((err: unknown) => {
-            if (controller.signal.aborted) {
-                return;
-            }
-            if (err instanceof DOMException && err.name === "AbortError") {
-                return;
-            }
-            console.error("Failed to fetch history", err);
-            setError("Failed to load history");
-            setLoading(false);
-        });
-
-        return () => controller.abort();
-    }, [projectId, branchRef, commitsPage, commitsPageSize, releasesPage, attempt]);
+        if (active && ready && (filesView || file)) listSectionRef.current?.scrollIntoView({ block: "start" });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [active, ready]);
 
     // A long page renders only the commits near the viewport; the commit the URL
     // names stays mounted so it can scroll itself into view.
@@ -665,7 +742,7 @@ export function HistoryViewer({
         : -1;
     const shownCommits = useWindowedRows(commits.length, commitListRef, highlightedIndex);
 
-    if (loading) {
+    if (!ready) {
         return (
             <div className="space-y-6">
                 <Skeleton className="h-32 w-full" />
@@ -674,7 +751,16 @@ export function HistoryViewer({
         );
     }
 
-    const headNotice = localHeadNote(
+    const versionOf = (path: string, sha: string) => {
+        const chosen = [baseRevision, compareRevision].find((revision) => revision?.sha === sha);
+        const message = commits.find((commit) => commit.full_hash === sha)?.message.split("\n")[0];
+        return {
+            label: chosen?.label ?? (message || revisionLabel(releaseRevisions, sha)),
+            url: fileHistoryContentUrl(projectId, historySha, { full_hash: sha }, { path }),
+        };
+    };
+
+    const headNotice = selectedPath ? null : localHeadNote(
         branchTipSha,
         localHeadSha,
         commits.map((commit) => commit.full_hash),
@@ -683,7 +769,7 @@ export function HistoryViewer({
     return (
         <div className="space-y-8">
             {error && (
-                <LoadError error={error} onRetry={() => setAttempt((count) => count + 1)} />
+                <LoadError error={error} onRetry={() => [releasesRead, commitsRead].filter((read) => read.error).forEach((read) => read.retry())} />
             )}
 
             {/* Design Comparison Workspace */}
@@ -706,6 +792,19 @@ export function HistoryViewer({
                         />
                     </Suspense>
                 </ErrorBoundary>
+            )}
+
+            {active && comparedDocument && versions && (
+                <DocumentComparison
+                    name={comparedDocument.slice(comparedDocument.lastIndexOf("/") + 1)}
+                    base={versionOf(comparedDocument, versions[0])}
+                    compare={versionOf(comparedDocument, versions[1])}
+                    onClose={() => setSearchParams((current) => {
+                        const next = new URLSearchParams(current);
+                        next.delete("versions");
+                        return next;
+                    }, { replace: true })}
+                />
             )}
 
             {/* Releases Section */}
@@ -741,16 +840,34 @@ export function HistoryViewer({
                                                 {copiedReleaseTag === release.tag ? "Copied" : "Click to copy full hash"}
                                             </TooltipContent>
                                         </Tooltip>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="h-6 w-6 p-0"
-                                            onClick={() => handleViewCommitLocal(release.full_hash)}
-                                            title="View this release"
-                                            aria-label={`View release ${release.tag} in history`}
-                                        >
-                                            <Eye className="h-3 w-3" />
-                                        </Button>
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-6 w-6 p-0"
+                                                    onClick={() => onOpenVisualizer(release.full_hash)}
+                                                    aria-label={`Open release ${release.tag} in the visualizer`}
+                                                >
+                                                    <Eye className="h-3 w-3" />
+                                                </Button>
+                                            </TooltipTrigger>
+                                            <TooltipContent>Open this release in the visualizer</TooltipContent>
+                                        </Tooltip>
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-6 w-6 p-0"
+                                                    onClick={() => handleViewCommitLocal(release.full_hash)}
+                                                    aria-label={`View release ${release.tag} in history`}
+                                                >
+                                                    <GitBranch className="h-3 w-3" />
+                                                </Button>
+                                            </TooltipTrigger>
+                                            <TooltipContent>View this release in history</TooltipContent>
+                                        </Tooltip>
                                     </div>
                                 </div>
                                 <p className="text-sm text-muted-foreground mb-2 line-clamp-2">
@@ -808,9 +925,10 @@ export function HistoryViewer({
             )}
 
             {/* Commits Section */}
-            <div className="space-y-4">
-                <WorkspaceSectionHeading as="h3" icon={GitCommit} title="Commits">
-                    <span className="text-xs text-muted-foreground">Per page</span>
+            <div ref={listSectionRef} className="space-y-4">
+                <WorkspaceSectionHeading as="h3" icon={filesView ? Folder : GitCommit} title={filesView ? "Files" : "Commits"}>
+                    <HistoryViewSwitch onFilesSoon={() => setFilesSoon(true)} />
+                    <span className="ml-2 text-xs text-muted-foreground">Per page</span>
                     <Select
                         value={String(commitsPageSize)}
                         onValueChange={(value) => {
@@ -831,63 +949,108 @@ export function HistoryViewer({
                     </Select>
                 </WorkspaceSectionHeading>
 
-                {headNotice && (
-                    <p className="text-xs text-muted-foreground">{headNotice}</p>
-                )}
-
-                {commits.length === 0 ? (
-                    !error && <EmptyState icon={GitCommit} title="No commits found" />
-                ) : (
-                    <div ref={commitListRef}>
-                        {shownCommits.before > 0 ? (
-                            <div aria-hidden="true" style={{ height: shownCommits.before }} />
-                        ) : null}
-                        {commits.slice(shownCommits.start, shownCommits.end).map((commit, offset) => (
-                            <div
-                                key={commit.full_hash}
-                                data-row
-                                className={shownCommits.start + offset < commits.length - 1 ? "pb-3" : undefined}
-                            >
-                                <CommitItem
-                                    commit={commit}
-                                    projectId={projectId}
-                                    commitUi={commitUi}
-                                    onViewCommit={handleViewCommitLocal}
-                                    onOpenVisualizer={onOpenVisualizer}
-                                    isBase={baseRevision?.sha === commit.full_hash}
-                                    isCompare={compareRevision?.sha === commit.full_hash}
-                                    isLocalHead={isLocalHeadCommit(commit.full_hash, branchTipSha, localHeadSha)}
-                                    highlighted={highlightedCommit === commit.full_hash}
-                                    onSetBase={() => setRevision("base", {
-                                        sha: commit.full_hash,
-                                        label: commit.message.split("\n")[0] || commit.hash,
-                                        kind: "commit",
-                                    })}
-                                    onSetCompare={() => setRevision("compare", {
-                                        sha: commit.full_hash,
-                                        label: commit.message.split("\n")[0] || commit.hash,
-                                        kind: "commit",
-                                    })}
-                                    selectable={canCompareDiffs}
-                                />
-                            </div>
-                        ))}
-                        {shownCommits.after > 0 ? (
-                            <div aria-hidden="true" style={{ height: shownCommits.after }} />
-                        ) : null}
-                    </div>
-                )}
-                {(commitsPage > 0 || commitsHasMore) && (
-                    <LibraryPager
-                        className="border-t-0 bg-transparent px-0"
-                        label="Commit pages"
-                        page={commitsPage + 1}
-                        first={commitsPage * commitsPageSize + 1}
-                        last={commitsPage * commitsPageSize + commits.length}
-                        hasMore={commitsHasMore}
-                        onPage={(page) => setCommitsPage(page - 1)}
+                {file && !filesView && (
+                    <FileHistoryHeading
+                        path={file}
+                        onClear={() => setSearchParams((current) => {
+                            const next = new URLSearchParams(current);
+                            next.delete("file");
+                            return next;
+                        })}
                     />
                 )}
+
+                <HistoryFiles
+                    projectId={projectId}
+                    files={filesRead}
+                    shown={filesView}
+                    revisions={baseRevision && !baseIsRelease ? [...releaseRevisions, baseRevision] : releaseRevisions}
+                    lastVersion={lastVersion}
+                    onOpenVisualizer={onOpenVisualizer}
+                    onCompare={canCompareDiffs ? (base, head, path) => {
+                        const folder = filesRead.data?.project_folder;
+                        openComparison(
+                            { sha: base, label: revisionLabel(releaseRevisions, base), kind: "commit" },
+                            { sha: head, label: head.slice(0, 7), kind: "commit", folder, path },
+                        );
+                    } : undefined}
+                >
+                    <div
+                        aria-busy={commitsRead.busy || undefined}
+                        className={cn("space-y-4", commitsRead.busy && "opacity-60 transition-opacity delay-150")}
+                    >
+                        {headNotice && (
+                            <p className="text-xs text-muted-foreground">{headNotice}</p>
+                        )}
+
+                        {commits.length === 0 ? (
+                            !error && <EmptyState icon={GitCommit} title="No commits found" />
+                        ) : (
+                            <div ref={commitListRef}>
+                                {shownCommits.before > 0 ? (
+                                    <div aria-hidden="true" style={{ height: shownCommits.before }} />
+                                ) : null}
+                                {commits.slice(shownCommits.start, shownCommits.end).map((commit, offset) => (
+                                    <div
+                                        key={commit.full_hash}
+                                        data-row
+                                        className={shownCommits.start + offset < commits.length - 1 ? "pb-3" : undefined}
+                                    >
+                                        <CommitItem
+                                            commit={commit}
+                                            projectId={projectId}
+                                            commitUi={commitUi}
+                                            onViewCommit={handleViewCommitLocal}
+                                            onOpenVisualizer={onOpenVisualizer}
+                                            isBase={baseRevision?.sha === commit.full_hash}
+                                            isCompare={compareRevision?.sha === commit.full_hash}
+                                            isLocalHead={isLocalHeadCommit(commit.full_hash, branchTipSha, localHeadSha)}
+                                            highlighted={highlightedCommit === commit.full_hash}
+                                            historySha={historySha}
+                                            fileHistory={fileHistory}
+                                            projectFile={projectFile}
+                                            files={filesRead.data ?? null}
+                                            onSetBase={() => setRevision("base", {
+                                                sha: commit.full_hash,
+                                                label: commit.message.split("\n")[0] || commit.hash,
+                                                kind: "commit",
+                                                folder: commit.project_folder,
+                                                path: commit.path,
+                                            })}
+                                            onSetCompare={() => setRevision("compare", {
+                                                sha: commit.full_hash,
+                                                label: commit.message.split("\n")[0] || commit.hash,
+                                                kind: "commit",
+                                                folder: commit.project_folder,
+                                                path: commit.path,
+                                            })}
+                                            selectable={canCompareDiffs}
+                                        />
+                                    </div>
+                                ))}
+                                {shownCommits.after > 0 ? (
+                                    <div aria-hidden="true" style={{ height: shownCommits.after }} />
+                                ) : null}
+                            </div>
+                        )}
+                        {fileHistory?.in_other_project && !commitsHasMore && (
+                            <p className="text-xs text-muted-foreground">
+                                Part of this file&apos;s history is in another project.
+                            </p>
+                        )}
+                        {(commitsPage > 0 || commitsHasMore) && (
+                            <LibraryPager
+                                className="border-t-0 bg-transparent px-0"
+                                label="Commit pages"
+                                page={commitsPage + 1}
+                                first={commitsPage * commitsPageSize + 1}
+                                last={commitsPage * commitsPageSize + commits.length}
+                                hasMore={commitsHasMore}
+                                onPage={(page) => setCommitsPage(page - 1)}
+                            />
+                        )}
+                    </div>
+                </HistoryFiles>
             </div>
             {canCompareDiffs && (baseRevision || compareRevision) && (
                 <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-lg border bg-background/95 p-3 shadow-lg backdrop-blur">
@@ -898,6 +1061,11 @@ export function HistoryViewer({
                         <span className="mx-2 text-muted-foreground">→</span>
                         <span className="text-muted-foreground">Compare: </span>
                         <span className="font-medium">{compareRevision?.label ?? "Choose Compare below"}</span>
+                        {cannotCompare && (
+                            <p className="mt-1 text-warning">
+                                The project was in another folder in one of these commits, so they can&apos;t be compared.
+                            </p>
+                        )}
                     </div>
                     <Button
                         variant="outline"
@@ -913,7 +1081,8 @@ export function HistoryViewer({
                     </Button>
                     <Button
                         size="sm"
-                        disabled={!baseRevision || !compareRevision || baseRevision.sha === compareRevision.sha}
+                        disabled={!baseRevision || !compareRevision || baseRevision.sha === compareRevision.sha
+                            || cannotCompare}
                         onClick={() => {
                             if (baseRevision && compareRevision) {
                                 openComparison(baseRevision, compareRevision);

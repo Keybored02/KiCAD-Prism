@@ -15,6 +15,7 @@ if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
 from app.services.library_folder_import_service import (  # noqa: E402
+    SUPPORTED_SUFFIXES,
     configured_import_roots,
     build_folder_proposals,
     resolve_server_import_path,
@@ -132,6 +133,17 @@ class LibraryFolderImportTests(unittest.TestCase):
             {"symbol", "footprint", "3dmodel"},
         )
         self.assertFalse(proposal["findings"])
+
+    def test_a_spice_model_is_staged_whichever_usual_extension_it_has(self) -> None:
+        for name in ("part.lib", "part.sp", "part.ckt"):
+            with self.subTest(name=name):
+                symbol = self.SYMBOL.replace('"5V")', f'"5V") (property "Spice_Model" "{name}")')
+                proposals = self._proposals({
+                    "symbols/Devices.kicad_sym": symbol.encode(),
+                    f"spice/{name}": b".SUBCKT PART 1 2",
+                })
+                self.assertIn("spice", {asset["asset_type"] for asset in proposals[0]["assets"]})
+                self.assertIn(Path(name).suffix, SUPPORTED_SUFFIXES)
 
     def test_an_ambiguous_model_is_reported_as_ambiguous(self) -> None:
         """Discovery shows two candidate models; the proposal must say the same.

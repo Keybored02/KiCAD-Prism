@@ -18,11 +18,7 @@ import {
     comparisonIsOpen,
     readComparisonUrlState,
 } from "@/components/design-comparison/comparison-url";
-import {
-    ProjectSectionPanel,
-    useVisitedProjectSections,
-    type ProjectSection,
-} from "./project-section-cache";
+import { ProjectSectionPanel, useVisitedProjectSections } from "./project-section-cache";
 
 import { VISUALIZER_DESIGN_SEARCH_SLOT_ID } from "@/lib/design-search";
 import { installPrismScriptApi } from "@/lib/prism-script-api";
@@ -32,11 +28,16 @@ import { getDisplayName } from "@/lib/project-display-name";
 import { HelpMenu } from "@/features/bug-report/help-menu";
 import { LibraryUsageButton } from "@/features/library-usage/library-usage-button";
 import { canOpenSupply } from "@/lib/roles";
+import { BoardSwitcher } from "./project-detail/board-switcher";
 import { BranchSelect, type ProjectBranch } from "./project-detail/branch-select";
 import { KicadVersions } from "./project-detail/kicad-versions";
 import { ProjectActionsMenu } from "./project-detail/project-actions-menu";
-import { ProjectMobileNav, ProjectSidebar, projectNavItems } from "./project-detail/project-nav";
+import { ProjectMobileNav, ProjectSidebar } from "./project-detail/project-nav";
+import { availableSections, projectSection, type ProjectSection } from "./project-detail/project-sections";
 import { RevisionBanner } from "./project-detail/revision-banner";
+import { documentationLinkPath, projectFileUrl, readmeLinkUrl } from "@/components/documentation-links";
+import { opensInDialog } from "@/components/history-file-open";
+import { FileDialog } from "@/components/file-dialog";
 
 const WorkflowsPanel = lazy(() =>
     import("./project-detail/workflows-panel").then((module) => ({ default: module.WorkflowsPanel }))
@@ -99,20 +100,7 @@ const NO_BRANCHES: ProjectBranch[] = [];
 const projectBranchesKey = (projectId: string) => ["project", projectId, "branches"] as const;
 
 function sectionFromSearchParams(searchParams: URLSearchParams): ProjectSection {
-    const section = searchParams.get("section");
-    if (
-        section === "history"
-        || section === "visualizers"
-        || section === "assets"
-        || section === "documentation"
-        || section === "workflows"
-        || section === "release-studio"
-        || section === "supply"
-        || section === "simulation-studio"
-    ) {
-        return section;
-    }
-    return "overview";
+    return projectSection(searchParams.get("section")).id;
 }
 
 // react-doctor-disable-next-line no-giant-component - page aggregating tabs, builds, and branch state for one project
@@ -125,6 +113,8 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
     // Where the Supply section puts its buttons: on its title row, a little higher than its own controls.
     const [supplyActions, setSupplyActions] = useState<HTMLElement | null>(null);
     const [readme, setReadme] = useState<string>("");
+    // A Markdown file that the README links to.
+    const [readmeDoc, setReadmeDoc] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [activeSection, setActiveSection] = useState<ProjectSection>(() => (
         sectionFromSearchParams(searchParams)
@@ -214,9 +204,11 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
 
     const visitedSections = useVisitedProjectSections(projectId, activeSection);
     const navItems = useMemo(
-        () => projectNavItems(user?.role, simStudioAvailable),
+        () => availableSections(user?.role, simStudioAvailable),
         [user?.role, simStudioAvailable],
     );
+
+    const sectionInfo = projectSection(activeSection);
 
     const handleSectionChange = (section: ProjectSection) => {
         if (section === "visualizers" && !currentCommit && activeCommit) {
@@ -233,27 +225,30 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
         const next = new URLSearchParams(searchParams);
         next.set("section", "history");
         next.set("commit", commitHash);
+        for (const name of ["show", "file", "folder"]) next.delete(name);
         setSearchParams(next);
     };
 
     // Open the design at a commit directly in the visualizer, read-only. Distinct
     // from handleViewCommit, which keeps you in the history section. An optional
-    // tab opens straight onto a specific view (e.g. a changed .kicad_pcb).
-    const handleOpenCommitVisualizer = (commitHash: string, tab?: string) => {
+    // tab opens straight onto a specific view (e.g. a changed .kicad_pcb), and
+    // a page onto one sheet of the schematic.
+    const handleOpenCommitVisualizer = (commitHash: string, tab?: string, page?: string) => {
         const next = new URLSearchParams(searchParams);
         next.set("section", "visualizers");
         next.set("commit", commitHash);
         if (tab) next.set("tab", tab);
         else next.delete("tab");
+        if (page) next.set("page", page);
+        else next.delete("page");
         setSearchParams(next);
     };
 
     const handleResetToLatest = () => {
-        if (currentCommit && selectedBranchRef) {
-            setSearchParams({ branch: selectedBranchRef });
-            return;
-        }
-        setSearchParams({});
+        // Only the revision goes: the section and what is open in it stay.
+        const next = new URLSearchParams(searchParams);
+        next.delete(currentCommit ? "commit" : "branch");
+        setSearchParams(next);
     };
 
     const handleBranchChange = (branchRef: string) => {
@@ -449,7 +444,11 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                         "truncate text-base font-semibold tracking-tight",
                         activeSection === "visualizers" ? "" : "max-w-[200px] md:max-w-none",
                     )}>
-                        {project ? getDisplayName(project) : ""}
+                        <BoardSwitcher
+                            projectId={project.id}
+                            name={getDisplayName(project)}
+                            revision={currentCommit ?? (selectedBranchRef ? activeCommit : null)}
+                        />
                     </h1>
                     <p className={cn(
                         "truncate text-xs text-muted-foreground",
@@ -501,6 +500,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                 {projectId && (
                     <ProjectActionsMenu
                         projectId={projectId}
+                        revision={currentCommit ?? selectedBranchRef}
                         canManage={canMutateProject}
                         isAdmin={canAdministerWorkspace(user?.role)}
                     />
@@ -511,9 +511,12 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
 
             {(currentCommit || selectedBranch) && (
                 <RevisionBanner
+                    section={sectionInfo}
                     commit={currentCommit}
                     branchRef={selectedBranch?.ref || selectedBranchRef}
                     branchHash={selectedBranch?.hash ?? null}
+                    checkoutBranch={currentBranch?.name ?? null}
+                    onCheckout={!currentCommit && !!selectedBranch?.is_current}
                     commitsBehind={commitsBehind}
                     onReset={handleResetToLatest}
                 />
@@ -524,7 +527,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                     items={navItems}
                     active={activeSection}
                     onSelect={handleSectionChange}
-                    railByDefault={activeSection === "visualizers" || activeSection === "simulation-studio"}
+                    railByDefault={sectionInfo.rail ?? false}
                 />
 
                 <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -544,10 +547,23 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                                             <MarkdownContent
                                                 content={readme}
                                                 resolveImageSrc={resolveProjectAssetSrc}
+                                                resolveLink={(href) => {
+                                                    const url = readmeLinkUrl(project.id, href, activeCommit);
+                                                    if (!url) return undefined;
+                                                    const path = documentationLinkPath("", href) ?? "";
+                                                    return { url, onOpen: opensInDialog(path) ? () => setReadmeDoc(path) : undefined };
+                                                }}
                                             />
                                         </Suspense>
                                     ) : (
                                         <EmptyState icon={FileText} title="No README.md" />
+                                    )}
+                                    {readmeDoc && (
+                                        <FileDialog
+                                            path={readmeDoc}
+                                            fileUrl={(path) => projectFileUrl(project.id, path, activeCommit)}
+                                            onClose={() => setReadmeDoc(null)}
+                                        />
                                     )}
                                 </div>
                             </ErrorBoundary>
@@ -590,6 +606,7 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                         <ProjectSectionPanel
                             key={`${projectId}:history`}
                             active={activeSection === "history"}
+                            className="themed-scrollbar"
                         >
                             <Heading as="h2" level="section" className="mb-4">History</Heading>
                             {projectId && (
@@ -700,7 +717,12 @@ export function ProjectDetailPage({ user }: { user: User | null }) {
                         >
                             <ErrorBoundary label="the workflows panel" resetKeys={[projectId]}>
                                 <Suspense fallback={<LoadingState label="Loading workflows" />}>
-                                    <WorkflowsPanel projectId={projectId!} user={user} canRun={canMutateProject} />
+                                    <WorkflowsPanel
+                                        projectId={projectId!}
+                                        user={user}
+                                        canRun={canMutateProject}
+                                        checkoutBranch={currentBranch?.name ?? null}
+                                    />
                                 </Suspense>
                             </ErrorBoundary>
                         </ProjectSectionPanel>

@@ -1,11 +1,12 @@
 import { useEffect, useState, type ComponentType } from "react";
-import { FileText, Image as ImageIcon, Loader2, Package } from "lucide-react";
+import { FileText, Image as ImageIcon, Loader2, Package, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Heading } from "@/components/ui/heading";
 import { fetchApi, readApiError } from "@/lib/api";
-import { watchPrismJob } from "@/lib/jobs";
+import { watchPrismJob, type PrismJobStatus } from "@/lib/jobs";
 import type { User } from "@/types/auth";
 
 interface WorkflowJobResponse {
@@ -20,11 +21,34 @@ const WORKFLOW_NAMES = {
 
 type WorkflowType = keyof typeof WORKFLOW_NAMES;
 
+type SyncProblem = {
+    /** The commit that holds the generated files, when it was made. */
+    commit: string;
+    reason: string;
+};
+
+/** Why a completed workflow left its files off the remote. The job itself reports this only as a warning. */
+function syncProblem(job: PrismJobStatus): SyncProblem | null {
+    const result = job.result_metadata as { generated_commit?: string; warnings?: string[] } | undefined;
+    if (job.status !== "completed" || !result?.warnings?.length) return null;
+    return {
+        commit: result.generated_commit ?? "",
+        reason: result.warnings.join("\n").replace(/^Git sync warning: /gm, ""),
+    };
+}
+
 /** Run the project's design, manufacturing and render workflows and follow their logs. */
-export function WorkflowsPanel({ projectId, user, canRun }: { projectId: string, user: User | null, canRun: boolean }) {
+export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
+    projectId: string;
+    user: User | null;
+    canRun: boolean;
+    /** The branch Prism has checked out, when it is known. */
+    checkoutBranch: string | null;
+}) {
     const [runningJob, setRunningJob] = useState<{ id: string, type: WorkflowType } | null>(null);
     const [logs, setLogs] = useState<string[]>([]);
     const [status, setStatus] = useState<string>("idle");
+    const [problem, setProblem] = useState<SyncProblem | null>(null);
 
     useEffect(() => {
         if (!runningJob) return;
@@ -35,6 +59,7 @@ export function WorkflowsPanel({ projectId, user, canRun }: { projectId: string,
             onUpdate: (job, nextLogs) => {
                 setLogs(nextLogs);
                 setStatus(job.status);
+                setProblem(syncProblem(job));
             },
         }).catch((error: unknown) => {
             if (error instanceof DOMException && error.name === "AbortError") return;
@@ -53,6 +78,7 @@ export function WorkflowsPanel({ projectId, user, canRun }: { projectId: string,
             return;
         }
         setLogs([]);
+        setProblem(null);
         setStatus("running");
         try {
             const res = await fetchApi(`/api/projects/${projectId}/workflows`, {
@@ -81,7 +107,13 @@ export function WorkflowsPanel({ projectId, user, canRun }: { projectId: string,
 
     return (
         <div className="max-w-5xl">
-            <Heading as="h2" level="section" className="mb-4">Workflows</Heading>
+            <Heading as="h2" level="section">Workflows</Heading>
+            <p className="mb-6 mt-1 text-sm text-muted-foreground">
+                Workflows run on {checkoutBranch
+                    ? <>the checkout of <span className="font-medium text-foreground">{checkoutBranch}</span></>
+                    : "Prism's checkout"}.
+                {" "}The files they generate are committed there and pushed to the remote.
+            </p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
                 <WorkflowCard
                     title={WORKFLOW_NAMES.design}
@@ -106,8 +138,27 @@ export function WorkflowsPanel({ projectId, user, canRun }: { projectId: string,
                 />
             </div>
 
+            {problem && <SyncProblemAlert problem={problem} />}
+
             {runningJob && <WorkflowLog name={WORKFLOW_NAMES[runningJob.type]} status={status} lines={logs} />}
         </div>
+    );
+}
+
+function SyncProblemAlert({ problem }: { problem: SyncProblem }) {
+    return (
+        <Alert variant="warning" className="mb-6">
+            <TriangleAlert />
+            <AlertTitle>{problem.commit ? "The generated files were not pushed" : "The generated files were not committed"}</AlertTitle>
+            <AlertDescription>
+                <p>
+                    {problem.commit
+                        ? `They are in commit ${problem.commit.substring(0, 7)}, only in Prism's copy of the repository.`
+                        : "They are only in Prism's copy of the repository."}
+                </p>
+                <p className="whitespace-pre-wrap break-all font-mono">{problem.reason}</p>
+            </AlertDescription>
+        </Alert>
     );
 }
 

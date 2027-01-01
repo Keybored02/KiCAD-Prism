@@ -5,6 +5,7 @@ import mimetypes
 import os
 import posixpath
 import re
+from dataclasses import replace
 from pathlib import Path
 from typing import List, Optional
 
@@ -29,7 +30,9 @@ from app.api.ibom_page import ibom_page_response
 from app.api.projects_models import (
     CommitDistance,
     DetectedPaths,
+    DocFileChange,
     DocFileContent,
+    DocFileItem,
     ImportAccessHelp,
     JobStarted,
     ProjectBranches,
@@ -53,6 +56,7 @@ from app.api.projects_models import (
 from app.core.errors import caller_errors, value_errors_as
 from app.core.config import settings
 from app.core import policy
+from app.core.roles import Role
 from app.core.security import AuthenticatedUser, require_designer, require_viewer
 from app.services import (
     derived_assets,
@@ -61,8 +65,10 @@ from app.services import (
     git_remote_access,
     path_config_service,
     project_deletion,
+    project_files,
     project_import_service,
     project_outputs,
+    project_schematics,
     project_service,
     project_settings_service,
     report_links,
@@ -73,6 +79,8 @@ from app.services.git_service import (
     get_branches,
     get_commit_distance,
     get_commit_file_summary,
+    last_changes,
+    project_history_at,
     get_commits_page_with_head,
     get_releases,
     get_releases_filtered,
@@ -81,6 +89,7 @@ from app.services.git_service import (
 from app.services.git_failures import GitAccessError
 from app.services.git_remote_url import RemoteUrlError, parse_remote_url
 from app.services.path_config_service import PathConfig
+from app.services.project_history_scope import ProjectHistory, is_within
 
 logger = logging.getLogger(__name__)
 
@@ -760,6 +769,7 @@ def _project_files_response(
 async def download_file(
     project_id: str,
     path: str,
+    request: Request,
     type: str = "design",
     inline: bool = False,
     commit: Optional[str] = None,
@@ -775,7 +785,7 @@ async def download_file(
         inline: If True, serve as inline content (view in browser)
     """
     output_type = require_output_type(type)
-    return await run_large_read(_download_file_response, project_id, path, output_type, inline, commit, user)
+    return await run_large_read(_download_file_response, project_id, path, output_type, inline, commit, request, user)
 
 
 def _download_file_response(
@@ -784,20 +794,23 @@ def _download_file_response(
     output_type: str,
     inline: bool,
     commit: Optional[str],
+    request: Request,
     user: AuthenticatedUser,
 ):
     project = get_project_for_role_or_404(project_id, user.role)
 
     if commit:
-        config = project_outputs.path_config_at(project, commit)
+        folder = project_outputs.output_dir_in(project_outputs.path_config_at(project, commit), output_type)
         commit_file = project_outputs.read_commit_file(
             project,
             commit,
             path,
-            relative_prefix=project_outputs.output_dir_in(config, output_type),
+            relative_prefix=folder,
             not_found_detail="File not found",
         )
-        return commit_file_response(commit_file, inline=inline)
+        page = posixpath.join(folder.replace("\\", "/"), path)
+        report = _report_redirect(project, page, commit, request, user.role) if inline else None
+        return report or commit_file_response(commit_file, inline=inline)
 
     output_dir = project_outputs.output_dir(project, output_type)
 
@@ -809,6 +822,9 @@ def _download_file_response(
     if file_path.is_dir():
         raise HTTPException(status_code=400, detail="Cannot download directory")
 
+    report = _report_redirect(project, str(file_path), commit, request, user.role) if inline else None
+    if report:
+        return report
     disposition = "inline" if inline else "attachment"
     return FileResponse(
         file_path,
@@ -835,26 +851,52 @@ async def get_project_asset(
     """
     def _load():
         project = get_project_for_role_or_404(project_id, user.role)
-        if not report_links.is_page(asset_path):
-            return asset_response(project, asset_path, commit, request)
-        # A browser opening a page is sent to an address its files load from; anything else gets the page here.
-        # That address does not follow links out of a report, so it names where the page really is.
-        page = asset_path if commit else report_links.real_path(project.path, asset_path)
-        url = None
-        if page and report_links.is_page(page):
-            url = report_links.report_url(project_id, page, commit=commit, role=user.role)
-        if url and "text/html" in request.headers.get("accept", ""):
-            return RedirectResponse(url, status_code=307, headers={"Cache-Control": "no-store", "Vary": "Accept"})
-        response = asset_response(project, asset_path, commit, request)
-        response.headers.add_vary_header("Accept")
-        return response
+        return _asset_or_report(project, asset_path, commit, request, user.role)
 
     return await run_large_read(_load)
 
 
-def asset_response(
-    project: project_service.Project, asset_path: str, commit: Optional[str], request: Request
+def _report_redirect(
+    project: project_service.Project, path: str, commit: Optional[str], request: Request, role: str
+) -> Optional[RedirectResponse]:
+    """Where a browser opens an HTML page of the project so that the page's own files load too.
+
+    None for any other file, for a client that is not a browser opening a page, and for a page
+    that is not in the project's folder.
+    """
+    if not report_links.is_page(path) or "text/html" not in request.headers.get("accept", ""):
+        return None
+    # The address does not follow links out of a report, so it names where the page really is.
+    page = posixpath.normpath(path) if commit else report_links.real_path(project.path, path)
+    if not page or page.startswith("../") or not report_links.is_page(page):
+        return None
+    url = report_links.report_url(project.id, page, commit=commit, role=role)
+    if not url:
+        return None
+    return RedirectResponse(url, status_code=307, headers={"Cache-Control": "no-store", "Vary": "Accept"})
+
+
+def _asset_or_report(
+    project: project_service.Project, asset_path: str, commit: Optional[str], request: Request, role: str
 ):
+    if not report_links.is_page(asset_path):
+        return asset_response(project, asset_path, commit, request, role)
+    report = _report_redirect(project, asset_path, commit, request, role)
+    if report:
+        return report
+    response = asset_response(project, asset_path, commit, request, role)
+    response.headers.add_vary_header("Accept")
+    return response
+
+
+def asset_response(
+    project: project_service.Project, asset_path: str, commit: Optional[str], request: Request, role: Role
+):
+    def refuse_hidden(path: str) -> None:
+        folder = project_outputs.project_location(project).relative_path
+        if project_files.hidden_from(project, role)(posixpath.join(folder, path)):
+            raise HTTPException(status_code=404, detail="Asset not found")
+
     if commit:
         commit_file = project_outputs.read_commit_file(
             project,
@@ -862,32 +904,40 @@ def asset_response(
             asset_path,
             not_found_detail="Asset not found",
         )
+        refuse_hidden(commit_file.path)
         return commit_file_response(
             commit_file, inline=True, headers=revision_cache_headers(commit), request=request
         )
 
-    file_path = resolve_path_within_root(project.path, asset_path, invalid_detail="Invalid asset path")
+    real = resolve_path_within_root(project.path, asset_path, invalid_detail="Invalid asset path")
+    # Where the file really is: a link can lead into another project's folder.
+    refuse_hidden(real.relative_to(Path(project.path).resolve()).as_posix())
+    return _served_file(project.path, asset_path, "asset")
+
+
+def _served_file(root: str, path: str, kind: str) -> FileResponse:
+    file_path = resolve_path_within_root(root, path, invalid_detail=f"Invalid {kind} path")
 
     if not file_path.exists():
-        raise HTTPException(status_code=404, detail="Asset not found")
+        raise HTTPException(status_code=404, detail=f"{kind.capitalize()} not found")
 
     if file_path.is_dir():
         raise HTTPException(status_code=400, detail="Cannot serve directory")
 
     return FileResponse(file_path, headers=repository_file_headers(file_path.name))
 
-@router.get("/{project_id}/docs", response_model=List[file_service.FileItem], summary="List the documentation folder")
+@router.get("/{project_id}/docs", response_model=List[DocFileItem], summary="List the documentation folder")
 async def get_docs_files(
     project_id: str,
     commit: Optional[str] = None,
     user: AuthenticatedUser = Depends(require_viewer),
 ):
     """
-    List all files in the documentation folder.
+    List all files in the documentation folder, each with the commit that last changed it.
     """
     def _load():
         project = get_project_for_role_or_404(project_id, user.role)
-        return _docs_files_response(project, commit)
+        return _with_last_change(project, commit, _docs_files_response(project, commit))
 
     return await asyncio.to_thread(_load)
 
@@ -905,6 +955,23 @@ def _docs_files_response(project: project_service.Project, commit: Optional[str]
         return []  # Return empty list if docs not configured/found
 
     return file_service.get_files_recursive(docs_dir)
+
+
+def _with_last_change(
+    project: project_service.Project, commit: Optional[str], files: List[file_service.FileItem]
+) -> List[DocFileItem]:
+    if not files:
+        return []
+    repo_path, sub_path = project_outputs.repo_context(project)
+    config = project_outputs.path_config_at(project, commit)
+    folder = project_outputs.settings_path_in_repo(sub_path, config.documentation or "docs")
+    changes = last_changes(repo_path, commit, folder)
+    listed = []
+    for file in files:
+        path = posixpath.join(folder, file.path)
+        change = None if file.is_dir else changes.get(path)
+        listed.append(DocFileItem(**file.model_dump(), last_change=change and DocFileChange(path=path, **change)))
+    return listed
 
 @router.get("/{project_id}/docs/content", response_model=DocFileContent, summary="Read one documentation file")
 async def get_doc_file_content(
@@ -954,6 +1021,55 @@ def _doc_file_content_response(project: project_service.Project, path: str, comm
         ),
         "path": path,
     }
+
+@router.get(
+    "/{project_id}/docs/file",
+    responses={200: {"description": "The requested documentation file.", "content": {"*/*": {}}}},
+    summary="Serve one documentation file as it is",
+)
+async def get_doc_file(
+    project_id: str,
+    path: str,
+    request: Request,
+    commit: Optional[str] = None,
+    user: AuthenticatedUser = Depends(require_viewer),
+):
+    """
+    Serve a file for download, or an image a document shows.
+
+    `path` starts from the documentation folder, or from the repository when it
+    begins with `/`. It may leave the folder (`../images/board.png`) but not the
+    project.
+    """
+    def _load():
+        project = get_project_for_role_or_404(project_id, user.role)
+        return _doc_file_response(project, path, commit, request, user.role)
+
+    return await run_large_read(_load)
+
+
+def _doc_file_response(
+    project: project_service.Project, path: str, commit: Optional[str], request: Request, role: str
+):
+    docs_path = (project_outputs.path_config_at(project, commit).documentation or "docs").replace("\\", "/")
+    if path.startswith("/"):
+        sub_path = project_outputs.repo_context(project)[1] or ""
+        path = posixpath.relpath(path, posixpath.join("/", sub_path, docs_path))
+    in_project = posixpath.normpath(posixpath.join(docs_path, path))
+    if not in_project.startswith("../"):
+        return _asset_or_report(project, in_project, commit, request, role)
+
+    # The project's settings may name a folder elsewhere in the repository; the path stays inside it.
+    path = posixpath.normpath(path)
+    if commit:
+        commit_file = project_outputs.read_commit_file(project, commit, path, relative_prefix=docs_path)
+        return commit_file_response(
+            commit_file, inline=True, headers=revision_cache_headers(commit), request=request
+        )
+    docs_dir = project_service.resolved_paths_for(project).documentation_dir
+    if not docs_dir:
+        raise HTTPException(status_code=404, detail="Documentation folder not found")
+    return _served_file(docs_dir, path, "file")
 
 @router.get(
     "/{project_id}/releases",
@@ -1032,16 +1148,23 @@ async def get_project_commits(
     offset: int = Query(default=0, ge=0),
     ref: Optional[str] = None,
     include_total: bool = Query(default=True),
+    folder: Optional[str] = Query(default=None, description="A folder, from the top of the repository"),
     user: AuthenticatedUser = Depends(require_viewer),
 ):
     """
     Get paginated commits for a project.
     For Type-2 projects, shows only commits affecting the subproject.
+    The list goes on through renames and moves of the project file: a commit from
+    before one has ``earlier_project_file``, and the project cannot be opened there.
     ``head`` is the checkout's HEAD, which a filtered or ``ref`` page may not list.
+    With ``folder``, only the commits that changed it, under the name it has now.
+    It can be outside the project's, without what the caller cannot see there.
     """
     def _load_commits():
         project = get_project_for_role_or_404(project_id, user.role)
         repo_path, history = project_outputs.history_context(project)
+        if folder:
+            history = _history_of_folder(project, history, folder, ref, user.role)
         return get_commits_page_with_head(
             repo_path,
             limit=limit,
@@ -1060,9 +1183,32 @@ async def get_project_commits(
     return page
 
 
-def _commit_summary_etag(commit_sha: str, relative_path: Optional[str]) -> str:
-    scope_hash = hashlib.sha256((relative_path or "").encode("utf-8")).hexdigest()[:12]
-    return f'"commit-summary-{commit_sha.lower()}-{scope_hash}"'
+def _history_of_folder(
+    project: project_service.Project, history: ProjectHistory, folder: str, ref: Optional[str], role: Role
+) -> ProjectHistory:
+    path = posixpath.normpath(folder.replace("\\", "/")).strip("/")
+    inside = project_outputs.project_location(project).relative_path
+    leaves = path == ".." or path.startswith("../")
+    if not leaves and inside and path != inside and not is_within(path, inside):
+        return project_files.folder_history(project, ref, path, role)
+    if leaves or project_files.hidden_from(project, role)(path):
+        raise HTTPException(status_code=404, detail="Folder not found")
+    return replace(history, folder="" if path == "." else path)
+
+
+def _moved_from(project: project_service.Project, commit: str, ref: Optional[str]) -> tuple[str, ...]:
+    """Where the project was at ``commit``, if the history of ``ref`` says it was in another folder."""
+
+    if not ref:
+        return ()
+    repo_path, history = project_outputs.history_context(project)
+    _sha, scope = project_history_at(repo_path, ref, history)
+    return scope.moved_from(resolve_commit_sha(repo_path, commit), history.relative_path)
+
+
+def _commit_summary_etag(commit_sha: str, relative_path: Optional[str], moved_from: tuple[str, ...]) -> str:
+    scope_hash = hashlib.sha256("\0".join([relative_path or "", *moved_from]).encode("utf-8")).hexdigest()[:12]
+    return f'"commit-summary-2-{commit_sha.lower()}-{scope_hash}"'
 
 
 @router.get(
@@ -1075,28 +1221,35 @@ async def get_project_commit_summary(
     commit_hash: str,
     request: Request,
     response: Response,
+    ref: Optional[str] = None,
     user: AuthenticatedUser = Depends(require_viewer),
 ):
     """
     Return files changed in a commit using Git's exact line statistics and
     explicit first-parent semantics.
-    For Type-2 projects, the file list is scoped to the subproject path.
+    For Type-2 projects, the file list is scoped to the subproject path. With
+    ``ref``, the revision whose history lists the commit, it also has the files
+    of a project that was in another folder then.
     """
     cache_headers = revision_cache_headers(commit_hash)
 
     def _load_summary():
         project = get_project_for_role_or_404(project_id, user.role)
         repo_path, relative_path = project_outputs.repo_context(project)
+        moved_from = _moved_from(project, commit_hash, ref)
         if _FULL_SHA_RE.fullmatch(commit_hash) and request.headers.get("if-none-match"):
             resolved_sha = resolve_commit_sha(repo_path, commit_hash)
-            etag = _commit_summary_etag(resolved_sha, relative_path)
+            etag = _commit_summary_etag(resolved_sha, relative_path, moved_from)
             if etag_matches(request, etag):
                 return etag, None
-        summary = get_commit_file_summary(repo_path, commit_hash, relative_path)
-        etag = _commit_summary_etag(str(summary["compare_commit"]), relative_path)
+        summary = get_commit_file_summary(repo_path, commit_hash, relative_path, moved_from)
+        etag = _commit_summary_etag(str(summary["compare_commit"]), relative_path, moved_from)
         if etag_matches(request, etag):
             return etag, None
-        return etag, summary
+        present = [file["path"] for file in summary["files"] if file["status"] != "removed"]
+        outside = project_schematics.outside_design(project_id, str(summary["compare_commit"]), present)
+        files = [{**file, "outside_design": file["path"] in outside} for file in summary["files"]]
+        return etag, {**summary, "files": files}
 
     etag, summary = await asyncio.to_thread(_load_summary)
     headers = {**cache_headers, "ETag": etag}
@@ -1113,13 +1266,15 @@ async def get_project_commit_summary(
 )
 async def get_project_commit_file(
     project_id: str,
+    request: Request,
     commit_hash: str,
     path: str,
+    ref: Optional[str] = None,
     user: AuthenticatedUser = Depends(require_viewer),
 ):
     """
     Serve one file from a commit as inline content, keyed by the repo-relative
-    path the commit summary returns. Used to open non-CAD files (PDFs, images)
+    path the commit summary returns for the same ``ref``. Used to open non-CAD files (PDFs, images)
     in the browser's own viewer rather than routing them to the visualizer.
 
     The mime type is guessed from the name, so a PDF is served as
@@ -1128,13 +1283,19 @@ async def get_project_commit_file(
     """
     def _load():
         project = get_project_for_role_or_404(project_id, user.role)
-        return _commit_file_response_for_project(project, commit_hash, path)
+        return _commit_file_response_for_project(project, commit_hash, path, ref, user.role)
 
-    return await run_large_read(_load)
+    def _open_report():
+        project = get_project_for_role_or_404(project_id, user.role)
+        folder = project_outputs.repo_context(project)[1] or "."
+        page = posixpath.relpath(posixpath.join("/", path), posixpath.join("/", folder))
+        return _report_redirect(project, page, commit_hash, request, user.role)
+
+    return await asyncio.to_thread(_open_report) or await run_large_read(_load)
 
 
 def _commit_file_response_for_project(
-    project: project_service.Project, commit_hash: str, path: str
+    project: project_service.Project, commit_hash: str, path: str, ref: Optional[str], role: Role
 ):
     repo_path, relative_path = project_outputs.repo_context(project)
 
@@ -1147,7 +1308,7 @@ def _commit_file_response_for_project(
         raise HTTPException(status_code=400, detail="Invalid file path")
     if relative_path:
         prefix = f"{posixpath.normpath(relative_path).strip('/')}/"
-        if not (normalized + "/").startswith(prefix):
+        if not (normalized + "/").startswith(prefix) and not _is_moved_file(project, commit_hash, normalized, ref):
             raise HTTPException(status_code=404, detail="File not found")
 
     commit_file = file_service.read_file_from_commit(
@@ -1156,7 +1317,20 @@ def _commit_file_response_for_project(
         normalized,
         not_found_detail="File not found",
     )
+    if project_files.hidden_from(project, role)(commit_file.path):
+        raise HTTPException(status_code=404, detail="File not found")
     return commit_file_response(commit_file, inline=True)
+
+
+def _is_moved_file(project: project_service.Project, commit: str, path: str, ref: Optional[str]) -> bool:
+    """Whether the commit summary lists ``path`` although it is outside the project's folder today."""
+
+    moved_from = _moved_from(project, commit, ref)
+    if not moved_from:
+        return False
+    repo_path, relative_path = project_outputs.repo_context(project)
+    files = get_commit_file_summary(repo_path, commit, relative_path, moved_from)["files"]
+    return any(file["path"] == path for file in files)
 
 
 @router.head(

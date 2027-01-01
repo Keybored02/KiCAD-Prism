@@ -47,6 +47,7 @@ function serve(url: string): Response {
     if (path.endsWith("/schematic/subsheets")) return json({ files: [] });
     if (path.endsWith("/pcb")) return new Response("(kicad_pcb board)");
     if (path.endsWith("/viewer/support-files")) return json({ files: [] });
+    if (path.endsWith("/file-history/design")) return json({ project_file: "hw/main.kicad_pro", comments: [] });
     if (path.endsWith("/comments/mention-candidates")) return json([]);
     return json({ detail: "not here" }, 404);
 }
@@ -89,6 +90,12 @@ describe("Visualizer through the ecad-viewer adapter", () => {
         expect(pcb.setInsetPeer).toHaveBeenLastCalledWith(sch);
         expect(pcb.setInset3D).toHaveBeenCalledWith(expect.objectContaining({ load: expect.any(Function) }));
         expect(screen.queryByTestId("webgpu-3d-tab")).toBeNull();
+    });
+
+    it("opens the sheet of the address when the design data cannot be read", async () => {
+        renderVisualizer("sch&page=power.kicad_sch");
+        await waitFor(() => expect(viewers()).toHaveLength(1));
+        await waitFor(() => expect(viewers()[0].switchPage).toHaveBeenCalledWith("power.kicad_sch"));
     });
 
     it("does not ask for the board until its tab is opened", async () => {
@@ -269,6 +276,32 @@ describe("Visualizer through the ecad-viewer adapter", () => {
         await waitFor(() => expect(sch.clearSelection).toHaveBeenCalledWith({ keepHighlights: true }));
     });
 
+    it("links to the history of the sheet or the board on screen", async () => {
+        renderVisualizer();
+        await waitFor(() => expect(viewers()).toHaveLength(1));
+        const [sch] = viewers();
+        const show = (filename: string) => act(() => {
+            sch.getActiveSchematicPage = () => ({ projectPath: `${filename}:/1`, sheetPath: "/1", filename, depth: 0, active: true });
+            sch.emit("ecad-viewer:view-state-change");
+        });
+        const fileOf = (link: HTMLElement) => new URLSearchParams(link.getAttribute("href")!).get("file");
+
+        show("sheets/power.kicad_sch");
+        const link = await screen.findByRole("link", { name: "File history of power.kicad_sch" });
+        expect(fileOf(link)).toBe("hw/sheets/power.kicad_sch");
+        expect(link.getAttribute("href")).toContain("section=history");
+
+        fireEvent.click(screen.getByRole("button", { name: "PCB" }));
+        expect(fileOf(await screen.findByRole("link", { name: "File history of main.kicad_pcb" }))).toBe("hw/main.kicad_pcb");
+        fireEvent.click(screen.getByRole("button", { name: "3D" }));
+        await waitFor(() => expect(screen.queryByRole("link", { name: /File history/ })).toBeNull());
+    });
+
+    it("links to the history of the board when only the board was opened", async () => {
+        renderVisualizer("pcb");
+        expect(await screen.findByRole("link", { name: "File history of main.kicad_pcb" })).toBeTruthy();
+    });
+
     it("opens the 3D tab in the background when a PCB inset asks for the 3D board", async () => {
         renderVisualizer("pcb");
         await waitFor(() => expect(viewers()).toHaveLength(1));
@@ -281,6 +314,20 @@ describe("Visualizer through the ecad-viewer adapter", () => {
 });
 
 describe("Visualizer while design data is still building", () => {
+    it("asks for the documents and their support files as committed, and for nothing else that way", async () => {
+        const fetchMock = vi.fn(async (input: RequestInfo | URL) => serve(String(input)));
+        vi.stubGlobal("fetch", fetchMock);
+        renderVisualizer();
+        await waitFor(() => expect(viewers()).toHaveLength(1));
+        fireEvent.click(screen.getByRole("button", { name: /^PCB/ }));
+        const early = () => fetchMock.mock.calls
+            .map(([input]) => new URL(String(input), "http://prism.test"))
+            .filter((url) => url.searchParams.get("early") === "true")
+            .map((url) => url.pathname.replace("/api/projects/p1", ""));
+        await waitFor(() => expect(early()).toHaveLength(4));
+        expect(early().sort()).toEqual(["/pcb", "/schematic", "/schematic/subsheets", "/viewer/support-files"]);
+    });
+
     it("shows pending, never an empty board, while the PCB source builds", async () => {
         vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
             const path = new URL(String(input), "http://prism.test").pathname;

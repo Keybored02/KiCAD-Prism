@@ -48,12 +48,20 @@ const schema: SanitizeSchema = {
   },
 };
 
+/** Where a link to a file of the repository goes. It opens a new tab, or calls `onOpen` when the page can show the file. */
+export interface FileLink {
+  url: string;
+  onOpen?: () => void;
+}
+
 interface MarkdownContentProps {
   content: string;
   resolveImageSrc: (src?: string) => string | undefined;
+  /** Undefined for a link that is not a file of the repository. */
+  resolveLink: (href?: string) => FileLink | undefined;
 }
 
-export function MarkdownContent({ content, resolveImageSrc }: MarkdownContentProps) {
+export function MarkdownContent({ content, resolveImageSrc, resolveLink }: MarkdownContentProps) {
   return (
     <div className="markdown-body">
       <ReactMarkdown
@@ -63,6 +71,16 @@ export function MarkdownContent({ content, resolveImageSrc }: MarkdownContentPro
         // the markup, which is the same as having no sanitizer at all.
         rehypePlugins={[rehypeRaw, [rehypeSanitize, schema]]}
         components={{
+          a: ({ node: _node, ...props }) => {
+            const link = resolveLink(props.href);
+            if (!link) return <a {...props} />;
+            if (!link.onOpen) return <a {...props} href={link.url} target="_blank" rel="noopener noreferrer" />;
+            return (
+              <button type="button" className="text-left text-primary hover:underline" title={props.title} onClick={link.onOpen}>
+                {props.children}
+              </button>
+            );
+          },
           img: ({ src, alt }) => <img src={resolveImageSrc(src)} alt={alt || ""} loading="lazy" decoding="async" />,
         }}
       >

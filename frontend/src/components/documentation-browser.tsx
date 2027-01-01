@@ -1,13 +1,20 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
-import { Download, File, FileText, Folder, ChevronRight, ChevronDown, Eye, X } from "lucide-react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Download, File, FileText, Folder, ChevronRight, ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
+import { formatDate } from "@/lib/format-date";
+import { FileHistoryButton } from "./file-history";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadError } from "@/components/ui/load-error";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { FileItem, TreeNode, formatBytes, buildFileTree } from "@/lib/file-utils";
 import { fetchJson } from "@/lib/api";
+import { startBrowserDownload } from "@/lib/browser-download";
+import { documentationFileUrl, documentationImageUrl, documentationLinkPath } from "./documentation-links";
+import { FileName } from "./file-name";
+import { FileDialog } from "./file-dialog";
+import { isImage, isMarkdown, isPdf, isWebPage, opensInDialog } from "./history-file-open";
 
 const MarkdownContent = lazy(() =>
     import("@/components/markdown-content").then((module) => ({ default: module.MarkdownContent }))
@@ -16,6 +23,14 @@ const MarkdownContent = lazy(() =>
 interface DocumentationBrowserProps {
     projectId: string;
     commit?: string | null;
+}
+
+const opensHere = (name: string) => isPdf(name) || isImage(name);
+const opensFromName = ({ name }: { name: string }) => opensInDialog(name) || opensHere(name) || isWebPage(name);
+
+function PdfFrame({ title, src }: { title: string; src: string }) {
+    // react-doctor-disable-next-line react-doctor/iframe-missing-sandbox - unsandboxed by design: Chromium never loads its PDF viewer in a sandboxed frame, and only a PDF gets here
+    return <iframe title={title} src={src} className="h-[75vh] w-full rounded-md border" />;
 }
 
 function TreeNodeComponent({
@@ -33,12 +48,12 @@ function TreeNodeComponent({
 }) {
     const [expanded, setExpanded] = useState(false);
     const hasChildren = node.children.length > 0;
-    const isMarkdown = node.type === 'md';
+    const canOpen = !node.isDir && opensFromName(node);
 
     return (
         <div>
             <div
-                className="flex items-center gap-2 p-2 rounded-md hover:bg-muted/50 transition-colors"
+                className={`relative flex items-center gap-2 p-2 rounded-md transition-colors ${canOpen ? "hover:bg-muted/60" : ""}`}
                 style={{ paddingLeft: `${level * 1.5 + 0.5}rem` }}
             >
                 {node.isDir && hasChildren && (
@@ -58,7 +73,7 @@ function TreeNodeComponent({
 
                 {node.isDir ? (
                     <Folder className="h-4 w-4 text-warning flex-shrink-0" />
-                ) : isMarkdown ? (
+                ) : isMarkdown(node.name) ? (
                     <FileText className="h-4 w-4 text-primary flex-shrink-0" />
                 ) : (
                     <File className="h-4 w-4 text-muted-foreground flex-shrink-0" />
@@ -66,26 +81,17 @@ function TreeNodeComponent({
 
                 <div className="flex-1 min-w-0 flex items-center justify-between gap-4">
                     <div className="min-w-0">
-                        <p className="text-sm font-medium truncate">{node.name}</p>
+                        <FileName name={node.name} onOpen={canOpen ? () => onView(node.path, node.name) : undefined} />
                         {!node.isDir && (
                             <p className="text-xs text-muted-foreground">
                                 {formatBytes(node.size)}
+                                {node.lastChange && ` · ${node.lastChange.author}, ${formatDate(node.lastChange.date)}`}
                             </p>
                         )}
                     </div>
 
                     {!node.isDir && (
-                        <div className="flex gap-1 flex-shrink-0">
-                            {isMarkdown && (
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => onView(node.path, node.name)}
-                                    title="View"
-                                >
-                                    <Eye className="h-4 w-4" />
-                                </Button>
-                            )}
+                        <div className="relative flex gap-1 flex-shrink-0">
                             <Button
                                 size="sm"
                                 variant="ghost"
@@ -94,6 +100,7 @@ function TreeNodeComponent({
                             >
                                 <Download className="h-4 w-4" />
                             </Button>
+                            {node.lastChange && <FileHistoryButton path={node.lastChange.path} />}
                         </div>
                     )}
                 </div>
@@ -123,7 +130,12 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
     const [attempt, setAttempt] = useState(0);
     const retry = () => setAttempt((count) => count + 1);
     const [loading, setLoading] = useState(true);
-    const [viewingDoc, setViewingDoc] = useState<{ path: string; name: string; content: string } | null>(null);
+    const [viewingDoc, setViewingDoc] = useState<{ path: string; name: string; content?: string } | null>(null);
+    const [openError, setOpenError] = useState<{ path: string; name: string; message: string } | null>(null);
+    // A text file, or a Markdown file that a document links to and the list does not have.
+    const [dialogFile, setDialogFile] = useState<string | null>(null);
+    // The document being opened: a later click, or another revision, replaces it.
+    const opening = useRef<AbortController | null>(null);
 
     const appendCommit = useCallback((url: string) => {
         if (!commit) return url;
@@ -142,6 +154,8 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
             setFiles([]);
             setError(null);
             setViewingDoc(null);
+            setOpenError(null);
+            setDialogFile(null);
             try {
                 const data = await fetchJson<FileItem[]>(appendCommit(`/api/projects/${projectId}/docs`), { signal });
                 if (!signal.aborted) setFiles(data);
@@ -159,22 +173,43 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
         };
 
         void fetchFiles();
-        return () => controller.abort();
+        return () => {
+            controller.abort();
+            opening.current?.abort();
+        };
     }, [projectId, appendCommit, attempt]);
 
     const handleView = async (path: string, name: string) => {
+        opening.current?.abort();
+        const controller = new AbortController();
+        opening.current = controller;
+        const { signal } = controller;
+        setOpenError(null);
+        if (isWebPage(name)) {
+            window.open(documentationFileUrl(projectId, path, commit), '_blank', 'noopener,noreferrer');
+            return;
+        }
+        if (opensHere(name)) {
+            setViewingDoc({ path, name });
+            return;
+        }
+        if (!isMarkdown(name)) {
+            setDialogFile(path);
+            return;
+        }
         try {
             const url = appendCommit(`/api/projects/${projectId}/docs/content?path=${encodeURIComponent(path)}`);
-            const data = await fetchJson<{ content: string }>(url);
-            setViewingDoc({ path, name, content: data.content });
+            const data = await fetchJson<{ content: string }>(url, { signal });
+            if (!signal.aborted) setViewingDoc({ path, name, content: data.content });
         } catch (err) {
-            console.error("Failed to fetch doc content", err);
+            if (signal.aborted) return;
+            setViewingDoc(null);
+            setOpenError({ path, name, message: err instanceof Error && err.message ? err.message : "Failed to open the document" });
         }
     };
 
     const handleDownload = (path: string) => {
-        const url = appendCommit(`/api/projects/${projectId}/asset/docs/${path}`);
-        window.open(url, '_blank', 'noopener,noreferrer');
+        startBrowserDownload(documentationFileUrl(projectId, path, commit), path.slice(path.lastIndexOf("/") + 1));
     };
 
     const tree = useMemo(() => buildFileTree(files), [files]);
@@ -183,7 +218,16 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
         return <Skeleton className="h-64 w-full" />;
     }
 
+    const dialog = dialogFile && (
+        <FileDialog
+            path={dialogFile}
+            fileUrl={(path) => documentationFileUrl(projectId, path, commit)}
+            onClose={() => setDialogFile(null)}
+        />
+    );
+
     if (viewingDoc) {
+        const url = documentationFileUrl(projectId, viewingDoc.path, commit);
         return (
             <div className="space-y-4">
                 <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b pb-4 -mx-6 px-6 -mt-6 pt-6 flex items-center justify-between">
@@ -193,14 +237,33 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
                         Close
                     </Button>
                 </div>
-                <Suspense fallback={<LoadingState label="Loading document" />}>
-                    <MarkdownContent
-                        content={viewingDoc.content}
-                        resolveImageSrc={(src) =>
-                            src?.startsWith('http') ? src : appendCommit(`/api/projects/${projectId}/asset/docs/${src}`)
-                        }
+                {viewingDoc.content === undefined && isPdf(viewingDoc.name) && (
+                    <PdfFrame title={viewingDoc.name} src={url} />
+                )}
+                {viewingDoc.content === undefined && isImage(viewingDoc.name) && (
+                    <img
+                        alt={viewingDoc.name}
+                        src={url}
+                        className="max-h-[75vh] w-full rounded-md border bg-preview-surface object-contain"
                     />
-                </Suspense>
+                )}
+                {viewingDoc.content !== undefined && (
+                    <Suspense fallback={<LoadingState label="Loading document" />}>
+                        <MarkdownContent
+                            content={viewingDoc.content}
+                            resolveImageSrc={(src) => documentationImageUrl(projectId, viewingDoc.path, src, commit)}
+                            resolveLink={(href) => {
+                                const path = documentationLinkPath(viewingDoc.path, href);
+                                if (!path) return undefined;
+                                const file = files.find((item) => item.path === path && opensFromName(item));
+                                let onOpen = opensInDialog(path) ? () => setDialogFile(path) : undefined;
+                                if (file) onOpen = () => void handleView(path, file.name);
+                                return { url: documentationFileUrl(projectId, path, commit), onOpen };
+                            }}
+                        />
+                    </Suspense>
+                )}
+                {dialog}
             </div>
         );
     }
@@ -216,18 +279,27 @@ export function DocumentationBrowser({ projectId, commit }: DocumentationBrowser
     }
 
     return (
-        <div className="themed-scrollbar border rounded-lg p-4 max-h-[600px] overflow-y-auto">
-            <div className="space-y-1">
-                {tree.map((node) => (
-                    <TreeNodeComponent
-                        key={node.path}
-                        node={node}
-                        projectId={projectId}
-                        onView={handleView}
-                        onDownload={handleDownload}
-                    />
-                ))}
+        <div className="space-y-3">
+            {openError && (
+                <LoadError
+                    error={`Could not open ${openError.name}: ${openError.message}`}
+                    onRetry={() => void handleView(openError.path, openError.name)}
+                />
+            )}
+            <div className="themed-scrollbar border rounded-lg p-4 max-h-[600px] overflow-y-auto">
+                <div className="space-y-1">
+                    {tree.map((node) => (
+                        <TreeNodeComponent
+                            key={node.path}
+                            node={node}
+                            projectId={projectId}
+                            onView={handleView}
+                            onDownload={handleDownload}
+                        />
+                    ))}
+                </div>
             </div>
+            {dialog}
         </div>
     );
 }

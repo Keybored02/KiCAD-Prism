@@ -1371,6 +1371,23 @@ describe("ComparisonPresentationShell", () => {
             .toBeTruthy();
     });
 
+    it.each([
+        ["a sheet that did not change", "sheets/child.kicad_sch", "sheets/child.kicad_sch"],
+        ["the first change when neither revision has the sheet", "sim/filter.kicad_sch", "main.kicad_sch"],
+    ])("starts on %s", async (_name, startDocument, shown) => {
+        const sources = ["main.kicad_sch", "sheets/child.kicad_sch"].map((path) => ({ filename: path, path }));
+        render(
+            <ComparisonPresentationShell
+                {...shellProps}
+                files={{ base: sources, head: sources }}
+                presentationMode="old-new"
+                selection={null}
+                startDocument={startDocument}
+            />,
+        );
+        await waitFor(() => expect(FakeEcadViewer.sessions.at(-1)?.request.documentPath).toBe(shown));
+    });
+
     it("resets a manual sheet override when the selected change moves pages", async () => {
         const multiPageDiff: KiCadProjectDiffBundle = {
             ...documentDiff,

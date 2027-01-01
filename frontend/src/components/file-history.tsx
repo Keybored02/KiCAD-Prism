@@ -1,0 +1,126 @@
+import { History, X } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
+/** The file's commit, as the file history API lists it. */
+export interface FileHistoryEntry {
+    full_hash: string;
+    /** The file's name in this commit. */
+    path?: string;
+    removed?: boolean;
+}
+
+export interface FileHistoryLink {
+    commit: string;
+    old: string;
+    new: string;
+    reason: "renamed" | "kicad5" | "restored" | "same_content" | "probable";
+}
+
+export interface FileHistory {
+    /** The file's name at the revision shown. */
+    path: string;
+    links: FileHistoryLink[];
+    in_other_project: boolean;
+}
+
+const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+
+/** The address of a file's history: the Files view of History, with the file selected. */
+function useFileHistorySearch(path: string): string {
+    const { search } = useLocation();
+    const params = new URLSearchParams(search);
+    params.set("section", "history");
+    params.set("show", "files");
+    // A filter of the list could hide the file.
+    for (const name of ["folder", "since", "deleted"]) params.delete(name);
+    params.set("file", path);
+    return `?${params}`;
+}
+
+/** The commits that changed a comment's sheet or board after the comment, up to the revision shown. */
+export interface ChangesSinceComment {
+    comment_id: string;
+    /** The sheet or the board, from the top of the repository. */
+    path: string;
+    changes: number;
+}
+
+/** What the file history API says about the design at a revision. */
+export interface DesignFileHistory {
+    project_file: string;
+    comments: ChangesSinceComment[];
+}
+
+export function ChangesSinceCommentLink({ path, changes }: ChangesSinceComment) {
+    return (
+        <Link className="text-primary underline" to={useFileHistorySearch(path)} title={`File history of ${path}`}>
+            {changes === 1 ? "1 change" : `${changes} changes`} since this comment
+        </Link>
+    );
+}
+
+/** Opens a file's history. ``path`` starts from the top of the repository. */
+export function FileHistoryButton({ path, size = "icon-sm" }: { path: string; size?: "icon-sm" | "icon-xs" }) {
+    return (
+        <Button asChild size={size} variant="ghost">
+            <Link to={useFileHistorySearch(path)} title="File history" aria-label={`File history of ${baseName(path)}`}>
+                <History />
+            </Link>
+        </Button>
+    );
+}
+
+export function FileHistoryHeading({ path, onClear }: { path: string; onClear: () => void }) {
+    return (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2">
+            <div className="flex min-w-0 items-center gap-2 text-sm">
+                <History className="size-4 shrink-0 text-muted-foreground" />
+                <span className="font-semibold">File history</span>
+                <span className="min-w-0 break-all font-mono text-xs text-muted-foreground">{path}</span>
+            </div>
+            <Button variant="ghost" size="sm" onClick={onClear}>
+                <X />
+                Show all commits
+            </Button>
+        </div>
+    );
+}
+
+function linkText({ old, reason }: FileHistoryLink): string {
+    switch (reason) {
+        case "renamed": return `Renamed from ${old}`;
+        case "kicad5": return `Was ${old} in KiCad 5`;
+        case "restored": return "Added again after it was deleted";
+        case "same_content": return `Same content as ${old}, deleted earlier`;
+        case "probable": return `Maybe ${old}, deleted in this commit`;
+    }
+}
+
+/** The address of the file as it was in a commit, by its name in `history`. `revision` is the one the history is of. */
+export function fileHistoryContentUrl(projectId: string, revision: string | null, entry: FileHistoryEntry, history: Pick<FileHistory, "path">): string {
+    const query = new URLSearchParams({ path: history.path, commit: entry.full_hash });
+    if (revision) query.set("ref", revision);
+    return `/api/projects/${projectId}/file-history/content?${query}`;
+}
+
+/** What happened to the file in one commit: the name it had, and where that came from. Empty when nothing did. */
+export function FileHistoryNote({ entry, history }: { entry: FileHistoryEntry; history: FileHistory }) {
+    const path = entry.path ?? history.path;
+    const link = history.links.find((item) => item.commit === entry.full_hash && item.new === path);
+    if (path === history.path && !link && !entry.removed) return null;
+    return (
+        <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            {path !== history.path && <span className="break-all font-mono">{path}</span>}
+            {link && <span className="break-all">{linkText(link)}</span>}
+            {link?.reason === "probable" && (
+                <Badge variant="warning" title="Git does not say what this file was before. This is the best match.">
+                    Probable link
+                </Badge>
+            )}
+            {entry.removed && <span>Deleted or renamed here</span>}
+        </div>
+    );
+}

@@ -324,12 +324,16 @@ def _git_env() -> dict[str, str]:
     }
 
 
-def git(repo: Path, *args: str, stdin: bytes | None = None, optional_locks: bool = False) -> bytes:
+def git(
+    repo: Path, *args: str, stdin: bytes | None = None, optional_locks: bool = False, fetch_missing: bool = True
+) -> bytes:
+    """Run git; without ``fetch_missing``, a partial clone does not ask its remote for the objects it lacks."""
+
     process = subprocess.run(
         ["git", *(() if optional_locks else ("--no-optional-locks",)), "-C", str(repo), *args],
         input=stdin,
         capture_output=True,
-        env=_git_env(),
+        env=_git_env() if fetch_missing else {**_git_env(), "GIT_NO_LAZY_FETCH": "1"},
         check=False,
     )
     if process.returncode != 0:

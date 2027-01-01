@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
 
 import { fetchJson } from "@/lib/api";
+import { startBrowserDownload } from "@/lib/browser-download";
 import { isAbortError } from "@/lib/jobs";
 import { useCommittedRef } from "@/hooks/use-committed-ref";
 import type { CatalogAsset, CatalogComponent, CatalogRepresentation } from "@/types/catalog";
@@ -151,15 +152,6 @@ export function planReleasedAssetDownload(
     representationId: representation.id,
     manifestUrl: releasedAssetManifestUrl(componentId, representation.id),
   };
-}
-
-export function startBrowserDownload(url: string, filename: string): void {
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
 }
 
 export async function fetchReleasedAssetDownload(

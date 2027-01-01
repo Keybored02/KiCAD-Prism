@@ -168,4 +168,30 @@ describe("visualizer comment replies", () => {
         await waitFor(() => expect(screen.queryByLabelText("Reply")).toBeNull());
         expect(markSeenMock).toHaveBeenCalledTimes(1);
     });
+
+    it("says how often the sheet changed since a comment, with a link to its history", () => {
+        render(
+            <MemoryRouter initialEntries={["/project/p1?section=visualizers&commit=abc"]}>
+                <CommentPanel
+                    projectId="p1"
+                    comments={[sampleComment(), { ...sampleComment(), id: "c2", author: "Bo" }, { ...sampleComment(), id: "c3", author: "Cy" }]}
+                    changedSince={[
+                        { comment_id: "c1", path: "hw/main.kicad_pcb", changes: 3 },
+                        { comment_id: "c2", path: "hw/main.kicad_pcb", changes: 1 },
+                    ]}
+                    onClose={vi.fn()}
+                    onResolve={vi.fn()}
+                    onReply={vi.fn()}
+                    onDelete={vi.fn(async () => undefined)}
+                    onCommentClick={vi.fn()}
+                    canModify
+                    embedded
+                />
+            </MemoryRouter>,
+        );
+        const links = screen.getAllByRole("link", { name: /since this comment/ });
+        expect(links.map((link) => link.textContent)).toEqual(["3 changes since this comment", "1 change since this comment"]);
+        const query = new URLSearchParams(links[0].getAttribute("href")!.split("?")[1]);
+        expect(Object.fromEntries(query)).toEqual({ section: "history", show: "files", commit: "abc", file: "hw/main.kicad_pcb" });
+    });
 });

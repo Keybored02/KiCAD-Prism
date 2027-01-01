@@ -108,11 +108,76 @@ whose default branch changed on GitHub or GitLab opens on the new one.
 - **Branch.** The branch menu in the project header lists each branch of the
   remote once. Pick one to view its latest fetched commit.
 - **Commit.** In **History**, select the eye icon (**Open this commit in the
-  visualizer**) on any commit, or select a release.
+  visualizer**) on any commit or release. On a release, the branch icon
+  (**View this release in history**) shows it in the list of commits instead.
 
 While you view anything other than the current checkout, a banner names the
 branch or commit (for a commit, also how many commits it is behind) and
-offers **Return to Branch Head** or **Return to Current Checkout**.
+offers **Return to Branch Head** or **Return to Current Checkout**. You stay in
+the section you are in.
+
+History goes on past a rename or a move of the project, and past the change
+from KiCad 5. A commit from before it says what the project was called then.
+Prism opens the design as it was, under that name. To compare two commits, the
+project must be in the same folder in both. A KiCad 5 project (`.pro`) cannot be
+opened or compared.
+
+To see the history of one file, select **File history** next to it in
+**Documentation**, or next to a changed file in **History**. In the **Schematic**
+and **PCB** views of **Visualizers**, the same icon in the toolbar is for the
+sheet or the board on screen. It opens the **Files** view of History with the
+file selected. The list goes on through renames and moves, and the eye icon of
+each commit opens the file as it was then. A **Probable link** is a guess: Git
+does not say what the file was before, and Prism took the best match among the
+files deleted in the same commit. The address of the page opens the same history
+for others. **Documentation** also says who last changed each document, and
+when.
+
+### Compare two versions of a document
+
+In the history of a document, choose **Base** on one commit and **Compare** on
+another, then **Open comparison**:
+
+- **Text, Markdown and tables** (CSV, TSV) are compared line by line. The words
+  that changed in a line are marked, and stretches without changes are folded.
+- **PDFs and images** open side by side. Prism does not mark what changed in them.
+
+It works through renames and moves, and also on a commit that did not change the
+document, such as a release: you get the version it had then. With **Changed
+since** in **Files**, the **Compare** button of a document compares it with that
+release. The address of the comparison opens it for others.
+
+### Find any file of the project
+
+In **History**, below the releases, switch from **Commits** to **Files** to see
+every file in the project's folder at the revision you are viewing, also those
+that no setting of the project names. Find a file by words of its name or
+folder. Select it to list only the commits that changed it, and to open or
+download it as it is in that revision. Select a folder to list the commits that
+changed anything in it, under the name it has now.
+
+While one file is selected, the eye icon of a commit opens that file as it was
+then: a sheet or the board in the Visualizers, another file as in the rest of
+the project page. A file that Prism cannot show has a download icon instead.
+
+The folders above the list go from the repository to the project. Choose one to
+list the files from there, such as shared libraries or the other boards. The
+folder of a project that you cannot see is not listed, and only designers and
+admins see the folder of a project that is not in Prism.
+
+The menu above the list chooses which files to show:
+
+- **Changed since** a release lists the files that are different now, and what
+  happened to each: added, modified, renamed or deleted. A file that changed and
+  went back is not listed.
+- **Deleted files** lists what is not in the project any more. Select one, then
+  **Download** for its last version. The commits below hold the older ones.
+
+With **Changed since**, a sheet or a board has a **Compare** button that opens
+[Design Comparison](/KiCAD-Prism/use/design-comparison/) on it.
+
+A file stored in Git LFS can be downloaded when the server has its content.
+The files of a submodule are in another repository, so they are not listed.
 
 ![The History page: Releases shown as cards with their tag, commit hash, message and date, and the Base and Compare buttons](../../../assets/screenshots/project-history.jpg)
 
@@ -127,15 +192,18 @@ The project sidebar has these sections. In **Visualizers** it shrinks to a
 column of icons to leave room for the design; rest the pointer on it to open
 it over the page, or select the button at its foot to keep it open there.
 
+**Workflows**, **Release Studio** and **Supply** don't follow the branch or commit
+you selected. There, the banner says which revision the section uses.
+
 | Section | What it holds |
 | --- | --- |
 | **Overview** | The project's README, and the KiCad version that saved the PCB and the schematic at the selected revision, or their file format when the file is older than the KiCad Prism runs |
-| **History** | Releases (tags) and commits, with the files each commit changed, and the entry point to [Design Comparison](/KiCAD-Prism/use/design-comparison/) |
+| **History** | Releases (tags) and commits, with the files each commit changed, every file of the project at a revision, and the entry point to [Design Comparison](/KiCAD-Prism/use/design-comparison/) |
 | **Visualizers** | Schematic, PCB, 3D, BOM, Stackup and Assembly Assistant; see [View a design](/KiCAD-Prism/use/viewing-designs/) |
-| **Workflows** | The **Design Outputs**, **Manufacturing Outputs** and **3D Renders** jobs, run from the project's KiCad jobset, with their live log |
+| **Workflows** | The **Design Outputs**, **Manufacturing Outputs** and **3D Renders** jobs, run from the project's KiCad jobset, with their live log. They run on Prism's checkout, then commit the generated files and push them. If the push fails, a warning says so |
 | **Release Studio** | Builds and sign-off of a release; see [Release Studio](/KiCAD-Prism/use/release-studio/) |
-| **Assets Portal** | Files the workflow jobs produced and committed 3D models |
-| **Documentation** | Markdown and other documents from the project's documentation folder |
+| **Assets Portal** | Files the workflow jobs produced and committed 3D models. Select the name of a PDF, an image or an HTML page to open it in a new tab, or of a Markdown file to read it |
+| **Documentation** | Markdown and other documents from the project's documentation folder, with the images they show. Select the name of a Markdown document, a PDF or an image to see it in the page, or of an HTML page to open it in a new tab |
 
 <video autoplay loop muted playsinline poster="/KiCAD-Prism/media/project-tour-poster.jpg">
   <source src="/KiCAD-Prism/media/project-tour.webm" type="video/webm" />
@@ -156,12 +224,15 @@ lists those files. In a repository that holds several projects, the commit
 contains only the project's own folder.
 
 In **History**, expand a commit to see its changed files. Selecting a file
-does one of three things:
+does one of these things:
 
 - A schematic, board, project, symbol or footprint file opens in the
   Visualizers at that commit.
-- A PDF, CSV, text or Markdown file opens in a new browser tab, served from
-  that commit.
+- A schematic that is not part of the board, such as a simulation circuit, opens
+  over the page with its sheets.
+- A Markdown file opens with its formatting, a CSV or TSV file as a table, and a
+  text file as text. SPICE netlists, models and logs are text files.
+- A PDF, image or HTML file opens in a new browser tab, served from that commit.
 - Any other file, such as a Gerber, is listed only.
 
 ## Organize projects in folders
@@ -234,12 +305,32 @@ system. The choice applies at once and to every open tab. It is kept in that
 browser, so another browser or computer starts in dark. The panel inside KiCad is
 always dark.
 
+## Move to another board of the same repository
+
+When a repository holds several projects, the project name in the header opens
+**Boards in this repository**. It lists the projects you can see, with
+their folders. The page stays in the same section, on the same branch or
+commit. A board that did not exist at that commit opens on its latest version,
+and Prism says so.
+
 ## Open a project in desktop KiCad
 
 **⋯ → Open in KiCad** in the project header opens the project in desktop
 KiCad on your computer. It needs the Prism agent, which comes
 with the [KiCad plugin](/KiCAD-Prism/use/kicad-plugin/), on that computer;
 without it, nothing happens.
+
+## Open the repository on its Git server
+
+**⋯ → Open on GitHub** (or GitLab, Gitea, Forgejo) opens the project's folder
+in a new tab, at the commit or branch the page shows. In the workspace, the
+project's properties link the same folder on the default branch.
+
+Prism learns what a self-hosted server runs from your
+[Git server connections](/KiCAD-Prism/admin/issue-trackers/) and
+`PRISM_FORGE_HOSTS`. Without
+either, the entry reads **Open Repository** and opens the repository's main
+page. A repository without a remote, or hosted by Prism, has no entry.
 
 
 ## Preview 3D models

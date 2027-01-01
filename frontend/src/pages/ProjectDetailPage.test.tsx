@@ -135,6 +135,17 @@ describe("ProjectDetailPage branch polling", () => {
         expect(await screen.findByText("viewer at a1")).toBeInTheDocument();
     });
 
+    it.each([
+        ["Return to Branch Head", "section=visualizers&tab=pcb&branch=main&commit=b2", "section=visualizers&tab=pcb&branch=main"],
+        ["Return to Current Checkout", "section=visualizers&tab=pcb&commit=b2", "section=visualizers&tab=pcb"],
+        ["Return to Current Checkout", "section=visualizers&branch=main", "section=visualizers"],
+    ])("%s keeps the section and what is open in it", async (label, from, to) => {
+        renderPage(`/project/p1?${from}`);
+        fireEvent.click(await screen.findByRole("button", { name: label }));
+        const params = (query: string) => Object.fromEntries(new URLSearchParams(query));
+        await waitFor(() => expect(params(new URL(window.prism!.link()).search)).toEqual(params(to)));
+    });
+
     it("keeps the visualizer on the commit it opened when the branch head moves", async () => {
         renderPage("/project/p1?section=visualizers");
         expect(await screen.findByText("viewer at a1")).toBeInTheDocument();
