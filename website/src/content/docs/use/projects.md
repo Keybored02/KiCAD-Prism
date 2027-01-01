@@ -187,6 +187,21 @@ the URL carries the commit, so it keeps pointing at the same design after new
 pushes. See [Links to a view](/KiCAD-Prism/automate/view-links/) for what a
 link can hold.
 
+### Find a release
+
+**History** shows a card for each Git tag:
+
+- A release published from Release Studio names who approved it. Select its tag
+  to open its files in [Release Studio](/KiCAD-Prism/use/release-studio/), or
+  **Release page** to open it on GitHub or GitLab.
+- **Git tag** marks any other tag: one made by hand, or one moved to another
+  commit after its release.
+- **Release page deleted** means that the release is gone from GitHub or
+  GitLab. Its files are still in Release Studio. Prism can only tell when the
+  server has a token for the repository.
+
+Select **Releases only** to hide the commits.
+
 ## Find your way around a project
 
 The project sidebar has these sections. In **Visualizers** it shrinks to a
@@ -198,7 +213,7 @@ you selected. There, the banner says which revision the section uses.
 
 | Section | What it holds |
 | --- | --- |
-| **Overview** | The project's README, and the KiCad version that saved the PCB and the schematic at the selected revision, or their file format when the file is older than the KiCad Prism runs |
+| **Overview** | The project's README, and the KiCad version that saved the PCB and the schematic at the selected revision, or their file format when the file is older than the KiCad Prism runs. Also the latest release published from Prism, up to that revision |
 | **History** | Releases (tags) and commits, with the files each commit changed, every file of the project at a revision, and the entry point to [Design Comparison](/KiCAD-Prism/use/design-comparison/) |
 | **Visualizers** | Schematic, PCB, 3D, BOM, Stackup and Assembly Assistant; see [View a design](/KiCAD-Prism/use/viewing-designs/) |
 | **Workflows** | The **Design Outputs**, **Manufacturing Outputs** and **3D Renders** jobs, run from the project's KiCad jobset, with their live log. They run on Prism's checkout, then commit the generated files and push them. If the push fails, a warning says so |
@@ -225,6 +240,13 @@ lists those files. In a repository that holds several projects, the commit
 contains only the project's own folder.
 Select the name of a Gerber or drill file to open it in the Gerber viewer.
 
+In the **Assets Portal**, each file shows the commit it comes from. Select the
+commit to open the project as it was then. A file is marked **Outdated** when a
+schematic or layout of the project changed after that commit. A folder shows how
+many of its files are outdated. Prism knows the commit that contains a file, not
+the design it was exported from. A file exported from an old design and committed
+later is not marked.
+
 In **History**, expand a commit to see its changed files. Selecting a file
 does one of these things:
 
@@ -240,6 +262,18 @@ does one of these things:
   text file as text. SPICE netlists, models and logs are text files.
 - A PDF, image or HTML file opens in a new browser tab, served from that commit.
 - Any other file, such as a Gerber, is listed only.
+
+### Tags in a repository with several boards
+
+The **History** of a board in a subfolder lists:
+
+- every release published for the board, also before its tag is synced
+- tags on a commit that changed the board's folder
+- tags of the whole repository: on a commit that changed no board, such as a
+  README update
+
+It leaves out the tags of the other boards: on a commit that changed a folder
+that has, or once had, a `.kicad_pro` file, or a schematic or layout elsewhere.
 
 ## Organize projects in folders
 
@@ -337,6 +371,31 @@ Prism learns what a self-hosted server runs from your
 `PRISM_FORGE_HOSTS`. Without
 either, the entry reads **Open Repository** and opens the repository's main
 page. A repository without a remote, or hosted by Prism, has no entry.
+
+## Download a project
+
+**⋯ → Download Project** in the project header gives a zip of the KiCad files
+at the commit you are looking at. It opens in KiCad on a computer that has no
+access to the repository. Choose what it holds:
+
+- **Design only**: the project file, every schematic, the board and its rules.
+- **Design and libraries**: also the symbol and footprint libraries the design
+  uses.
+- **With 3D models**: also the 3D models on the board, and its parts as one GLB
+  file for the [local preview](/KiCAD-Prism/use/viewing-designs/#preview-files-from-your-computer).
+  If the 3D view of that commit is not ready yet, `PACK.txt` says so: download
+  the zip again in a few minutes.
+
+Library paths in the zip are relative to the project. `PACK.txt` names the
+commit and lists anything that could not be included, such as a library that
+exists only on one computer. The libraries that come with KiCad are listed
+there and not copied. Outputs, documents, backups and local settings are left
+out.
+
+You need the `designer` or `admin` role. Each download is recorded as a
+`project.downloaded` [event](/KiCAD-Prism/automate/webhooks/#events). The role
+limits an easy copy, it does not hide a design: everyone who can open the
+project sees its files in Visualizers.
 
 
 ## Preview 3D models

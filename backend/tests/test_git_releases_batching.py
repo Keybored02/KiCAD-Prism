@@ -104,6 +104,9 @@ class GitReleasesBatchingTests(unittest.TestCase):
                     with (
                         patch.object(projects_api, "get_project_for_role_or_404", return_value=project),
                         patch.object(projects_api.project_outputs, "repo_context", return_value=(str(repo), rel_path)),
+                        # Git only: no database behind the builds of the tags.
+                        patch.object(projects_api.release_tag_builds, "published_tags", return_value=git_service.PublishedTags()),
+                        patch.object(projects_api.release_tag_builds, "with_builds", side_effect=lambda _id, rows: [{**row, "build": None} for row in rows]),
                         patch.object(git_service.git_read_cache, "get", return_value=None),
                         patch.object(git_service.git_read_cache, "put"),
                         _SpawnCounter() as counter,
@@ -114,9 +117,10 @@ class GitReleasesBatchingTests(unittest.TestCase):
                     self.assertEqual(len(body["releases"]), expected_page_len)
                     self.assertTrue(body["has_more"])
                     # Unbatched code spawns 30+ subprocesses (single?ref) or 60+ (mono?ref).
+                    # A board in a subfolder needs two more, to tell the tags of the other boards.
                     self.assertLessEqual(
                         counter.count,
-                        6,
+                        8 if rel_path else 6,
                         f"{label} spawned {counter.count} git subprocesses for {tag_count} tags",
                     )
 
@@ -139,7 +143,7 @@ class GitReleasesBatchingTests(unittest.TestCase):
             _git(repo, "tag", "root-lw", c_root)
             _git(repo, "tag", "-a", "-m", "annotated root", "releases/root-ann", c_root, date_ts=ts + 10)
 
-            # Commit touching only other.txt (should NOT match boards/sub a)
+            # Commit touching only other.txt (no board: a tag of the whole repository)
             (repo / "other.txt").write_text("v2\n", encoding="utf-8")
             _git(repo, "add", "-A")
             _git(repo, "commit", "-qm", "other only", date_ts=ts + 20)
@@ -217,29 +221,35 @@ class GitReleasesBatchingTests(unittest.TestCase):
                 self.assertEqual(ann_item["full_hash"], c_root)
                 self.assertEqual(ann_item["message"], "root commit")
 
-                # 3. Monorepo path with space + ref=main: keeps root, feat, merge-touch; drops other, merge-notouch, unmerged
+                # 3. Monorepo path with space + ref=main: also keeps the tags on commits that changed no board
                 sub_main = git_service.get_releases_filtered(str(repo), "boards/sub a", ref="main")
-                self.assertEqual([item["tag"] for item in sub_main][:2], ["merge-touch-ann", "feat-lw"])
-                self.assertEqual(set(item["tag"] for item in sub_main[2:]), {"root-lw", "releases/root-ann"})
-                self.assertEqual(sub_main[0]["subproject_files_changed"], 2)
+                self.assertEqual(
+                    [item["tag"] for item in sub_main][:4],
+                    ["merge-notouch-ann", "merge-touch-ann", "feat-lw", "other-ann"],
+                )
+                self.assertEqual(set(item["tag"] for item in sub_main[4:]), {"root-lw", "releases/root-ann"})
+                self.assertEqual(sub_main[1]["subproject_files_changed"], 2)
                 self.assertEqual(sub_main[-1]["subproject_files_changed"], 1)
 
                 # 4. Monorepo path with space, no ref: includes unmerged tags too
                 sub_all = git_service.get_releases_filtered(str(repo), "boards/sub a")
                 self.assertEqual(
                     set(item["tag"] for item in sub_all),
-                    {"unmerged-ann", "unmerged-lw", "merge-touch-ann", "feat-lw", "root-lw", "releases/root-ann"},
+                    set(all_tags),
                 )
 
                 # 5. Dash-prefixed relative_path protected by --
                 dash_rel = git_service.get_releases_filtered(str(repo), "-dashdir", ref="main")
-                self.assertEqual(set(item["tag"] for item in dash_rel), {"root-lw", "releases/root-ann"})
+                self.assertEqual(
+                    set(item["tag"] for item in dash_rel),
+                    {"merge-notouch-ann", "other-ann", "root-lw", "releases/root-ann"},
+                )
 
                 # 6. Pagination with offset/limit/include_total
                 page = git_service.get_releases_filtered(
                     str(repo), "boards/sub a", ref="main", limit=2, offset=1, include_total=True
                 )
-                self.assertEqual(page["total"], 4)
+                self.assertEqual(page["total"], 6)
                 self.assertEqual(page["limit"], 2)
                 self.assertEqual(page["offset"], 1)
                 self.assertTrue(page["has_more"])
@@ -251,7 +261,7 @@ class GitReleasesBatchingTests(unittest.TestCase):
                 detached = git_service.get_releases_filtered(str(repo), "boards/sub a", ref="HEAD")
                 self.assertEqual(
                     set(item["tag"] for item in detached),
-                    {"merge-touch-ann", "feat-lw", "root-lw", "releases/root-ann"},
+                    {"merge-touch-ann", "feat-lw", "other-ann", "root-lw", "releases/root-ann"},
                 )
 
     def test_releases_bad_conditions_zero_tags_and_invalid_or_flag_refs(self) -> None:
@@ -393,10 +403,10 @@ class GitReleasesBatchingTests(unittest.TestCase):
 
                 board_rel = git_service.get_releases_filtered(str(repo_dir), "board", ref="main")
                 board_tags = [item["tag"] for item in board_rel]
-                self.assertEqual(set(board_tags[:2]), {"v-inner", "v-outer"})
-                self.assertEqual(board_tags[2:], ["v-init"])
+                self.assertEqual(board_tags[0], "v-empty")
+                self.assertEqual(set(board_tags[1:3]), {"v-inner", "v-outer"})
+                self.assertEqual(board_tags[3:], ["v-init"])
                 self.assertNotIn("v-board2", board_tags)
-                self.assertNotIn("v-empty", board_tags)
 
                 board_unfiltered = git_service.get_releases_filtered(str(repo_dir), "board")
                 self.assertIn("v-side-outer", [item["tag"] for item in board_unfiltered])

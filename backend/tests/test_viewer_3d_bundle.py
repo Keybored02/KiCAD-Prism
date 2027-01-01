@@ -24,6 +24,7 @@ from unittest import mock
 from fastapi import HTTPException
 
 from app.api import project_viewer_3d as api
+from app.core.config import settings
 from app.core.errors import Conflict
 from app.services import viewer_3d_bundle as v3d
 from app.services.design_bundle.archive import open_archive
@@ -147,6 +148,23 @@ class ViewerBundleTest(unittest.TestCase):
         self.assertEqual(document["assets"]["components_glb"], v3d.COMPONENTS)
         self.assertEqual(document["readiness"], {"stage": "semantic-ready", "progress": 100})
 
+    def test_the_parts_alone_are_a_file_once_stored_or_a_reason(self) -> None:
+        self.enterContext(mock.patch.object(settings, "PRISM_DESIGN_BUNDLE_ROOT", str(self.tmp / "bundles")))
+        self.serve(self.opened(write_bundle(self.tmp / "b.prism", board="complete", models="complete")))
+        file, problem = v3d.parts_file(PROJECT_ID, COMMIT)
+        self.assertEqual((file.read_bytes(), problem), (GLB_BYTES, ""))
+        failure = {"path": v3d.PACK, "code": "materialization-failed", "message": "zone outline open"}
+        for name, archive, active, said in (
+            ("cold", None, True, "not ready yet"),
+            ("board", write_bundle(self.tmp / "c.prism", board="complete"), True, "not ready yet"),
+            ("failed", write_bundle(self.tmp / "d.prism", board_failure=failure), False, "could not be made"),
+        ):
+            with self.subTest(name):
+                self.serve(self.opened(archive, active=active))
+                file, problem = v3d.parts_file(PROJECT_ID, COMMIT)
+                self.assertIsNone(file)
+                self.assertIn(said, problem)
+
     def test_a_failed_board_is_an_error_not_a_mesh(self) -> None:
         failure = {"path": v3d.PACK, "code": "materialization-failed", "message": "zone outline open"}
         self.serve(self.opened(write_bundle(self.tmp / "b.prism", board_failure=failure)))
@@ -220,8 +238,6 @@ class ViewerBundleTest(unittest.TestCase):
             self.assertIsNone(v3d.member(PROJECT_ID, REVISION_KEY, "e" * 64, v3d.PACK))
 
     def test_member_file_extracts_real_archive_members(self) -> None:
-        from app.core.config import settings
-
         self.enterContext(mock.patch.object(settings, "PRISM_DESIGN_BUNDLE_ROOT", str(self.tmp / "bundles")))
         self.serve(self.opened(write_bundle(self.tmp / "full.prism", board="complete", models="complete")))
         for path, expected_bytes, expected_media in (

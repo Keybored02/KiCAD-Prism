@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, File, FileText, Package, Image as ImageIcon, Folder, ChevronRight, ChevronDown, CircuitBoard } from "lucide-react";
 import { WorkspaceSectionHeading } from "@/components/workspace/workspace-section-heading";
+import { AssetsIntro } from "@/components/assets-intro";
+import { CommittedIn, OutdatedBadge, useOutputOrigins, type OutputOrigins } from "@/components/output-provenance";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadError } from "@/components/ui/load-error";
@@ -79,6 +81,7 @@ function TreeNodeComponent({
     onPreview,
     onViewFabrication,
     modelPreview,
+    origins,
     level = 0
 }: {
     node: TreeNode;
@@ -89,6 +92,7 @@ function TreeNodeComponent({
     onViewFabrication: (folder: string, focusFile?: string) => void;
     /** Opens the STEP preview for a file, or null when it has none. */
     modelPreview: (path: string) => (() => void) | null;
+    origins: OutputOrigins | undefined;
     level?: number;
 }) {
     const [expanded, setExpanded] = useState(false);
@@ -129,9 +133,12 @@ function TreeNodeComponent({
                         {!node.isDir && (
                             <p className="text-xs text-muted-foreground">
                                 {formatBytes(node.size)}
+                                <CommittedIn origin={origins?.get(node.path)} />
                             </p>
                         )}
                     </div>
+
+                    <div className="ml-auto flex-shrink-0"><OutdatedBadge node={node} origins={origins} /></div>
 
                     {opensAsPackage && (
                         <Button
@@ -174,6 +181,7 @@ function TreeNodeComponent({
                             onPreview={onPreview}
                             onViewFabrication={onViewFabrication}
                             modelPreview={modelPreview}
+                            origins={origins}
                             level={level + 1}
                         />
                     ))}
@@ -192,6 +200,8 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
     const retry = () => setAttempt((count) => count + 1);
     const [loading, setLoading] = useState(true);
     const [viewing, setViewing] = useState<FabricationTarget | null>(null);
+    const designOrigins = useOutputOrigins(projectId, "design", commit ?? null);
+    const mfgOrigins = useOutputOrigins(projectId, "manufacturing", commit ?? null);
     const models = useRepositoryModels(projectId, commit);
     const selectModel = useModelSelection();
     const modelPreview = useCallback((type: "design" | "manufacturing") => (path: string) => {
@@ -308,6 +318,8 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
 
     return (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <AssetsIntro projectId={projectId} commit={commit ?? null} origins={[designOrigins, mfgOrigins]} />
+
             {/* Design Outputs */}
             <div className="space-y-4">
                 <WorkspaceSectionHeading as="h3" icon={FileText} title="Design Outputs" count={designFiles.length ? formatBytes(designTotalSize) : undefined}>
@@ -332,6 +344,7 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
                                     onPreview={handlePreview}
                                     onViewFabrication={(folder, focusFile) => setViewing({ type: "design", folder, focusFile })}
                                     modelPreview={modelPreview("design")}
+                                    origins={designOrigins}
                                 />
                             ))}
                         </div>
@@ -363,6 +376,7 @@ export function AssetsPortal({ projectId, commit }: AssetsPortalProps) {
                                     onPreview={handlePreview}
                                     onViewFabrication={(folder, focusFile) => setViewing({ type: "manufacturing", folder, focusFile })}
                                     modelPreview={modelPreview("manufacturing")}
+                                    origins={mfgOrigins}
                                 />
                             ))}
                         </div>

@@ -1204,6 +1204,11 @@
     "path": "/api/v1/projects/{project_id}/files",
     "typed": true
   },
+  "get_project_forge_releases": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/releases/forge",
+    "typed": true
+  },
   "get_project_ibom": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/ibom",
@@ -1219,9 +1224,19 @@
     "path": "/api/v1/projects/{project_id}/kicad-versions",
     "typed": true
   },
+  "get_project_output_provenance": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/output-provenance",
+    "typed": true
+  },
   "get_project_overview": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/overview",
+    "typed": true
+  },
+  "get_project_package": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/package.zip",
     "typed": true
   },
   "get_project_pcb": {
@@ -2499,6 +2514,11 @@
     "path": "/api/v1/settings/git-access/host-keys/scan",
     "typed": true
   },
+  "schematic_plot_file": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/schematic-plots/{plot_id}/file",
+    "typed": true
+  },
   "search": {
     "method": "POST",
     "path": "/api/v1/supply/fill/search",
@@ -2607,6 +2627,11 @@
   "start_render": {
     "method": "POST",
     "path": "/api/v1/projects/{project_id}/renders",
+    "typed": true
+  },
+  "start_schematic_plot": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/schematic-plots",
     "typed": true
   },
   "start_signin": {

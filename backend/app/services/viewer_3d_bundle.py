@@ -13,6 +13,7 @@ mesh (the mesh path went at System Builder v2, stage 0):
   document: the pack, the stackup projection and the parts' GLB, named under
   the asset route so the viewer's browser cache keeps them.
 - :func:`member` serves those three members by revision key, for that route.
+- :func:`parts_file` is the parts' GLB alone, for the zip of a project.
 """
 
 from __future__ import annotations
@@ -223,6 +224,18 @@ def document(project_id: str, commit: str | None) -> dict[str, Any] | None:
         "asset_base": f"/api/projects/{project_id}/webgpu-3d/assets/{opened.revision_key}/{opened.generator_digest}/{ASSET_PREFIX}",
         "assets": assets,
     }
+
+
+def parts_file(project_id: str, commit: str) -> tuple[Path | None, str]:
+    """The parts of the board at ``commit`` as a GLB, or why there is none. Queues the build it needs."""
+
+    opened = reader.open_revision(project_id, commit, queue=True)
+    view = _view(opened)
+    if _ready(view, COMPONENTS):
+        return opened.extract([COMPONENTS]) / COMPONENTS, ""
+    if view.status in ("missing", "invalid") or opened.failure or view.parts is None or view.parts.final:
+        return None, "it could not be made. The 3D tab of the project says why"
+    return None, "it is not ready yet. Download the project again in a few minutes"
 
 
 def member(project_id: str, revision_key: str, generator_digest: str, path: str) -> tuple[bytes, str] | None:

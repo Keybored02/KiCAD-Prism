@@ -7,7 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Heading } from "@/components/ui/heading";
 import { fetchApi, readApiError } from "@/lib/api";
 import { watchPrismJob, type PrismJobStatus } from "@/lib/jobs";
+import { invalidateServerState } from "@/lib/server-state";
+import { outputOriginsKey } from "@/components/output-provenance";
 import type { User } from "@/types/auth";
+
+import { projectBranchesKey } from "./project-branches";
 
 interface WorkflowJobResponse {
     job_id: string;
@@ -61,6 +65,11 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
                 setStatus(job.status);
                 setProblem(syncProblem(job));
             },
+        }).then((job) => {
+            if (job.status !== "completed") return;
+            // The run can have moved the branch: Assets Portal shows its files from there.
+            void invalidateServerState(outputOriginsKey(projectId));
+            void invalidateServerState(projectBranchesKey(projectId));
         }).catch((error: unknown) => {
             if (error instanceof DOMException && error.name === "AbortError") return;
             setStatus("failed");
@@ -70,7 +79,7 @@ export function WorkflowsPanel({ projectId, user, canRun, checkoutBranch }: {
             ]);
         });
         return () => controller.abort();
-    }, [runningJob]);
+    }, [runningJob, projectId]);
 
     const runWorkflow = async (type: WorkflowType) => {
         if (!canRun) {

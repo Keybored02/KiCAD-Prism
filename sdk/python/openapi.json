@@ -29822,6 +29822,73 @@
         "title": "OutlookSignal",
         "type": "object"
       },
+      "OutputFileCommit": {
+        "additionalProperties": true,
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hash",
+          "author",
+          "date",
+          "message"
+        ],
+        "title": "OutputFileCommit",
+        "type": "object"
+      },
+      "OutputFileProvenance": {
+        "additionalProperties": true,
+        "properties": {
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "outdated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outdated By"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "commit",
+          "outdated_by"
+        ],
+        "title": "OutputFileProvenance",
+        "type": "object"
+      },
       "Overload": {
         "additionalProperties": false,
         "description": "A supply whose loads draw more than its rating.",
@@ -33955,6 +34022,36 @@
         "title": "ProjectOpen",
         "type": "object"
       },
+      "ProjectOutputProvenance": {
+        "additionalProperties": true,
+        "properties": {
+          "commits": {
+            "items": {
+              "$ref": "#/components/schemas/OutputFileCommit"
+            },
+            "title": "Commits",
+            "type": "array"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/OutputFileProvenance"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "resolved_commit": {
+            "title": "Resolved Commit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resolved_commit",
+          "files",
+          "commits"
+        ],
+        "title": "ProjectOutputProvenance",
+        "type": "object"
+      },
       "ProjectOverview": {
         "additionalProperties": true,
         "properties": {
@@ -34918,6 +35015,16 @@
       "ProjectRelease": {
         "additionalProperties": true,
         "properties": {
+          "build": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectReleaseBuild"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "commit_hash": {
             "title": "Commit Hash",
             "type": "string"
@@ -34955,9 +35062,100 @@
           "commit_hash",
           "full_hash",
           "date",
-          "message"
+          "message",
+          "build"
         ],
         "title": "ProjectRelease",
+        "type": "object"
+      },
+      "ProjectReleaseApproval": {
+        "description": "Who approved a published build, as ``designer`` or ``qa``.",
+        "properties": {
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "approved_at": {
+            "title": "Approved At",
+            "type": "string"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot",
+          "actor",
+          "approved_at"
+        ],
+        "title": "ProjectReleaseApproval",
+        "type": "object"
+      },
+      "ProjectReleaseBuild": {
+        "description": "The Release Studio build a tag was published from.",
+        "properties": {
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectReleaseApproval"
+            },
+            "title": "Approvals",
+            "type": "array"
+          },
+          "build_id": {
+            "title": "Build Id",
+            "type": "string"
+          },
+          "forge_url": {
+            "title": "Forge Url",
+            "type": "string"
+          },
+          "published_at": {
+            "title": "Published At",
+            "type": "string"
+          },
+          "published_by": {
+            "title": "Published By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "build_id",
+          "published_by",
+          "published_at",
+          "forge_url",
+          "approvals"
+        ],
+        "title": "ProjectReleaseBuild",
+        "type": "object"
+      },
+      "ProjectReleaseOnForge": {
+        "description": "A release published from Prism, and whether GitHub or GitLab still has it.",
+        "properties": {
+          "state": {
+            "enum": [
+              "present",
+              "deleted",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag",
+          "state",
+          "url"
+        ],
+        "title": "ProjectReleaseOnForge",
         "type": "object"
       },
       "ProjectReleases": {
@@ -35013,6 +35211,22 @@
           "offset"
         ],
         "title": "ProjectReleases",
+        "type": "object"
+      },
+      "ProjectReleasesOnForge": {
+        "properties": {
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectReleaseOnForge"
+            },
+            "title": "Releases",
+            "type": "array"
+          }
+        },
+        "required": [
+          "releases"
+        ],
+        "title": "ProjectReleasesOnForge",
         "type": "object"
       },
       "ProjectSavedWith": {
@@ -40306,6 +40520,148 @@
         "title": "ScheduleSettings",
         "type": "object"
       },
+      "SchematicPlotOut": {
+        "properties": {
+          "commit": {
+            "title": "Commit",
+            "type": "string"
+          },
+          "jobId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jobid"
+          },
+          "plotId": {
+            "title": "Plotid",
+            "type": "string"
+          },
+          "status": {
+            "description": "`completed` when the file is ready; else the job's status.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plotId",
+          "commit",
+          "status"
+        ],
+        "title": "SchematicPlotOut",
+        "type": "object"
+      },
+      "SchematicPlotRequest": {
+        "properties": {
+          "background": {
+            "default": false,
+            "description": "Fill the page with the theme's background; not in DXF.",
+            "title": "Background",
+            "type": "boolean"
+          },
+          "blackAndWhite": {
+            "default": false,
+            "title": "Blackandwhite",
+            "type": "boolean"
+          },
+          "drawingSheet": {
+            "default": true,
+            "description": "Plot the frame and title block.",
+            "title": "Drawingsheet",
+            "type": "boolean"
+          },
+          "format": {
+            "default": "pdf",
+            "description": "PDF is one file. The others have one file per sheet, in a zip when there are more.",
+            "enum": [
+              "pdf",
+              "svg",
+              "dxf",
+              "ps"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "metadata": {
+            "default": true,
+            "description": "PDF: author and subject from the project's AUTHOR and SUBJECT.",
+            "title": "Metadata",
+            "type": "boolean"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Page numbers of the sheets to plot; omitted plots them all.",
+            "title": "Pages"
+          },
+          "propertyPopups": {
+            "default": true,
+            "description": "PDF: show a symbol's fields on a click.",
+            "title": "Propertypopups",
+            "type": "boolean"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A full commit sha, branch or tag; omitted reads the checkout's HEAD.",
+            "title": "Revision"
+          },
+          "sheetLinks": {
+            "default": true,
+            "description": "PDF: links between the sheets.",
+            "title": "Sheetlinks",
+            "type": "boolean"
+          },
+          "theme": {
+            "default": "default",
+            "description": "KiCad's own colour themes.",
+            "enum": [
+              "default",
+              "classic"
+            ],
+            "title": "Theme",
+            "type": "string"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omitted plots the default assembly.",
+            "title": "Variant"
+          }
+        },
+        "title": "SchematicPlotRequest",
+        "type": "object"
+      },
       "ScorecardRow": {
         "additionalProperties": true,
         "description": "One distributor's record on the parts two or more distributors list. A figure is null until it rests on min_events.",
@@ -42143,6 +42499,11 @@
             },
             "title": "Schematics",
             "type": "array"
+          },
+          "tag_prefix": {
+            "default": "",
+            "title": "Tag Prefix",
+            "type": "string"
           },
           "variant": {
             "title": "Variant",
@@ -67162,6 +67523,75 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/output-provenance": {
+      "get": {
+        "description": "Say which commit gave each file in Design-Outputs or Manufacturing-Outputs its content,\nand whether a schematic or layout of the project changed since.\nWithout ``commit``, a file that differs from the last commit is left out.\n\nArgs:\n    project_id: Project identifier\n    type: 'design' or 'manufacturing'",
+        "operationId": "get_project_output_provenance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "default": "design",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "commit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOutputProvenance"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The commit each output file comes from",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/overview": {
       "get": {
         "description": "Return project detail and README content in one payload for the overview page.",
@@ -67209,6 +67639,81 @@
           }
         },
         "summary": "Project details and README in one payload",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/package.zip": {
+      "get": {
+        "description": "The files the design uses at one commit. ``PACK.txt`` in the zip lists what could not be included.\n\nEvery download is in the event log.",
+        "operationId": "get_project_package",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Default: the project's default branch",
+            "in": "query",
+            "name": "commit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default: the project's default branch",
+              "title": "Commit"
+            }
+          },
+          {
+            "description": "The design only, with its libraries, or with its libraries and 3D models",
+            "in": "query",
+            "name": "contents",
+            "required": false,
+            "schema": {
+              "default": "libraries",
+              "description": "The design only, with its libraries, or with its libraries and 3D models",
+              "enum": [
+                "design",
+                "libraries",
+                "models"
+              ],
+              "title": "Contents",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "The project's KiCad files, zipped"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download a project as a zip",
         "tags": [
           "projects"
         ]
@@ -68978,7 +69483,7 @@
     },
     "/api/v1/projects/{project_id}/releases": {
       "get": {
-        "description": "Get paginated Git releases/tags for a project.\nFor Type-2 projects, uses parent repo with subproject file tracking.",
+        "description": "Get paginated Git releases/tags for a project.\nFor Type-2 projects, uses parent repo with subproject file tracking, and leaves out the tags of other boards.\nA tag published from Prism names its Release Studio build and who approved it.",
         "operationId": "get_project_releases",
         "parameters": [
           {
@@ -69063,6 +69568,49 @@
           }
         },
         "summary": "Paginated Git tags of the project's repository",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/releases/forge": {
+      "get": {
+        "description": "Ask the project's forge about every release published from Prism.\nAnswers are kept for a minute. Tags made by hand are not listed.",
+        "operationId": "get_project_forge_releases",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectReleasesOnForge"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Whether GitHub or GitLab still has the releases published from Prism",
         "tags": [
           "projects"
         ]
@@ -69515,6 +70063,105 @@
         "summary": "The revision's root schematic",
         "tags": [
           "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/schematic-plots": {
+      "post": {
+        "operationId": "start_schematic_plot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchematicPlotRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchematicPlotOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plot the schematics of a revision, or reuse a stored plot",
+        "tags": [
+          "renders"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/schematic-plots/{plot_id}/file": {
+      "get": {
+        "operationId": "schematic_plot_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "plot_id",
+            "required": true,
+            "schema": {
+              "title": "Plot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "The PDF, or a file of another format"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read a schematic plot",
+        "tags": [
+          "renders"
         ]
       }
     },

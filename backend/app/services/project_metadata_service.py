@@ -15,7 +15,8 @@ import os
 from pathlib import Path
 from typing import Any, Optional
 
-from app.services import kicad_board_stats_service, project_properties_service, project_revision
+from app.services import kicad_board_stats_service, project_properties_service, project_revision, release_tag_builds
+from app.services.git_service import PublishedTags
 from app.services.project_history_scope import ProjectHistory, project_history
 from app.services.workspace_service import workspace
 
@@ -107,6 +108,7 @@ def compute_repository_facts(
     repo_path: str, relative_path: Optional[str], history: Optional[ProjectHistory] = None,
     *,
     commit: Optional[str] = None,
+    published: PublishedTags = PublishedTags(),
 ) -> dict[str, Any]:
     """The latest commit and tag the card shows.
 
@@ -121,9 +123,9 @@ def compute_repository_facts(
     )
 
     if relative_path:
-        releases = get_releases_filtered(repo_path, relative_path)
+        releases = get_releases_filtered(repo_path, relative_path, published=published)
     else:
-        releases = get_releases(repo_path)
+        releases = get_releases(repo_path, published=published)
     latest_page = get_commits_list_filtered(repo_path, relative_path, 1, ref=commit, history=history)
 
     latest_commits = latest_page["commits"] if isinstance(latest_page, dict) else latest_page
@@ -282,7 +284,9 @@ def refresh_project_metadata(
         try:
             rows = workspace.get_projects_by_repo(str(row["repo_id"])) if (row := workspace.get_project_by_id(project_id)) else []
             history = project_history(relative_path or "", anchor, project_id, rows)
-            repository = compute_repository_facts(repo_path, relative_path, history, commit=commit)
+            repository = compute_repository_facts(
+                repo_path, relative_path, history, commit=commit, published=release_tag_builds.published_tags(project_id)
+            )
         except Exception as error:
             # A card without a commit line beats a job that fails and leaves
             # the whole row unwritten.

@@ -60,7 +60,9 @@ you pick. A remembered variant that the new commit no longer has falls back to
 1. Enter the **Tag**, for example `v1.0.0`. It is printed as the drawing
    revision and becomes the name of the GitHub or GitLab Release. Start it
    with a letter or digit and use only letters, digits, dots, underscores and
-   hyphens.
+   hyphens. The boards of one repository share its tags, so for one of several
+   boards Prism suggests a tag that starts with the board's name, or like the
+   board's last published one.
 2. Enter the **Document name**. It is printed as DOCUMENT in the cover title
    block.
 3. Pick the **Date** printed on the cover.
@@ -184,7 +186,7 @@ attaches the release as `<project>-<tag>.zip` plus each selected manufacturer
 pack. The Publish stage then links to the Release.
 
 If someone deletes the Release on GitHub or GitLab later, Release Studio shows
-the release as missing there. Prism keeps its own record of the publish and
+the release as missing there, and so does the project's **History**. Prism keeps its own record of the publish and
 does not recreate the Release.
 
 ## Find an earlier run

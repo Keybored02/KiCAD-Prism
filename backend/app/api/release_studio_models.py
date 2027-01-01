@@ -159,6 +159,8 @@ class SourceDiscovery(WireModel):
     organization_bom_presets: list[str] = []
     default_bom_preset: str
     variant: str
+    #: How the next tag should start, in a repository with several boards. Empty when it needs nothing.
+    tag_prefix: str = ""
 
 
 class IpcOption(WireModel):

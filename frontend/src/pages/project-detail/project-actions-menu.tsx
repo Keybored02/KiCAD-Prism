@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState } from "react";
-import { ExternalLink, FolderGit2, Link2, MoreHorizontal, Settings } from "lucide-react";
+import { ExternalLink, FolderGit2, Link2, MoreHorizontal, Settings, Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +13,9 @@ import { useRepositoryFolder } from "@/lib/repository-folder";
 const PathConfigDialog = lazy(() =>
     import("@/components/path-config-dialog").then((module) => ({ default: module.PathConfigDialog }))
 );
+const DownloadProjectDialog = lazy(() =>
+    import("./download-project-dialog").then((module) => ({ default: module.DownloadProjectDialog }))
+);
 const TrackerSettingsDialog = lazy(() =>
     import("@/features/tracker-integration/tracker-settings-dialog")
         .then((module) => ({ default: module.TrackerSettingsDialog }))
@@ -20,16 +23,19 @@ const TrackerSettingsDialog = lazy(() =>
 
 /**
  * The header's less frequent project actions behind one button: open in
- * KiCad or on the Git server, the issue tracker and project settings, with the
- * dialogs they open. `revision` is the commit or branch the page shows.
+ * KiCad or on the Git server, download, the issue tracker and project settings,
+ * with the dialogs they open. `revision` is the commit or branch the page shows.
  */
-export function ProjectActionsMenu({ projectId, revision, canManage, isAdmin }: {
+export function ProjectActionsMenu({ projectId, revision, commit, canDownload, canManage, isAdmin }: {
     projectId: string;
     revision: string | null;
+    /** The commit the page shows. */
+    commit: string | null;
+    canDownload: boolean;
     canManage: boolean;
     isAdmin: boolean;
 }) {
-    const [dialog, setDialog] = useState<"settings" | "tracker" | null>(null);
+    const [dialog, setDialog] = useState<"download" | "settings" | "tracker" | null>(null);
     const repository = useRepositoryFolder(projectId, revision);
     const close = (open: boolean) => { if (!open) setDialog(null); };
 
@@ -58,6 +64,12 @@ export function ProjectActionsMenu({ projectId, revision, canManage, isAdmin }: 
                             </a>
                         </DropdownMenuItem>
                     ) : null}
+                    {canDownload ? (
+                        <DropdownMenuItem onSelect={() => setDialog("download")}>
+                            <Download />
+                            Download Project
+                        </DropdownMenuItem>
+                    ) : null}
                     <DropdownMenuItem onSelect={() => setDialog("tracker")}>
                         <Link2 />
                         Issue Tracker
@@ -71,6 +83,11 @@ export function ProjectActionsMenu({ projectId, revision, canManage, isAdmin }: 
                 </DropdownMenuContent>
             </DropdownMenu>
 
+            {dialog === "download" ? (
+                <Suspense fallback={null}>
+                    <DownloadProjectDialog projectId={projectId} commit={commit} open onOpenChange={close} />
+                </Suspense>
+            ) : null}
             {dialog === "settings" ? (
                 <Suspense fallback={null}>
                     <PathConfigDialog projectId={projectId} open onOpenChange={close} />

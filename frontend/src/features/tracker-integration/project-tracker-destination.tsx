@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { AlertTriangle, Check, Globe } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -6,11 +6,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { RadioGroup } from "@/components/ui/radio-group";
+import { RadioOption } from "@/components/ui/radio-option";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listConnectorRepositories } from "@/lib/trackers-client";
-import { cn } from "@/lib/utils";
 import type { ProjectTrackerSettings, TrackerRepository, TrackerVisibility } from "@/types/trackers";
 
 import {
@@ -137,7 +137,7 @@ export function ProjectTrackerDestinationSection({ settings, draft, setDraft, pr
                     })}
                     className="gap-2"
                 >
-                    <RepositoryOption value="project" selected={!draft.useOverride} disabled={!projectRepoPath} label={`This project's ${words.noun}`} description={
+                    <RadioOption value="project" selected={!draft.useOverride} disabled={!projectRepoPath} label={`This project's ${words.noun}`} description={
                         <span data-testid="project-repo-option">{projectRepoPath ?? words.noRemote}</span>
                     }>
                         {projectRepoInstalled === false ? (
@@ -146,8 +146,8 @@ export function ProjectTrackerDestinationSection({ settings, draft, setDraft, pr
                                 <AlertDescription>{words.notReachable(projectRepoPath ?? "")}</AlertDescription>
                             </Alert>
                         ) : null}
-                    </RepositoryOption>
-                    <RepositoryOption value="other" selected={draft.useOverride} label={`Another ${words.noun}`} description={`A dedicated issues ${words.noun}`}>
+                    </RadioOption>
+                    <RadioOption value="other" selected={draft.useOverride} label={`Another ${words.noun}`} description={`A dedicated issues ${words.noun}`}>
                         {draft.useOverride ? (
                             <div className="mt-2 space-y-2">
                                 {!manualRepository && repositoryState.status === "loading" ? <Skeleton className="h-8 w-full max-w-md" /> : null}
@@ -191,7 +191,7 @@ export function ProjectTrackerDestinationSection({ settings, draft, setDraft, pr
                                 </p>
                             </div>
                         ) : null}
-                    </RepositoryOption>
+                    </RadioOption>
                 </RadioGroup>
             )}
 
@@ -258,28 +258,5 @@ function DestinationStatus({ visibility, ackState, imported, isAdmin, words, onA
                 ) : null}
             </AlertDescription>
         </Alert>
-    );
-}
-
-function RepositoryOption({ value, selected, disabled = false, label, description, children }: {
-    value: string;
-    selected: boolean;
-    disabled?: boolean;
-    label: string;
-    description: ReactNode;
-    children?: ReactNode;
-}) {
-    const id = `tracker-repo-${value}`;
-    return (
-        <div className={cn("px-3 py-2.5 ring-1 ring-foreground/10 transition-colors", selected && "bg-primary/5 ring-primary/40", disabled && "opacity-60")}>
-            <div className="flex items-start gap-2.5">
-                <RadioGroupItem id={id} value={value} disabled={disabled} aria-label={label} className="mt-0.5" />
-                <Label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 font-normal">
-                    <span className="text-sm font-medium">{label}</span>
-                    <span className="text-xs text-muted-foreground">{description}</span>
-                </Label>
-            </div>
-            {children ? <div className="pl-6">{children}</div> : null}
-        </div>
     );
 }
