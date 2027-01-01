@@ -101,7 +101,7 @@ positions. For each, choose who makes it:
 - **Manufacturing Outputs** uses the settings of the project's KiCad jobset. Choose
   it when the release must have the same files as the Workflows page.
 - Another workflow is listed if one of its steps has that file under **In a release**
-  (see [Write a workflow](/KiCAD-Prism/use/projects/#write-a-workflow)). Open its
+  (see [Write a workflow](/KiCAD-Prism/use/workflows/#write-a-workflow)). Open its
   options below the list to change them; the ones you don't change follow the
   project's.
 

@@ -2,10 +2,10 @@
 title: Install plugins
 description: Add KiCad plugins and other tools to the server, so that workflows can use their commands.
 sidebar:
-  order: 9
+  order: 8.5
 ---
 
-A plugin adds commands to [workflows](/KiCAD-Prism/use/projects/#write-a-workflow).
+A plugin adds commands to [workflows](/KiCAD-Prism/use/workflows/#write-a-workflow).
 With KiKit installed, a workflow can make a panel. With Interactive HTML BOM, it
 can make the page people use to assemble a board.
 
@@ -130,7 +130,7 @@ installation, with these exceptions:
 - `kikit fab` runs KiCad's DRC first and stops if it fails. `--no-drc` skips it.
 
 For a panel you can import a workflow that is ready; see
-[Make a panel](/KiCAD-Prism/use/projects/#make-a-panel).
+[Make a panel](/KiCAD-Prism/use/workflows/#make-a-panel).
 
 ## Name a command
 

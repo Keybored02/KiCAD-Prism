@@ -3,6 +3,8 @@ import { Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { LoadError } from "@/components/ui/load-error";
+import { LoadingState } from "@/components/ui/loading-state";
 import { useFileText } from "@/hooks/use-file-text";
 import { parseTable } from "@/lib/delimited-text";
 import { isTable } from "./history-file-open";
@@ -95,8 +97,8 @@ export function TextFileDialog({ name, url, onDownload, onClose }: TextFileDialo
                         Download
                     </Button>
                 </DialogHeader>
-                {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
-                {text === undefined && !error && <p className="text-sm text-muted-foreground">Loading file...</p>}
+                {error && <LoadError error={error.message} />}
+                {text === undefined && !error && <LoadingState label="Loading file" />}
                 {text === "" && <p className="text-sm text-muted-foreground">This file is empty.</p>}
                 {text && <FileText name={name} text={text} />}
             </DialogContent>

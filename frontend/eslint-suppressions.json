@@ -1,0 +1,189 @@
+{
+  "src/components/comment-form.tsx": {
+    "ui-style/ellipsis": {
+      "count": 1
+    },
+    "ui-style/shared-controls": {
+      "count": 1
+    }
+  },
+  "src/components/comment-panel.tsx": {
+    "ui-style/layers": {
+      "count": 1
+    }
+  },
+  "src/components/design-comparison/comparison-presentation-shell.tsx": {
+    "ui-style/no-faded-text": {
+      "count": 2
+    }
+  },
+  "src/components/design-comparison/fabrication-panel.tsx": {
+    "ui-style/theme-colours": {
+      "count": 1
+    }
+  },
+  "src/components/design-comparison/stackup-panel.tsx": {
+    "ui-style/theme-colours": {
+      "count": 1
+    }
+  },
+  "src/components/role-authority-popover.tsx": {
+    "ui-style/no-faded-text": {
+      "count": 1
+    }
+  },
+  "src/components/sim-studio/dc-drop/DcDropStudio.tsx": {
+    "ui-style/scale": {
+      "count": 3
+    }
+  },
+  "src/components/sim-studio/dc-drop/MissingPanel.tsx": {
+    "ui-style/scale": {
+      "count": 6
+    }
+  },
+  "src/components/sim-studio/dc-drop/PowerTreeCanvas.tsx": {
+    "ui-style/scale": {
+      "count": 1
+    }
+  },
+  "src/components/sim-studio/dc-drop/SetupSettingsPane.tsx": {
+    "ui-style/scale": {
+      "count": 4
+    }
+  },
+  "src/components/sim-studio/dc-drop/fact-fields.tsx": {
+    "ui-style/scale": {
+      "count": 1
+    }
+  },
+  "src/components/sim-studio/dc-drop/pick-list.tsx": {
+    "ui-style/scale": {
+      "count": 1
+    }
+  },
+  "src/components/sim-studio/dc-drop/power-tree-nodes.tsx": {
+    "ui-style/no-faded-text": {
+      "count": 1
+    },
+    "ui-style/scale": {
+      "count": 4
+    }
+  },
+  "src/components/sim-studio/dc-drop/power-tree-wires.tsx": {
+    "ui-style/scale": {
+      "count": 1
+    }
+  },
+  "src/components/sim-studio/decoupling/change-editor.tsx": {
+    "ui-style/scale": {
+      "count": 1
+    }
+  },
+  "src/components/sim-studio/signoff/check-state.tsx": {
+    "ui-style/scale": {
+      "count": 1
+    }
+  },
+  "src/components/sim-studio/suite/board-cursors.tsx": {
+    "ui-style/scale": {
+      "count": 1
+    }
+  },
+  "src/components/sim-studio/suite/board-markers.tsx": {
+    "ui-style/scale": {
+      "count": 1
+    }
+  },
+  "src/components/sim-studio/suite/disclosure.tsx": {
+    "ui-style/scale": {
+      "count": 1
+    }
+  },
+  "src/components/ui/sheet.tsx": {
+    "ui-style/layers": {
+      "count": 1
+    }
+  },
+  "src/components/ui/tabs.tsx": {
+    "ui-style/no-faded-text": {
+      "count": 1
+    },
+    "ui-style/scale": {
+      "count": 1
+    }
+  },
+  "src/components/workspace.tsx": {
+    "ui-style/scale": {
+      "count": 3
+    }
+  },
+  "src/components/workspace/library-bulk-edit-workspace.tsx": {
+    "ui-style/shared-controls": {
+      "count": 1
+    }
+  },
+  "src/components/workspace/library-import-remediation-dialog.tsx": {
+    "ui-style/shared-controls": {
+      "count": 1
+    }
+  },
+  "src/features/rich-comments/reactions.tsx": {
+    "ui-style/scale": {
+      "count": 1
+    }
+  },
+  "src/features/rich-comments/rich-composer.tsx": {
+    "ui-style/scale": {
+      "count": 1
+    }
+  },
+  "src/features/supply/bom-row-drawer.tsx": {
+    "ui-style/ellipsis": {
+      "count": 1
+    }
+  },
+  "src/features/supply/dashboard-risk-cards.tsx": {
+    "ui-style/theme-colours": {
+      "count": 1
+    }
+  },
+  "src/features/supply/supply-format.ts": {
+    "ui-style/theme-colours": {
+      "count": 2
+    }
+  },
+  "src/features/supply/svhc-list-upload.tsx": {
+    "ui-style/shared-controls": {
+      "count": 1
+    }
+  },
+  "src/pages/ProjectDetailPage.tsx": {
+    "ui-style/ellipsis": {
+      "count": 1
+    }
+  },
+  "src/panel/components/LogTerminal.tsx": {
+    "ui-style/no-faded-text": {
+      "count": 2
+    },
+    "ui-style/theme-colours": {
+      "count": 1
+    }
+  },
+  "src/panel/screens/CategoryListScreen.tsx": {
+    "ui-style/no-faded-text": {
+      "count": 1
+    }
+  },
+  "src/panel/screens/PartDetailScreen.tsx": {
+    "ui-style/no-faded-text": {
+      "count": 4
+    }
+  },
+  "src/panel/screens/SymbolFinderScreen.tsx": {
+    "ui-style/no-faded-text": {
+      "count": 2
+    }
+  }
+}

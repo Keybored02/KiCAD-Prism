@@ -18,7 +18,7 @@ between them, and measure the board.
 
 The Visualizers show the branch or commit selected in the project header. To
 look at an older revision, open it from **History** (see
-[Import and organize projects](/KiCAD-Prism/use/projects/#view-another-branch-or-commit)).
+[Browse history, releases and files](/KiCAD-Prism/use/history/#view-another-branch-or-commit)).
 
 The first time anyone opens a revision, Prism may show **Preparing design
 data…** while it reads the files. See [Design data](/KiCAD-Prism/use/design-data/)
@@ -142,7 +142,7 @@ project's sections, and finds what is in the project too, from any section:
 - **Releases** and **Commits** open in **History**, and with `⌘Enter`
   (`Ctrl+Enter`) here. A commit is found by its message, its author or the
   start of its hash.
-- **Files** open as they do in **History > Files**, and with `⌘Enter` show
+- **Files** open as they do in **History → Files**, and with `⌘Enter` show
   their history. A file is also found by a name it had before.
 - **Comments** open where they were written, on the design or on a comparison.
 

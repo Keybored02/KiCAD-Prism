@@ -4,6 +4,8 @@ import { CanvasBar } from "@/components/canvas-bar";
 import { EcadViewerControls } from "@/components/ecad-viewer-controls";
 import { EcadViewerHost } from "@/components/ecad-viewer-host";
 import { MeasureReadout } from "@/components/pcb-measure";
+import { LoadError } from "@/components/ui/load-error";
+import { LoadingState } from "@/components/ui/loading-state";
 import type { EcadSource, EcadViewer } from "@/lib/ecad-viewer";
 import { cn } from "@/lib/utils";
 
@@ -22,8 +24,8 @@ export function LocalDocument({ viewer, revisionKey, sources, error, active, rig
     return (
         <div aria-hidden={!active} className={cn("absolute inset-0", active ? "visible" : "invisible")}>
             {error || !sources ? (
-                <div className="flex h-full items-center justify-center p-8 text-sm text-muted-foreground">
-                    {error ? <p role="alert" className="text-destructive">{error}</p> : <p>Loading...</p>}
+                <div className="flex h-full items-center justify-center p-8">
+                    {error ? <LoadError error={error} className="max-w-xl" /> : <LoadingState label="Loading the design" />}
                 </div>
             ) : (
                 <>

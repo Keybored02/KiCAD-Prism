@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import { LoadError } from "@/components/ui/load-error";
+import { LoadingState } from "@/components/ui/loading-state";
 import { EcadViewer } from "@/lib/ecad-viewer";
 import { readSchematicFile } from "@/lib/schematic-file";
 import { useServerState } from "@/lib/server-state";
@@ -33,8 +35,8 @@ export function SchematicDialog({ path, fileUrl, onClose }: SchematicDialogProps
 
     return (
         <DrawingDialog name={name} url={url} onClose={onClose}>
-            {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
-            {!file && !error && <p className="text-sm text-muted-foreground">Loading schematic...</p>}
+            {problem && <LoadError error={problem} />}
+            {!file && !error && <LoadingState label="Loading schematic" />}
             {file && file.missing.length > 0 && (
                 <p className="text-sm text-warning">{`Sheets not found: ${file.missing.join(", ")}`}</p>
             )}

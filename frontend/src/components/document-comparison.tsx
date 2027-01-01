@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { LoadingState } from "@/components/ui/loading-state";
 import { useFileText } from "@/hooks/use-file-text";
 import { fetchApi, readApiError } from "@/lib/api";
 import { useServerState } from "@/lib/server-state";
@@ -34,7 +35,7 @@ function TextVersions({ base, compare }: Versions) {
             </>
         );
     }
-    if (before.data === undefined || after.data === undefined) return <p className="text-sm text-muted-foreground">Loading versions...</p>;
+    if (before.data === undefined || after.data === undefined) return <LoadingState label="Loading versions" />;
     return <TextComparison before={before.data} after={after.data} />;
 }
 
@@ -66,7 +67,7 @@ function Pane({ slot, name, version }: { slot: string; name: string; version: Do
                 <span className="font-medium">{version.label}</span>
             </p>
             <Failure version={version} error={error} />
-            {!address && !error && <p className="text-sm text-muted-foreground">Loading version...</p>}
+            {!address && !error && <LoadingState label="Loading version" />}
             {address && pdf && (
                 // react-doctor-disable-next-line react-doctor/iframe-missing-sandbox - Chromium never loads its PDF viewer in a sandboxed frame, and the type of this object is always PDF
                 <iframe title={title} src={`${address}#view=FitH`} className="min-h-0 w-full flex-1 rounded-md border bg-preview-surface" />

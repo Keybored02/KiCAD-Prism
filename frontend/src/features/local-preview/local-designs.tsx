@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import { LoadError } from "@/components/ui/load-error";
+import { LoadingState } from "@/components/ui/loading-state";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useServerState } from "@/lib/server-state";
 import type { User } from "@/types/auth";
@@ -17,8 +19,8 @@ export function LocalDesigns({ openedKey, opened, bomUser, canPropose }: {
 }) {
     const { data: designs, error } = useServerState(["local-designs", openedKey], () => findDesigns(opened), { retainMs: 0 });
     const [chosen, setChosen] = useState<string | null>(null);
-    if (error) return <p role="alert" className="p-6 text-sm text-destructive">{error.message}</p>;
-    if (!designs) return <p className="p-6 text-sm text-muted-foreground">Reading files...</p>;
+    if (error) return <LoadError error={error.message} className="m-6 w-auto" />;
+    if (!designs) return <LoadingState label="Reading files" />;
     if (designs.length === 0) {
         return (
             <>

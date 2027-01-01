@@ -3,6 +3,7 @@ import { ArrowLeft, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { LoadingState } from "@/components/ui/loading-state";
 import { LocalDesigns } from "@/features/local-preview/local-designs";
 import { LocalFilePicker } from "@/features/local-preview/local-file-picker";
 import { useLocalPreview } from "@/features/local-preview/local-preview-context";
@@ -37,7 +38,7 @@ export function LocalPreviewPage({ user }: { user: User }) {
                         bomUser={canOpenSupply(user.role) ? user : null} canPropose={canWriteCatalog(user.role)}
                     />
                 ) : preview.status === "reading" ? (
-                    <p className="p-6 text-sm text-muted-foreground">Reading files...</p>
+                    <LoadingState label="Reading files" />
                 ) : (
                     <LocalFilePicker dragging={dragging} message={preview.status === "failed" ? preview.message : null} />
                 )}
