@@ -134,7 +134,8 @@ an archive for the fab. They go in the dossier under `outputs/`. A release can u
 up to 10 workflows.
 
 A ticked workflow shows its options, its optional steps and its variants. **Same
-variant as the release** follows the variant chosen in **Source**.
+variant as the release** follows the variant chosen in **Source**. The options of a
+workflow that also makes one of the release's own files are under **Files**.
 
 Workflows run on the release's commit and board. `{prism.gerbers}` and the other
 `{prism.…}` files in a command are the ones in the release. A workflow that fails

@@ -102,6 +102,20 @@ describe("The release of a project", () => {
         expect((await saved()).workflows).toEqual([chosen("fab", { options: { grid: "2" }, makes: ["bom"], more_files: false })]);
     });
 
+    it("keeps the options of a workflow in one place, whether it adds more files or not", async () => {
+        await show([FAB]);
+        const grids = () => screen.getAllByLabelText("Grid").map((field) => field.closest("section")?.getAttribute("aria-label"));
+        fireEvent.click(screen.getByLabelText("Fab"));
+        expect(grids()).toEqual(["Additional files"]);
+        await chooseOption("Gerbers", "Fab");
+        expect(grids()).toEqual(["Files"]);
+        expect(screen.getByRole("group", { name: "Fab" })).toHaveTextContent("Fab · Gerbers, drill files and positions");
+        fireEvent.click(screen.getByLabelText("Fab", { selector: "input, button" }));
+        expect(grids()).toEqual(["Files"]);
+        await chooseOption("Gerbers", "Default");
+        expect(screen.queryByLabelText("Grid")).toBeNull();
+    });
+
     it("adds the files of other workflows, for the variant of the release or for others", async () => {
         await show([workflow("design"), PANEL, workflow("old", { origin: "project", settings: { ...PANEL.settings, hidden: true } }, { name: "Old" })]);
         const more = within(screen.getByRole("region", { name: "Additional files" }));

@@ -91,7 +91,8 @@ function Choices({ label, children }: { label: string; children: ReactNode }) {
     );
 }
 
-function Variants({ projectId, known, chosen, onChange }: {
+/** The variants to run for. */
+export function Variants({ projectId, known, chosen, onChange }: {
     projectId: string;
     known?: readonly string[];
     chosen: ReadonlySet<string>;

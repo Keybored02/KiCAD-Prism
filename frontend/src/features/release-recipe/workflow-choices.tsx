@@ -5,7 +5,8 @@ import { HelpHint } from "@/components/ui/help-hint";
 import { Label } from "@/components/ui/label";
 import { OptionSelect } from "@/components/ui/option-select";
 import { CheckField } from "@/features/workflows/option-fields";
-import { hasChoices, RunChoicesFields } from "@/features/workflows/run-choices";
+import { releaseFiles } from "@/features/workflows/in-release";
+import { hasChoices, RunChoicesFields, Variants } from "@/features/workflows/run-choices";
 import type { WorkflowDefinition } from "@/features/workflows/types";
 
 import type { RecipeWorkflows } from "./use-recipe-workflows";
@@ -20,8 +21,8 @@ export function WorkflowChoices({ projectId, workflows, disabled, children }: {
 }) {
     const { files, rows } = workflows;
     const more = rows.filter(({ addsMore }) => addsMore);
-    // Its options are here only when it has no row of its own below.
-    const makers = rows.filter(({ makes, included, workflow: { definition } }) => makes.length > 0 && !included && hasOwnChoices(definition));
+    // Their options are here, also when they add more files: these files depend on them too.
+    const makers = rows.filter(({ makes, workflow: { definition } }) => makes.length > 0 && hasOwnChoices(definition));
     return (
         <>
             <section aria-label="Files" className="space-y-3">
@@ -41,10 +42,13 @@ export function WorkflowChoices({ projectId, workflows, disabled, children }: {
                 )}
                 {makers.length > 0 && (
                     <fieldset disabled={disabled} className="divide-y rounded-md border">
-                        {makers.map(({ workflow: { id, definition }, chosen }) => (
-                            <div key={id} className="grid gap-4 p-3">
-                                <p className="text-sm">{definition.name}</p>
-                                <RunChoicesFields projectId={projectId} definition={definition} chosen={chosen} />
+                        {makers.map(({ workflow: { id, definition }, makes, chosen }) => (
+                            <div key={id} role="group" aria-label={definition.name} className="grid gap-4 p-3">
+                                <p className="text-sm">
+                                    {definition.name}
+                                    <span className="text-xs text-muted-foreground"> · {releaseFiles(makes)}</span>
+                                </p>
+                                <RunChoicesFields projectId={projectId} definition={definition} chosen={{ ...chosen, byVariant: false }} />
                             </div>
                         ))}
                     </fieldset>
@@ -55,15 +59,17 @@ export function WorkflowChoices({ projectId, workflows, disabled, children }: {
                 <section aria-label="Additional files" className="space-y-3">
                     <Heading level="group">Additional files</Heading>
                     <fieldset disabled={disabled} className="divide-y rounded-md border">
-                        {more.map(({ workflow: { id, definition }, included, chosen, include, sameVariant, setSameVariant }) => (
+                        {more.map(({ workflow: { id, definition }, makes, included, chosen, include, sameVariant, setSameVariant }) => (
                             <div key={id} className="p-3">
                                 <CheckField label={definition.name} checked={included} onChange={include} />
                                 {definition.description && (
                                     <p className="mt-1 pl-6 text-xs text-muted-foreground">{definition.description}</p>
                                 )}
-                                {included && hasChoices(definition) && (
+                                {included && (makes.length === 0 ? hasChoices(definition) : sameVariant !== null) && (
                                     <div className="mt-4 grid gap-4 pl-6">
-                                        <RunChoicesFields projectId={projectId} definition={definition} chosen={chosen} />
+                                        {makes.length === 0
+                                            ? <RunChoicesFields projectId={projectId} definition={definition} chosen={chosen} />
+                                            : chosen.byVariant && <Variants projectId={projectId} chosen={chosen.variants} onChange={chosen.setVariants} />}
                                         {sameVariant !== null && (
                                             <CheckField label="Same variant as the release" checked={sameVariant} onChange={setSameVariant} />
                                         )}
